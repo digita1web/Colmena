@@ -7,12 +7,16 @@ import {
   type ModelConfigSelection,
   type ReasoningEffort,
   type SettingsTarget,
+  t,
+  type MessageKey,
 } from "@vegamo/deepcode-core";
 
 type ModelStep = "model" | "thinking";
 
 type ThinkingModeOption = {
+  /** English label; the menu shows the translation of labelKey. */
   label: string;
+  labelKey: MessageKey;
   thinkingEnabled: boolean;
   reasoningEffort?: ReasoningEffort;
 };
@@ -25,10 +29,10 @@ export const MODEL_COMMAND_MODELS = [
 ] as const;
 
 export const MODEL_COMMAND_THINKING_OPTIONS: ThinkingModeOption[] = [
-  { label: "Thinking mode [max]", thinkingEnabled: true, reasoningEffort: "max" },
-  { label: "Thinking mode [high]", thinkingEnabled: true, reasoningEffort: "high" },
-  { label: "Thinking mode [low]", thinkingEnabled: true, reasoningEffort: "low" },
-  { label: "No thinking", thinkingEnabled: false },
+  { label: "Thinking mode [max]", labelKey: "modelMenu.thinkingMax", thinkingEnabled: true, reasoningEffort: "max" },
+  { label: "Thinking mode [high]", labelKey: "modelMenu.thinkingHigh", thinkingEnabled: true, reasoningEffort: "high" },
+  { label: "Thinking mode [low]", labelKey: "modelMenu.thinkingLow", thinkingEnabled: true, reasoningEffort: "low" },
+  { label: "No thinking", labelKey: "modelMenu.noThinking", thinkingEnabled: false },
 ];
 
 function getThinkingOptionIndex(config: Pick<ModelConfigSelection, "thinkingEnabled" | "reasoningEffort">): number {
@@ -114,7 +118,7 @@ const ModelsDropdown: React.FC<Props> = ({
       })
       .catch((error) => {
         const msg = error instanceof Error ? error.message : String(error);
-        onStatusMessage?.(`Failed to update model settings: ${msg}`);
+        onStatusMessage?.(t("modelMenu.updateFailed", { error: msg }));
       });
   }
 
@@ -159,21 +163,23 @@ const ModelsDropdown: React.FC<Props> = ({
       ? MODEL_COMMAND_MODELS.map((model) => ({
           key: model,
           label: model === "deepseek-flash" ? "deepseek-flash (V4.1 Flash)" : model,
-          description: model === modelConfig.model ? "current model" : "",
+          description: model === modelConfig.model ? t("modelMenu.currentModel") : "",
           selected: model === (pendingModel ?? modelConfig.model),
         }))
       : MODEL_COMMAND_THINKING_OPTIONS.map((option, i) => ({
           key: option.label,
-          label: option.label,
-          description: option.thinkingEnabled ? `reasoningEffort: ${option.reasoningEffort}` : "thinking disabled",
+          label: t(option.labelKey),
+          description: option.thinkingEnabled
+            ? t("modelMenu.effort", { effort: option.reasoningEffort ?? "" })
+            : t("modelMenu.thinkingDisabled"),
           selected: getThinkingOptionIndex(modelConfig) === i,
         }));
 
   return (
     <DropdownMenu
       width={width}
-      title={step === "model" ? "Select Model" : "Select Thinking Mode"}
-      helpText={step === "model" ? "Space/Enter select model · Esc to cancel" : "Space/Enter apply · Esc to cancel"}
+      title={step === "model" ? t("modelMenu.selectModel") : t("modelMenu.selectThinking")}
+      helpText={step === "model" ? t("modelMenu.helpModel") : t("modelMenu.helpThinking")}
       items={items}
       activeIndex={activeIndex}
       activeColor="#229ac3"

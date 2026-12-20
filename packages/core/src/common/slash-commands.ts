@@ -1,4 +1,5 @@
 import type { SkillInfo } from "../session";
+import { t } from "./i18n";
 
 export type SlashCommandKind =
   | "skill"
@@ -31,122 +32,41 @@ export type SlashCommandItem = {
   args?: string[];
 };
 
+type BuiltinKind = Exclude<SlashCommandKind, "skill">;
+
+/** Builds a built-in command whose description is translated when it is read. */
+function command(kind: BuiltinKind, name: string, label: string, args?: string[]): SlashCommandItem {
+  return {
+    kind,
+    name,
+    label,
+    ...(args ? { args } : {}),
+    get description() {
+      return t(`commands.${kind}`);
+    },
+  };
+}
+
 export const BUILTIN_SLASH_COMMANDS: SlashCommandItem[] = [
-  {
-    kind: "skills",
-    name: "skills",
-    label: "/skills",
-    description: "List available skills",
-  },
-  {
-    kind: "model",
-    name: "model",
-    label: "/model",
-    description: "Select model, thinking mode and effort control",
-  },
-  {
-    kind: "settings",
-    name: "ajustes",
-    label: "/ajustes",
-    description: "Modelo, pensamiento, compactación y poda en un solo lugar",
-  },
-  {
-    kind: "experimental",
-    name: "experimental",
-    label: "/experimental",
-    description: "Configure experimental features",
-  },
-  {
-    kind: "permissions",
-    name: "permissions",
-    label: "/permissions",
-    description: "Configure tool permissions",
-  },
-  {
-    kind: "plan",
-    name: "plan",
-    label: "/plan",
-    description: "Switch the input to Plan Mode",
-  },
-  {
-    kind: "new",
-    name: "new",
-    label: "/new",
-    description: "Start a fresh conversation",
-  },
-  {
-    kind: "init",
-    name: "init",
-    label: "/init",
-    description: "Initialize an AGENTS.md file with instructions for LLM",
-  },
-  {
-    kind: "resume",
-    name: "resume",
-    label: "/resume",
-    description: "Pick a previous conversation to continue",
-  },
-  {
-    kind: "fork",
-    name: "fork",
-    label: "/fork",
-    description: "Fork the current conversation",
-  },
-  {
-    kind: "continue",
-    name: "continue",
-    label: "/continue",
-    description: "Continue the active conversation or pick one to resume",
-  },
-  {
-    kind: "compact",
-    name: "compact",
-    label: "/compact",
-    description: "Compact the current conversation",
-  },
-  {
-    kind: "usage",
-    name: "consumo",
-    label: "/consumo",
-    description: "Tokens, caché y costo estimado de la sesión",
-  },
-  {
-    kind: "context",
-    name: "contexto",
-    label: "/contexto",
-    description: "Qué ocupa el contexto y cuánto falta para compactar",
-  },
-  {
-    kind: "copy",
-    name: "copy",
-    label: "/copy",
-    description: "Copy the last assistant message",
-  },
-  {
-    kind: "undo",
-    name: "undo",
-    label: "/undo",
-    description: "Restore code and/or conversation to a previous point",
-  },
-  {
-    kind: "mcp",
-    name: "mcp",
-    label: "/mcp",
-    description: "Show MCP server status and available tools",
-  },
-  {
-    kind: "raw",
-    name: "raw",
-    label: "/raw",
-    args: ["lite", "normal", "raw-scrollback"],
-    description: "Toggle display mode for viewing or collapsing reasoning content",
-  },
-  {
-    kind: "exit",
-    name: "exit",
-    label: "/exit",
-    description: "Quit Deep Code CLI",
-  },
+  command("skills", "skills", "/skills"),
+  command("model", "model", "/model"),
+  command("settings", "ajustes", "/ajustes"),
+  command("experimental", "experimental", "/experimental"),
+  command("permissions", "permissions", "/permissions"),
+  command("plan", "plan", "/plan"),
+  command("new", "new", "/new"),
+  command("init", "init", "/init"),
+  command("resume", "resume", "/resume"),
+  command("fork", "fork", "/fork"),
+  command("continue", "continue", "/continue"),
+  command("compact", "compact", "/compact"),
+  command("usage", "consumo", "/consumo"),
+  command("context", "contexto", "/contexto"),
+  command("copy", "copy", "/copy"),
+  command("undo", "undo", "/undo"),
+  command("mcp", "mcp", "/mcp"),
+  command("raw", "raw", "/raw", ["lite", "normal", "raw-scrollback"]),
+  command("exit", "exit", "/exit"),
 ];
 
 export function buildSlashCommands(skills: SkillInfo[]): SlashCommandItem[] {
@@ -154,7 +74,7 @@ export function buildSlashCommands(skills: SkillInfo[]): SlashCommandItem[] {
     kind: "skill",
     name: skill.name,
     label: `/${skill.name}`,
-    description: skill.description || "(no description)",
+    description: skill.description || t("commands.noDescription"),
     skill,
   }));
   return [...skillItems, ...BUILTIN_SLASH_COMMANDS];
@@ -233,7 +153,7 @@ export function resolveSlashSubmission(items: SlashCommandItem[], text: string):
 }
 
 export function formatSlashCommandDescription(description: string): string {
-  return (description || "(no description)").trim().replace(/\s+/g, " ");
+  return (description || t("commands.noDescription")).trim().replace(/\s+/g, " ");
 }
 
 export function formatSlashCommandLabel(item: SlashCommandItem): string {

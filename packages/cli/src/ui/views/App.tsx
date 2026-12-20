@@ -52,6 +52,8 @@ import {
   writePermissionSettingsChanges,
   writeContextSettingsSelection,
   type ContextSettingsChange,
+  setLanguage,
+  t,
 } from "@vegamo/deepcode-core";
 import { useStatusLine } from "../hooks";
 import type { SessionInfo } from "../statusline";
@@ -102,16 +104,15 @@ function statusLineWithUsage(
 function buildInfoPanel(manager: SessionManager, sessionId: string, kind: "usage" | "context"): InfoPanelContent {
   if (kind === "usage") {
     return {
-      title: "Consumo",
+      title: t("usagePanel.title"),
       sections: buildUsageSections(manager.getSessionUsageReport(sessionId)),
-      footnote:
-        'Costo estimado con precios públicos de DeepSeek (mitad de precio fuera de horas pico). Cámbialos con el ajuste "pricing".',
+      footnote: t("usagePanel.footnote"),
     };
   }
   return {
-    title: "Contexto",
+    title: t("contextPanel.title"),
     sections: buildContextSections(manager.getSessionContextReport(sessionId)),
-    footnote: "Estimación con la misma regla que usa la compactación; el proveedor puede contar algo distinto.",
+    footnote: t("contextPanel.footnote"),
   };
 }
 
@@ -182,6 +183,8 @@ function App({
   const [showWelcome, setShowWelcome] = useState(true);
   const [welcomeNonce, setWelcomeNonce] = useState(0);
   const [resolvedSettings, setResolvedSettings] = useState(() => resolveCurrentSettings(projectRoot, settingsFile));
+  // Applied during render so every child renders in the configured language. Cheap and idempotent.
+  setLanguage(resolvedSettings.language);
   const [nowTick, setNowTick] = useState(0);
   const [mcpStatuses, setMcpStatuses] = useState<ReturnType<typeof sessionManager.getMcpStatus>>([]);
   const [infoPanel, setInfoPanel] = useState<InfoPanelContent | null>(null);
@@ -692,7 +695,7 @@ function App({
         setErrorLine(null);
         const sessionId = sessionManager.getActiveSessionId();
         if (!sessionId || !sessionManager.getSession(sessionId)) {
-          setCommandNotice("No hay una conversación activa todavía.");
+          setCommandNotice(t("infoPanel.noSession"));
           return;
         }
         try {
@@ -868,8 +871,8 @@ function App({
       const current = resolveCurrentSettings(projectRoot, settingsFile);
       const { changed } = writeContextSettingsSelection(change, current.contextWindow, projectRoot, target);
       setResolvedSettings(resolveCurrentSettings(projectRoot, settingsFile));
-      const scope = target === "project" ? "este proyecto" : "todos los proyectos";
-      return changed ? `Ajuste guardado (${scope})` : "Sin cambios";
+      const scope = target === "project" ? t("saveScope.savedThis") : t("saveScope.savedAll");
+      return changed ? t("settingsMenu.saved", { scope }) : t("settingsMenu.unchanged");
     },
     [projectRoot, settingsFile]
   );

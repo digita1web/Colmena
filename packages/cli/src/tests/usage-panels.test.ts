@@ -1,5 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { setLanguage } from "@vegamo/deepcode-core";
+
+// These tests check the Spanish interface; each test file runs in its own process.
+process.env.COLMENA_LANGUAGE = "es";
+setLanguage("es");
 import type { ContextReport, SessionEntry, UsageReport } from "@vegamo/deepcode-core";
 import {
   buildContextSections,
@@ -182,10 +187,10 @@ test("the status line appends cache rate and cost only after the first request",
     reasoningEffort: "high" as const,
     contextWindow: 1000,
   };
-  assert.equal(buildStatusLine(entry, settings), "status: completed · deepseek-flash");
+  assert.equal(buildStatusLine(entry, settings), "estado: completed · deepseek-flash");
   assert.equal(
     buildStatusLine(entry, settings, formatUsageStatus(usageReport())),
-    "status: completed · deepseek-flash · caché 75 % · ≈ US$ 0,0123"
+    "estado: completed · deepseek-flash · caché 75 % · ≈ US$ 0,0123"
   );
 });
 

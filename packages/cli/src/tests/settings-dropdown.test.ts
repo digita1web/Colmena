@@ -1,5 +1,10 @@
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
+import { setLanguage } from "@vegamo/deepcode-core";
+
+// These tests check the Spanish interface; each test file runs in its own process.
+process.env.COLMENA_LANGUAGE = "es";
+setLanguage("es");
 import * as fs from "node:fs";
 import os from "node:os";
 import * as path from "node:path";
@@ -7,7 +12,7 @@ import React, { useState } from "react";
 import type { ContextSettingsChange, SettingsTarget } from "@vegamo/deepcode-core";
 import SettingsDropdown, {
   buildCompactionOptions,
-  PRUNING_OPTIONS,
+  pruningOptions,
   type SettingsDropdownConfig,
 } from "../ui/components/SettingsDropdown";
 import { terminal } from "./terminal-helper";
@@ -81,7 +86,7 @@ test("the menu shows the model with its price, the compaction threshold and the 
   assert.match(frame, /a los 209\.715 tokens/);
   assert.match(frame, /Poda de salidas viejas/);
   assert.match(frame, /activada/);
-  assert.doesNotMatch(frame, /Remember this choice/, "the scope selector only appears when saving");
+  assert.doesNotMatch(frame, /Recordar esta elección/, "the scope selector only appears when saving");
 });
 
 test("choosing a smaller threshold saves it for all projects by default", async (t) => {
@@ -89,7 +94,7 @@ test("choosing a smaller threshold saves it for all projects by default", async 
   await h.send(DOWN);
   await h.send(ENTER);
   assert.match(h.frame(), /Compactación automática/);
-  assert.match(h.frame(), /Remember this choice/);
+  assert.match(h.frame(), /Recordar esta elección/);
   await h.send(UP);
   await h.send(UP); // From the current default (index 2) to 100K.
   await h.send(ENTER);
@@ -123,7 +128,7 @@ test("pruning shows its current state and both options", async (t) => {
   await h.send(DOWN);
   await h.send(DOWN);
   await h.send(ENTER);
-  for (const option of PRUNING_OPTIONS) assert.match(h.frame(), new RegExp(option.label.replace(/[()]/g, "\\$&")));
+  for (const option of pruningOptions()) assert.match(h.frame(), new RegExp(option.label.replace(/[()]/g, "\\$&")));
   await h.send(UP); // Activada
   await h.send(ENTER);
   assert.deepEqual(h.saves[0]?.change, { kind: "pruning", enabled: true });

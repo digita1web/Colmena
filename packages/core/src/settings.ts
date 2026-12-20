@@ -5,6 +5,7 @@ import * as os from "os";
 import * as path from "path";
 import { compactBudget, validateCompactRetention } from "./common/compaction";
 import { parseModelPrices, type ModelPrice } from "./common/usage-pricing";
+import { DEFAULT_LANGUAGE, parseLanguage, type Language } from "./common/i18n";
 import { normalizePlusApiKey } from "./common/plus-subscription";
 
 export type DeepcodingEnv = Record<string, string | undefined> & {
@@ -119,6 +120,8 @@ export type DeepcodingSettings = {
   toolOutputPruning?: boolean;
   /** Per-model prices (USD per 1M tokens, peak) overriding the built-in DeepSeek prices. */
   pricing?: Record<string, ModelPrice>;
+  /** Interface language: "es" (default) or "en". */
+  language?: string;
   multimodal?: MultimodalMode;
   filesApiEnabled?: boolean;
   filesApiTimeoutMs?: number;
@@ -155,6 +158,8 @@ export type ResolvedDeepcodingSettings = {
   toolOutputPruning?: boolean;
   /** Price overrides; built-in prices apply to models not listed here. */
   pricing?: Record<string, ModelPrice>;
+  /** Optional so hand-built settings keep compiling; undefined means the default language. */
+  language?: Language;
   multimodal: MultimodalMode;
   filesApiEnabled: boolean;
   filesApiTimeoutMs: number;
@@ -963,6 +968,15 @@ export function resolveSettingsSources(
     true
   );
 
+  const language = choose(
+    "language",
+    [
+      ["project.language", parseLanguage(projectSettings?.language)],
+      ["user.language", parseLanguage(userSettings?.language)],
+    ],
+    DEFAULT_LANGUAGE
+  );
+
   // Project prices extend and override user prices model by model.
   const userPricing = parseModelPrices(userSettings?.pricing);
   const projectPricing = parseModelPrices(projectSettings?.pricing);
@@ -1104,6 +1118,7 @@ export function resolveSettingsSources(
     webSearchTool: webSearchTool || undefined,
     deepseekSearchApiEnabled,
     toolOutputPruning,
+    language,
     ...(pricing ? { pricing } : {}),
     multimodal,
     filesApiEnabled,

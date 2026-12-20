@@ -1,4 +1,4 @@
-import { isUserHistoryMessage } from "@vegamo/deepcode-core";
+import { isUserHistoryMessage, t } from "@vegamo/deepcode-core";
 import chalk from "chalk";
 import { renderMessageToStdout } from "../components/MessageView/utils";
 import type { RawMode } from "../contexts";
@@ -131,7 +131,7 @@ export function buildStatusLine(
   usage?: string | null
 ): string {
   const parts: string[] = [];
-  parts.push(`status: ${entry.status}`);
+  parts.push(t("statusLine.status", { status: entry.status }));
   if (typeof entry.activeTokens === "number" && entry.activeTokens > 0) {
     parts.push(formatContextUsage(entry.activeTokens, settings.contextWindow));
   }
@@ -144,7 +144,7 @@ export function buildStatusLine(
     parts.push(usage);
   }
   if (entry.failReason) {
-    parts.push(`fail: ${entry.failReason}`);
+    parts.push(t("statusLine.fail", { reason: entry.failReason }));
   }
   return parts.join(" · ");
 }

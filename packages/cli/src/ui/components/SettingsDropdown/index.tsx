@@ -10,10 +10,12 @@ import {
   type ModelConfigSelection,
   type ModelPrice,
   type SettingsTarget,
+  t,
+  type MessageKey,
 } from "@vegamo/deepcode-core";
 import DropdownMenu from "../DropdownMenu";
 import SaveScopeSelector from "../SaveScopeSelector";
-import { formatInteger } from "../../core/usage-format";
+import { formatDecimal, formatInteger } from "../../core/usage-format";
 
 export type SettingsDropdownConfig = ModelConfigSelection & {
   contextWindow: number;
@@ -27,11 +29,11 @@ type Step = "menu" | "compaction" | "pruning";
 type CompactionOption = { threshold: number | null; label: string; description: string };
 
 /** Thresholds offered besides the default; those the window cannot hold are hidden. */
-const COMPACTION_PRESETS: { threshold: number; description: string }[] = [
-  { threshold: 100_000, description: "Más barato y rápido; olvida detalles antes y compacta más seguido." },
-  { threshold: 150_000, description: "Algo más barato que el predeterminado." },
-  { threshold: 300_000, description: "Recuerda más; cada petición de una sesión larga cuesta más." },
-  { threshold: 500_000, description: "Recuerda mucho; sesiones largas caras y más lentas." },
+const COMPACTION_PRESETS: { threshold: number; description: MessageKey }[] = [
+  { threshold: 100_000, description: "settingsMenu.threshold100k" },
+  { threshold: 150_000, description: "settingsMenu.threshold150k" },
+  { threshold: 300_000, description: "settingsMenu.threshold300k" },
+  { threshold: 500_000, description: "settingsMenu.threshold500k" },
 ];
 
 export function buildCompactionOptions(contextWindow: number): CompactionOption[] {
@@ -48,34 +50,37 @@ export function buildCompactionOptions(contextWindow: number): CompactionOption[
   const defaultThreshold = getDefaultAutoCompactWindowFor(contextWindow);
   const options: CompactionOption[] = COMPACTION_PRESETS.filter((preset) => fits(preset.threshold)).map((preset) => ({
     threshold: preset.threshold,
-    label: `A los ${formatInteger(preset.threshold)} tokens`,
-    description: preset.description,
+    label: t("settingsMenu.thresholdOption", { tokens: formatInteger(preset.threshold) }),
+    description: t(preset.description),
   }));
   const defaultOption: CompactionOption = {
     threshold: null,
-    label: `Predeterminado (${formatInteger(defaultThreshold)} tokens)`,
-    description: "Equilibrio recomendado entre memoria y costo.",
+    label: t("settingsMenu.defaultOption", { tokens: formatInteger(defaultThreshold) }),
+    description: t("settingsMenu.defaultDescription"),
   };
   const insertAt = options.findIndex((option) => option.threshold! > defaultThreshold);
   options.splice(insertAt === -1 ? options.length : insertAt, 0, defaultOption);
   return options;
 }
 
-export const PRUNING_OPTIONS = [
-  {
-    enabled: true,
-    label: "Activada (recomendado)",
-    description: "No reenvía salidas viejas de herramientas; ahorra tokens y conserva el historial.",
-  },
-  { enabled: false, label: "Desactivada", description: "Envía todas las salidas en cada petición; más caro." },
-];
+export function pruningOptions(): { enabled: boolean; label: string; description: string }[] {
+  return [
+    { enabled: true, label: t("settingsMenu.pruningOn"), description: t("settingsMenu.pruningOnDescription") },
+    { enabled: false, label: t("settingsMenu.pruningOff"), description: t("settingsMenu.pruningOffDescription") },
+  ];
+}
 
 function describeModel(config: SettingsDropdownConfig): string {
-  const thinking = config.thinkingEnabled ? `pensamiento ${config.reasoningEffort}` : "sin pensamiento";
+  const thinking = config.thinkingEnabled
+    ? t("settingsMenu.thinkingEffort", { effort: config.reasoningEffort })
+    : t("settingsMenu.noThinking");
   const price = findModelPrice(config.model, config.pricing);
   // Short enough to fit an 80-column terminal next to the label.
-  const cost = price ? ` (US$ ${price.cacheMiss.toFixed(2).replace(".", ",")}/1M)` : "";
-  return `${config.model}, ${thinking}${cost}`;
+  return t("settingsMenu.modelSummary", {
+    model: config.model,
+    thinking,
+    price: price ? t("settingsMenu.price", { price: formatDecimal(price.cacheMiss, 2) }) : "",
+  });
 }
 
 type Props = {
@@ -127,7 +132,9 @@ export default function SettingsDropdown({
         if (message) onStatusMessage?.(message);
       })
       .catch((error) => {
-        onStatusMessage?.(`No se pudo guardar: ${error instanceof Error ? error.message : String(error)}`);
+        onStatusMessage?.(
+          t("settingsMenu.saveFailed", { error: error instanceof Error ? error.message : String(error) })
+        );
       });
   }
 
@@ -150,7 +157,7 @@ export default function SettingsDropdown({
       if (option) save({ kind: "compaction", autoCompactWindow: option.threshold });
       return;
     }
-    save({ kind: "pruning", enabled: PRUNING_OPTIONS[activeIndex]?.enabled ?? true });
+    save({ kind: "pruning", enabled: pruningOptions()[activeIndex]?.enabled ?? true });
   }
 
   useInput(
@@ -190,13 +197,17 @@ export default function SettingsDropdown({
   const items =
     step === "menu"
       ? [
-          { key: "model", label: "Modelo y pensamiento", description: describeModel(config) },
+          { key: "model", label: t("settingsMenu.modelItem"), description: describeModel(config) },
           {
             key: "compaction",
-            label: "Compactación automática",
-            description: `a los ${formatInteger(config.autoCompactWindow)} tokens`,
+            label: t("settingsMenu.compactionItem"),
+            description: t("settingsMenu.compactionAt", { tokens: formatInteger(config.autoCompactWindow) }),
           },
-          { key: "pruning", label: "Poda de salidas viejas", description: pruningEnabled ? "activada" : "desactivada" },
+          {
+            key: "pruning",
+            label: t("settingsMenu.pruningItem"),
+            description: pruningEnabled ? t("settingsMenu.enabled") : t("settingsMenu.disabled"),
+          },
         ]
       : step === "compaction"
         ? compactionOptions.map((option, index) => ({
@@ -205,7 +216,7 @@ export default function SettingsDropdown({
             description: option.description,
             selected: index === currentCompactionIndex,
           }))
-        : PRUNING_OPTIONS.map((option) => ({
+        : pruningOptions().map((option) => ({
             key: String(option.enabled),
             label: option.label,
             description: option.description,
@@ -213,8 +224,12 @@ export default function SettingsDropdown({
           }));
 
   const title =
-    step === "menu" ? "Ajustes" : step === "compaction" ? "Compactación automática" : "Poda de salidas viejas";
-  const helpText = step === "menu" ? "Enter elegir · Esc cerrar" : "Enter aplicar · Esc volver · ←→ dónde guardar";
+    step === "menu"
+      ? t("settingsMenu.title")
+      : step === "compaction"
+        ? t("settingsMenu.compactionItem")
+        : t("settingsMenu.pruningItem");
+  const helpText = step === "menu" ? t("settingsMenu.helpMenu") : t("settingsMenu.helpOptions");
 
   return (
     <DropdownMenu

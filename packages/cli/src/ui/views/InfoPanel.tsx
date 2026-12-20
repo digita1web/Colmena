@@ -1,5 +1,6 @@
 import React from "react";
 import { Box, Text, useInput } from "ink";
+import { t } from "@vegamo/deepcode-core";
 import type { PanelSection } from "../core/usage-format";
 
 type Props = {
@@ -45,7 +46,7 @@ export function InfoPanel({ title, subtitle, sections, footnote, onCancel }: Pro
         </Box>
       ))}
       {footnote ? <Text dimColor>{footnote}</Text> : null}
-      <Text dimColor>Esc o q para cerrar</Text>
+      <Text dimColor>{t("infoPanel.close")}</Text>
     </Box>
   );
 }
