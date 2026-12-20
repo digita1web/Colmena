@@ -166,6 +166,7 @@ export function inspectSettings(options: {
       "webSearchTool",
       "deepseekSearchApiEnabled",
       "toolOutputPruning",
+      "pricing",
       "multimodal",
       "filesApiEnabled",
       "filesApiTimeoutMs",

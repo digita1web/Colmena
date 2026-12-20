@@ -92,7 +92,21 @@ import {
   isContextOverflow,
   isFixedContext,
 } from "./common/compaction";
-import { applyPrunedToolOutputs, selectToolOutputsToPrune } from "./common/tool-output-pruning";
+import { applyPrunedToolOutputs, buildPrunedToolContent, selectToolOutputsToPrune } from "./common/tool-output-pruning";
+import {
+  appendUsageRecord,
+  readUsageRecords,
+  summarizeUsage,
+  type UsagePurpose,
+  type UsageReport,
+} from "./common/usage-log";
+import {
+  estimateCostUsd,
+  extractUsageNumbers,
+  findModelPrice,
+  isDeepSeekPeakTime,
+  type ModelPrice,
+} from "./common/usage-pricing";
 import { loadImageFile } from "./tools/image-file";
 import {
   getLlmRetryDelayMs,
@@ -429,6 +443,7 @@ export type SessionManagerOptions = {
     retainRatio?: number;
     retainTokens?: number;
     toolOutputPruning?: boolean;
+    pricing?: Record<string, ModelPrice>;
     webSearchTool?: string;
     mcpServers?: Record<string, McpServerConfig>;
     permissions?: Required<PermissionSettings>;
@@ -484,6 +499,7 @@ export class SessionManager {
     retainRatio?: number;
     retainTokens?: number;
     toolOutputPruning?: boolean;
+    pricing?: Record<string, ModelPrice>;
     webSearchTool?: string;
     mcpServers?: Record<string, McpServerConfig>;
     permissions?: Required<PermissionSettings>;
@@ -2354,6 +2370,7 @@ ${agentInstructions}
           signal,
           `SessionManager.activateSession:${iteration}`
         );
+        this.recordRequestUsage(sessionId, "turn", model, response.usage);
         const promptTokens = response.usage?.prompt_tokens;
         this.requestUsageAnchors.set(sessionId, {
           ...measurement,
@@ -2520,6 +2537,7 @@ ${agentInstructions}
         signal.throwIfAborted();
         const now = new Date().toISOString();
         const usage = response.usage ?? null;
+        this.recordRequestUsage(sessionId, "compaction", model, usage);
         this.updateSessionEntry(sessionId, (entry) => ({
           ...entry,
           usage: accumulateUsage(entry.usage, usage),
@@ -2637,15 +2655,24 @@ ${agentInstructions}
       return false;
     }
     const messages = this.listSessionMessages(sessionId);
-    const ids = new Set(
-      selectToolOutputsToPrune(messages, (message) =>
-        estimateRequestTokens([{ role: "tool", content: message.content ?? "", tool_call_id: "" }])
-      )
-    );
+    const estimate = (content: string | null) =>
+      estimateRequestTokens([{ role: "tool", content: content ?? "", tool_call_id: "" }]);
+    const ids = new Set(selectToolOutputsToPrune(messages, (message) => estimate(message.content)));
     if (ids.size === 0) {
       return false;
     }
     const now = new Date().toISOString();
+    const pruned = messages.filter((message) => ids.has(message.id));
+    appendUsageRecord(this.getSessionUsagePath(sessionId), {
+      v: 1,
+      kind: "prune",
+      time: now,
+      messages: pruned.length,
+      tokens: pruned.reduce(
+        (sum, message) => sum + estimate(message.content) - estimate(buildPrunedToolContent(message.content)),
+        0
+      ),
+    });
     this.saveSessionMessages(
       sessionId,
       messages.map((message) =>
@@ -3350,19 +3377,50 @@ ${agentInstructions}
     return path.join(projectDir, "images", sessionId);
   }
 
+  /** Kept in its own folder so nothing that lists session `.jsonl` files picks it up. */
+  private getSessionUsagePath(sessionId: string): string {
+    const { projectDir } = this.getProjectStorage();
+    return path.join(projectDir, "usage", `${sessionId}.jsonl`);
+  }
+
+  /** Token usage and estimated cost of a session, from its local usage log. */
+  getSessionUsageReport(sessionId: string): UsageReport {
+    return summarizeUsage(readUsageRecords(this.getSessionUsagePath(sessionId)));
+  }
+
+  private recordRequestUsage(sessionId: string, purpose: UsagePurpose, model: string, usage: unknown): void {
+    const numbers = extractUsageNumbers(usage);
+    if (!numbers) {
+      return;
+    }
+    const now = new Date();
+    const price = findModelPrice(model, this.getResolvedSettings().pricing);
+    appendUsageRecord(this.getSessionUsagePath(sessionId), {
+      v: 1,
+      kind: "request",
+      purpose,
+      time: now.toISOString(),
+      model,
+      peak: isDeepSeekPeakTime(now),
+      costUsd: price ? estimateCostUsd(numbers, price, now) : null,
+      ...numbers,
+    });
+  }
+
   private getReadPermissionExemptPaths(sessionId: string): string[] {
     return [...this.getSkillScanRoots().map((entry) => entry.root), this.getSessionImagesDir(sessionId)];
   }
 
   private removeSessionMessages(sessionIds: string[]): void {
     for (const sessionId of sessionIds) {
-      const messagePath = this.getSessionMessagesPath(sessionId);
-      try {
-        if (fs.existsSync(messagePath)) {
-          fs.unlinkSync(messagePath);
+      for (const filePath of [this.getSessionMessagesPath(sessionId), this.getSessionUsagePath(sessionId)]) {
+        try {
+          if (fs.existsSync(filePath)) {
+            fs.unlinkSync(filePath);
+          }
+        } catch {
+          // ignore delete failures
         }
-      } catch {
-        // ignore delete failures
       }
     }
   }

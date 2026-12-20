@@ -4,6 +4,7 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import { compactBudget, validateCompactRetention } from "./common/compaction";
+import { parseModelPrices, type ModelPrice } from "./common/usage-pricing";
 import { normalizePlusApiKey } from "./common/plus-subscription";
 
 export type DeepcodingEnv = Record<string, string | undefined> & {
@@ -116,6 +117,8 @@ export type DeepcodingSettings = {
   deepseekSearchApiEnabled?: boolean;
   /** Clear old tool output from model requests without an LLM call. Default true. */
   toolOutputPruning?: boolean;
+  /** Per-model prices (USD per 1M tokens, peak) overriding the built-in DeepSeek prices. */
+  pricing?: Record<string, ModelPrice>;
   multimodal?: MultimodalMode;
   filesApiEnabled?: boolean;
   filesApiTimeoutMs?: number;
@@ -150,6 +153,8 @@ export type ResolvedDeepcodingSettings = {
   deepseekSearchApiEnabled: boolean;
   /** Optional so hand-built settings keep compiling; undefined means enabled. */
   toolOutputPruning?: boolean;
+  /** Price overrides; built-in prices apply to models not listed here. */
+  pricing?: Record<string, ModelPrice>;
   multimodal: MultimodalMode;
   filesApiEnabled: boolean;
   filesApiTimeoutMs: number;
@@ -958,6 +963,11 @@ export function resolveSettingsSources(
     true
   );
 
+  // Project prices extend and override user prices model by model.
+  const userPricing = parseModelPrices(userSettings?.pricing);
+  const projectPricing = parseModelPrices(projectSettings?.pricing);
+  const pricing = userPricing || projectPricing ? { ...userPricing, ...projectPricing } : undefined;
+
   const multimodal = choose(
     "multimodal",
     [
@@ -1094,6 +1104,7 @@ export function resolveSettingsSources(
     webSearchTool: webSearchTool || undefined,
     deepseekSearchApiEnabled,
     toolOutputPruning,
+    ...(pricing ? { pricing } : {}),
     multimodal,
     filesApiEnabled,
     filesApiTimeoutMs,
