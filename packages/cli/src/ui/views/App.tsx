@@ -50,6 +50,8 @@ import {
   writeModelConfigSelection,
   writeReasoningSummarySelection,
   writePermissionSettingsChanges,
+  writeContextSettingsSelection,
+  type ContextSettingsChange,
 } from "@vegamo/deepcode-core";
 import { useStatusLine } from "../hooks";
 import type { SessionInfo } from "../statusline";
@@ -861,6 +863,17 @@ function App({
     [projectRoot, settingsFile]
   );
 
+  const handleContextSettingsChange = useCallback(
+    (change: ContextSettingsChange, target: SettingsTarget): string => {
+      const current = resolveCurrentSettings(projectRoot, settingsFile);
+      const { changed } = writeContextSettingsSelection(change, current.contextWindow, projectRoot, target);
+      setResolvedSettings(resolveCurrentSettings(projectRoot, settingsFile));
+      const scope = target === "project" ? "este proyecto" : "todos los proyectos";
+      return changed ? `Ajuste guardado (${scope})` : "Sin cambios";
+    },
+    [projectRoot, settingsFile]
+  );
+
   const handleModelConfigChange = useCallback(
     (selection: ModelConfigSelection, target: SettingsTarget): string => {
       const current = resolveCurrentSettings(projectRoot, settingsFile);
@@ -1591,6 +1604,8 @@ function App({
           }}
           onSubmit={handleSubmit}
           onModelConfigChange={handleModelConfigChange}
+          settingsConfig={resolvedSettings}
+          onContextSettingsChange={handleContextSettingsChange}
           onReasoningSummaryChange={handleReasoningSummaryChange}
           onPermissionSettingsChange={handlePermissionSettingsChange}
           onRawModeChange={handleRawModeChange}

@@ -73,10 +73,12 @@ import {
   type ModelConfigSelection,
   type ReasoningSummaryMode,
   type SettingsTarget,
+  type ContextSettingsChange,
   type PermissionSettingsEdit,
   type PermissionSettingsChanges,
 } from "@vegamo/deepcode-core";
 import ExperimentalDropdown from "../components/ExperimentalDropdown";
+import SettingsDropdown, { type SettingsDropdownConfig } from "../components/SettingsDropdown";
 import PermissionsDropdown from "../components/PermissionsDropdown";
 import { FileMentionMenu, ModelsDropdown, RawModelDropdown, SkillsDropdown } from "../components";
 import { RawMode } from "../contexts";
@@ -124,6 +126,9 @@ type Props = {
   onPromptDraftApplied: (nonce: number) => void;
   onReasoningSummaryChange: (selection: ReasoningSummaryMode, target: SettingsTarget) => string | Promise<string>;
   onModelConfigChange: (selection: ModelConfigSelection, target: SettingsTarget) => string | Promise<string>;
+  /** Values shown and edited by /ajustes. */
+  settingsConfig?: SettingsDropdownConfig;
+  onContextSettingsChange?: (change: ContextSettingsChange, target: SettingsTarget) => string | Promise<string>;
   onPermissionSettingsChange: (
     target: PermissionSettingsEdit["target"],
     changes: PermissionSettingsChanges
@@ -186,6 +191,8 @@ export const PromptInput = React.memo(function PromptInput({
   onSubmit,
   onPromptDraftApplied,
   onModelConfigChange,
+  settingsConfig,
+  onContextSettingsChange,
   onReasoningSummaryChange,
   onPermissionSettingsChange,
   onInterrupt,
@@ -222,6 +229,7 @@ export const PromptInput = React.memo(function PromptInput({
   const [showSkillsDropdown, setShowSkillsDropdown] = useState(false);
   const [openRawModelDropdown, setOpenRawModelDropdown] = useState(false);
   const [showExperimentalDropdown, setShowExperimentalDropdown] = useState(false);
+  const [showSettingsDropdown, setShowSettingsDropdown] = useState(false);
   const [showModelDropdown, setShowModelDropdown] = useState(false);
   const [permissionEdit, setPermissionEdit] = useState<PermissionSettingsEdit | null>(null);
   const [fileMentionItems, setFileMentionItems] = useState<FileMentionItem[]>(() => scanFileMentionItems(projectRoot));
@@ -262,6 +270,7 @@ export const PromptInput = React.memo(function PromptInput({
     !showSkillsDropdown &&
     !showModelDropdown &&
     !showExperimentalDropdown &&
+    !showSettingsDropdown &&
     !permissionEdit &&
     !openRawModelDropdown &&
     fileMentionToken !== null &&
@@ -274,6 +283,7 @@ export const PromptInput = React.memo(function PromptInput({
       showSkillsDropdown ||
       showModelDropdown ||
       showExperimentalDropdown ||
+      showSettingsDropdown ||
       permissionEdit ||
       openRawModelDropdown ||
       showFileMentionMenu
@@ -286,6 +296,7 @@ export const PromptInput = React.memo(function PromptInput({
       showSkillsDropdown,
       showModelDropdown,
       showExperimentalDropdown,
+      showSettingsDropdown,
       permissionEdit,
       openRawModelDropdown,
       showFileMentionMenu,
@@ -322,6 +333,7 @@ export const PromptInput = React.memo(function PromptInput({
     openRawModelDropdown ||
     showModelDropdown ||
     showExperimentalDropdown ||
+    showSettingsDropdown ||
     Boolean(permissionEdit) ||
     showFileMentionMenu;
   const canShowShortcuts = terminalActive && emptyPrompt && !editingQueuedMessage && !search && !menuOpen;
@@ -462,7 +474,7 @@ export const PromptInput = React.memo(function PromptInput({
       // Wait for the new draft to render before normal submission sees those keys.
       if (search) return;
 
-      if (permissionEdit || showExperimentalDropdown) {
+      if (permissionEdit || showExperimentalDropdown || showSettingsDropdown) {
         return;
       }
 
@@ -930,6 +942,13 @@ export const PromptInput = React.memo(function PromptInput({
       setShowExperimentalDropdown(true);
       return;
     }
+    if (item.kind === "settings") {
+      clearSlashToken();
+      setShowSkillsDropdown(false);
+      // Opening without a menu to show would leave the keyboard blocked.
+      if (settingsConfig && onContextSettingsChange) setShowSettingsDropdown(true);
+      return;
+    }
     if (item.kind === "model") {
       clearSlashToken();
       setShowSkillsDropdown(false);
@@ -1179,6 +1198,18 @@ export const PromptInput = React.memo(function PromptInput({
         onSave={onReasoningSummaryChange}
         onStatusMessage={setStatusMessage}
       />
+      {settingsConfig && onContextSettingsChange ? (
+        <SettingsDropdown
+          projectRoot={projectRoot}
+          open={showSettingsDropdown}
+          config={settingsConfig}
+          width={screenWidth}
+          onClose={() => setShowSettingsDropdown(false)}
+          onOpenModel={() => setShowModelDropdown(true)}
+          onSave={onContextSettingsChange}
+          onStatusMessage={setStatusMessage}
+        />
+      ) : null}
       <ModelsDropdown
         projectRoot={projectRoot}
         open={showModelDropdown}

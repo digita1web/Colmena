@@ -23,6 +23,7 @@ test("buildSlashCommands prefixes skills before built-ins", () => {
   assert.deepEqual(builtinNames, [
     "skills",
     "model",
+    "ajustes",
     "experimental",
     "permissions",
     "plan",

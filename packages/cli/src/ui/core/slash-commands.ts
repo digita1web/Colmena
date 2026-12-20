@@ -6,6 +6,7 @@ export function isBusyCommandAllowed(kind: SlashCommandKind): boolean {
   return [
     "copy",
     "model",
+    "settings",
     "experimental",
     "permissions",
     "raw",

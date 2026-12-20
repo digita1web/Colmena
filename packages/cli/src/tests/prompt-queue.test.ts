@@ -175,7 +175,20 @@ test("busy commands are exactly the supported whitelist; forbidden direct input 
       .map((c) => c.kind)
       .sort(),
     // usage and context only read data, so they open while the model is working.
-    ["context", "copy", "exit", "experimental", "mcp", "model", "permissions", "raw", "skills", "undo", "usage"]
+    [
+      "context",
+      "copy",
+      "exit",
+      "experimental",
+      "mcp",
+      "model",
+      "permissions",
+      "raw",
+      "settings",
+      "skills",
+      "undo",
+      "usage",
+    ]
   );
   const h = await input(t);
   for (const command of ["/new", "/continue", "/plan do something", "/compact"]) {

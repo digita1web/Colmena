@@ -19,6 +19,9 @@ export {
   writeProjectSettings,
   writeModelConfigSelection,
   writeReasoningSummarySelection,
+  writeContextSettingsSelection,
+  retainTokensForThreshold,
+  getDefaultAutoCompactWindowFor,
   applyModelConfigSelection,
   modelConfigKey,
   getUserSettingsPath,
@@ -69,7 +72,9 @@ export type {
   StatusLineSettings,
   ResolvedStatusLineSettings,
   StatusLineProviderConfig,
+  ContextSettingsChange,
 } from "./settings";
+export { compactBudget } from "./common/compaction";
 
 // Session
 export { SessionManager, getProjectCode, getCompactPromptTokenThreshold } from "./session";

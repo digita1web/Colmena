@@ -1342,6 +1342,79 @@ export function writeReasoningSummarySelection(
   return { changed: changed || projectChanged, settings };
 }
 
+/**
+ * Share of the compaction threshold kept after compaction. It is what the 256K defaults keep
+ * (36,700 of 209,715 tokens), applied to any threshold chosen in the settings panel.
+ */
+export const COMPACTION_RETAIN_SHARE = 0.175;
+
+export function retainTokensForThreshold(threshold: number): number {
+  return Math.floor(threshold * COMPACTION_RETAIN_SHARE);
+}
+
+export type ContextSettingsChange =
+  /** null restores the defaults. */
+  { kind: "compaction"; autoCompactWindow: number | null } | { kind: "pruning"; enabled: boolean };
+
+const CONTEXT_SETTING_KEYS: Record<ContextSettingsChange["kind"], (keyof DeepcodingSettings)[]> = {
+  compaction: ["autoCompactWindow", "retainTokens", "retainRatio"],
+  pruning: ["toolOutputPruning"],
+};
+
+/**
+ * Saves a compaction threshold or the pruning switch. A threshold is always written with a matching
+ * retainTokens, and the pair is validated against the context window before anything is written,
+ * so the settings file can never hold a combination that stops Colmena from starting.
+ */
+export function writeContextSettingsSelection(
+  change: ContextSettingsChange,
+  contextWindow: number,
+  projectRoot: string = process.cwd(),
+  target: SettingsTarget = getDefaultSettingsTarget(projectRoot)
+): { changed: boolean } {
+  const keys = CONTEXT_SETTING_KEYS[change.kind];
+  const additions: DeepcodingSettings = {};
+  if (change.kind === "compaction" && change.autoCompactWindow !== null) {
+    const threshold = change.autoCompactWindow;
+    if (!Number.isInteger(threshold) || threshold <= 0) {
+      throw new Error("The compaction threshold must be a positive integer.");
+    }
+    const retainTokens = retainTokensForThreshold(threshold);
+    // compactBudget silently lowers a threshold the window cannot hold; refuse it instead.
+    if (compactBudget(contextWindow, threshold, { retainTokens }).threshold < threshold) {
+      throw new Error("The compaction threshold is larger than the context window allows.");
+    }
+    additions.autoCompactWindow = threshold;
+    additions.retainTokens = retainTokens;
+  } else if (change.kind === "pruning") {
+    additions.toolOutputPruning = change.enabled;
+  }
+
+  const withoutKeys = (settings: DeepcodingSettings): DeepcodingSettings => {
+    const next = { ...settings };
+    for (const key of keys) delete next[key];
+    return next;
+  };
+
+  const projectPath = getProjectSettingsPath(projectRoot);
+  const userPath = getUserSettingsPath();
+  const previous = readEditableSettings(target === "project" ? projectPath : userPath);
+  const settings = { ...withoutKeys(previous), ...additions };
+  const changed = JSON.stringify(previous) !== JSON.stringify(settings);
+  // Saving for all projects also removes this project's override, so the choice takes effect here.
+  let projectSettings: DeepcodingSettings | undefined;
+  if (target === "user" && path.resolve(projectPath) !== path.resolve(userPath)) {
+    const project = readEditableSettings(projectPath);
+    if (keys.some((key) => project[key] !== undefined)) projectSettings = withoutKeys(project);
+  }
+  if (changed) {
+    if (target === "project") writeProjectSettings(settings, projectRoot);
+    else writeSettings(settings);
+  }
+  if (projectSettings) writeProjectSettings(projectSettings, projectRoot);
+  return { changed: changed || projectSettings !== undefined };
+}
+
 /** Explicit input files fail loudly; diagnostics must not include JSON contents. */
 function readExplicitSettingsFile(settingsPath: string): DeepcodingSettings {
   let raw: string;
