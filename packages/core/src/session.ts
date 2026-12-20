@@ -92,6 +92,7 @@ import {
   isContextOverflow,
   isFixedContext,
 } from "./common/compaction";
+import { applyPrunedToolOutputs, selectToolOutputsToPrune } from "./common/tool-output-pruning";
 import { loadImageFile } from "./tools/image-file";
 import {
   getLlmRetryDelayMs,
@@ -364,6 +365,8 @@ export type MessageMeta = {
   userPrompt?: UserPromptContent;
   /** Display-only reasoning summary; never sent back as assistant content. */
   reasoningSummary?: string;
+  /** Tool output cleared from model requests to save context; the stored content is kept. */
+  prunedOutput?: boolean;
 };
 
 export type SessionMessage = {
@@ -425,6 +428,7 @@ export type SessionManagerOptions = {
     autoCompactWindow?: number;
     retainRatio?: number;
     retainTokens?: number;
+    toolOutputPruning?: boolean;
     webSearchTool?: string;
     mcpServers?: Record<string, McpServerConfig>;
     permissions?: Required<PermissionSettings>;
@@ -479,6 +483,7 @@ export class SessionManager {
     autoCompactWindow?: number;
     retainRatio?: number;
     retainTokens?: number;
+    toolOutputPruning?: boolean;
     webSearchTool?: string;
     mcpServers?: Record<string, McpServerConfig>;
     permissions?: Required<PermissionSettings>;
@@ -2211,17 +2216,19 @@ ${agentInstructions}
   private async prepareContext(messages: SessionMessage[], model: string, thinkingEnabled: boolean) {
     const sources = await this.attachPromptImagesForRequest(
       this.prepareSessionMessagesForRequest(
-        messages
-          .filter((message) => !message.compacted)
-          .map((message) =>
-            message.meta?.isSummary && message.role === "system"
-              ? {
-                  ...message,
-                  role: "user" as const,
-                  content: frameCompactSummary(message.content ?? ""),
-                }
-              : message
-          )
+        applyPrunedToolOutputs(
+          messages
+            .filter((message) => !message.compacted)
+            .map((message) =>
+              message.meta?.isSummary && message.role === "system"
+                ? {
+                    ...message,
+                    role: "user" as const,
+                    content: frameCompactSummary(message.content ?? ""),
+                  }
+                : message
+            )
+        )
       ),
       model,
       this.getResolvedSettings().multimodal
@@ -2307,6 +2314,7 @@ ${agentInstructions}
   private async requestSessionCompletion(sessionId: string, signal: AbortSignal, iteration: number) {
     const { model, thinkingEnabled } = this.createOpenAIClient();
     const budget = this.getCompactionBudget(model);
+    this.pruneOldToolOutputs(sessionId);
     let context = await this.prepareContext(this.listSessionMessages(sessionId), model, thinkingEnabled);
     let measurement = this.measureRequest(sessionId, context.messages, model);
     let compactAttempts = 0;
@@ -2618,6 +2626,33 @@ ${agentInstructions}
     });
     if (changed) this.saveSessionMessages(sessionId, messages);
     return changed;
+  }
+
+  /**
+   * Marks old tool results as pruned so later requests send a short notice instead of their output.
+   * The stored content is kept for the UI and history. Returns true when messages were marked.
+   */
+  private pruneOldToolOutputs(sessionId: string): boolean {
+    if (this.getResolvedSettings().toolOutputPruning === false) {
+      return false;
+    }
+    const messages = this.listSessionMessages(sessionId);
+    const ids = new Set(
+      selectToolOutputsToPrune(messages, (message) =>
+        estimateRequestTokens([{ role: "tool", content: message.content ?? "", tool_call_id: "" }])
+      )
+    );
+    if (ids.size === 0) {
+      return false;
+    }
+    const now = new Date().toISOString();
+    this.saveSessionMessages(
+      sessionId,
+      messages.map((message) =>
+        ids.has(message.id) ? { ...message, meta: { ...message.meta, prunedOutput: true }, updateTime: now } : message
+      )
+    );
+    return true;
   }
 
   private getPromptToolOptions(): {

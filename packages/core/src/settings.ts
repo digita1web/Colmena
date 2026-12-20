@@ -114,6 +114,8 @@ export type DeepcodingSettings = {
   notify?: string;
   webSearchTool?: string;
   deepseekSearchApiEnabled?: boolean;
+  /** Clear old tool output from model requests without an LLM call. Default true. */
+  toolOutputPruning?: boolean;
   multimodal?: MultimodalMode;
   filesApiEnabled?: boolean;
   filesApiTimeoutMs?: number;
@@ -146,6 +148,8 @@ export type ResolvedDeepcodingSettings = {
   notify?: string;
   webSearchTool?: string;
   deepseekSearchApiEnabled: boolean;
+  /** Optional so hand-built settings keep compiling; undefined means enabled. */
+  toolOutputPruning?: boolean;
   multimodal: MultimodalMode;
   filesApiEnabled: boolean;
   filesApiTimeoutMs: number;
@@ -914,6 +918,15 @@ export function resolveSettingsSources(
     false
   );
 
+  const toolOutputPruning = choose(
+    "toolOutputPruning",
+    [
+      ["project.toolOutputPruning", parseBoolean(projectSettings?.toolOutputPruning)],
+      ["user.toolOutputPruning", parseBoolean(userSettings?.toolOutputPruning)],
+    ],
+    true
+  );
+
   const multimodal = choose(
     "multimodal",
     [
@@ -1049,6 +1062,7 @@ export function resolveSettingsSources(
     notify: notify || undefined,
     webSearchTool: webSearchTool || undefined,
     deepseekSearchApiEnabled,
+    toolOutputPruning,
     multimodal,
     filesApiEnabled,
     filesApiTimeoutMs,
