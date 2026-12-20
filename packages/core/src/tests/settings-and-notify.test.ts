@@ -18,11 +18,13 @@ import {
   DEFAULT_MAX_REQUEST_FILES_BYTES,
   DEFAULT_MODEL,
   applyModelConfigSelection,
+  getDefaultAutoCompactWindow,
   readDeepcodePlusApiKey,
   readDeepcodePlusSettings,
   resolveSettings,
   resolveSettingsSources,
 } from "../settings";
+import { compactBudget } from "../common/compaction";
 
 const TEST_PROCESS_ENV = {};
 
@@ -248,7 +250,45 @@ test("resolveSettings derives model-specific context window defaults", () => {
   assert.equal(regular.contextWindow, 256 * 1024);
   assert.equal(regular.autoCompactWindow, Math.floor(256 * 1024 * 0.8));
   assert.equal(deepseekV4.contextWindow, 1024 * 1024);
-  assert.equal(deepseekV4.autoCompactWindow, Math.floor(1024 * 1024 * 0.8));
+  // Larger windows compact at the size tuned for 256K, not at 80% of the window.
+  assert.equal(deepseekV4.autoCompactWindow, Math.floor(256 * 1024 * 0.8));
+});
+
+test("resolveSettings keeps the default retained tail proportional to the capped threshold", () => {
+  const defaults = { model: "default-model", baseURL: "https://default.example.com" };
+  const regular = resolveSettings({}, defaults, TEST_PROCESS_ENV);
+  assert.equal(regular.retainRatio, 0.16);
+  assert.equal(regular.retainTokens, undefined);
+
+  const large = resolveSettings({ model: "deepseek-flash" }, defaults, TEST_PROCESS_ENV);
+  assert.equal(large.retainRatio, undefined);
+  // The tail a 256K window keeps: (256K - 32K output reserve) * 0.16.
+  assert.equal(large.retainTokens, Math.floor((256 * 1024 - 32 * 1024) * 0.16));
+  const budget = compactBudget(large.contextWindow, large.autoCompactWindow, large);
+  assert.equal(budget.threshold, Math.floor(256 * 1024 * 0.8));
+  assert.equal(budget.retain, 36_700);
+  assert.ok(budget.threshold - budget.retain > 170_000, "compaction must not run every few turns");
+});
+
+test("explicit compaction settings are not changed by the large-window defaults", () => {
+  const defaults = { model: "default-model", baseURL: "https://default.example.com" };
+  const threshold = resolveSettings({ model: "deepseek-flash", autoCompactWindow: "600K" }, defaults, TEST_PROCESS_ENV);
+  assert.equal(threshold.autoCompactWindow, 600 * 1024);
+  assert.equal(threshold.retainRatio, 0.16);
+  assert.equal(threshold.retainTokens, undefined);
+
+  const ratio = resolveSettings({ model: "deepseek-flash", retainRatio: 0.05 }, defaults, TEST_PROCESS_ENV);
+  assert.equal(ratio.autoCompactWindow, Math.floor(256 * 1024 * 0.8));
+  assert.equal(ratio.retainRatio, 0.05);
+  assert.equal(ratio.retainTokens, undefined);
+
+  const tokens = resolveSettings({ model: "deepseek-flash", retainTokens: 10_000 }, defaults, TEST_PROCESS_ENV);
+  assert.equal(tokens.retainTokens, 10_000);
+});
+
+test("getDefaultAutoCompactWindow applies the same cap as resolved settings", () => {
+  assert.equal(getDefaultAutoCompactWindow("deepseek-flash"), Math.floor(256 * 1024 * 0.8));
+  assert.equal(getDefaultAutoCompactWindow("default-model"), Math.floor(256 * 1024 * 0.8));
 });
 
 test("resolveSettings parses numeric and K/M context window settings", () => {
@@ -272,9 +312,15 @@ test("resolveSettings derives auto compact window from the configured context wi
     { model: "default-model", baseURL: "https://default.example.com" },
     TEST_PROCESS_ENV
   );
+  const small = resolveSettings(
+    { contextWindow: "128K" },
+    { model: "default-model", baseURL: "https://default.example.com" },
+    TEST_PROCESS_ENV
+  );
 
   assert.equal(resolved.contextWindow, 512 * 1024);
-  assert.equal(resolved.autoCompactWindow, Math.floor(512 * 1024 * 0.8));
+  assert.equal(resolved.autoCompactWindow, Math.floor(256 * 1024 * 0.8));
+  assert.equal(small.autoCompactWindow, Math.floor(128 * 1024 * 0.8));
 });
 
 test("resolveSettings ignores invalid windows and caps auto compact window at context window", () => {
@@ -319,7 +365,7 @@ test("resolveSettingsSources skips invalid higher-priority context window values
   );
 
   assert.equal(resolved.contextWindow, 512 * 1024);
-  assert.equal(resolved.autoCompactWindow, Math.floor(512 * 1024 * 0.8));
+  assert.equal(resolved.autoCompactWindow, Math.floor(256 * 1024 * 0.8));
 });
 
 test("resolveSettings reads TEMPERATURE, THINKING_ENABLED, REASONING_EFFORT, and DEBUG_LOG_ENABLED from env", () => {
@@ -909,7 +955,7 @@ test("resolveSettings applies deepseek-flash capabilities and respects explicit 
   assert.equal(resolved.model, "deepseek-flash");
   assert.equal(resolved.thinkingEnabled, true);
   assert.equal(resolved.contextWindow, 1024 * 1024);
-  assert.equal(resolved.autoCompactWindow, Math.floor(1024 * 1024 * 0.8));
+  assert.equal(resolved.autoCompactWindow, Math.floor(256 * 1024 * 0.8));
 
   const overridden = resolveSettings(
     { model: "deepseek-flash", thinkingEnabled: false, contextWindow: "512K", autoCompactWindow: "128K" },

@@ -186,8 +186,33 @@ export function getDefaultContextWindow(model: string): number {
   return DEEPSEEK_V4_MODELS.has(model) ? DEEPSEEK_V4_CONTEXT_WINDOW : DEFAULT_CONTEXT_WINDOW;
 }
 
+/**
+ * Compaction defaults stay tuned for a 256K window. A larger window still compacts at the same
+ * size instead of at 80% of the window: very long contexts cost more on every request and models
+ * reason worse over them. Explicit autoCompactWindow/retainRatio/retainTokens settings win.
+ */
+const DEFAULT_COMPACTION_WINDOW = DEFAULT_CONTEXT_WINDOW;
+const DEFAULT_RETAIN_RATIO = 0.16;
+
+export function getDefaultAutoCompactWindowFor(contextWindow: number): number {
+  return Math.max(1, Math.floor(Math.min(contextWindow, DEFAULT_COMPACTION_WINDOW) * 0.8));
+}
+
 export function getDefaultAutoCompactWindow(model: string): number {
-  return Math.floor(getDefaultContextWindow(model) * 0.8);
+  return getDefaultAutoCompactWindowFor(getDefaultContextWindow(model));
+}
+
+/**
+ * Default tail kept after compaction when the window is larger than DEFAULT_COMPACTION_WINDOW:
+ * the same amount a 256K window keeps. Without it, 16% of a 1M window (~157K tokens) would sit
+ * just below the lowered threshold and compaction would run every few turns.
+ */
+function getDefaultRetainTokensFor(contextWindow: number): number | undefined {
+  if (contextWindow <= DEFAULT_COMPACTION_WINDOW) {
+    return undefined;
+  }
+  const outputReserve = Math.min(65536, Math.floor(DEFAULT_COMPACTION_WINDOW / 8));
+  return Math.floor((DEFAULT_COMPACTION_WINDOW - outputReserve) * DEFAULT_RETAIN_RATIO);
 }
 
 function parseTokenWindow(value: unknown): number | undefined {
@@ -792,7 +817,7 @@ export function resolveSettingsSources(
     ],
     undefined
   );
-  const defaultAutoCompactWindow = Math.max(1, Math.floor(contextWindow * 0.8));
+  const defaultAutoCompactWindow = getDefaultAutoCompactWindowFor(contextWindow);
   const autoCompactWindow = Math.min(configuredAutoCompactWindow ?? defaultAutoCompactWindow, contextWindow);
   validateCompactRetention(userSettings ?? {});
   validateCompactRetention(projectSettings ?? {});
@@ -800,8 +825,14 @@ export function resolveSettingsSources(
     projectSettings?.retainRatio !== undefined || projectSettings?.retainTokens !== undefined
       ? projectSettings
       : userSettings;
-  const retainTokens = retention?.retainTokens;
-  const retainRatio = retainTokens === undefined ? (retention?.retainRatio ?? 0.16) : undefined;
+  const retentionConfigured = retention?.retainRatio !== undefined || retention?.retainTokens !== undefined;
+  // The smaller default tail only pairs with the default threshold; an explicit threshold keeps the ratio.
+  const defaultRetainTokens =
+    !retentionConfigured && configuredAutoCompactWindow === undefined
+      ? getDefaultRetainTokensFor(contextWindow)
+      : undefined;
+  const retainTokens = retention?.retainTokens ?? defaultRetainTokens;
+  const retainRatio = retainTokens === undefined ? (retention?.retainRatio ?? DEFAULT_RETAIN_RATIO) : undefined;
   compactBudget(contextWindow, autoCompactWindow, { retainRatio, retainTokens });
 
   const thinkingEnabled = choose(
