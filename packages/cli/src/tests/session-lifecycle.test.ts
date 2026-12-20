@@ -173,7 +173,7 @@ for (const action of ["/exit", "Ctrl+D twice"] as const) {
       if (action === "/exit") assert.match(contents(), /Goodbye!/);
       if (running) {
         assert.match(contents(), /keep working/);
-        assert.match(contents(), /deepcode --resume/);
+        assert.match(contents(), /colmena --resume/);
       }
       assert.equal(h.rawMode(), false);
     });

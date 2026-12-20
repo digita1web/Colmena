@@ -2,7 +2,7 @@ import React, { useMemo, useRef, useState } from "react";
 import { Box, Text } from "ink";
 import { useTerminalInput } from "../hooks";
 import { DiffPreview } from "../components/MessageView";
-import type { AskPermissionRequest, AskPermissionScope, PermissionScope } from "@vegamo/deepcode-core";
+import { t, type AskPermissionRequest, type AskPermissionScope, type PermissionScope } from "@vegamo/deepcode-core";
 import {
   buildScopePrompts,
   resolvePermissionPrompt,
@@ -83,7 +83,7 @@ function PermissionPromptForm({ requests, planMode = false, onSubmit, onCancel }
     <Box flexDirection="column" borderStyle="round" borderColor="yellow" paddingX={1} marginY={1}>
       <Box marginBottom={1}>
         <Text color="yellow" bold>
-          Permission required
+          {t("permission.title")}
         </Text>
         <Text dimColor>
           {" "}
@@ -107,7 +107,7 @@ function PermissionPromptForm({ requests, planMode = false, onSubmit, onCancel }
         </Box>
       ) : null}
       <Box marginTop={1}>
-        <Text>Do you want to proceed?</Text>
+        <Text>{t("permission.proceed")}</Text>
       </Box>
       <Box flexDirection="column" marginTop={1}>
         {options.map((option, optionIndex) => (
@@ -118,7 +118,7 @@ function PermissionPromptForm({ requests, planMode = false, onSubmit, onCancel }
         ))}
       </Box>
       <Box marginTop={1}>
-        <Text dimColor>↑/↓ move · Enter select · Esc interrupt</Text>
+        <Text dimColor>{t("permission.help")}</Text>
       </Box>
     </Box>
   );
@@ -137,11 +137,11 @@ function renderOptionLabel(option: PromptOption): React.ReactNode {
 }
 
 function buildOptions(scope: AskPermissionScope, planMode: boolean): PromptOption[] {
-  const options: PromptOption[] = [{ kind: "allow", label: "Yes" }];
+  const options: PromptOption[] = [{ kind: "allow", label: t("permission.yes") }];
   if (scope !== "unknown") {
     options.push({
       kind: "session",
-      label: "Yes, during this session allow ",
+      label: t("permission.session"),
       scopeDescription: describeScope(scope),
       scopeColor: getScopeRiskColor(scope),
     });
@@ -149,12 +149,12 @@ function buildOptions(scope: AskPermissionScope, planMode: boolean): PromptOptio
   if (!planMode && scope !== "unknown") {
     options.push({
       kind: "always",
-      label: "Yes, and always allow ",
+      label: t("permission.always"),
       scopeDescription: describeScope(scope),
       scopeColor: getScopeRiskColor(scope),
     });
   }
-  options.push({ kind: "deny", label: "No" });
+  options.push({ kind: "deny", label: t("permission.no") });
   return options;
 }
 
@@ -184,29 +184,29 @@ export function getScopeRiskColor(scope: AskPermissionScope): string {
 function describeScope(scope: PermissionScope): string {
   switch (scope) {
     case "read-in-cwd":
-      return "reads inside this workspace";
+      return t("permission.readInCwd");
     case "read-in-tmp":
-      return "reads inside system temporary directories";
+      return t("permission.readInTmp");
     case "read-out-cwd":
-      return "reads outside this workspace";
+      return t("permission.readOutCwd");
     case "write-in-cwd":
-      return "writes inside this workspace";
+      return t("permission.writeInCwd");
     case "write-in-tmp":
-      return "writes inside system temporary directories";
+      return t("permission.writeInTmp");
     case "write-out-cwd":
-      return "writes outside this workspace";
+      return t("permission.writeOutCwd");
     case "delete-in-cwd":
-      return "deletes inside this workspace";
+      return t("permission.deleteInCwd");
     case "delete-out-cwd":
-      return "deletes outside this workspace";
+      return t("permission.deleteOutCwd");
     case "query-git-log":
-      return "Git history queries";
+      return t("permission.queryGitLog");
     case "mutate-git-log":
-      return "Git history changes";
+      return t("permission.mutateGitLog");
     case "network":
-      return "network access";
+      return t("permission.network");
     case "mcp":
-      return "MCP tool access";
+      return t("permission.mcp");
     default:
       return scope;
   }

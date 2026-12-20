@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Box, Text } from "ink";
-import type { SkillInfo } from "@vegamo/deepcode-core";
+import { t, type SkillInfo } from "@vegamo/deepcode-core";
 import type { ResolvedDeepcodingSettings } from "@vegamo/deepcode-core";
 import { buildSlashCommands, BUILTIN_SLASH_COMMANDS, formatSlashCommandDescription } from "../core/slash-commands";
 import { ThemedGradient } from "./ThemedGradient";
@@ -22,13 +22,13 @@ const TITLE_PANEL_WIDTH = 70;
 const PANEL_CONTENT_HEIGHT = 8;
 
 const shortcutTips = () => [
-  { label: "Enter", description: "Send the prompt" },
-  { label: "Shift+Enter", description: "Insert a newline" },
-  { label: getClipboardPasteShortcutLabel(), description: "Paste an image or rich text from the clipboard" },
-  { label: "Ctrl+R", description: "Search prompt history" },
-  { label: "Esc", description: "Interrupt the current model turn" },
-  { label: "/", description: "Open the skills and commands menu" },
-  { label: "Ctrl+D twice", description: "Quit Deep Code CLI" },
+  { label: "Enter", description: t("welcome.send") },
+  { label: "Shift+Enter", description: t("welcome.newline") },
+  { label: getClipboardPasteShortcutLabel(), description: t("welcome.paste") },
+  { label: "Ctrl+R", description: t("welcome.history") },
+  { label: "Esc", description: t("welcome.interrupt") },
+  { label: "/", description: t("welcome.menu") },
+  { label: t("welcome.quitLabel"), description: t("welcome.quit") },
 ];
 
 export function WelcomeScreen({ projectRoot, settings, skills, width }: WelcomeScreenProps): React.ReactElement {
@@ -62,15 +62,21 @@ export function WelcomeScreen({ projectRoot, settings, skills, width }: WelcomeS
           >
             <Box flexGrow={1} marginBottom={compact ? 1 : 0}>
               <Text bold color={"#229ac3e6"}>
-                {">"}_ Deep Code{" "}
+                {">"}_ Colmena{" "}
               </Text>
-              <Text color="gray"> (v{version || "unknown"})</Text>
+              <Text color="gray"> (v{version || t("welcome.unknownVersion")})</Text>
             </Box>
             {!compact ? <Text> </Text> : null}
-            <SettingRow label="Model" value={settings.model} />
-            <SettingRow label="Thinking Enabled" value={String(settings.thinkingEnabled)} />
-            <SettingRow label="Reasoning Effort" value={settings.thinkingEnabled ? settings.reasoningEffort : "-"} />
-            <SettingRow label="CWD" value={cwd} />
+            <SettingRow label={t("welcome.model")} value={settings.model} />
+            <SettingRow
+              label={t("welcome.thinkingEnabled")}
+              value={settings.thinkingEnabled ? t("welcome.on") : t("welcome.off")}
+            />
+            <SettingRow
+              label={t("welcome.reasoningEffort")}
+              value={settings.thinkingEnabled ? settings.reasoningEffort : "-"}
+            />
+            <SettingRow label={t("welcome.cwd")} value={cwd} />
           </Box>
         </Box>
       </Box>
@@ -78,9 +84,7 @@ export function WelcomeScreen({ projectRoot, settings, skills, width }: WelcomeS
       <Box flexDirection="column" width={panelWidth} paddingX={1}>
         {tip ? (
           <Box marginTop={1}>
-            <Text dimColor>
-              Tips: {tip.label} - {tip.description}
-            </Text>
+            <Text dimColor>{t("welcome.tip", { label: tip.label, description: tip.description })}</Text>
           </Box>
         ) : null}
       </Box>

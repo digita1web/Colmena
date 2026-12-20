@@ -88,3 +88,15 @@ test("the language setting resolves with project over user and defaults to Spani
   assert.equal(resolveSettingsSources({ language: "en" }, { language: "es-MX" }, defaults, {}).language, "es");
   assert.equal(resolveSettingsSources({ language: "klingon" }, {}, defaults, {}).language, "es");
 });
+
+test("welcome screen labels fit their 20-column column in every language", () => {
+  for (const [language, messages] of [
+    ["en", en],
+    ["es", es],
+  ] as const) {
+    for (const key of ["model", "thinkingEnabled", "reasoningEffort", "cwd"] as const) {
+      const label = messages.welcome[key];
+      assert.ok(label.length < 20, `${language} welcome.${key} "${label}" is too long`);
+    }
+  }
+});

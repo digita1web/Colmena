@@ -62,17 +62,17 @@ for (const action of ["save", "skip"] as const) {
     const contents = () =>
       Array.from({ length: buffer.length }, (_, row) => buffer.getLine(row)?.translateToString(true)).join("\n");
 
-    assert.match(contents(), /Deep Code\s+\(vtest\)[\s\S]*deepseek-v4-pro[\s\S]*Tips:[\s\S]*DeepSeek API Key/);
+    assert.match(contents(), /Colmena\s+\(vtest\)[\s\S]*deepseek-v4-pro[\s\S]*Tips:[\s\S]*DeepSeek API Key/);
     assert.doesNotMatch(contents(), /Type your message/);
     if (action === "skip") {
       await h.send("sk-" + "x".repeat(24) + "\r");
-      assert.match(contents(), /Deep Code\s+\(vtest\)[\s\S]*Plus订阅套餐/);
+      assert.match(contents(), /Colmena\s+\(vtest\)[\s\S]*Plus订阅套餐/);
       await h.send("\x1b");
       await h.send("\x1b");
     } else {
       await h.send("sk-ordinary-key\r");
     }
-    assert.equal(contents().match(/Deep Code\s+\(vtest\)/g)?.length, 1);
+    assert.equal(contents().match(/Colmena\s+\(vtest\)/g)?.length, 1);
     assert.match(contents(), /Type your message/);
     assert.doesNotMatch(contents(), /DeepSeek API Key|sk-ordinary-key|sk-xxx/);
   });

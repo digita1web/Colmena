@@ -132,7 +132,7 @@ test("buildExitSummaryText does not show resume hint with null session", () => {
 test("buildResumeHintText shows resume command when sessionId is provided", () => {
   const hint = stripAnsi(buildResumeHintText("0a5cb7a5-c39d-4c39-a11b-05f8b22b8df6") ?? "");
 
-  assert.equal(hint, "To continue this session, run deepcode --resume 0a5cb7a5-c39d-4c39-a11b-05f8b22b8df6");
+  assert.equal(hint, "To continue this session, run colmena --resume 0a5cb7a5-c39d-4c39-a11b-05f8b22b8df6");
 });
 
 test("buildResumeHintText returns null when sessionId is omitted", () => {

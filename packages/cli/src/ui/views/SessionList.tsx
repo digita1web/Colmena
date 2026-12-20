@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useCallback } from "react";
 import { Box, Text, useInput, useWindowSize } from "ink";
-import type { SessionEntry, SessionStatus } from "@vegamo/deepcode-core";
+import { t, type SessionEntry, type SessionStatus } from "@vegamo/deepcode-core";
 import { truncate } from "../components/MessageView/utils";
 
 type Props = {
@@ -254,8 +254,8 @@ export function SessionList({ sessions, onSelect, onCancel, onDelete, onRename }
   if (sessions.length === 0) {
     return (
       <Box flexDirection="column">
-        <Text color="yellow">No previous sessions found.</Text>
-        <Text dimColor>Press Esc to go back.</Text>
+        <Text color="yellow">{t("sessionList.noSessions")}</Text>
+        <Text dimColor>{t("sessionList.pressEsc")}</Text>
       </Box>
     );
   }
@@ -274,17 +274,21 @@ export function SessionList({ sessions, onSelect, onCancel, onDelete, onRename }
         <Box paddingX={1} flexDirection="column">
           <Box>
             <Text bold color="cyanBright">
-              Resume a session
+              {t("sessionList.title")}
             </Text>
             <Text bold color="#229ac3">
               {" "}
-              ({sessions.length} total
-              {hasActiveSearch ? `, ${filteredSessions.length} matched` : ""})
+              {t("sessionList.total", {
+                total: sessions.length,
+                matched: hasActiveSearch ? t("sessionList.matched", { count: filteredSessions.length }) : "",
+              })}
             </Text>
           </Box>
           {/* Search bar */}
           <Box marginTop={hasActiveSearch || searchQuery ? 0 : 0}>
-            <Text dimColor>{searchQuery ? `Search: ${searchQuery}` : "Type to search\u2026"}</Text>
+            <Text dimColor>
+              {searchQuery ? t("sessionList.search", { query: searchQuery }) : t("sessionList.typeToSearch")}
+            </Text>
             {searchQuery ? <Text bold>|</Text> : null}
           </Box>
         </Box>
@@ -304,7 +308,7 @@ export function SessionList({ sessions, onSelect, onCancel, onDelete, onRename }
         >
           {filteredSessions.length === 0 ? (
             <Box paddingY={1}>
-              <Text color="yellow">No sessions match "{searchQuery}".</Text>
+              <Text color="yellow">{t("sessionList.noMatch", { query: searchQuery })}</Text>
             </Box>
           ) : (
             visibleSessions.map((session, i) => {
@@ -321,17 +325,18 @@ export function SessionList({ sessions, onSelect, onCancel, onDelete, onRename }
                     <Box width={"100%"}>
                       {isRenaming ? (
                         <Text color="yellow">
-                          Rename: {renameValue.slice(0, renameCursor)}
+                          {t("sessionList.rename")}
+                          {renameValue.slice(0, renameCursor)}
                           <Text bold>|</Text>
                           {renameValue.slice(renameCursor)}
                         </Text>
                       ) : (
                         <Text {...(isSelected ? { bold: true } : {})} color={isSelected ? "#229ac3" : undefined}>
-                          {formatSessionTitle(session.summary || "Untitled")}
+                          {formatSessionTitle(session.summary || t("sessionList.untitled"))}
                         </Text>
                       )}
                       {isConfirming ? (
-                        <Text color="yellow"> [Delete? Enter=yes, Esc=no]</Text>
+                        <Text color="yellow">{t("sessionList.deleteInline")}</Text>
                       ) : isRenaming ? null : (
                         <Text dimColor> ({formatSessionStatus(session.status)})</Text>
                       )}
@@ -348,9 +353,11 @@ export function SessionList({ sessions, onSelect, onCancel, onDelete, onRename }
           )}
           {scrollOffset > 0 || scrollOffset + maxVisibleSessions < filteredSessions.length ? (
             <Box marginTop={1}>
-              {scrollOffset > 0 ? <Text dimColor>… {scrollOffset} sessions above. </Text> : null}
+              {scrollOffset > 0 ? <Text dimColor>{t("sessionList.above", { count: scrollOffset })}</Text> : null}
               {scrollOffset + maxVisibleSessions < filteredSessions.length ? (
-                <Text dimColor>… {filteredSessions.length - scrollOffset - maxVisibleSessions} sessions below.</Text>
+                <Text dimColor>
+                  {t("sessionList.below", { count: filteredSessions.length - scrollOffset - maxVisibleSessions })}
+                </Text>
               ) : null}
             </Box>
           ) : null}
@@ -359,38 +366,36 @@ export function SessionList({ sessions, onSelect, onCancel, onDelete, onRename }
         <Box flexDirection="column">
           {renameSessionId ? (
             <Box>
-              <Text color="yellow">Input new session name, </Text>
+              <Text color="yellow">{t("sessionList.renamePrompt")}</Text>
               <Text bold color="green">
                 Enter
               </Text>
-              <Text dimColor> to save · </Text>
+              <Text dimColor>{t("sessionList.toSave")}</Text>
               <Text bold color="red">
                 Esc
               </Text>
-              <Text dimColor> to cancel</Text>
+              <Text dimColor>{t("sessionList.toCancel")}</Text>
             </Box>
           ) : confirmDeleteSessionId ? (
             <Box>
-              <Text color="yellow">Delete this session? </Text>
+              <Text color="yellow">{t("sessionList.deleteQuestion")}</Text>
               <Text bold color="green">
                 Enter
               </Text>
-              <Text dimColor> to confirm · </Text>
+              <Text dimColor>{t("sessionList.toConfirm")}</Text>
               <Text bold color="red">
                 Esc
               </Text>
-              <Text dimColor> to cancel</Text>
+              <Text dimColor>{t("sessionList.toCancel")}</Text>
             </Box>
           ) : hasActiveSearch ? (
             <Box>
-              <Text dimColor>Esc clear search · </Text>
-              <Text dimColor>↑/↓ navigate · Enter select · Esc again to cancel</Text>
+              <Text dimColor>{t("sessionList.clearSearch")}</Text>
+              <Text dimColor>{t("sessionList.searchHelp")}</Text>
             </Box>
           ) : (
             <Box>
-              <Text dimColor>
-                Type to search · ↑/↓ navigate · PgUp/PgDn page · Enter select · Esc cancel · Del delete · Ctrl+r rename
-              </Text>
+              <Text dimColor>{t("sessionList.help")}</Text>
             </Box>
           )}
         </Box>
@@ -418,21 +423,21 @@ export function formatSessionTitle(value: string, max = 70): string {
 export function formatSessionStatus(status: SessionStatus): string {
   switch (status) {
     case "completed":
-      return "done";
+      return t("sessionStatus.done");
     case "processing":
-      return "running";
+      return t("sessionStatus.running");
     case "pending":
-      return "pending";
+      return t("sessionStatus.pending");
     case "waiting_for_user":
-      return "waiting";
+      return t("sessionStatus.waiting");
     case "failed":
-      return "failed";
+      return t("sessionStatus.failed");
     case "interrupted":
-      return "stopped";
+      return t("sessionStatus.stopped");
     case "ask_permission":
-      return "waiting";
+      return t("sessionStatus.waiting");
     case "permission_denied":
-      return "denied";
+      return t("sessionStatus.denied");
     default:
       return status;
   }

@@ -187,10 +187,10 @@ test("the status line appends cache rate and cost only after the first request",
     reasoningEffort: "high" as const,
     contextWindow: 1000,
   };
-  assert.equal(buildStatusLine(entry, settings), "estado: completed · deepseek-flash");
+  assert.equal(buildStatusLine(entry, settings), "estado: completado · deepseek-flash");
   assert.equal(
     buildStatusLine(entry, settings, formatUsageStatus(usageReport())),
-    "estado: completed · deepseek-flash · caché 75 % · ≈ US$ 0,0123"
+    "estado: completado · deepseek-flash · caché 75 % · ≈ US$ 0,0123"
   );
 });
 

@@ -1,6 +1,6 @@
 import chalk from "chalk";
 import gradientString from "gradient-string";
-import type { ModelUsage, SessionEntry } from "@vegamo/deepcode-core";
+import { t, type ModelUsage, type SessionEntry } from "@vegamo/deepcode-core";
 
 type ExitSummaryInput = {
   session: SessionEntry | null;
@@ -77,7 +77,7 @@ export function buildExitSummaryText(input: ExitSummaryInput): string {
   const titleColor = gradientString("#229ac3e6", "rgb(125 51 247 / 0.7)");
   const line = (text: string) => `${borderColor("│")}  ${padRight(text, contentWidth)}  ${borderColor("│")}`;
 
-  const header = chalk.bold(titleColor("Goodbye!"));
+  const header = chalk.bold(titleColor(t("exitSummary.goodbye")));
 
   const rows: string[] = ["", `${header}`, ""];
 
@@ -108,11 +108,11 @@ export function buildExitSummaryText(input: ExitSummaryInput): string {
     const divider = "─".repeat(tableWidth);
 
     const headerRow =
-      padRight("Model Usage", colModel) +
-      padLeft("Reqs", colReqs) +
-      padLeft("Input Tokens", colInput) +
-      padLeft("Output Tokens", colOutput) +
-      padLeft("Cached Tokens", colCached);
+      padRight(t("exitSummary.modelUsage"), colModel) +
+      padLeft(t("exitSummary.reqs"), colReqs) +
+      padLeft(t("exitSummary.inputTokens"), colInput) +
+      padLeft(t("exitSummary.outputTokens"), colOutput) +
+      padLeft(t("exitSummary.cachedTokens"), colCached);
     rows.push(chalk.bold(headerRow));
     rows.push(chalk.gray(divider));
 
@@ -148,7 +148,8 @@ export function buildResumeHintText(sessionId?: string): string | null {
   if (!sessionId) {
     return null;
   }
-  return chalk.dim(`To continue this session, run `) + chalk.hex("#229ac3")(`deepcode --resume ${sessionId}`);
+  // The CLI binary was renamed to colmena; suggesting deepcode would run a different program.
+  return chalk.dim(t("exitSummary.resume")) + chalk.hex("#229ac3")(`colmena --resume ${sessionId}`);
 }
 
 export function buildPluginRateLimitHintText(session: SessionEntry | null): string | null {
@@ -157,8 +158,8 @@ export function buildPluginRateLimitHintText(session: SessionEntry | null): stri
     return null;
   }
   return (
-    chalk.dim(`This conversation just exceeded the ${tool} tool rate limit. Visit `) +
+    chalk.dim(t("exitSummary.rateLimit", { tool })) +
     chalk.hex("#229ac3")("https://deepcode.vegamo.cn/plus/packages") +
-    chalk.dim(" for more details.")
+    chalk.dim(t("exitSummary.rateLimitEnd"))
   );
 }

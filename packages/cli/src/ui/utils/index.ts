@@ -122,6 +122,22 @@ export function formatContextUsage(activeTokens: number, contextWindow: number):
   return `${formatTokenCount(safeActiveTokens)}/${formatTokenCount(contextWindow)} [${bar}] ${percent}%`;
 }
 
+const STATUS_VALUES = new Set([
+  "completed",
+  "processing",
+  "pending",
+  "waiting_for_user",
+  "failed",
+  "interrupted",
+  "ask_permission",
+  "permission_denied",
+] as const);
+
+/** Raw status in English (kept for scripts and existing output), translated in other languages. */
+function translateStatusValue(status: string): string {
+  return STATUS_VALUES.has(status as never) ? t(`statusValue.${status as "completed"}`) : status;
+}
+
 export function buildStatusLine(
   entry: SessionEntry,
   settings: Pick<ModelConfigSelection, "model" | "thinkingEnabled" | "reasoningEffort"> & {
@@ -131,7 +147,7 @@ export function buildStatusLine(
   usage?: string | null
 ): string {
   const parts: string[] = [];
-  parts.push(t("statusLine.status", { status: entry.status }));
+  parts.push(t("statusLine.status", { status: translateStatusValue(entry.status) }));
   if (typeof entry.activeTokens === "number" && entry.activeTokens > 0) {
     parts.push(formatContextUsage(entry.activeTokens, settings.contextWindow));
   }

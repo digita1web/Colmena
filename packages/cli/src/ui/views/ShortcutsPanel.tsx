@@ -1,5 +1,6 @@
 import React from "react";
 import { Box, Text } from "ink";
+import { t } from "@vegamo/deepcode-core";
 import { getClipboardPasteShortcutLabel } from "../../utils/clipboard-paste-shortcut";
 
 const INDENT = 2;
@@ -7,22 +8,22 @@ const COLUMN_GAP = 3;
 
 function layoutShortcuts(width: number, busy: boolean) {
   const shortcuts = [
-    ["/", "Commands"],
-    ["@", "Mention files"],
-    ["shift+enter", "New line"],
-    ["ctrl+j", "New line"],
-    [getClipboardPasteShortcutLabel().toLowerCase(), "Paste image"],
-    ["ctrl+g", "External editor"],
-    ["ctrl+a", "Line start"],
-    ["ctrl+e", "Line end"],
-    ["ctrl+w", "Delete word"],
-    ["ctrl+u", "Clear prompt"],
-    ["ctrl+k", "Delete to end"],
-    ["ctrl+y", "Copy prompt"],
-    ["enter", busy ? "Queue message" : "Send message"],
-    ["shift+tab", "Toggle plan mode"],
-    ["ctrl+r", "Search history"],
-    ["ctrl+d", "Exit (twice)"],
+    ["/", t("shortcuts.commands")],
+    ["@", t("shortcuts.mention")],
+    ["shift+enter", t("shortcuts.newLine")],
+    ["ctrl+j", t("shortcuts.newLine")],
+    [getClipboardPasteShortcutLabel().toLowerCase(), t("shortcuts.pasteImage")],
+    ["ctrl+g", t("shortcuts.externalEditor")],
+    ["ctrl+a", t("shortcuts.lineStart")],
+    ["ctrl+e", t("shortcuts.lineEnd")],
+    ["ctrl+w", t("shortcuts.deleteWord")],
+    ["ctrl+u", t("shortcuts.clearPrompt")],
+    ["ctrl+k", t("shortcuts.deleteToEnd")],
+    ["ctrl+y", t("shortcuts.copyPrompt")],
+    ["enter", busy ? t("shortcuts.queueMessage") : t("shortcuts.sendMessage")],
+    ["shift+tab", t("shortcuts.togglePlan")],
+    ["ctrl+r", t("shortcuts.searchHistory")],
+    ["ctrl+d", t("shortcuts.exitTwice")],
   ];
 
   function columns(count: number) {
@@ -50,7 +51,7 @@ export const ShortcutsPanel = React.memo(function ShortcutsPanel({ width, busy }
     <Box flexDirection="column" width={width} paddingLeft={INDENT}>
       <Box marginBottom={1}>
         <Text bold wrap="truncate-end">
-          Keyboard shortcuts
+          {t("shortcuts.title")}
         </Text>
       </Box>
       <Box gap={COLUMN_GAP}>
