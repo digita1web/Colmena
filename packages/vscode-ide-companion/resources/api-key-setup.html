@@ -5,12 +5,12 @@
     <meta http-equiv="Content-Security-Policy"
       content="default-src 'none'; img-src {{cspSource}}; style-src {{cspSource}}; script-src 'nonce-{{nonce}}'; form-action 'none';" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Deep Code API Key</title>
+    <title>Colmena: clave API</title>
     <link rel="stylesheet" href="{{cssUri}}" />
   </head>
   <body>
     <main class="api-key-page">
-      <header><img src="{{iconUri}}" width="36" height="36" alt="" />Deep Code</header>
+      <header><img src="{{iconUri}}" width="36" height="36" alt="" />Colmena</header>
       <form class="ask-user-question-form" autocomplete="off">
         <h1 id="title" aria-live="polite">DeepSeek API Key</h1>
         <div id="field">
@@ -18,7 +18,7 @@
             <input type="text" aria-labelledby="title" aria-describedby="hint endpoint error"
               placeholder="Paste your API Key here" autocomplete="off" spellcheck="false" disabled />
           </div>
-          <div id="hint" class="ask-user-question-intro">This key is shared with the Deep Code CLI.</div>
+          <div id="hint" class="ask-user-question-intro">Esta clave se comparte con la terminal de Colmena.</div>
           <div id="endpoint" class="ask-user-question-intro" hidden></div>
         </div>
         <div id="error" class="ask-user-question-error" role="alert"></div>

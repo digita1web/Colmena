@@ -14,8 +14,8 @@
     "directory": "packages/vscode-ide-companion"
   },
   "vsce": {
-    "baseContentUrl": "https://github.com/lessweb/deepcode-cli/blob/main/packages/vscode-ide-companion",
-    "baseImagesUrl": "https://raw.githubusercontent.com/lessweb/deepcode-cli/main/packages/vscode-ide-companion"
+    "baseContentUrl": "https://github.com/digita1web/Colmena/blob/main/packages/vscode-ide-companion",
+    "baseImagesUrl": "https://raw.githubusercontent.com/digita1web/Colmena/main/packages/vscode-ide-companion"
   },
   "engines": {
     "vscode": "^1.85.0"
@@ -25,15 +25,16 @@
     "Chat"
   ],
   "keywords": [
-    "deep-code",
-    "deep code",
-    "deep",
+    "colmena",
+    "deepseek",
+    "ai",
+    "agent",
     "code",
     "cli",
     "ide integration",
     "ide companion"
   ],
-  "icon": "resources/deepcoding_icon.png",
+  "icon": "resources/colmena_icon.png",
   "activationEvents": [],
   "files": [
     "out/**",
@@ -47,29 +48,29 @@
   "contributes": {
     "commands": [
       {
-        "command": "deepcode.openView",
-        "title": "Open Deep Code",
+        "command": "colmena.openView",
+        "title": "Abrir Colmena",
         "icon": {
-          "light": "resources/deepcoding_icon.svg",
-          "dark": "resources/deepcoding_icon.svg"
+          "light": "resources/colmena_activity_light.svg",
+          "dark": "resources/colmena_activity.svg"
         }
       }
     ],
     "viewsContainers": {
       "activitybar": [
         {
-          "id": "deepcode",
-          "title": "Deep Code",
-          "icon": "resources/deepcoding_icon.png"
+          "id": "colmena",
+          "title": "Colmena",
+          "icon": "resources/colmena_activity.svg"
         }
       ]
     },
     "views": {
-      "deepcode": [
+      "colmena": [
         {
-          "id": "deepcode.chatView",
-          "name": "Deep Code",
-          "icon": "resources/deepcoding_icon.png",
+          "id": "colmena.chatView",
+          "name": "Colmena",
+          "icon": "resources/colmena_activity.svg",
           "type": "webview"
         }
       ]
@@ -77,7 +78,7 @@
     "menus": {
       "editor/title": [
         {
-          "command": "deepcode.openView",
+          "command": "colmena.openView",
           "group": "navigation@100"
         }
       ]

@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="packages/vscode-ide-companion/resources/colmena_icon.svg" width="140" alt="Logo de Colmena: una abeja sobre una celda de panal"/>
+</p>
+
 # Colmena
 
 Agente de programación con IA para la terminal y VS Code, optimizado para los modelos de DeepSeek.

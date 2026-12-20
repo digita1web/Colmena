@@ -39,7 +39,7 @@ type ReasoningMessageParams = {
 };
 
 export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
-  public static readonly viewType = "deepcode.chatView";
+  public static readonly viewType = "colmena.chatView";
 
   private readonly context: vscode.ExtensionContext;
   private webviewView: vscode.WebviewView | undefined;
@@ -68,7 +68,7 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
           await vscode.window.withProgress(
             {
               location: vscode.ProgressLocation.Notification,
-              title: "Deep Code: Installing ReadImage dependencies",
+              title: "Colmena: instalando dependencias de ReadImage",
             },
             async (progress) => {
               let reportedPercent = 0;
@@ -322,8 +322,8 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
 
   private createTrajectoryPanel(): vscode.WebviewPanel {
     const panel = vscode.window.createWebviewPanel(
-      "deepcode.trajectory",
-      "Deep Code Trajectory",
+      "colmena.trajectory",
+      "Colmena: trayectoria",
       vscode.ViewColumn.Active,
       {
         enableScripts: true,
@@ -718,7 +718,7 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
     const composerJsUri = webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, "out", "composer.js"));
 
     // 获取 Logo 文件 URI
-    const iconPath = vscode.Uri.joinPath(this.context.extensionUri, "resources", "deepcoding_icon.png");
+    const iconPath = vscode.Uri.joinPath(this.context.extensionUri, "resources", "colmena_icon.png");
     const iconUri = webview.asWebviewUri(iconPath);
 
     // 替换占位符
@@ -766,9 +766,9 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(provider);
   context.subscriptions.push(vscode.window.registerWebviewViewProvider(DeepCodeViewProvider.viewType, provider));
   context.subscriptions.push(
-    vscode.commands.registerCommand("deepcode.openView", async () => {
-      await vscode.commands.executeCommand("workbench.view.extension.deepcode");
-      await vscode.commands.executeCommand("deepcode.chatView.focus");
+    vscode.commands.registerCommand("colmena.openView", async () => {
+      await vscode.commands.executeCommand("workbench.view.extension.colmena");
+      await vscode.commands.executeCommand("colmena.chatView.focus");
     })
   );
 }
