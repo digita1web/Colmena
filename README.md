@@ -15,7 +15,7 @@ En desarrollo temprano. Por ahora los paquetes internos siguen llamándose `@veg
 | Cambio | Estado |
 |---|---|
 | La salida larga de comandos conserva el principio y el final (donde suelen estar los errores) y guarda la copia completa en un archivo privado | Hecho |
-| Borrar salidas viejas de herramientas sin llamar al modelo, para ahorrar tokens | Planeado |
+| Borrar salidas viejas de herramientas sin llamar al modelo, para ahorrar tokens. Se desactiva con `"toolOutputPruning": false` | Hecho |
 | Puerta de verificación: lint, tipos y pruebas del proyecto antes de dar una tarea por terminada | Planeado |
 | Reparto de agentes según el tamaño de la tarea, con tope de agentes y de tokens | Planeado |
 
