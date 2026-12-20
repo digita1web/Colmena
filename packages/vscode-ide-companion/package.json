@@ -3,7 +3,7 @@
   "version": "0.7.2",
   "publisher": "digita1web",
   "displayName": "Colmena",
-  "description": "Colmena para VS Code — agente de programación con IA en tu editor",
+  "description": "%colmena.description%",
   "license": "MIT",
   "type": "commonjs",
   "main": "./out/extension.js",
@@ -43,13 +43,15 @@
     "README.md",
     "README_cn.md",
     "README_en.md",
-    "LICENSE"
+    "LICENSE",
+    "package.nls.json",
+    "package.nls.es.json"
   ],
   "contributes": {
     "commands": [
       {
         "command": "colmena.openView",
-        "title": "Abrir Colmena",
+        "title": "%colmena.openView%",
         "icon": {
           "light": "resources/colmena_activity_light.svg",
           "dark": "resources/colmena_activity.svg"

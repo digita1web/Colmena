@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
 import { test } from "node:test";
+import { t } from "@vegamo/deepcode-core";
 import { prepareToolDiffContent } from "../tool-diff";
 
 class Element {
@@ -32,6 +33,8 @@ function createRenderer(workspaceRoot = "/home/user/project", userHome = "/home/
     html.indexOf("      function addToolParamsTooltip(")
   );
   const context = {
+    // The webview looks texts up with T(); the real translator keeps assertions on English text.
+    T: t,
     workspaceRoot,
     userHome,
     document: {

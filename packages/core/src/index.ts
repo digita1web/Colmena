@@ -75,7 +75,16 @@ export type {
   ContextSettingsChange,
 } from "./settings";
 export { compactBudget } from "./common/compaction";
-export { t, setLanguage, getLanguage, parseLanguage, LANGUAGES, DEFAULT_LANGUAGE, LANGUAGE_ENV } from "./common/i18n";
+export {
+  t,
+  getMessages,
+  setLanguage,
+  getLanguage,
+  parseLanguage,
+  LANGUAGES,
+  DEFAULT_LANGUAGE,
+  LANGUAGE_ENV,
+} from "./common/i18n";
 export type { Language, MessageKey } from "./common/i18n";
 
 // Session

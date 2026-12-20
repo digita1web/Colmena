@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
 import { test } from "node:test";
+import { t } from "@vegamo/deepcode-core";
 
 const html = fs.readFileSync(new URL("../../resources/webview.html", import.meta.url), "utf8");
 const refreshStart = html.indexOf('        if (message.type === "refreshSessionHistory")');
@@ -16,6 +17,8 @@ const historyRenderer = html.slice(
 function setup(editing: boolean) {
   const rendered: unknown[] = [];
   const context = {
+    // The webview looks texts up with T(); the real translator keeps assertions on English text.
+    T: t,
     message: {
       type: "refreshSessionHistory",
       sessionId: "s1",

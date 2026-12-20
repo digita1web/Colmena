@@ -47,6 +47,11 @@ export function getLanguage(): Language {
   return parseLanguage(instance.language) ?? DEFAULT_LANGUAGE;
 }
 
+/** Every message in the active language; the VS Code webview receives this table as JSON. */
+export function getMessages(): Messages {
+  return getLanguage() === "es" ? es : en;
+}
+
 export function t(key: MessageKey, values?: Record<string, string | number>): string {
   return instance.t(key, values ?? {}) as string;
 }

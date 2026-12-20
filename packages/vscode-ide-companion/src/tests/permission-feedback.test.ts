@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
 import { test } from "node:test";
+import { t } from "@vegamo/deepcode-core";
 
 const html = fs.readFileSync(new URL("../../resources/webview.html", import.meta.url), "utf8");
 class Element {
@@ -38,6 +39,8 @@ class Element {
 function renderer(status = "permission_denied") {
   const decisions: string[] = [];
   const context = {
+    // The webview looks texts up with T(); the real translator keeps assertions on English text.
+    T: t,
     permissionPromptHost: new Element(),
     currentSessionStatus: status,
     currentAskPermissions: [{ toolCallId: "c1", name: "WebSearch", command: "weather", scopes: ["network"] }],

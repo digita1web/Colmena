@@ -22,6 +22,10 @@ import {
   type ResolvedDeepcodingSettings,
   type SettingsTrace,
   setShellIfWindows,
+  setLanguage,
+  getMessages,
+  t,
+  type MessageKey,
 } from "@vegamo/deepcode-core";
 import { getNonce, isAllowedExternalUrl } from "./utils.js";
 import { ApiKeySetupController } from "./api-key-setup.js";
@@ -68,7 +72,7 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
           await vscode.window.withProgress(
             {
               location: vscode.ProgressLocation.Notification,
-              title: "Colmena: instalando dependencias de ReadImage",
+              title: t("extension.installingReadImage"),
             },
             async (progress) => {
               let reportedPercent = 0;
@@ -323,7 +327,7 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
   private createTrajectoryPanel(): vscode.WebviewPanel {
     const panel = vscode.window.createWebviewPanel(
       "colmena.trajectory",
-      "Colmena: trayectoria",
+      t("extension.trajectoryTitle"),
       vscode.ViewColumn.Active,
       {
         enableScripts: true,
@@ -621,12 +625,12 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
       await this.sessionManager.initMcpServers(this.resolveCurrentSettings().mcpServers);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      void vscode.window.showErrorMessage(`Failed to initialize MCP servers: ${message}`);
+      void vscode.window.showErrorMessage(t("extension.mcpInitFailed", { error: message }));
     }
   }
 
   private resolveCurrentSettings(trace?: SettingsTrace): ResolvedDeepcodingSettings {
-    return resolveSettingsSources(
+    const settings = resolveSettingsSources(
       this.readUserSettings(),
       this.readProjectSettings(),
       {
@@ -636,6 +640,9 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
       process.env,
       trace
     );
+    // Every settings read applies the language, so messages shown before the webview opens follow it too.
+    setLanguage(settings.language);
+    return settings;
   }
 
   private readUserSettings(): DeepcodingSettings | null {
@@ -649,7 +656,9 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
       return JSON.parse(raw) as DeepcodingSettings;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      vscode.window.showErrorMessage(`Failed to read ~/.deepcode/settings.json: ${message}`);
+      vscode.window.showErrorMessage(
+        t("extension.settingsReadFailed", { path: "~/.deepcode/settings.json", error: message })
+      );
       return null;
     }
   }
@@ -667,7 +676,10 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       vscode.window.showErrorMessage(
-        `Failed to read ${path.join(workspaceRoot, ".deepcode", "settings.json")}: ${message}`
+        t("extension.settingsReadFailed", {
+          path: path.join(workspaceRoot, ".deepcode", "settings.json"),
+          error: message,
+        })
       );
       return null;
     }
@@ -701,6 +713,7 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
   ): string {
     const nonce = getNonce();
     const csp = webview.cspSource;
+    this.resolveCurrentSettings(); // applies the configured interface language
 
     // 读取 HTML 模板文件
     const htmlPath = vscode.Uri.joinPath(this.context.extensionUri, "resources", page);
@@ -733,6 +746,9 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
       JSON.stringify(this.getWorkspaceRoot()).replace(/</g, "\\u003c")
     );
     html = html.replace(/\{\{userHome\}\}/g, () => JSON.stringify(os.homedir()).replace(/</g, "\\u003c"));
+    // {{t:key}} becomes the escaped translation; the webview script reads the full table from {{i18nJson}}.
+    html = html.replace(/\{\{t:([A-Za-z0-9_.]+)\}\}/g, (_match, key: string) => escapeHtml(t(key as MessageKey)));
+    html = html.replace(/\{\{i18nJson\}\}/g, () => JSON.stringify(getMessages()).replace(/</g, "\\u003c"));
 
     return html;
   }
@@ -751,6 +767,15 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
     editor.selection = selection;
     editor.revealRange(new vscode.Range(position, position), vscode.TextEditorRevealType.InCenter);
   }
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 export function activate(context: vscode.ExtensionContext): void {

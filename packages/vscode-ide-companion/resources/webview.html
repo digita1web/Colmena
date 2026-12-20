@@ -56,6 +56,9 @@
       }
     </style>
     <script nonce="{{nonce}}">
+      window.COLMENA_I18N = {{i18nJson}};
+    </script>
+    <script nonce="{{nonce}}">
       (() => {
         let stylesReady = false;
         let sessionReady = false;
@@ -119,14 +122,14 @@
   </head>
   <body>
     <div id="startupScreen">
-      <div class="startup-spinner" role="status" aria-label="Loading"></div>
+      <div class="startup-spinner" role="status" aria-label="{{t:webview.loading}}"></div>
       <div class="startup-error" role="alert">
-        <p>No se pudo cargar Colmena.</p>
-        <button id="startupRetry" type="button">Retry</button>
+        <p>{{t:webview.loadFailed}}</p>
+        <button id="startupRetry" type="button">{{t:webview.retry}}</button>
       </div>
     </div>
     <dialog id="undoDialog" aria-labelledby="undoTitle">
-      <div class="undo-heading"><strong id="undoTitle">Undo</strong><button id="undoBack" type="button" hidden>Back</button><button id="undoClose" type="button">Close</button></div>
+      <div class="undo-heading"><strong id="undoTitle">{{t:webview.undo}}</strong><button id="undoBack" type="button" hidden>{{t:webview.back}}</button><button id="undoClose" type="button">{{t:webview.close}}</button></div>
       <div id="undoBody"></div>
     </dialog>
     <div class="app" inert aria-busy="true">
@@ -145,12 +148,12 @@
           </div>
         </div>
         <div class="header-actions">
-          <button class="header-new-btn header-trajectory-btn" id="trajectoryBtn" type="button" title="Trajectory" aria-label="Trajectory">
+          <button class="header-new-btn header-trajectory-btn" id="trajectoryBtn" type="button" title="{{t:webview.trajectory}}" aria-label="{{t:webview.trajectory}}">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
               <path d="M6.18,19.83Q5,18.65 5,17V8.82Q4.13,8.5 3.56,7.74Q3,6.97 3,6Q3,4.75 3.88,3.88T6,3T8.13,3.88T9,6Q9,6.97 8.44,7.74T7,8.82V17q0,0.82 0.59,1.41T9,19q0.83,0 1.41-0.59T11,17V7q0-1.65 1.18-2.83T15,3t2.82,1.17T19,7v8.17q0.88,0.33 1.44,1.09T21,18q0,1.25-0.88,2.13T18,21t-2.13-0.88T15,18q0-0.98 0.56-1.75T17,15.18V7q0-0.82-0.59-1.41T15,5T13.59,5.59Q13,6.18 13,7V17q0,1.65-1.17,2.82T9,21T6.18,19.83ZM6,7Q6.43,7 6.71,6.71Q7,6.43 7,6T6.71,5.29T6,5Q5.58,5 5.29,5.29T5,6T5.29,6.71T6,7ZM18,19q0.43,0 0.71-0.29Q19,18.43 19,18t-0.29-0.71T18,17t-0.71,0.29T17,18t0.29,0.71T18,19ZM6,6ZM18,18Z" />
             </svg>
           </button>
-          <button class="header-new-btn" id="newSessionBtn" title="New chat">
+          <button class="header-new-btn" id="newSessionBtn" title="{{t:webview.newChat}}">
             <svg class="header-new-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
               <path d="M11,21V13H3V11h8V3h2v8h8v2H13v8H11Z" />
             </svg>
@@ -167,60 +170,60 @@
             <div class="plugin-rate-limit-text">
               <span id="pluginRateLimitPrefix"></span>
               <a href="https://deepcode.vegamo.cn/plus/packages" id="pluginRateLimitLink"
-                >Visit https://deepcode.vegamo.cn/plus/packages</a
-              ><span> for more details.</span>
+                >{{t:webview.plusVisit}}</a
+              ><span>{{t:webview.plusMore}}</span>
             </div>
             <button
               class="plugin-rate-limit-close"
               id="pluginRateLimitClose"
               type="button"
-              title="Dismiss"
-              aria-label="Dismiss rate limit notice"
+              title="{{t:webview.dismiss}}"
+              aria-label="{{t:webview.dismissRateLimit}}"
             >
               &times;
             </button>
           </div>
           <!-- Skills Popup -->
           <div class="skills-popup" id="skillsPopup">
-            <div class="skills-popup-header">Select Skills</div>
+            <div class="skills-popup-header">{{t:webview.selectSkills}}</div>
             <div class="skills-popup-list" id="skillsPopupList"></div>
           </div>
           <div class="skills-popup" id="slashPopup">
-            <div class="skills-popup-header">Commands</div>
-            <div class="skills-popup-list" id="slashPopupList" role="listbox" aria-label="Commands"></div>
+            <div class="skills-popup-header">{{t:webview.commands}}</div>
+            <div class="skills-popup-list" id="slashPopupList" role="listbox" aria-label="{{t:webview.commands}}"></div>
           </div>
           <div id="queueList" class="queue-list" hidden></div>
-          <div id="queueEditBar" class="queue-edit-bar" hidden>Editing pending message <button id="queueEditSave" type="button">Save</button> <button id="queueEditCancel" type="button">Cancel</button></div>
+          <div id="queueEditBar" class="queue-edit-bar" hidden>{{t:webview.editingPending}}<button id="queueEditSave" type="button">{{t:webview.save}}</button> <button id="queueEditCancel" type="button">{{t:webview.cancel}}</button></div>
           <div class="command-notice" id="commandNotice" role="status" hidden></div>
           <div class="plan-implementation-menu" id="planImplementationMenu" role="menu" aria-labelledby="planImplementationTitle" hidden>
-            <div class="skills-popup-header" id="planImplementationTitle">Plan ready</div>
+            <div class="skills-popup-header" id="planImplementationTitle">{{t:webview.planReady}}</div>
             <div class="skills-popup-list" id="planImplementationChoices"></div>
           </div>
           <div class="permission-prompt-host" id="permissionPromptHost" hidden></div>
           <div class="input-wrap">
             <div class="tools-line"></div>
-            <textarea id="prompt" placeholder="Write a prompt..." rows="3"></textarea>
+            <textarea id="prompt" placeholder="{{t:webview.promptPlaceholder}}" rows="3"></textarea>
             <div class="composer-footer">
               <div class="skills-bar">
-                <button class="skills-button" id="skillsButton" title="Select Skills">
+                <button class="skills-button" id="skillsButton" title="{{t:webview.selectSkills}}">
                   <svg viewBox="0 0 1102 1024" width="18" height="18" aria-hidden="true">
                     <path
                       d="M1080.647345 359.858716l-149.888622 86.404529v341.128546c0 12.287244-6.616208 23.629315-17.564458 30.00923l-344.594179 201.243001a38.121962 38.121962 0 0 1-38.437019 0l-344.594179-201.243001a34.813858 34.813858 0 0 1-17.564458-29.930465V446.026952L17.879515 359.858716A34.971386 34.971386 0 0 1 0 329.691957c0-12.287244 6.773737-23.70808 17.879515-30.166759L530.320596 5.025168a38.594548 38.594548 0 0 1 37.885668 0l512.441081 294.578795c11.027014 6.301151 17.879515 17.800751 17.879515 30.087994a34.971386 34.971386 0 0 1-17.879515 30.166759zM549.224048 76.149406l-441.080549 253.621316 441.080549 253.463787 441.080549-253.542552-441.080549-253.542551z m307.811211 412.331549L568.206264 654.516276a38.358255 38.358255 0 0 1-37.885668 0L241.491601 488.402191v279.377269l307.732447 179.740323 307.811211-179.740323V488.402191z m208.883146-65.847025c20.321211 0 36.782967 15.752877 36.782967 35.20768v197.698603c0 19.533567-16.540521 35.286444-36.782967 35.286444a35.995323 35.995323 0 0 1-36.782967-35.20768V457.84161c0-19.454803 16.461756-35.20768 36.782967-35.20768z"
                     />
                   </svg>
-                  <span>Skill</span>
+                  <span>{{t:webview.skill}}</span>
                 </button>
-                <div class="context-meter" id="contextMeter" aria-label="Context usage">
+                <div class="context-meter" id="contextMeter" aria-label="{{t:webview.contextUsage}}">
                   <div class="context-meter-ring" id="contextMeterRing"></div>
                   <div class="context-meter-tooltip" id="contextMeterTooltip" role="tooltip"></div>
                 </div>
                 <div class="plan-mode-tag" id="planModeTag" hidden>
-                  <button type="button" id="cancelPlanMode" title="Exit Plan mode" aria-label="Exit Plan mode">&times;</button>
-                  <span>Plan mode</span>
+                  <button type="button" id="cancelPlanMode" title="{{t:webview.exitPlan}}" aria-label="{{t:webview.exitPlan}}">&times;</button>
+                  <span>{{t:webview.planMode}}</span>
                 </div>
                 <div class="skills-tags" id="skillsTags"></div>
               </div>
-              <button class="send-button" id="send" title="Send">
+              <button class="send-button" id="send" title="{{t:webview.send}}">
                 <svg class="send-icon" id="sendIcon" viewBox="0 0 32 32" aria-hidden="true">
                   <path
                     d="M27,5c-2.9-2.9-6.9-4.6-11-4.6S7.9,2.1,5,5c-2.9,2.9-4.6,6.9-4.6,11S2.1,24.1,5,27c2.9,2.9,6.9,4.6,11,4.6 s8.1-1.6,11-4.6c2.9-2.9,4.6-6.9,4.6-11S29.9,7.9,27,5z M23.2,11c-0.2,2.5-1.2,8.4-1.8,11.2c-0.2,1.2-0.6,1.6-1.1,1.6 c-0.9,0.1-1.6-0.6-2.5-1.2c-1.4-0.9-2.1-1.5-3.5-2.3c-1.5-1-0.5-1.6,0.3-2.5c0.2-0.2,4.2-3.9,4.3-4.2c0,0,0-0.2-0.1-0.3 c-0.1-0.1-0.2-0.1-0.3,0c-0.1,0-2.3,1.5-6.6,4.3c-0.6,0.4-1.2,0.6-1.7,0.6c-0.6,0-1.6-0.3-2.4-0.6c-1-0.3-1.7-0.5-1.7-1 c0-0.3,0.4-0.6,1.2-0.9c4.5-2,7.6-3.3,9.1-3.9c4.3-1.8,5.2-2.1,5.8-2.1c0.1,0,0.4,0,0.6,0.2c0.2,0.1,0.2,0.3,0.2,0.4 C23.2,10.5,23.2,10.8,23.2,11L23.2,11z"
@@ -243,6 +246,14 @@
     <script nonce="{{nonce}}" src="{{thinkingPreviewJsUri}}"></script>
     <script nonce="{{nonce}}">
       const vscode = acquireVsCodeApi();
+      /** Looks up a translated message injected by the extension; falls back to the key. */
+      function T(key, values) {
+        const text = key
+          .split(".")
+          .reduce((node, part) => (node && typeof node === "object" ? node[part] : undefined), window.COLMENA_I18N || {});
+        if (typeof text !== "string") return key;
+        return values ? text.replace(/\{\{(\w+)\}\}/g, (match, name) => (name in values ? String(values[name]) : match)) : text;
+      }
       const savedState = vscode.getState() || {};
       const composerState = new DeepcodeComposer.ComposerState(savedState.drafts);
       composerState.sessionId = savedState.sessionId || null;
@@ -528,7 +539,7 @@
             row.className = "queue-message";
             const label = document.createElement("span");
             label.textContent = targetLabel(queueTarget(queued));
-            row.append(label, actionButton("Edit", () => requestUndo("edit", queued.id), Boolean(editingQueue)), actionButton("Remove", () => requestUndo("remove", queued.id), Boolean(editingQueue)));
+            row.append(label, actionButton(T("webview.edit"), () => requestUndo("edit", queued.id), Boolean(editingQueue)), actionButton(T("webview.remove"), () => requestUndo("remove", queued.id), Boolean(editingQueue)));
             queueList.appendChild(row);
           }
         }
@@ -538,7 +549,7 @@
         undoBody.replaceChildren();
         const targets = [...undoState.targets, ...undoState.queued.map(queueTarget)];
         if (!undoSelected) {
-          if (!targets.length) undoBody.textContent = "Nothing to undo yet.";
+          if (!targets.length) undoBody.textContent = T("webview.nothingToUndo");
           for (const target of targets) {
             const row = actionButton(targetLabel(target), () => {
               undoSelected = { id: target.id, queued: Boolean(target.queued) };
@@ -555,21 +566,21 @@
         } else {
           const target = targets.find((item) => item.id === undoSelected.id && Boolean(item.queued) === undoSelected.queued);
           const label = document.createElement("p");
-          label.textContent = target ? targetLabel(target) : "This message is no longer available.";
+          label.textContent = target ? targetLabel(target) : T("webview.messageUnavailable");
           undoBody.appendChild(label);
           if (target?.queued) {
-            undoBody.append(actionButton("Remove", () => requestUndo("remove", target.id)), actionButton("Edit", () => requestUndo("edit", target.id)));
+            undoBody.append(actionButton(T("webview.remove"), () => requestUndo("remove", target.id)), actionButton(T("webview.edit"), () => requestUndo("edit", target.id)));
           } else if (target) {
             const busy = undoState.busy || isProcessing();
-            undoBody.append(actionButton("Restore files and conversation", () => requestUndo("code-and-conversation", target.id), busy || !target.canRestoreCode));
+            undoBody.append(actionButton(T("webview.restoreAll"), () => requestUndo("code-and-conversation", target.id), busy || !target.canRestoreCode));
             if (!target.canRestoreCode) {
               const note = document.createElement("p");
-              note.textContent = "No saved file history is available for this message.";
+              note.textContent = T("webview.noFileHistory");
               undoBody.appendChild(note);
             }
-            undoBody.append(actionButton("Restore conversation only", () => requestUndo("conversation", target.id), busy));
+            undoBody.append(actionButton(T("webview.restoreConversation"), () => requestUndo("conversation", target.id), busy));
             const note = document.createElement("p");
-            note.textContent = busy ? "This prompt cannot be changed while running." : "The selected message and later messages will be removed. The selected message returns to the input box.";
+            note.textContent = busy ? T("webview.promptLocked") : T("webview.undoNote");
             undoBody.appendChild(note);
           }
         }
@@ -854,12 +865,12 @@
 
         const title = document.createElement("div");
         title.className = "context-tooltip-title";
-        title.textContent = "Context Window";
+        title.textContent = T("webview.contextWindow");
         contextMeterTooltip.appendChild(title);
 
         const summary = document.createElement("div");
         summary.className = "context-tooltip-summary";
-        summary.textContent = `${percent}% used`;
+        summary.textContent = T("webview.percentUsed", { percent });
         contextMeterTooltip.appendChild(summary);
 
         addTooltipRow(contextMeterTooltip, "model", telemetry?.model || "unknown");
@@ -898,7 +909,7 @@
           contextMeterRing.style.setProperty("--context-percent", `${cappedPercent}%`);
         }
         if (contextMeter) {
-          contextMeter.setAttribute("aria-label", `Context usage ${percent}%`);
+          contextMeter.setAttribute("aria-label", T("webview.contextUsagePercent", { percent }));
         }
         renderContextMeterTooltip(currentTokenTelemetry, percent);
       }
@@ -949,7 +960,7 @@
         skillsPopupList.innerHTML = "";
 
         if (availableSkills.length === 0) {
-          skillsPopupList.innerHTML = '<div class="skills-popup-empty">No skills found</div>';
+          skillsPopupList.innerHTML = '<div class="skills-popup-empty">' + escapeHtml(T("webview.noSkills")) + "</div>";
           return;
         }
 
@@ -1021,7 +1032,7 @@
           if (availableSkills.length === 0) {
             skillsButton.title = "skills from ~/.agents/skills/ can be discovered and activated.";
           } else {
-            skillsButton.title = "Select Skills";
+            skillsButton.title = T("webview.selectSkills");
           }
         }
       }
@@ -1140,13 +1151,13 @@
 
         const intro = document.createElement("div");
         intro.className = "ask-user-question-intro";
-        intro.textContent = "The agent needs your input before it can continue.";
+        intro.textContent = T("webview.needsInput");
         wrapper.appendChild(intro);
 
         if (questions.length === 0) {
           const fallback = document.createElement("div");
           fallback.className = "ask-user-question-empty";
-          fallback.textContent = toolData.output || "No questions were provided.";
+          fallback.textContent = toolData.output || T("webview.noQuestions");
           wrapper.appendChild(fallback);
           contentDiv.appendChild(wrapper);
           return true;
@@ -1194,7 +1205,7 @@
             block.appendChild(row);
           });
 
-          const otherInput = createQuestionInput(block, "Other", "Type your answer if none of the options fit");
+          const otherInput = createQuestionInput(block, T("webview.other"), T("webview.otherPlaceholder"));
           otherInput.name = `askq-${index}-other`;
 
           form.appendChild(block);
@@ -1210,7 +1221,7 @@
         const submitButton = document.createElement("button");
         submitButton.type = "submit";
         submitButton.className = "ask-user-question-submit";
-        submitButton.textContent = "Submit answer";
+        submitButton.textContent = T("webview.submitAnswer");
         actions.appendChild(submitButton);
 
         form.appendChild(actions);
@@ -1219,7 +1230,7 @@
           event.preventDefault();
           const reply = buildAskUserQuestionReply(questions, form);
           if (!reply.ok) {
-            errorMessage.textContent = reply.error || "Please answer the question.";
+            errorMessage.textContent = reply.error || T("webview.answerRequired");
             return;
           }
           errorMessage.textContent = "";
@@ -1301,7 +1312,7 @@
             // 添加复制按钮
             const copyBtn = document.createElement("button");
             copyBtn.className = "bubble-copy-btn";
-            copyBtn.title = "Copy";
+            copyBtn.title = T("webview.copy");
             copyBtn.innerHTML = `
               <svg viewBox="0 0 1024 1024" aria-hidden="true">
                 <path d="M832 64H296c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h496v688c0 4.4 3.6 8 8 8h56c4.4 0 8-3.6 8-8V96c0-17.7-14.3-32-32-32zM704 192H192c-17.7 0-32 14.3-32 32v530.7c0 8.5 3.4 16.6 9.4 22.6l173.3 173.3c2.2 2.2 4.7 4 7.4 5.5v1.9h4.2c3.5 1.3 7.2 2 11 2H704c17.7 0 32-14.3 32-32V224c0-17.7-14.3-32-32-32zM350 856.2L263.9 770H350v86.2zM664 888H414V746c0-22.1-17.9-40-40-40H232V264h432v624z"/>
@@ -1319,7 +1330,7 @@
               });
               // 显示复制成功状态
               copyBtn.classList.add("copied");
-              copyBtn.title = "Copied!";
+              copyBtn.title = T("webview.copied");
               copyBtn.innerHTML = `
                 <svg viewBox="0 0 1024 1024" aria-hidden="true">
                   <path d="M912 190h-69.9c-9.8 0-19.1 4.5-25.1 12.2L404.7 724.5 207 474c-6.1-7.7-15.3-12.2-25.1-12.2H112c-6.7 0-10.4 7.7-6.3 12.9l273.9 347c12.8 16.2 37.4 16.2 50.3 0l488.4-618.9c4.1-5.1.4-12.8-6.3-12.8z"/>
@@ -1327,7 +1338,7 @@
               `;
               setTimeout(() => {
                 copyBtn.classList.remove("copied");
-                copyBtn.title = "Copy";
+                copyBtn.title = T("webview.copy");
                 copyBtn.innerHTML = `
                   <svg viewBox="0 0 1024 1024" aria-hidden="true">
                     <path d="M832 64H296c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h496v688c0 4.4 3.6 8 8 8h56c4.4 0 8-3.6 8-8V96c0-17.7-14.3-32-32-32zM704 192H192c-17.7 0-32 14.3-32 32v530.7c0 8.5 3.4 16.6 9.4 22.6l173.3 173.3c2.2 2.2 4.7 4 7.4 5.5v1.9h4.2c3.5 1.3 7.2 2 11 2H704c17.7 0 32-14.3 32-32V224c0-17.7-14.3-32-32-32zM350 856.2L263.9 770H350v86.2zM664 888H414V746c0-22.1-17.9-40-40-40H232V264h432v624z"/>
@@ -1593,31 +1604,31 @@
       function describePermissionScope(scope) {
         switch (scope) {
           case "read-in-cwd":
-            return "reads inside this workspace";
+            return T("permission.readInCwd");
           case "read-in-tmp":
-            return "reads inside system temporary directories";
+            return T("permission.readInTmp");
           case "read-out-cwd":
-            return "reads outside this workspace";
+            return T("permission.readOutCwd");
           case "write-in-cwd":
-            return "writes inside this workspace";
+            return T("permission.writeInCwd");
           case "write-in-tmp":
-            return "writes inside system temporary directories";
+            return T("permission.writeInTmp");
           case "write-out-cwd":
-            return "writes outside this workspace";
+            return T("permission.writeOutCwd");
           case "delete-in-cwd":
-            return "deletes inside this workspace";
+            return T("permission.deleteInCwd");
           case "delete-out-cwd":
-            return "deletes outside this workspace";
+            return T("permission.deleteOutCwd");
           case "query-git-log":
-            return "Git history queries";
+            return T("permission.queryGitLog");
           case "mutate-git-log":
-            return "Git history changes";
+            return T("permission.mutateGitLog");
           case "network":
-            return "network access";
+            return T("permission.network");
           case "mcp":
-            return "MCP tool access";
+            return T("permission.mcp");
           default:
-            return "unknown access";
+            return T("webview.unknownAccess");
         }
       }
 
@@ -1757,13 +1768,13 @@
       function renderPermissionDeniedNotice() {
         permissionPromptHost.innerHTML = `
           <div class="permission-card permission-denied-card">
-            <div class="permission-title">Permission denied</div>
+            <div class="permission-title">${T("webview.permissionDenied")}</div>
             <div class="permission-description">${pendingPermissionReply
-              ? "Add a reply, then press Enter to continue with the denial."
+              ? T("webview.deniedReply")
               : currentAskPermissions.length
-                ? "Review the permission request before continuing."
-                : "The saved permission request is no longer available."}</div>
-            ${currentAskPermissions.length ? '<div class="permission-actions"><button type="button" class="permission-action permission-review">Review permissions</button></div>' : ""}
+                ? T("webview.deniedReview")
+                : T("webview.deniedGone")}</div>
+            ${currentAskPermissions.length ? '<div class="permission-actions"><button type="button" class="permission-action permission-review">' + T("webview.reviewPermissions") + '</button></div>' : ""}
           </div>
         `;
         permissionPromptHost.hidden = false;
@@ -1813,24 +1824,24 @@
         card.innerHTML = `
           <div class="permission-header">
             <div>
-              <div class="permission-title">Permission required</div>
+              <div class="permission-title">${T("permission.title")}</div>
               <div class="permission-progress">${promptIndex + 1}/${state.prompts.length}</div>
             </div>
-            <button type="button" class="permission-close" title="Interrupt">×</button>
+            <button type="button" class="permission-close" title="${T("webview.interrupt")}">×</button>
           </div>
           <div class="permission-tool">${escapeHtml(request.name)}</div>
-          <div class="permission-command">${escapeHtml(request.command || "(no command)")}</div>
+          <div class="permission-command">${escapeHtml(request.command || T("webview.noCommand"))}</div>
           ${request.description ? `<div class="permission-description">${escapeHtml(request.description)}</div>` : ""}
           <div class="permission-scope ${riskClass}">${escapeHtml(scopeDescription)}</div>
-          <div class="permission-question">Do you want to proceed?</div>
+          <div class="permission-question">${T("permission.proceed")}</div>
           <div class="permission-actions">
-            <button type="button" class="permission-action permission-allow">Yes</button>
+            <button type="button" class="permission-action permission-allow">${T("permission.yes")}</button>
             ${
               canAlwaysAllow
-                ? `<button type="button" class="permission-action permission-always">Yes, and always allow this scope</button>`
+                ? `<button type="button" class="permission-action permission-always">${T("webview.alwaysAllowScope")}</button>`
                 : ""
             }
-            <button type="button" class="permission-action permission-deny">No</button>
+            <button type="button" class="permission-action permission-deny">${T("permission.no")}</button>
           </div>
         `;
 
@@ -1878,7 +1889,7 @@
 
         const fileLabel = document.createElement("span");
         fileLabel.className = "tool-result-label";
-        fileLabel.textContent = "File";
+        fileLabel.textContent = T("webview.file");
         fileRow.appendChild(fileLabel);
 
         const fileButton = document.createElement("button");
@@ -2316,11 +2327,11 @@
         if (isLoading) {
           sendIcon.style.display = "none";
           stopIcon.style.display = "block";
-          sendButton.title = "Stop";
+          sendButton.title = T("webview.stop");
         } else {
           sendIcon.style.display = "block";
           stopIcon.style.display = "none";
-          sendButton.title = "Send";
+          sendButton.title = T("webview.send");
         }
 
         updateSendIconState();
@@ -2430,7 +2441,7 @@
         const searchInput = document.createElement("input");
         searchInput.type = "text";
         searchInput.className = "session-search-input";
-        searchInput.placeholder = "Search sessions...";
+        searchInput.placeholder = T("webview.searchSessions");
         searchBox.appendChild(searchInput);
         sessionDropdown.appendChild(searchBox);
 
@@ -2531,7 +2542,7 @@
         if (totalCount === 0) {
           const emptyDiv = document.createElement("div");
           emptyDiv.className = "session-dropdown-empty";
-          emptyDiv.textContent = query ? "No sessions found" : "No sessions yet";
+          emptyDiv.textContent = query ? T("webview.noSessionsFound") : T("webview.noSessionsYet");
           sessionDropdownList.appendChild(emptyDiv);
           return;
         }
@@ -2930,7 +2941,7 @@
           for (const url of images) {
             const image = document.createElement("img");
             image.src = imagePreviewUrls[url] || url;
-            image.alt = "Attached image";
+            image.alt = T("webview.attachedImage");
             image.className = "message-image";
             bubble.appendChild(image);
           }
@@ -3087,7 +3098,7 @@
           // 初始化空聊天
           clearMessages();
           if (sessionSelectorTitleText) {
-            sessionSelectorTitleText.textContent = "New Conversation";
+            sessionSelectorTitleText.textContent = T("webview.newConversation");
           }
           currentSessionId = null;
           currentSessionStatus = message.status || null;
