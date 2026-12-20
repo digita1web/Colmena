@@ -2,7 +2,7 @@
   "name": "@vegamo/deepcode-monorepo",
   "version": "0.7.2",
   "private": true,
-  "description": "Deep Code — CLI, core library, and VSCode companion",
+  "description": "Colmena — CLI, librería core y extensión de VS Code",
   "license": "MIT",
   "packageManager": "npm@10.9.4",
   "type": "module",
@@ -11,7 +11,7 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/lessweb/deepcode-cli.git"
+    "url": "git+https://github.com/digita1web/Colmena.git"
   },
   "scripts": {
     "typecheck": "npm run typecheck --workspaces --if-present",

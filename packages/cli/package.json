@@ -1,16 +1,16 @@
 {
   "name": "@vegamo/deepcode-cli",
   "version": "0.7.2",
-  "description": "Deep Code CLI - Vibe coding for the deepseek-v4 model in your terminal",
+  "description": "Colmena CLI - agente de programación con IA en la terminal, optimizado para DeepSeek",
   "license": "MIT",
   "type": "module",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/lessweb/deepcode-cli.git"
+    "url": "git+https://github.com/digita1web/Colmena.git"
   },
-  "homepage": "https://deepcode.vegamo.cn",
+  "homepage": "https://github.com/digita1web/Colmena",
   "bin": {
-    "deepcode": "./dist/cli.js"
+    "colmena": "./dist/cli.js"
   },
   "main": "./dist/cli.js",
   "files": [
@@ -52,5 +52,8 @@
   "devDependencies": {
     "@types/turndown": "^5.0.6",
     "@types/yargs": "^17.0.35"
+  },
+  "bugs": {
+    "url": "https://github.com/digita1web/Colmena/issues"
   }
 }
