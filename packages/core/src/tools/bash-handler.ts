@@ -16,9 +16,13 @@ import {
   toNativeCwd,
 } from "../common/shell-utils";
 
-const MAX_OUTPUT_CHARS = 30000;
+// Long output keeps its head and tail: errors, stack traces and test summaries usually sit at the end.
+const MAX_OUTPUT_CHARS = 16_000;
+const OUTPUT_HEAD_CHARS = 6_000;
+const OUTPUT_TAIL_CHARS = MAX_OUTPUT_CHARS - OUTPUT_HEAD_CHARS;
 const MAX_CAPTURE_CHARS = 10 * 1024 * 1024;
 const BACKGROUND_OUTPUT_DIR = path.join(os.tmpdir(), "deepcode-background");
+const FULL_OUTPUT_DIR = path.join(os.tmpdir(), "deepcode-output");
 const TRAILING_BACKGROUND_OPERATOR_PATTERN = /(^|[^\\&])\s*&\s*$/;
 const MARKER_PREFIX = "__DEEPCODE_PWD__";
 const MARKER_SUFFIX = "__";
@@ -43,6 +47,7 @@ type ToolCommandResult = {
   exitCode: number | null;
   signal: string | null;
   truncated: boolean;
+  fullOutputPath?: string;
   shellPath?: string;
   startCwd?: string;
   timedOut?: boolean;
@@ -526,7 +531,8 @@ function buildToolCommandResult(
 ): ToolCommandResult {
   const { output: cleanedStdout, cwd } = stripMarker(stdout, marker);
   const combined = joinOutput(cleanedStdout, stderr);
-  const { text, truncated } = truncateOutput(combined);
+  const fullOutputPath = combined.length > MAX_OUTPUT_CHARS ? saveFullOutput(combined) : undefined;
+  const { text, truncated } = truncateOutput(combined, fullOutputPath);
   return {
     ok: !timedOut && exitCode === 0 && signal === null,
     output: text,
@@ -534,6 +540,7 @@ function buildToolCommandResult(
     exitCode,
     signal,
     truncated,
+    fullOutputPath,
     shellPath,
     startCwd,
     timedOut,
@@ -589,11 +596,29 @@ function joinOutput(stdout: string, stderr: string): string {
   return trimmedStdout || trimmedStderr;
 }
 
-function truncateOutput(output: string): { text: string; truncated: boolean } {
+export function truncateOutput(output: string, fullOutputPath?: string): { text: string; truncated: boolean } {
   if (output.length <= MAX_OUTPUT_CHARS) {
     return { text: output, truncated: false };
   }
-  return { text: output.slice(0, MAX_OUTPUT_CHARS), truncated: true };
+  const omitted = output.length - OUTPUT_HEAD_CHARS - OUTPUT_TAIL_CHARS;
+  const where = fullOutputPath ? ` Full output saved to ${fullOutputPath}; read or grep it for the omitted part.` : "";
+  const notice = `\n\n[deepcode] ... ${omitted} characters omitted from the middle.${where} ...\n\n`;
+  return {
+    text: `${output.slice(0, OUTPUT_HEAD_CHARS)}${notice}${output.slice(-OUTPUT_TAIL_CHARS)}`,
+    truncated: true,
+  };
+}
+
+/** Saves untruncated output to a private temp file. Returns undefined when it cannot be written. */
+function saveFullOutput(output: string): string | undefined {
+  try {
+    fs.mkdirSync(FULL_OUTPUT_DIR, { recursive: true, mode: 0o700 });
+    const filePath = path.join(FULL_OUTPUT_DIR, `${randomUUID()}.log`);
+    fs.writeFileSync(filePath, output, { encoding: "utf8", mode: 0o600 });
+    return filePath;
+  } catch {
+    return undefined;
+  }
 }
 
 function buildErrorMessage(exitCode: number | null, signal: string | null, error?: string, timedOut = false): string {
@@ -619,6 +644,7 @@ function formatResult(result: ToolCommandResult, name: string, errorMessage?: st
     cwd: result.cwd,
     truncated: result.truncated,
     shellPath: result.shellPath,
+    ...(result.fullOutputPath ? { fullOutputPath: result.fullOutputPath } : {}),
     startCwd: result.startCwd,
   };
   if (typeof result.timedOut === "boolean") {
