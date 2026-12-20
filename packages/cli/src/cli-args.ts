@@ -87,9 +87,9 @@ async function configureYargs(argv?: string[]) {
   const rawArgv = argv ?? hideBin(process.argv);
   const yargsInstance = Yargs(rawArgv)
     .locale("en")
-    .scriptName("deepcode")
-    .usage("Usage: $0 [options] [command]\n\nDeep Code - Launch the interactive CLI or run one prompt with --exec")
-    .command("$0 [query..]", "Launch Deep Code CLI", (yargsInstance: Argv) =>
+    .scriptName("colmena")
+    .usage("Usage: $0 [options] [command]\n\nColmena - Launch the interactive CLI or run one prompt with --exec")
+    .command("$0 [query..]", "Launch Colmena CLI", (yargsInstance: Argv) =>
       yargsInstance
         .option("doctor", {
           type: "boolean",
