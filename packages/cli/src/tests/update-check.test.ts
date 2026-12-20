@@ -1,6 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { UPDATE_SUCCESS_MESSAGE, compareVersions, parseNpmViewVersion } from "../common/update-check";
+import {
+  UPDATE_SUCCESS_MESSAGE,
+  compareVersions,
+  isUpdateCheckEnabled,
+  parseNpmViewVersion,
+} from "../common/update-check";
 
 test("compareVersions orders semantic versions", () => {
   assert.equal(compareVersions("0.1.4", "0.1.3"), 1);
@@ -15,6 +20,13 @@ test("parseNpmViewVersion parses npm view JSON and plain output", () => {
   assert.equal(parseNpmViewVersion("\n"), null);
 });
 
-test("UPDATE_SUCCESS_MESSAGE tells the user to restart Deep Code", () => {
-  assert.equal(UPDATE_SUCCESS_MESSAGE, "🎉 Update ran successfully! Please restart Deep Code.");
+test("UPDATE_SUCCESS_MESSAGE tells the user to restart Colmena", () => {
+  assert.equal(UPDATE_SUCCESS_MESSAGE, "🎉 Update ran successfully! Please restart Colmena.");
+});
+
+test("update checks stay off while the package uses the upstream name", () => {
+  // Installing "@vegamo/deepcode-cli" would replace Colmena with upstream Deep Code.
+  assert.equal(isUpdateCheckEnabled({ name: "@vegamo/deepcode-cli", version: "0.7.2" }), false);
+  assert.equal(isUpdateCheckEnabled({ name: "colmena-cli", version: "1.0.0" }), true);
+  assert.equal(isUpdateCheckEnabled({ version: "1.0.0" }), false);
 });

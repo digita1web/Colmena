@@ -1,5 +1,6 @@
 import OpenAI from "openai";
-import { Agent, fetch as undiciFetch } from "undici";
+import { fetch as undiciFetch } from "undici";
+import { createDispatcher } from "./network-dispatcher";
 
 export type ModelsProbe = {
   outcome: "available" | "authentication" | "forbidden" | "unavailable";
@@ -35,7 +36,7 @@ export async function probeModels(options: {
   model: string;
   timeoutMs?: number;
 }): Promise<ModelsProbe> {
-  const agent = new Agent();
+  const agent = createDispatcher();
   const timeout = options.timeoutMs ?? 10_000;
   const client = new OpenAI({
     apiKey: options.apiKey,

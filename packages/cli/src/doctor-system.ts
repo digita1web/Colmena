@@ -396,7 +396,7 @@ export async function inspectUpdates(options: {
   checks.push({
     status: "SKIP",
     name: "Previous update failure",
-    detail: `Past install failures are not recorded by Deep Code. These checks describe current conditions.${cache ? ` If the failure persists, inspect the npm log in ${path.join(cache, "_logs")}.` : ""}`,
+    detail: `Past install failures are not recorded by Colmena. These checks describe current conditions.${cache ? ` If the failure persists, inspect the npm log in ${path.join(cache, "_logs")}.` : ""}`,
   });
   return checks;
 }

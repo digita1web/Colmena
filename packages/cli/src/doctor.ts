@@ -1,3 +1,4 @@
+import { hasProxyEnv } from "@vegamo/deepcode-core/common/network-dispatcher";
 import os from "node:os";
 import { inspectSettings, type DiagnosticCheck } from "@vegamo/deepcode-core/settings-diagnostics";
 import { probeModels, type ModelsProbe } from "@vegamo/deepcode-core/common/doctor-api";
@@ -87,12 +88,17 @@ export async function inspectApi(
   const proxyVariables = ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"].filter(
     (key) => process.env[key]
   );
-  if (proxyVariables.length)
+  if (proxyVariables.length) {
+    // HTTP(S)_PROXY are honored (see core network-dispatcher); ALL_PROXY alone is not.
+    const used = hasProxyEnv();
     checks.push({
-      status: "WARN",
+      status: used ? "PASS" : "WARN",
       name: "API proxy configuration",
-      detail: `${proxyVariables.join(", ")} are set. The API client uses direct connections; these variables do not configure its transport. npm uses separate proxy settings.`,
+      detail: used
+        ? `${proxyVariables.join(", ")} set. API requests go through the proxy; hosts in NO_PROXY connect directly. npm uses separate proxy settings.`
+        : `${proxyVariables.join(", ")} set, but only HTTP_PROXY and HTTPS_PROXY are used. The API client connects directly.`,
     });
+  }
   const regularURL = settings.baseURL;
   const plusURL = plusSettings?.apiKey ? `${resolvePlusLlmHost(plusSettings.apiKey)}/plugin/openai` : undefined;
   const validURL = (baseURL: string) => {

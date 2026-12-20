@@ -21,9 +21,22 @@ type UpdateState = {
 const UPDATE_STATE_FILE = "update-check.json";
 const NPM_VIEW_TIMEOUT_MS = 5000;
 const MAX_NPM_VIEW_OUTPUT_CHARS = 64 * 1024;
-export const UPDATE_SUCCESS_MESSAGE = "🎉 Update ran successfully! Please restart Deep Code.";
+export const UPDATE_SUCCESS_MESSAGE = "🎉 Update ran successfully! Please restart Colmena.";
+
+/**
+ * Package names still inherited from the upstream project. Colmena is not published under them, so
+ * "updating" would replace Colmena with upstream Deep Code. Checks resume once the package has its own name.
+ */
+const UPSTREAM_PACKAGE_NAMES = new Set(["@vegamo/deepcode-cli"]);
+
+export function isUpdateCheckEnabled(packageInfo: PackageJson): boolean {
+  return Boolean(packageInfo.name) && !UPSTREAM_PACKAGE_NAMES.has(packageInfo.name!);
+}
 
 export async function promptForPendingUpdate(packageInfo: PackageJson): Promise<{ installed: boolean }> {
+  if (!isUpdateCheckEnabled(packageInfo)) {
+    return { installed: false };
+  }
   const state = readUpdateState();
   const pending = state.pending;
   if (!pending) {
@@ -68,7 +81,7 @@ export async function promptForPendingUpdate(packageInfo: PackageJson): Promise<
 }
 
 export async function checkForNpmUpdate(packageInfo: PackageJson): Promise<void> {
-  if (!packageInfo.name || !packageInfo.version) {
+  if (!packageInfo.name || !packageInfo.version || !isUpdateCheckEnabled(packageInfo)) {
     return;
   }
 

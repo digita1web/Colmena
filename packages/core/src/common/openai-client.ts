@@ -2,7 +2,8 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import OpenAI from "openai";
-import { Agent, fetch as undiciFetch } from "undici";
+import { fetch as undiciFetch } from "undici";
+import { createDispatcher } from "./network-dispatcher";
 import { resolveCurrentSettings, type ReasoningEffort } from "../settings";
 import {
   resolveEffectivePlusSettings,
@@ -18,7 +19,7 @@ export { resolveOpenAIConnection, DEEPCODE_PLUS_BASE_URL } from "./plus-subscrip
 // is too short for a CLI where the user may spend 10–30 seconds reading
 // output between prompts.  By passing a dedicated Agent to undiciFetch we
 // keep connections reusable for three minutes after the last request.
-const keepAliveAgent = new Agent({ keepAliveTimeout: 180_000 });
+const keepAliveAgent = createDispatcher({ keepAliveTimeout: 180_000 });
 
 // Module-level cache for the OpenAI client instance.  The client itself is
 // a stateless fetch wrapper, so it is safe to share across calls as long as
