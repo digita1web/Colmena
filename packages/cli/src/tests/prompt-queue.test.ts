@@ -174,7 +174,8 @@ test("busy commands are exactly the supported whitelist; forbidden direct input 
     BUILTIN_SLASH_COMMANDS.filter((command) => isBusyCommandAllowed(command.kind))
       .map((c) => c.kind)
       .sort(),
-    ["copy", "exit", "experimental", "mcp", "model", "permissions", "raw", "skills", "undo"]
+    // usage and context only read data, so they open while the model is working.
+    ["context", "copy", "exit", "experimental", "mcp", "model", "permissions", "raw", "skills", "undo", "usage"]
   );
   const h = await input(t);
   for (const command of ["/new", "/continue", "/plan do something", "/compact"]) {
@@ -191,6 +192,9 @@ test("busy commands are exactly the supported whitelist; forbidden direct input 
   await h.send("/exit");
   await h.send("\r");
   assert.equal(h.submissions[2]?.command, "exit");
+  await h.send("/consumo");
+  await h.send("\r");
+  assert.equal(h.submissions[3]?.command, "usage");
 });
 
 test("double Ctrl+D requests exit only on the second press", async (t) => {

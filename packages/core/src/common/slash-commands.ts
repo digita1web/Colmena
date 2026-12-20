@@ -13,6 +13,8 @@ export type SlashCommandKind =
   | "fork"
   | "continue"
   | "compact"
+  | "usage"
+  | "context"
   | "copy"
   | "undo"
   | "mcp"
@@ -94,6 +96,18 @@ export const BUILTIN_SLASH_COMMANDS: SlashCommandItem[] = [
     name: "compact",
     label: "/compact",
     description: "Compact the current conversation",
+  },
+  {
+    kind: "usage",
+    name: "consumo",
+    label: "/consumo",
+    description: "Tokens, caché y costo estimado de la sesión",
+  },
+  {
+    kind: "context",
+    name: "contexto",
+    label: "/contexto",
+    description: "Qué ocupa el contexto y cuánto falta para compactar",
   },
   {
     kind: "copy",

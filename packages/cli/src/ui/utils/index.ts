@@ -126,7 +126,9 @@ export function buildStatusLine(
   entry: SessionEntry,
   settings: Pick<ModelConfigSelection, "model" | "thinkingEnabled" | "reasoningEffort"> & {
     contextWindow: number;
-  }
+  },
+  /** Pre-formatted usage suffix (cache rate and cost), shown after the model. */
+  usage?: string | null
 ): string {
   const parts: string[] = [];
   parts.push(`status: ${entry.status}`);
@@ -137,6 +139,9 @@ export function buildStatusLine(
   if (model) {
     const modelLabel = settings.thinkingEnabled ? `${model} ${settings.reasoningEffort}` : model;
     parts.push(`${modelLabel}${entry.usingPlus ? " plus" : ""}`);
+  }
+  if (usage) {
+    parts.push(usage);
   }
   if (entry.failReason) {
     parts.push(`fail: ${entry.failReason}`);

@@ -32,6 +32,8 @@ test("buildSlashCommands prefixes skills before built-ins", () => {
     "fork",
     "continue",
     "compact",
+    "consumo",
+    "contexto",
     "copy",
     "undo",
     "mcp",
@@ -61,7 +63,8 @@ test("filterSlashCommands ranks /model before /commondao for /mo", () => {
   ]);
   assert.deepEqual(
     filterSlashCommands(items, "/mo").map((item) => item.name),
-    ["model", "commondao"]
+    // "consumo" contains "mo", so it is a non-prefix match after the skill.
+    ["model", "commondao", "consumo"]
   );
 });
 
@@ -76,7 +79,7 @@ test("filterSlashCommands preserves order within match groups without mutating i
   const original = [...items];
   assert.deepEqual(
     filterSlashCommands(items, "/mo").map((item) => item.name),
-    ["motion", "model-helper", "model", "commondao", "demo"]
+    ["motion", "model-helper", "model", "commondao", "demo", "consumo"]
   );
   assert.deepEqual(items, original);
 });
@@ -91,7 +94,7 @@ test("filterSlashCommands matches and prioritizes prefixes case-insensitively", 
   );
   assert.deepEqual(
     filterSlashCommands(items, "/MO").map((item) => item.name),
-    ["Motion", "model", "ComMonDAO"]
+    ["Motion", "model", "ComMonDAO", "consumo"]
   );
 });
 

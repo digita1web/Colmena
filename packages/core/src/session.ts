@@ -93,6 +93,7 @@ import {
   isFixedContext,
 } from "./common/compaction";
 import { applyPrunedToolOutputs, buildPrunedToolContent, selectToolOutputsToPrune } from "./common/tool-output-pruning";
+import { buildContextReport, type ContextReport } from "./common/context-report";
 import {
   appendUsageRecord,
   readUsageRecords,
@@ -3386,6 +3387,26 @@ ${agentInstructions}
   /** Token usage and estimated cost of a session, from its local usage log. */
   getSessionUsageReport(sessionId: string): UsageReport {
     return summarizeUsage(readUsageRecords(this.getSessionUsagePath(sessionId)));
+  }
+
+  /** Estimated breakdown of what the next request of a session sends, and how close compaction is. */
+  getSessionContextReport(sessionId: string): ContextReport {
+    const { model, thinkingEnabled } = this.createOpenAIClient();
+    const settings = this.getResolvedSettings();
+    const multimodal = settings.multimodal;
+    const estimateToolContent = (content: string | null) =>
+      estimateRequestTokens([{ role: "tool", content: content ?? "", tool_call_id: "" }]);
+    return buildContextReport({
+      messages: this.listSessionMessages(sessionId).filter((message) => !message.compacted),
+      estimateMessage: (message) =>
+        estimateRequestTokens(this.messageConverter.buildMessages([message], thinkingEnabled, model, multimodal)),
+      estimateToolContent,
+      prunedContent: buildPrunedToolContent,
+      toolDefinitionTokens: estimateRequestTokens([], getTools(this.getPromptToolOptions(), this.mcpToolDefinitions)),
+      compactionThreshold: this.getCompactionBudget(model).threshold,
+      contextWindow: settings.contextWindow ?? getDefaultContextWindow(model),
+      lastPromptTokens: this.getSessionUsageReport(sessionId).lastPromptTokens,
+    });
   }
 
   private recordRequestUsage(sessionId: string, purpose: UsagePurpose, model: string, usage: unknown): void {

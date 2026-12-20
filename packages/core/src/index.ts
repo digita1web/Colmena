@@ -160,6 +160,8 @@ export type { MultimodalMode } from "./common/model-capabilities";
 export { DEFAULT_MODEL_PRICES, findModelPrice, isDeepSeekPeakTime } from "./common/usage-pricing";
 export type { ModelPrice } from "./common/usage-pricing";
 export type { UsageReport, UsageTotals } from "./common/usage-log";
+export { CONTEXT_CATEGORIES } from "./common/context-report";
+export type { ContextCategory, ContextReport } from "./common/context-report";
 export { findGitBashPath, resolveShellPath, setShellIfWindows } from "./common/shell-utils";
 export { logApiError } from "./common/error-logger";
 export { logOpenAIChatCompletionDebug } from "./common/debug-logger";

@@ -17,6 +17,8 @@ import { findExpandedThinkingId } from "../core/thinking-state";
 import { WelcomeScreen } from "./WelcomeScreen";
 import { AskUserQuestionPrompt } from "./AskUserQuestionPrompt";
 import { McpStatusList } from "./McpStatusList";
+import { InfoPanel } from "./InfoPanel";
+import { buildContextSections, buildUsageSections, formatUsageStatus, type PanelSection } from "../core/usage-format";
 import { buildProcessOutputItems } from "../core/process-output";
 import { ProcessStdoutView } from "./ProcessStdoutView";
 import {
@@ -71,7 +73,45 @@ import { writeRawMode } from "../../common/cli-config";
 import { StaticMessageHistory } from "../components/StaticMessageHistory";
 import { isSshSession } from "../../utils/ssh";
 
-type View = "chat" | "session-list" | "undo" | "mcp-status";
+type View = "chat" | "session-list" | "undo" | "mcp-status" | "info";
+
+type InfoPanelContent = {
+  title: string;
+  subtitle?: string;
+  sections: PanelSection[];
+  footnote?: string;
+};
+
+/** Status line with the session's cache rate and estimated cost appended. */
+function statusLineWithUsage(
+  manager: SessionManager,
+  entry: SessionEntry,
+  settings: Parameters<typeof buildStatusLine>[1]
+): string {
+  let usage: string | null = null;
+  try {
+    usage = formatUsageStatus(manager.getSessionUsageReport(entry.id));
+  } catch {
+    // The usage log is diagnostic; never let it break the status line.
+  }
+  return buildStatusLine(entry, settings, usage);
+}
+
+function buildInfoPanel(manager: SessionManager, sessionId: string, kind: "usage" | "context"): InfoPanelContent {
+  if (kind === "usage") {
+    return {
+      title: "Consumo",
+      sections: buildUsageSections(manager.getSessionUsageReport(sessionId)),
+      footnote:
+        'Costo estimado con precios públicos de DeepSeek (mitad de precio fuera de horas pico). Cámbialos con el ajuste "pricing".',
+    };
+  }
+  return {
+    title: "Contexto",
+    sections: buildContextSections(manager.getSessionContextReport(sessionId)),
+    footnote: "Estimación con la misma regla que usa la compactación; el proveedor puede contar algo distinto.",
+  };
+}
 
 type AppProps = {
   projectRoot: string;
@@ -142,6 +182,7 @@ function App({
   const [resolvedSettings, setResolvedSettings] = useState(() => resolveCurrentSettings(projectRoot, settingsFile));
   const [nowTick, setNowTick] = useState(0);
   const [mcpStatuses, setMcpStatuses] = useState<ReturnType<typeof sessionManager.getMcpStatus>>([]);
+  const [infoPanel, setInfoPanel] = useState<InfoPanelContent | null>(null);
   const [showProcessStdout, setShowProcessStdout] = useState(false);
   const [planMode, setPlanMode] = useState(false);
   const [pendingPlanImplementation, setPendingPlanImplementation] = useState<string | null>(null);
@@ -186,7 +227,7 @@ function App({
           )
         );
         if (sessionManager.getActiveSessionId() !== entry.id) return;
-        setStatusLine(buildStatusLine(entry, resolveCurrentSettings(projectRoot, settingsFile)));
+        setStatusLine(statusLineWithUsage(sessionManager, entry, resolveCurrentSettings(projectRoot, settingsFile)));
         setRunningProcesses(entry.processes);
         setActiveStatus(entry.status);
         setActiveAskPermissions(entry.askPermissions);
@@ -550,7 +591,11 @@ function App({
           const changed = await sessionManager.compactSession(sessionId, controller.signal);
           if (compactionControllerRef.current !== controller) return;
           const session = sessionManager.getSession(sessionId);
-          setStatusLine(session ? buildStatusLine(session, resolveCurrentSettings(projectRoot, settingsFile)) : "");
+          setStatusLine(
+            session
+              ? statusLineWithUsage(sessionManager, session, resolveCurrentSettings(projectRoot, settingsFile))
+              : ""
+          );
           refreshSessionsList();
           if (!changed) setCommandNotice("Conversation was not compacted.");
         } catch (error) {
@@ -596,7 +641,11 @@ function App({
           sessionManager.setActiveSessionId(sessionId);
           await resetStaticView(loadVisibleMessages(sessionId), { clearScreen: true });
           const session = sessionManager.getSession(sessionId);
-          setStatusLine(session ? buildStatusLine(session, resolveCurrentSettings(projectRoot, settingsFile)) : "");
+          setStatusLine(
+            session
+              ? statusLineWithUsage(sessionManager, session, resolveCurrentSettings(projectRoot, settingsFile))
+              : ""
+          );
           setRunningProcesses(null);
           setActiveStatus(session?.status ?? null);
           setActiveAskPermissions(undefined);
@@ -634,6 +683,22 @@ function App({
         setPromptDraft(submission.savedDraft ?? null);
         setMcpStatuses(sessionManager.getMcpStatus());
         navigateToSubView("mcp-status");
+        return;
+      }
+      if (submission.command === "usage" || submission.command === "context") {
+        setPromptDraft(submission.savedDraft ?? null);
+        setErrorLine(null);
+        const sessionId = sessionManager.getActiveSessionId();
+        if (!sessionId || !sessionManager.getSession(sessionId)) {
+          setCommandNotice("No hay una conversación activa todavía.");
+          return;
+        }
+        try {
+          setInfoPanel(buildInfoPanel(sessionManager, sessionId, submission.command));
+          navigateToSubView("info");
+        } catch (error) {
+          setErrorLine(error instanceof Error ? error.message : String(error));
+        }
         return;
       }
 
@@ -819,7 +884,7 @@ function App({
       if (activeSessionId) {
         sessionManager.addSessionSystemMessage(activeSessionId, content, true, meta);
         const activeSession = sessionManager.getSession(activeSessionId);
-        setStatusLine(activeSession ? buildStatusLine(activeSession, next) : "");
+        setStatusLine(activeSession ? statusLineWithUsage(sessionManager, activeSession, next) : "");
       } else {
         const now = new Date().toISOString();
         setMessages((prev) => [
@@ -899,7 +964,9 @@ function App({
       // Replace Static and its replay resources before restoring the selected history.
       await resetStaticView(loadVisibleMessages(sessionId), { clearScreen: true });
       const session = sessionManager.getSession(sessionId);
-      setStatusLine(session ? buildStatusLine(session, resolveCurrentSettings(projectRoot, settingsFile)) : "");
+      setStatusLine(
+        session ? statusLineWithUsage(sessionManager, session, resolveCurrentSettings(projectRoot, settingsFile)) : ""
+      );
       setRunningProcesses(session?.processes ?? null);
       setActiveStatus(session?.status ?? null);
       setActiveAskPermissions(session?.askPermissions);
@@ -1456,6 +1523,14 @@ function App({
             const latest = resolveCurrentSettings(projectRoot, settingsFile);
             void sessionManager.reconnectMcpServer(name, latest.mcpServers?.[name]);
           }}
+        />
+      ) : view === "info" && infoPanel ? (
+        <InfoPanel
+          title={infoPanel.title}
+          subtitle={infoPanel.subtitle}
+          sections={infoPanel.sections}
+          footnote={infoPanel.footnote}
+          onCancel={() => setView("chat")}
         />
       ) : shouldShowQuestionPrompt && pendingQuestion && !busy && !editingQueue && !externalEditorRunning ? (
         <AskUserQuestionPrompt
