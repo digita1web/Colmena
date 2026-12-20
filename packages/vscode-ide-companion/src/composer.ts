@@ -3,6 +3,10 @@ export { PLAN_IMPLEMENTATION_CHOICES } from "@vegamo/deepcode-core/common/plan-i
 import { buildSlashCommands } from "@vegamo/deepcode-core/common/slash-commands";
 import type { SlashCommandKind } from "@vegamo/deepcode-core/common/slash-commands";
 import type { SkillInfo } from "@vegamo/deepcode-core";
+import { parseLanguage, setLanguage } from "@vegamo/deepcode-core/common/i18n";
+
+// The extension injects the configured language before this script runs (see webview.html).
+setLanguage(parseLanguage((globalThis as { COLMENA_LANGUAGE?: unknown }).COLMENA_LANGUAGE));
 
 export {
   filterSlashCommands,

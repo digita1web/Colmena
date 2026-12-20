@@ -26,10 +26,18 @@ export function parseLanguage(value: unknown): Language | undefined {
   return (LANGUAGES as readonly string[]).includes(prefix) ? (prefix as Language) : undefined;
 }
 
+/**
+ * The language forced by the environment, if any. This module is also bundled into the VS Code
+ * webview, where `process` does not exist; reading it there would stop the whole panel from loading.
+ */
+function environmentLanguage(): Language | undefined {
+  return typeof process === "undefined" || !process.env ? undefined : parseLanguage(process.env[LANGUAGE_ENV]);
+}
+
 const instance = i18next.createInstance();
 void instance.init({
   resources: { en: { translation: en }, es: { translation: es } },
-  lng: parseLanguage(process.env[LANGUAGE_ENV]) ?? DEFAULT_LANGUAGE,
+  lng: environmentLanguage() ?? DEFAULT_LANGUAGE,
   fallbackLng: "en",
   initAsync: false,
   interpolation: { escapeValue: false },
@@ -38,7 +46,7 @@ void instance.init({
 
 /** The environment variable wins, so tests and scripts can pin a language over user settings. */
 export function setLanguage(language: Language | undefined): Language {
-  const next = parseLanguage(process.env[LANGUAGE_ENV]) ?? language ?? DEFAULT_LANGUAGE;
+  const next = environmentLanguage() ?? language ?? DEFAULT_LANGUAGE;
   if (instance.language !== next) void instance.changeLanguage(next);
   return next;
 }

@@ -24,6 +24,7 @@ import {
   setShellIfWindows,
   setLanguage,
   getMessages,
+  getLanguage,
   t,
   type MessageKey,
 } from "@vegamo/deepcode-core";
@@ -749,6 +750,7 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
     // {{t:key}} becomes the escaped translation; the webview script reads the full table from {{i18nJson}}.
     html = html.replace(/\{\{t:([A-Za-z0-9_.]+)\}\}/g, (_match, key: string) => escapeHtml(t(key as MessageKey)));
     html = html.replace(/\{\{i18nJson\}\}/g, () => JSON.stringify(getMessages()).replace(/</g, "\\u003c"));
+    html = html.replace(/\{\{languageJson\}\}/g, () => JSON.stringify(getLanguage()));
 
     return html;
   }
