@@ -1,8 +1,8 @@
-import { getUserConfigDir } from "@vegamo/deepcode-core/common/paths";
+import { getUserConfigDir } from "colmena-core/common/paths";
 import { render } from "ink";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { setShellIfWindows, getProjectCode, resolveCurrentSettings } from "@vegamo/deepcode-core";
+import { setShellIfWindows, getProjectCode, resolveCurrentSettings } from "colmena-core";
 import { checkForNpmUpdate, promptForPendingUpdate } from "./common/update-check";
 import { AppContainer } from "./ui";
 import type { ParsedCliArgs } from "./cli-args";

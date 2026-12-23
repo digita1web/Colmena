@@ -1,5 +1,5 @@
 import { stripVTControlCharacters } from "node:util";
-import type { SessionStatus } from "@vegamo/deepcode-core";
+import type { SessionStatus } from "colmena-core";
 
 type TitleOutput = { isTTY?: boolean; write: (text: string) => unknown };
 type TerminalTitleState = "idle" | "busy" | "attention";

@@ -9,7 +9,7 @@ import {
   type PermissionScopeSelection,
   type PermissionSettingsChanges,
   type PermissionSettingsEdit,
-} from "@vegamo/deepcode-core";
+} from "colmena-core";
 import DropdownMenu, { type DropdownMenuItem } from "../DropdownMenu";
 import SaveScopeSelector from "../SaveScopeSelector";
 import { useTerminalInput } from "../../hooks";

@@ -1,6 +1,6 @@
 import { createInterface } from "node:readline";
 import type { Readable, Writable } from "node:stream";
-import { verifyAndSavePlusKey, type PlusSetupDependencies } from "@vegamo/deepcode-core";
+import { verifyAndSavePlusKey, type PlusSetupDependencies } from "colmena-core";
 
 type SetupInput = Readable & { isTTY?: boolean };
 

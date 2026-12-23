@@ -1,4 +1,4 @@
-import { getLanguage, t, type ContextCategory, type ContextReport, type UsageReport } from "@vegamo/deepcode-core";
+import { getLanguage, t, type ContextCategory, type ContextReport, type UsageReport } from "colmena-core";
 
 /** Builds the text of the /consumo and /contexto panels and the status-line usage suffix. */
 

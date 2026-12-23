@@ -8,7 +8,7 @@ import { createRequire, syncBuiltinESMExports } from "node:module";
 import { test } from "node:test";
 import React from "react";
 import { Models } from "openai/resources/models";
-import { SessionManager, resolveCurrentSettings } from "@vegamo/deepcode-core";
+import { SessionManager, resolveCurrentSettings } from "colmena-core";
 import AppContainer from "../ui/views/AppContainer";
 import { terminal } from "./terminal-helper";
 

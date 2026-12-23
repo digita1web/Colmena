@@ -2,15 +2,15 @@ import React, { useEffect, useState } from "react";
 import { Box, Text } from "ink";
 import { useTerminalInput } from "../hooks";
 import type { InputKey } from "../hooks";
-import { PLAN_IMPLEMENTATION_CHOICES as CHOICES } from "@vegamo/deepcode-core/common/plan-implementation";
-import type { PlanImplementationChoice } from "@vegamo/deepcode-core/common/plan-implementation";
+import { PLAN_IMPLEMENTATION_CHOICES as CHOICES } from "colmena-core/common/plan-implementation";
+import type { PlanImplementationChoice } from "colmena-core/common/plan-implementation";
 
 export {
   extractProposedPlan,
   getImplementationPrompt,
   getClearContextImplementationPrompt,
-} from "@vegamo/deepcode-core/common/plan-implementation";
-export type { PlanImplementationChoice } from "@vegamo/deepcode-core/common/plan-implementation";
+} from "colmena-core/common/plan-implementation";
+export type { PlanImplementationChoice } from "colmena-core/common/plan-implementation";
 
 type Props = {
   onSelect: (choice: PlanImplementationChoice) => void;

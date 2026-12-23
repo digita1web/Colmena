@@ -14,8 +14,8 @@
     "types": ["node", "vscode"],
     "baseUrl": ".",
     "paths": {
-      "@vegamo/deepcode-core": ["../core/src/index.ts"],
-      "@vegamo/deepcode-core/*": ["../core/src/*"]
+      "colmena-core": ["../core/src/index.ts"],
+      "colmena-core/*": ["../core/src/*"]
     }
   },
   "include": ["src/**/*.ts"],

@@ -3,7 +3,7 @@ import { getPackageJson } from "./utils/package";
 
 async function main(): Promise<void> {
   // Before any request: honor HTTPS_PROXY / HTTP_PROXY / NO_PROXY for every connection.
-  const { routeThroughEnvironmentProxy } = await import("@vegamo/deepcode-core/common/network-dispatcher");
+  const { routeThroughEnvironmentProxy } = await import("colmena-core/common/network-dispatcher");
   routeThroughEnvironmentProxy();
   const parsed = await parseArguments();
   if (parsed.version || parsed.help) return;

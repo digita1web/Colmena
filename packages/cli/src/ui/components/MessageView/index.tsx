@@ -1,4 +1,4 @@
-import { getDiffDetails, getDiffFilePath } from "@vegamo/deepcode-core";
+import { getDiffDetails, getDiffFilePath } from "colmena-core";
 import { formatDisplayPath } from "../../core/display-path";
 import React from "react";
 import { Box, Text } from "ink";

@@ -7,7 +7,7 @@ import {
   type PermissionSettings,
   type SessionManagerOptions,
   type SessionMessage,
-} from "@vegamo/deepcode-core";
+} from "colmena-core";
 import { buildExecPrompt, type ExecInputStream } from "./exec-input";
 import { writeStderrLine, writeStdoutLine } from "./utils/stdio-helpers";
 import { formatSessionMessageJson } from "./session-message-json";

@@ -5,7 +5,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { createRequire } from "node:module";
 import sharp from "sharp";
-import { TENCENT_MIRROR_REGISTRY } from "@vegamo/deepcode-core";
+import { TENCENT_MIRROR_REGISTRY } from "colmena-core";
 import {
   buildNpmInvocation,
   buildSharpInstallArgs,

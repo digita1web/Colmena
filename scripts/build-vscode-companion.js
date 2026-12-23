@@ -21,7 +21,7 @@ console.log("=========================================");
 console.log("  Deep Code — Build VSCode Companion");
 console.log("=========================================");
 
-run("npm", ["run", "build", "--workspace=@vegamo/deepcode-core"], "1/4 Build core");
+run("npm", ["run", "build", "--workspace=colmena-core"], "1/4 Build core");
 run("node", ["scripts/esbuild-vscode.config.js"], "2/4 Bundle extension");
 
 // Copy templates from core so the extension can read them at runtime via fs
@@ -52,6 +52,6 @@ console.log(
     (skipped > 0 ? ` (skipped ${skipped} junk file(s))` : "")
 );
 
-run("npm", ["run", "package", "--workspace=deepcode-vscode"], "4/4 Package .vsix");
+run("npm", ["run", "package", "--workspace=colmena"], "4/4 Package .vsix");
 
 console.log("\n✅  VSCode companion build complete.\n\n");

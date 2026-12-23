@@ -1,4 +1,4 @@
-import type { SessionEntry, SessionMessage } from "@vegamo/deepcode-core";
+import type { SessionEntry, SessionMessage } from "colmena-core";
 import wrapAnsi from "wrap-ansi";
 
 export type ProcessOutputItem = {

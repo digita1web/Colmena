@@ -3,7 +3,7 @@ import type { SlashCommandItem } from "../core/slash-commands";
 import { ARGS_SEPARATOR } from "../constants";
 import React from "react";
 import { Box, Text } from "ink";
-import type { SkillInfo } from "@vegamo/deepcode-core";
+import type { SkillInfo } from "colmena-core";
 
 type SlashCommandMenuProps = {
   items: SlashCommandItem[];

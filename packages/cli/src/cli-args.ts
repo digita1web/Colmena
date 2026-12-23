@@ -8,7 +8,7 @@ import Yargs from "yargs";
 import { getCliVersion } from "./utils/version";
 import { writeStderrLine } from "./utils/stdio-helpers";
 import { hideBin } from "yargs/helpers";
-import { isValidSessionId } from "@vegamo/deepcode-core/common/session-id";
+import { isValidSessionId } from "colmena-core/common/session-id";
 import { getClipboardPasteShortcutLabel } from "./utils/clipboard-paste-shortcut";
 
 export { isValidSessionId };

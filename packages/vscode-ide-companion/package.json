@@ -1,5 +1,5 @@
 {
-  "name": "deepcode-vscode",
+  "name": "colmena",
   "version": "0.7.2",
   "publisher": "digita1web",
   "displayName": "Colmena",
@@ -92,7 +92,7 @@
     "test": "node src/tests/run-tests.mjs"
   },
   "dependencies": {
-    "@vegamo/deepcode-core": "file:../core",
+    "colmena-core": "file:../core",
     "markdown-it": "^14.3.3"
   },
   "devDependencies": {

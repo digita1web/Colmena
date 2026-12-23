@@ -1,4 +1,4 @@
-import { getSlashToken } from "@vegamo/deepcode-core/common/slash-commands";
+import { getSlashToken } from "colmena-core/common/slash-commands";
 
 export type PromptBufferState = {
   text: string;

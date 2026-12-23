@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useCallback } from "react";
 import { Box, Text, useInput, useWindowSize } from "ink";
-import type { McpServerStatus } from "@vegamo/deepcode-core";
+import type { McpServerStatus } from "colmena-core";
 
 type Props = {
   statuses: McpServerStatus[];

@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { syncBuiltinESMExports } from "node:module";
 import React from "react";
-import { SessionManager } from "@vegamo/deepcode-core";
+import { SessionManager } from "colmena-core";
 import App from "../ui/views/App";
 import { PromptInput, type PromptSubmission } from "../ui/views/PromptInput";
 import { UndoSelector, type QueueUndoTarget } from "../ui/views/UndoSelector";

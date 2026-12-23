@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url";
 import React, { useState } from "react";
 import { Text } from "ink";
 import stringWidth from "string-width";
-import type { ModelConfigSelection, SettingsTarget } from "@vegamo/deepcode-core";
+import type { ModelConfigSelection, SettingsTarget } from "colmena-core";
 import { getThinkingOptionIndex, MODEL_COMMAND_MODELS, MODEL_COMMAND_THINKING_OPTIONS } from "../ui";
 import ModelsDropdown from "../ui/components/ModelsDropdown";
 import { terminal } from "./terminal-helper";

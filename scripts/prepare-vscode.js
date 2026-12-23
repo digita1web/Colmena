@@ -215,7 +215,7 @@ ok("VSCode extension built");
 
 // ── 7. Publish to marketplace ─────────────────────────────────────────────────
 
-step(7, TOTAL_STEPS, "Publishing deepcode-vscode to marketplace...");
+step(7, TOTAL_STEPS, "Publishing colmena to marketplace...");
 
 const vscodeRoot = join(root, "packages", "vscode-ide-companion");
 const vsceArgs = ["vsce", "publish", version, "--no-dependencies"];
@@ -226,7 +226,7 @@ run("npx", vsceArgs, {
   env: { VSCE_PAT: process.env.VSCE_PAT },
   label: `npx ${vsceArgs.join(" ")}`,
 });
-ok(`Published deepcode-vscode@${version} to marketplace`);
+ok(`Published colmena@${version} to marketplace`);
 
 // ── Git commit + tag ─────────────────────────────────────────────────────────
 
@@ -249,11 +249,11 @@ if (!dryRun) {
 // ── Done ─────────────────────────────────────────────────────────────────────
 
 console.log("\n=========================================");
-console.log(`  🎉  Published deepcode-vscode@${version} successfully!`);
+console.log(`  🎉  Published colmena@${version} successfully!`);
 console.log("=========================================");
 console.log(`
   Verify:
-    https://marketplace.visualstudio.com/items?itemName=vegamo.deepcode-vscode
+    https://marketplace.visualstudio.com/items?itemName=digita1web.colmena
 
   Push to remote:
     git push && git push --tags

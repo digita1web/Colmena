@@ -1,6 +1,6 @@
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { setLanguage } from "@vegamo/deepcode-core";
+import { setLanguage } from "colmena-core";
 
 // These tests check the Spanish interface; each test file runs in its own process.
 process.env.COLMENA_LANGUAGE = "es";
@@ -9,7 +9,7 @@ import * as fs from "node:fs";
 import os from "node:os";
 import * as path from "node:path";
 import React, { useState } from "react";
-import type { ContextSettingsChange, SettingsTarget } from "@vegamo/deepcode-core";
+import type { ContextSettingsChange, SettingsTarget } from "colmena-core";
 import SettingsDropdown, {
   buildCompactionOptions,
   pruningOptions,

@@ -1,12 +1,12 @@
-import { isUserHistoryMessage, t } from "@vegamo/deepcode-core";
+import { isUserHistoryMessage, t } from "colmena-core";
 import chalk from "chalk";
 import { renderMessageToStdout } from "../components/MessageView/utils";
 import type { RawMode } from "../contexts";
 import type { PromptDraft } from "../views/PromptInput";
-import type { ModelConfigSelection } from "@vegamo/deepcode-core";
-import type { SessionEntry, SessionMessage } from "@vegamo/deepcode-core";
-import type { SessionManager } from "@vegamo/deepcode-core";
-import type { MessageMeta } from "@vegamo/deepcode-core";
+import type { ModelConfigSelection } from "colmena-core";
+import type { SessionEntry, SessionMessage } from "colmena-core";
+import type { SessionManager } from "colmena-core";
+import type { MessageMeta } from "colmena-core";
 
 /**
  * Render eligible messages directly to stdout, followed by the Raw mode exit footer.

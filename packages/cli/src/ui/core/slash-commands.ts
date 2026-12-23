@@ -1,6 +1,6 @@
-export * from "@vegamo/deepcode-core/common/slash-commands";
+export * from "colmena-core/common/slash-commands";
 
-import type { SlashCommandKind } from "@vegamo/deepcode-core/common/slash-commands";
+import type { SlashCommandKind } from "colmena-core/common/slash-commands";
 
 export function isBusyCommandAllowed(kind: SlashCommandKind): boolean {
   return [

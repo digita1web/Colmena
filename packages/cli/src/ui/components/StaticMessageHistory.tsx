@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Static, useStdout } from "ink";
-import type { SessionMessage } from "@vegamo/deepcode-core";
+import type { SessionMessage } from "colmena-core";
 import type { ImagePreview } from "../core/image-preview";
 import { terminalImagesFor } from "../core/terminal-images";
 import { usePreparedMessages } from "../hooks/usePreparedMessages";

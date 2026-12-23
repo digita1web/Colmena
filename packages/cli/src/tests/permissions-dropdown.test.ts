@@ -13,8 +13,8 @@ import type {
   SettingsTarget,
   PermissionSettingsChanges,
   PermissionSettingsEdit,
-} from "@vegamo/deepcode-core";
-import { writePermissionSettingsChanges, resolveCurrentSettings } from "@vegamo/deepcode-core";
+} from "colmena-core";
+import { writePermissionSettingsChanges, resolveCurrentSettings } from "colmena-core";
 import PermissionsDropdown, { describeScopeSetting } from "../ui/components/PermissionsDropdown";
 import { PromptInput, type PromptSubmission } from "../ui/views/PromptInput";
 

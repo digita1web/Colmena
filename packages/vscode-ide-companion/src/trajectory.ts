@@ -1,4 +1,4 @@
-import type { LlmStreamProgress, SessionEntry, SessionMessage, SessionMessageTarget } from "@vegamo/deepcode-core";
+import type { LlmStreamProgress, SessionEntry, SessionMessage, SessionMessageTarget } from "colmena-core";
 import { collectPromptImageUrls } from "./utils.js";
 
 export interface TrajectoryRecord {

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildExitSummaryText, buildPluginRateLimitHintText, buildResumeHintText } from "../ui";
-import type { ModelUsage, SessionEntry } from "@vegamo/deepcode-core";
+import type { ModelUsage, SessionEntry } from "colmena-core";
 
 const stripAnsi = (text: string): string => text.replace(/\u001b\[[0-9;]*[a-zA-Z]/g, "");
 

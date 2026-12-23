@@ -1,6 +1,6 @@
 import React from "react";
 import { Box, Text } from "ink";
-import { t } from "@vegamo/deepcode-core";
+import { t } from "colmena-core";
 import { getClipboardPasteShortcutLabel } from "../../utils/clipboard-paste-shortcut";
 
 const INDENT = 2;

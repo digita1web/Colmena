@@ -1,4 +1,4 @@
-import { getUserConfigDir } from "@vegamo/deepcode-core/common/paths";
+import { getUserConfigDir } from "colmena-core/common/paths";
 import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";

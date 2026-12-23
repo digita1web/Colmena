@@ -10,7 +10,7 @@ import { test, type TestContext } from "node:test";
 import { setTimeout } from "node:timers/promises";
 import React from "react";
 import { render } from "ink";
-import { SessionManager, type SessionEntry, type SessionMessage } from "@vegamo/deepcode-core";
+import { SessionManager, type SessionEntry, type SessionMessage } from "colmena-core";
 import App from "../ui/views/App";
 import { stripTerminalControls } from "./terminal-output";
 import { isolateSshEnvironment, mockClipboardTerminal } from "./clipboard-test-helpers";

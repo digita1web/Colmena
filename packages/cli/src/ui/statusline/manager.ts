@@ -1,4 +1,4 @@
-import type { ResolvedStatusLineSettings, StatusLineProviderConfig } from "@vegamo/deepcode-core";
+import type { ResolvedStatusLineSettings, StatusLineProviderConfig } from "colmena-core";
 import { sanitizeStatusText } from "./sanitize";
 import { createCommandStatusProvider } from "./command-provider";
 import { loadModuleProvider, validateModulePath } from "./module-provider";

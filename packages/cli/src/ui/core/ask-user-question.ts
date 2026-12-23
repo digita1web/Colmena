@@ -1,4 +1,4 @@
-import type { SessionMessage, SessionStatus } from "@vegamo/deepcode-core";
+import type { SessionMessage, SessionStatus } from "colmena-core";
 
 export type AskUserQuestionOption = {
   label: string;

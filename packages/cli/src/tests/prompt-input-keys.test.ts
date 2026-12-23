@@ -36,7 +36,7 @@ import {
   insertText,
   backspace,
 } from "../ui";
-import type { SessionMessage, SkillInfo } from "@vegamo/deepcode-core";
+import type { SessionMessage, SkillInfo } from "colmena-core";
 import { dispatchTerminalInput, parseTerminalInput } from "../ui/hooks";
 
 function collectDispatchedInput(data: string) {

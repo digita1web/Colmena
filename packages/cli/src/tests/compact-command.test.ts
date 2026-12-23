@@ -9,7 +9,7 @@ import { setTimeout } from "node:timers/promises";
 import { stripTerminalControls } from "./terminal-output";
 import React from "react";
 import { render } from "ink";
-import { SessionManager, type SessionEntry, type SessionMessage } from "@vegamo/deepcode-core";
+import { SessionManager, type SessionEntry, type SessionMessage } from "colmena-core";
 import App from "../ui/views/App";
 
 async function harness(t: TestContext, compact: (signal: AbortSignal) => Promise<boolean>, active = true) {

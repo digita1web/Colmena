@@ -5,7 +5,7 @@ import path from "node:path";
 import { syncBuiltinESMExports } from "node:module";
 import { test, type TestContext } from "node:test";
 import React from "react";
-import { SessionManager, type SessionMessage } from "@vegamo/deepcode-core";
+import { SessionManager, type SessionMessage } from "colmena-core";
 import App from "../ui/views/App";
 import { terminal } from "./terminal-helper";
 import { GitFileHistory } from "../../../core/src/common/file-history";

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Box, Text } from "ink";
-import { BASH_TIMEOUT_DECREMENT_MS, BASH_TIMEOUT_INCREMENT_MS } from "@vegamo/deepcode-core";
-import type { BashTimeoutAdjustment } from "@vegamo/deepcode-core";
+import { BASH_TIMEOUT_DECREMENT_MS, BASH_TIMEOUT_INCREMENT_MS } from "colmena-core";
+import type { BashTimeoutAdjustment } from "colmena-core";
 import { useTerminalInput } from "../hooks";
 import { writeClipboardTextAsync } from "../core/clipboard";
 

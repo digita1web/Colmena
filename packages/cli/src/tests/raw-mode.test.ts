@@ -9,8 +9,8 @@ import { setTimeout } from "node:timers/promises";
 import { stripTerminalControls } from "./terminal-output";
 import React from "react";
 import { render } from "ink";
-import { SessionManager } from "@vegamo/deepcode-core";
-import type { SessionManagerOptions, SessionMessage } from "@vegamo/deepcode-core";
+import { SessionManager } from "colmena-core";
+import type { SessionManagerOptions, SessionMessage } from "colmena-core";
 import App from "../ui/views/App";
 import { RawMode, RawModeProvider, useRawModeContext } from "../ui/contexts";
 

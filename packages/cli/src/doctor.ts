@@ -1,15 +1,17 @@
 import { spawnSync } from "child_process";
-import { hasProxyEnv } from "@vegamo/deepcode-core/common/network-dispatcher";
+import { hasProxyEnv } from "colmena-core/common/network-dispatcher";
 import os from "node:os";
-import { inspectSettings, type DiagnosticCheck } from "@vegamo/deepcode-core/settings-diagnostics";
-import { probeModels, type ModelsProbe } from "@vegamo/deepcode-core/common/doctor-api";
+import { inspectSettings, type DiagnosticCheck } from "colmena-core/settings-diagnostics";
+import { probeModels, type ModelsProbe } from "colmena-core/common/doctor-api";
 import {
   resolveOpenAIConnection,
   resolvePlusLlmHost,
   type PlusSubscriptionStatus,
-} from "@vegamo/deepcode-core/common/plus-subscription";
+} from "colmena-core/common/plus-subscription";
 import { inspectRuntime, inspectUpdates } from "./doctor-system";
 import { getCliVersion } from "./utils/version";
+import { getPackageJson } from "./utils/package";
+import { isUpdateCheckEnabled } from "./common/update-check";
 
 export type DoctorSection = { name: string; checks: DiagnosticCheck[] };
 export type DoctorOptions = { settingsFile?: string; projectRoot?: string; home?: string; env?: NodeJS.ProcessEnv };
@@ -280,7 +282,18 @@ export async function runDoctor(options: DoctorOptions = {}): Promise<number> {
   const [runtime, api, updates] = await Promise.all([
     safe("Runtime", () => inspectRuntime({ projectRoot, home, version })),
     safe("API access", () => inspectApi(inspection)),
-    safe("Updates", () => inspectUpdates({ home })),
+    safe("Updates", async () =>
+      isUpdateCheckEnabled(await getPackageJson())
+        ? inspectUpdates({ home })
+        : [
+            {
+              status: "SKIP",
+              name: "Updates",
+              detail:
+                "Colmena is not published to npm yet. Update the source checkout with git pull, then npm run build.",
+            },
+          ]
+    ),
   ]);
   const sections = [
     runtime,

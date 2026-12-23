@@ -6,7 +6,7 @@ import { stripTerminalControls } from "./terminal-output";
 import React from "react";
 import { Box, render } from "ink";
 import stringWidth from "string-width";
-import type { SessionMessage } from "@vegamo/deepcode-core";
+import type { SessionMessage } from "colmena-core";
 import { buildProcessOutputItems, wrapProcessOutputLines, type ProcessOutputItem } from "../ui/core/process-output";
 import { ProcessStdoutView } from "../ui/views/ProcessStdoutView";
 import { PromptInput } from "../ui/views/PromptInput";

@@ -1,4 +1,4 @@
-import type { SessionMessage } from "@vegamo/deepcode-core";
+import type { SessionMessage } from "colmena-core";
 
 export function formatSessionMessageJson(message: SessionMessage): string {
   return JSON.stringify(omitEmptyValues(message));

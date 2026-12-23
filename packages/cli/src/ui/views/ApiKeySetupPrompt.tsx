@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Box, Text, useApp, useStdout, useWindowSize } from "ink";
-import { DEFAULT_BASE_URL, submitApiKey, type ApiKeySetup, verifyAndSavePlusKey } from "@vegamo/deepcode-core";
+import { DEFAULT_BASE_URL, submitApiKey, type ApiKeySetup, verifyAndSavePlusKey } from "colmena-core";
 import { DropdownMenu, SingleLineInput, applySingleLineEdit } from "../components";
 import { EMPTY_BUFFER } from "../core/prompt-buffer";
 import { useBracketedPaste, useTerminalInput } from "../hooks";

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useInput } from "ink";
-import { getDefaultSettingsTarget, type ReasoningSummaryMode, type SettingsTarget } from "@vegamo/deepcode-core";
+import { getDefaultSettingsTarget, type ReasoningSummaryMode, type SettingsTarget } from "colmena-core";
 import DropdownMenu from "../DropdownMenu";
 import SaveScopeSelector from "../SaveScopeSelector";
 

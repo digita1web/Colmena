@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
 import vm from "node:vm";
-import { resolveCurrentSettings, verifyAndSavePlusKey, type PlusSetupDependencies } from "@vegamo/deepcode-core";
+import { resolveCurrentSettings, verifyAndSavePlusKey, type PlusSetupDependencies } from "colmena-core";
 import { ApiKeySetupController } from "../api-key-setup.js";
 
 test("standalone setup page preserves paste shortcuts and handles Escape without sending a chat message", () => {

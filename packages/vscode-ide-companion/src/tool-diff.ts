@@ -1,4 +1,4 @@
-import { getDiffDetails, getDiffFilePath } from "@vegamo/deepcode-core";
+import { getDiffDetails, getDiffFilePath } from "colmena-core";
 
 /** Adds display data for older sessions without changing their persisted messages. */
 export function prepareToolDiffContent(role: string, content: string | null): string | null {

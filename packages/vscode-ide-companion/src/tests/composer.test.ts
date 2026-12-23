@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { SkillInfo } from "@vegamo/deepcode-core";
+import type { SkillInfo } from "colmena-core";
 import {
   ComposerState,
   buildComposerCommands,

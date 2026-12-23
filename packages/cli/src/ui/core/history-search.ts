@@ -4,7 +4,7 @@ import {
   HistoryChangedError,
   type HistoryBatch,
   type HistoryCursor,
-} from "@vegamo/deepcode-core";
+} from "colmena-core";
 
 export type HistorySearchSource = {
   revision: () => Promise<string>;

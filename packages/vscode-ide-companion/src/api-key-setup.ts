@@ -6,7 +6,7 @@ import {
   type ApiKeySetup,
   type ResolvedDeepcodingSettings,
   type SettingsTrace,
-} from "@vegamo/deepcode-core";
+} from "colmena-core";
 
 type SetupState = ReturnType<typeof submitApiKey> | { step: "input"; endpoint?: string | null } | { step: "verifying" };
 

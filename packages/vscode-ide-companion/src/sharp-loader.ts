@@ -2,7 +2,7 @@ import { execFileSync, spawn } from "node:child_process";
 import * as fs from "node:fs";
 import { createRequire } from "node:module";
 import * as path from "node:path";
-import { TENCENT_MIRROR_REGISTRY, type SharpLoader } from "@vegamo/deepcode-core";
+import { TENCENT_MIRROR_REGISTRY, type SharpLoader } from "colmena-core";
 import type sharp from "sharp";
 
 type SharpModule = typeof sharp;
@@ -106,7 +106,7 @@ function findCliAnchors(workspaceRoot: string): string[] {
       shell: npm.shell,
     }).trim();
     if (globalRoot) {
-      anchors.push(path.join(globalRoot, "@vegamo", "deepcode-cli", "package.json"));
+      anchors.push(path.join(globalRoot, "colmena-cli", "package.json"));
     }
   } catch {
     // npm is optional when an existing CLI or cache supplies Sharp.

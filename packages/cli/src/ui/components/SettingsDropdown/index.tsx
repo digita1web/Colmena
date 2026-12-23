@@ -12,7 +12,7 @@ import {
   type SettingsTarget,
   t,
   type MessageKey,
-} from "@vegamo/deepcode-core";
+} from "colmena-core";
 import DropdownMenu from "../DropdownMenu";
 import SaveScopeSelector from "../SaveScopeSelector";
 import { formatDecimal, formatInteger } from "../../core/usage-format";

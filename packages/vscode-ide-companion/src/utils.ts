@@ -1,4 +1,4 @@
-import type { PermissionScope, UserToolPermission } from "@vegamo/deepcode-core";
+import type { PermissionScope, UserToolPermission } from "colmena-core";
 
 export const PLUS_PACKAGES_URL = "https://deepcode.vegamo.cn/plus/packages";
 

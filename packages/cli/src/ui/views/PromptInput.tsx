@@ -76,14 +76,14 @@ import {
   type ContextSettingsChange,
   type PermissionSettingsEdit,
   type PermissionSettingsChanges,
-} from "@vegamo/deepcode-core";
+} from "colmena-core";
 import ExperimentalDropdown from "../components/ExperimentalDropdown";
 import SettingsDropdown, { type SettingsDropdownConfig } from "../components/SettingsDropdown";
 import PermissionsDropdown from "../components/PermissionsDropdown";
 import { FileMentionMenu, ModelsDropdown, RawModelDropdown, SkillsDropdown } from "../components";
 import { RawMode } from "../contexts";
-import type { SkillInfo } from "@vegamo/deepcode-core";
-import type { PermissionReply } from "@vegamo/deepcode-core";
+import type { SkillInfo } from "colmena-core";
+import type { PermissionReply } from "colmena-core";
 import type { StatusSegment } from "../statusline";
 
 export type PromptSubmission = PermissionReply & {

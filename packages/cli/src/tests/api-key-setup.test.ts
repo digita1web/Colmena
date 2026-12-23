@@ -6,7 +6,7 @@ import path from "node:path";
 import { test, type TestContext } from "node:test";
 import React from "react";
 import { Models } from "openai/resources/models";
-import { DEFAULT_BASE_URL, SessionManager, resolveCurrentSettings, verifyAndSavePlusKey } from "@vegamo/deepcode-core";
+import { DEFAULT_BASE_URL, SessionManager, resolveCurrentSettings, verifyAndSavePlusKey } from "colmena-core";
 import { ApiKeySetupPrompt } from "../ui/views/ApiKeySetupPrompt";
 import AppContainer from "../ui/views/AppContainer";
 import { terminal } from "./terminal-helper";

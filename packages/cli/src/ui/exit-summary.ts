@@ -1,6 +1,6 @@
 import chalk from "chalk";
 import gradientString from "gradient-string";
-import { t, type ModelUsage, type SessionEntry } from "@vegamo/deepcode-core";
+import { t, type ModelUsage, type SessionEntry } from "colmena-core";
 
 type ExitSummaryInput = {
   session: SessionEntry | null;

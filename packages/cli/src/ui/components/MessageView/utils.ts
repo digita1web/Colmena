@@ -1,7 +1,7 @@
-import { getDiffDetails, getDiffFilePath, parseLegacyDiffPreview } from "@vegamo/deepcode-core";
+import { getDiffDetails, getDiffFilePath, parseLegacyDiffPreview } from "colmena-core";
 import { formatDisplayPath } from "../../core/display-path";
 import type { DiffPreviewLine, ToolSummary } from "./types";
-import type { SessionMessage } from "@vegamo/deepcode-core";
+import type { SessionMessage } from "colmena-core";
 import { RawMode } from "../../contexts";
 import chalk from "chalk";
 import { renderMarkdown } from "./markdown";

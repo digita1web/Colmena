@@ -2,12 +2,7 @@ import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
 import { renderToString } from "ink";
-import {
-  resolveSettingsSources,
-  setLanguage,
-  type AskPermissionRequest,
-  type SessionEntry,
-} from "@vegamo/deepcode-core";
+import { resolveSettingsSources, setLanguage, type AskPermissionRequest, type SessionEntry } from "colmena-core";
 import { WelcomeScreen } from "../ui/views/WelcomeScreen";
 import { SessionList, formatSessionStatus } from "../ui/views/SessionList";
 import { PermissionPrompt } from "../ui/views/PermissionPrompt";

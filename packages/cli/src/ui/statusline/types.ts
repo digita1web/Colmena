@@ -1,4 +1,4 @@
-import type { StatusLineProviderConfig } from "@vegamo/deepcode-core";
+import type { StatusLineProviderConfig } from "colmena-core";
 
 export type StatusSegment = {
   id: string;

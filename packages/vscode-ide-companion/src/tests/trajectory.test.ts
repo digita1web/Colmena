@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { SessionEntry, SessionMessage } from "@vegamo/deepcode-core";
+import type { SessionEntry, SessionMessage } from "colmena-core";
 import { buildTrajectory, TrajectoryController, type TrajectoryPanel, type TrajectorySnapshot } from "../trajectory.js";
 
 const session = { id: "s1", summary: "Fix parser", status: "completed", usage: { total_tokens: 42 } } as SessionEntry;

@@ -4,7 +4,7 @@ import type {
   PermissionReply,
   PermissionScope,
   UserToolPermission,
-} from "@vegamo/deepcode-core";
+} from "colmena-core";
 
 export type PermissionChoice = "allow" | "session" | "always" | "deny";
 export type PermissionAnswers = Partial<Record<number, PermissionChoice>>;

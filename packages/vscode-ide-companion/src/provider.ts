@@ -8,15 +8,15 @@ import {
   getImplementationPrompt,
   getClearContextImplementationPrompt,
   PLAN_IMPLEMENTATION_CHOICES,
-} from "@vegamo/deepcode-core/common/plan-implementation";
-import type { SessionManager } from "@vegamo/deepcode-core";
+} from "colmena-core/common/plan-implementation";
+import type { SessionManager } from "colmena-core";
 import type {
   PermissionScope,
   SessionHistoryCursor,
   SessionMessage,
   SkillInfo,
   UserToolPermission,
-} from "@vegamo/deepcode-core";
+} from "colmena-core";
 import { prepareToolDiffContent } from "./tool-diff.js";
 import { parseUserToolPermissions, parsePermissionScopes } from "./utils.js";
 

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setLanguage, t } from "@vegamo/deepcode-core";
+import { setLanguage, t } from "colmena-core";
 import { formatInteger, formatPercent, formatUsd, formatUsageStatus } from "../ui/core/usage-format";
 import { pruningOptions } from "../ui/components/SettingsDropdown";
 

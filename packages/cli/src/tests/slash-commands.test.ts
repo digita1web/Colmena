@@ -8,7 +8,7 @@ import {
   formatSlashCommandLabel,
   resolveSlashSubmission,
 } from "../ui";
-import type { SkillInfo } from "@vegamo/deepcode-core";
+import type { SkillInfo } from "colmena-core";
 
 const skills: SkillInfo[] = [
   { name: "skill-writer", path: "~/.agents/skills/skill-writer/SKILL.md", description: "Write a SKILL.md" },

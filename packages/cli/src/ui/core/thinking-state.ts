@@ -1,4 +1,4 @@
-import type { SessionMessage } from "@vegamo/deepcode-core";
+import type { SessionMessage } from "colmena-core";
 
 /**
  * Returns the message id of the assistant "thinking" message that should stay

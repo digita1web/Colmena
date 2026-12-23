@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { SessionMessage } from "@vegamo/deepcode-core";
+import type { SessionMessage } from "colmena-core";
 import { prepareImagePreviews, type ImagePreview } from "../core/image-preview";
 import { useImagePreviewEnvironment } from "../components/AttachmentPreviews";
 import { extractMessageImageUrls } from "../utils";

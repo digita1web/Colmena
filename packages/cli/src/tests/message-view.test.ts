@@ -16,7 +16,7 @@ import {
 } from "../ui/components/MessageView/utils";
 import { RawMode } from "../ui/contexts";
 import { renderRawModeMessages } from "../ui/utils";
-import type { SessionMessage } from "@vegamo/deepcode-core";
+import type { SessionMessage } from "colmena-core";
 import type { ToolSummary } from "../ui/components/MessageView/types";
 
 test("parseDiffPreview removes headers and classifies lines", () => {

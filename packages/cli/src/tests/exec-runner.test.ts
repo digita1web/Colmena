@@ -8,7 +8,7 @@ import type {
   SessionMessage,
   SessionStatus,
   UserPromptContent,
-} from "@vegamo/deepcode-core";
+} from "colmena-core";
 import { formatPermissionConfirmationError, runExecMode, type ExecRunnerDependencies } from "../exec-runner";
 import type { ExecInputStream } from "../exec-input";
 

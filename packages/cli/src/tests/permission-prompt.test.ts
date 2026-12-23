@@ -6,7 +6,7 @@ import { render, Text } from "ink";
 import { PassThrough, Writable } from "node:stream";
 import { setTimeout } from "node:timers/promises";
 import { stripTerminalControls } from "./terminal-output";
-import type { AskPermissionRequest } from "@vegamo/deepcode-core";
+import type { AskPermissionRequest } from "colmena-core";
 
 test("getScopeRiskColor maps permission scopes by risk", () => {
   assert.equal(getScopeRiskColor("read-in-cwd"), "#22c55e");

@@ -1,6 +1,6 @@
 import React from "react";
 import { Box, Text } from "ink";
-import { t, type SettingsTarget } from "@vegamo/deepcode-core";
+import { t, type SettingsTarget } from "colmena-core";
 
 export default function SaveScopeSelector({ target }: { target: SettingsTarget }): React.ReactElement {
   return (

@@ -7,8 +7,8 @@ import { sanitizeStatusText, STATUS_SEGMENT_MAX_LENGTH } from "../ui/statusline/
 import { validateModulePath, loadModuleProvider } from "../ui/statusline/module-provider";
 import { createCommandStatusProvider } from "../ui/statusline/command-provider";
 import { StatusLineManager } from "../ui/statusline/manager";
-import { resolveSettings, resolveSettingsSources } from "@vegamo/deepcode-core";
-import type { ResolvedStatusLineSettings } from "@vegamo/deepcode-core";
+import { resolveSettings, resolveSettingsSources } from "colmena-core";
+import type { ResolvedStatusLineSettings } from "colmena-core";
 
 test("sanitizeStatusText returns empty for null/undefined/empty", () => {
   assert.equal(sanitizeStatusText(undefined), "");

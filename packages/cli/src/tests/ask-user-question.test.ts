@@ -8,7 +8,7 @@ import {
 } from "../ui";
 import type { PromptBufferState } from "../ui";
 import { parseTerminalInput } from "../ui/hooks";
-import type { SessionMessage } from "@vegamo/deepcode-core";
+import type { SessionMessage } from "colmena-core";
 
 function message(content: unknown): SessionMessage {
   const now = "2026-04-29T00:00:00.000Z";

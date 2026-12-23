@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import React from "react";
-import { getProjectCode, SessionManager } from "@vegamo/deepcode-core";
+import { getProjectCode, SessionManager } from "colmena-core";
 import App from "../ui/views/App";
 import { isolateSshEnvironment } from "./clipboard-test-helpers";
 import { terminal } from "./terminal-helper";

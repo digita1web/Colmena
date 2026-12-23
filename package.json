@@ -1,5 +1,5 @@
 {
-  "name": "@vegamo/deepcode-monorepo",
+  "name": "colmena-monorepo",
   "version": "0.7.2",
   "private": true,
   "description": "Colmena — CLI, librería core y extensión de VS Code",

@@ -17,7 +17,7 @@ import {
   type SessionManagerOptions,
   type SessionMessage,
   type UserPromptContent,
-} from "@vegamo/deepcode-core";
+} from "colmena-core";
 import App from "../ui/views/App";
 
 const WEATHER_PROMPT = "用 AskUserQuestion tool 查询天气预报";

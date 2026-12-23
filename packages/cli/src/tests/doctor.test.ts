@@ -6,8 +6,8 @@ import { test, type TestContext } from "node:test";
 import { createRequire } from "node:module";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { inspectSettings } from "@vegamo/deepcode-core/settings-diagnostics";
-import { resolvePlusLlmHost } from "@vegamo/deepcode-core/common/plus-subscription";
+import { inspectSettings } from "colmena-core/settings-diagnostics";
+import { resolvePlusLlmHost } from "colmena-core/common/plus-subscription";
 import { inspectApi, formatDoctorReport, redactDoctorText } from "../doctor";
 import { inspectUpdates, checkWritable, executablePaths, runDoctorCommand, type CommandRunner } from "../doctor-system";
 
@@ -140,8 +140,7 @@ test("updates inspect registry, target permissions and cached state without runn
     commands.push(arg);
     const values: Record<string, string> = {
       "--version": "10.9.4",
-      "config get registry": "https://registry.npmjs.org/",
-      "config get @vegamo:registry": "https://custom.invalid/",
+      "config get registry": "https://custom.invalid/",
       "prefix -g": f.home,
       "root -g": path.join(f.home, "lib/node_modules"),
       "config get cache": path.join(f.home, "cache"),
@@ -158,7 +157,6 @@ test("updates inspect registry, target permissions and cached state without runn
     },
   });
   assert.ok(registries.includes("https://custom.invalid/"));
-  assert.ok(!registries.includes("https://registry.npmjs.org/"));
   assert.ok(checks.some((check) => check.name === "Ignored updates"));
   assert.ok(checks.some((check) => check.name === "Pending update" && check.detail.includes("9.0.0")));
   assert.ok(commands.every((command) => !/install|view|update/.test(command)));
@@ -223,7 +221,7 @@ test("registry diagnostics classify public metadata, access failures and malform
     return responses.shift()!;
   });
   assert.equal((await inspectRegistry("https://registry.example/npm/")).status, "PASS");
-  assert.match(requests[0], /\/npm\/@vegamo%2fdeepcode-cli\/latest$/);
+  assert.match(requests[0], /\/npm\/colmena-cli\/latest$/);
   assert.match((await inspectRegistry("https://registry.example/")).detail, /HTTP 403/);
   assert.match((await inspectRegistry("https://registry.example/")).detail, /Invalid package metadata/);
   assert.doesNotMatch((await inspectRegistry("https://registry.example/")).detail, /unexpected-secret/);

@@ -1,11 +1,11 @@
-import { getUserConfigDir } from "@vegamo/deepcode-core/common/paths";
+import { getUserConfigDir } from "colmena-core/common/paths";
 import { spawn, type ChildProcess, type SpawnOptions } from "child_process";
 import React from "react";
 import * as fs from "fs";
 import * as path from "path";
 import { render, type Instance } from "ink";
 import { UpdatePrompt, type UpdatePromptChoice } from "../ui";
-import { killProcessTree, TENCENT_MIRROR_REGISTRY } from "@vegamo/deepcode-core";
+import { killProcessTree, TENCENT_MIRROR_REGISTRY } from "colmena-core";
 import type { PackageJson } from "../utils/package";
 
 type UpdateState = {
@@ -24,13 +24,13 @@ const MAX_NPM_VIEW_OUTPUT_CHARS = 64 * 1024;
 export const UPDATE_SUCCESS_MESSAGE = "🎉 Update ran successfully! Please restart Colmena.";
 
 /**
- * Package names still inherited from the upstream project. Colmena is not published under them, so
- * "updating" would replace Colmena with upstream Deep Code. Checks resume once the package has its own name.
+ * npm names Colmena is actually published under. Only these are checked: offering to install any other
+ * package with the same name would install someone else's code. Colmena is not on npm yet.
  */
-const UPSTREAM_PACKAGE_NAMES = new Set(["@vegamo/deepcode-cli"]);
+const PUBLISHED_PACKAGE_NAMES = new Set<string>();
 
 export function isUpdateCheckEnabled(packageInfo: PackageJson): boolean {
-  return Boolean(packageInfo.name) && !UPSTREAM_PACKAGE_NAMES.has(packageInfo.name!);
+  return Boolean(packageInfo.name) && PUBLISHED_PACKAGE_NAMES.has(packageInfo.name!);
 }
 
 export async function promptForPendingUpdate(packageInfo: PackageJson): Promise<{ installed: boolean }> {

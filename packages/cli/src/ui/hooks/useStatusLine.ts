@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { ResolvedStatusLineSettings } from "@vegamo/deepcode-core";
+import type { ResolvedStatusLineSettings } from "colmena-core";
 import { StatusLineManager } from "../statusline";
 import type { SessionInfo, StatusSegment } from "../statusline";
 

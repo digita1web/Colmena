@@ -9,7 +9,7 @@ import {
   type SettingsTarget,
   t,
   type MessageKey,
-} from "@vegamo/deepcode-core";
+} from "colmena-core";
 
 type ModelStep = "model" | "thinking";
 

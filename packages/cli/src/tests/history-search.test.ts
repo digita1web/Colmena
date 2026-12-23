@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { HistorySearch, type HistorySearchSource } from "../ui/core/history-search";
 import { historyMatchRange, historySearchFooter } from "../ui/core/history-search-display";
-import type { HistoryBatch } from "@vegamo/deepcode-core";
+import type { HistoryBatch } from "colmena-core";
 
 function source(texts: string[]) {
   let version = "v1";

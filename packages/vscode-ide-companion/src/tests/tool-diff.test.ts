@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
 import { test } from "node:test";
-import { t } from "@vegamo/deepcode-core";
+import { t } from "colmena-core";
 import { prepareToolDiffContent } from "../tool-diff";
 
 class Element {

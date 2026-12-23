@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { SessionStatus } from "@vegamo/deepcode-core";
+import type { SessionStatus } from "colmena-core";
 import { createTerminalTitle, terminalTitleState } from "../utils/terminal-title";
 
 test("terminal titles follow changes, deduplicate writes and clear on exit", () => {

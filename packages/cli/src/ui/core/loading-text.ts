@@ -1,4 +1,4 @@
-import type { LlmRetryEvent, LlmStreamProgress, SessionEntry } from "@vegamo/deepcode-core";
+import type { LlmRetryEvent, LlmStreamProgress, SessionEntry } from "colmena-core";
 import stringWidth from "string-width";
 
 type RunningProcesses = SessionEntry["processes"];

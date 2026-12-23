@@ -1,6 +1,6 @@
 import { spawn } from "child_process";
 import * as path from "path";
-import type { StatusLineProviderConfig } from "@vegamo/deepcode-core";
+import type { StatusLineProviderConfig } from "colmena-core";
 import type { StatusProvider, StatusProviderContext } from "./types";
 
 const DEFAULT_TIMEOUT_MS = 1500;

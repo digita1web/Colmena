@@ -1,11 +1,11 @@
 import { isBusyCommandAllowed } from "../core/slash-commands";
-import { getCompletedProposedPlan } from "@vegamo/deepcode-core/common/plan-implementation";
+import { getCompletedProposedPlan } from "colmena-core/common/plan-implementation";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Box, Text, useApp, useStdout, useWindowSize } from "ink";
 import chalk from "chalk";
-import { createOpenAIClientFactory } from "@vegamo/deepcode-core";
-import type { PermissionSettingsEdit, PermissionSettingsChanges } from "@vegamo/deepcode-core";
-import { type ReasoningSummaryMode, type ModelConfigSelection, type SettingsTarget } from "@vegamo/deepcode-core";
+import { createOpenAIClientFactory } from "colmena-core";
+import type { PermissionSettingsEdit, PermissionSettingsChanges } from "colmena-core";
+import { type ReasoningSummaryMode, type ModelConfigSelection, type SettingsTarget } from "colmena-core";
 import { type PromptDraft, PromptInput, type PromptSubmission } from "./PromptInput";
 import { MessageView, RawModeExitPrompt } from "../components";
 import { SessionList } from "./SessionList";
@@ -54,7 +54,7 @@ import {
   type ContextSettingsChange,
   setLanguage,
   t,
-} from "@vegamo/deepcode-core";
+} from "colmena-core";
 import { useStatusLine } from "../hooks";
 import type { SessionInfo } from "../statusline";
 import { isCollapsedThinking } from "../core/thinking-state";
@@ -69,8 +69,8 @@ import type {
   SkillInfo,
   UserPromptContent,
   QueuedMessage,
-} from "@vegamo/deepcode-core";
-import { SessionManager } from "@vegamo/deepcode-core";
+} from "colmena-core";
+import { SessionManager } from "colmena-core";
 import { writeStdoutLine } from "../../utils/stdio-helpers";
 import { createTerminalTitle, terminalTitleState } from "../../utils/terminal-title";
 import { writeRawMode } from "../../common/cli-config";

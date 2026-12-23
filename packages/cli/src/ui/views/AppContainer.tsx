@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useStdout } from "ink";
-import { resolveCurrentSettings, resolveApiKeySetup, type SettingsTrace } from "@vegamo/deepcode-core";
+import { resolveCurrentSettings, resolveApiKeySetup, type SettingsTrace } from "colmena-core";
 import { ApiKeySetupPrompt } from "./ApiKeySetupPrompt";
 import { AppContext } from "../contexts";
 import App from "./App";

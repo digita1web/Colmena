@@ -1,9 +1,9 @@
-import type { PlanImplementationChoice } from "@vegamo/deepcode-core/common/plan-implementation";
-export { PLAN_IMPLEMENTATION_CHOICES } from "@vegamo/deepcode-core/common/plan-implementation";
-import { buildSlashCommands } from "@vegamo/deepcode-core/common/slash-commands";
-import type { SlashCommandKind } from "@vegamo/deepcode-core/common/slash-commands";
-import type { SkillInfo } from "@vegamo/deepcode-core";
-import { parseLanguage, setLanguage } from "@vegamo/deepcode-core/common/i18n";
+import type { PlanImplementationChoice } from "colmena-core/common/plan-implementation";
+export { PLAN_IMPLEMENTATION_CHOICES } from "colmena-core/common/plan-implementation";
+import { buildSlashCommands } from "colmena-core/common/slash-commands";
+import type { SlashCommandKind } from "colmena-core/common/slash-commands";
+import type { SkillInfo } from "colmena-core";
+import { parseLanguage, setLanguage } from "colmena-core/common/i18n";
 
 // The extension injects the configured language before this script runs (see webview.html).
 setLanguage(parseLanguage((globalThis as { COLMENA_LANGUAGE?: unknown }).COLMENA_LANGUAGE));
@@ -14,7 +14,7 @@ export {
   resolveSlashSubmission,
   formatSlashCommandDescription,
   formatSlashCommandLabel,
-} from "@vegamo/deepcode-core/common/slash-commands";
+} from "colmena-core/common/slash-commands";
 
 const supportedCommands = new Set<SlashCommandKind>([
   "skill",

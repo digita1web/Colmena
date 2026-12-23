@@ -1,6 +1,6 @@
 import DropdownMenu from "../DropdownMenu";
 import React, { useEffect, useState } from "react";
-import type { SkillInfo } from "@vegamo/deepcode-core";
+import type { SkillInfo } from "colmena-core";
 import { useInput } from "ink";
 import { isSkillSelected } from "../../views/SlashCommandMenu";
 

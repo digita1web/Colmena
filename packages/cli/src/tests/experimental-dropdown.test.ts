@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import React, { useState } from "react";
 import { Text } from "ink";
-import type { ReasoningSummaryMode, SettingsTarget } from "@vegamo/deepcode-core";
+import type { ReasoningSummaryMode, SettingsTarget } from "colmena-core";
 import ExperimentalDropdown from "../ui/components/ExperimentalDropdown";
 import { PromptInput } from "../ui/views/PromptInput";
 import { terminal } from "./terminal-helper";

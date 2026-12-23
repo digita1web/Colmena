@@ -450,7 +450,7 @@ if (!dryRun) {
 
 // ── 8. Publish from dist/ ────────────────────────────────────────────────────
 
-step(8, TOTAL_STEPS, "Publishing @vegamo/deepcode-cli from dist/...");
+step(8, TOTAL_STEPS, "Publishing colmena-cli from dist/...");
 
 const publishArgs = ["publish", "--access", "public", "--tag", tag, "--registry", "https://registry.npmjs.org"];
 if (dryRun) publishArgs.push("--dry-run");
@@ -460,7 +460,7 @@ run("npm", publishArgs, {
   cwd: distDir,
   label: `cd dist && npm ${publishArgs.join(" ")}`,
 });
-ok(`Published @vegamo/deepcode-cli@${version}`);
+ok(`Published colmena-cli@${version}`);
 
 // ── Done ─────────────────────────────────────────────────────────────────────
 
@@ -469,11 +469,11 @@ console.log(`  🎉  Published v${version} successfully!`);
 console.log("=========================================");
 console.log(`
   Package published:
-    • @vegamo/deepcode-cli@${version}  (core bundled, zero runtime dependencies)
+    • colmena-cli@${version}  (core bundled, zero runtime dependencies)
 
   Verify:
-    npm view @vegamo/deepcode-cli version
-    npx @vegamo/deepcode-cli --version
+    npm view colmena-cli version
+    npx colmena-cli --version
 
   Push to remote:
     git push && git push --tags

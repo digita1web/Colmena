@@ -1,6 +1,6 @@
 import React from "react";
 import { Box, Text, useInput } from "ink";
-import { t } from "@vegamo/deepcode-core";
+import { t } from "colmena-core";
 import type { PanelSection } from "../core/usage-format";
 
 type Props = {

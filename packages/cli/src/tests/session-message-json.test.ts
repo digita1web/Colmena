@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { SessionMessage } from "@vegamo/deepcode-core";
+import type { SessionMessage } from "colmena-core";
 import { formatSessionMessageJson } from "../session-message-json";
 
 test("SessionMessage JSON omits empty values recursively without changing the message", () => {

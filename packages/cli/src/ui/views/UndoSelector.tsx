@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Box, Text, useInput, useWindowSize } from "ink";
-import type { UndoTarget, QueuedMessage, SessionMessage } from "@vegamo/deepcode-core";
+import type { UndoTarget, QueuedMessage, SessionMessage } from "colmena-core";
 import { extractImageUrlsFromContentParams } from "../utils";
 
 export type UndoRestoreMode = "code-and-conversation" | "conversation" | "remove" | "edit";

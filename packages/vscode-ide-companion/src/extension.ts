@@ -1,11 +1,11 @@
-import { getProjectConfigDir, getUserConfigDir } from "@vegamo/deepcode-core/common/paths";
+import { getProjectConfigDir, getUserConfigDir } from "colmena-core/common/paths";
 import * as vscode from "vscode";
 import * as fs from "fs";
 import * as path from "path";
 import * as os from "os";
 import OpenAI from "openai";
 import MarkdownIt from "markdown-it";
-import type { SessionMessage, SessionMessageTab } from "@vegamo/deepcode-core";
+import type { SessionMessage, SessionMessageTab } from "colmena-core";
 import {
   SessionManager,
   type LlmRetryEvent,
@@ -28,7 +28,7 @@ import {
   getLanguage,
   t,
   type MessageKey,
-} from "@vegamo/deepcode-core";
+} from "colmena-core";
 import { getNonce, isAllowedExternalUrl } from "./utils.js";
 import { ApiKeySetupController } from "./api-key-setup.js";
 import { AttachmentPreviews } from "./attachment-previews.js";

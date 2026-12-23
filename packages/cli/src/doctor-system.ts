@@ -1,13 +1,13 @@
-import { getUserConfigDir } from "@vegamo/deepcode-core/common/paths";
+import { getUserConfigDir } from "colmena-core/common/paths";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
-import { resolveShellPath, resolveWindowsGitBashPath } from "@vegamo/deepcode-core/common/shell-utils";
-import { TENCENT_MIRROR_REGISTRY } from "@vegamo/deepcode-core/common/npm-registry";
-import { killProcessTree } from "@vegamo/deepcode-core/common/process-tree";
-import { describeNetworkError } from "@vegamo/deepcode-core/common/doctor-api";
-import { inspectJsonFile, type DiagnosticCheck } from "@vegamo/deepcode-core/settings-diagnostics";
+import { resolveShellPath, resolveWindowsGitBashPath } from "colmena-core/common/shell-utils";
+import { TENCENT_MIRROR_REGISTRY } from "colmena-core/common/npm-registry";
+import { killProcessTree } from "colmena-core/common/process-tree";
+import { describeNetworkError } from "colmena-core/common/doctor-api";
+import { inspectJsonFile, type DiagnosticCheck } from "colmena-core/settings-diagnostics";
 
 export type CommandResult = { code: number | null; stdout: string; stderr: string; error?: string };
 export type CommandRunner = (command: string, args: string[]) => Promise<CommandResult>;
@@ -242,7 +242,7 @@ export async function inspectRegistry(registry: string): Promise<DiagnosticCheck
   try {
     url = new URL(registry);
     if (!["https:", "http:"].includes(url.protocol) || url.username || url.password) throw new Error();
-    url.pathname = `${url.pathname.replace(/\/$/, "")}/@vegamo%2fdeepcode-cli/latest`;
+    url.pathname = `${url.pathname.replace(/\/$/, "")}/colmena-cli/latest`;
   } catch {
     return {
       status: "WARN",
@@ -312,7 +312,6 @@ export async function inspectUpdates(options: {
   const checks: DiagnosticCheck[] = [{ status: "PASS", name: "npm", detail: npm.stdout }];
   const queries = [
     ["config", "get", "registry"],
-    ["config", "get", "@vegamo:registry"],
     ["prefix", "-g"],
     ["root", "-g"],
     ["config", "get", "cache"],
@@ -328,16 +327,16 @@ export async function inspectUpdates(options: {
     results[index].stdout !== "null"
       ? results[index].stdout
       : undefined;
-  const registry = value(1) ?? value(0);
-  const prefix = value(2);
-  const root = value(3);
-  const cache = value(4);
+  const registry = value(0);
+  const prefix = value(1);
+  const root = value(2);
+  const cache = value(3);
   if (prefix) checks.push(checkWritable(prefix, "npm global prefix", false));
   if (root) {
-    checks.push(checkWritable(path.join(root, "@vegamo/deepcode-cli"), "npm update destination", false));
+    checks.push(checkWritable(path.join(root, "colmena-cli"), "npm update destination", false));
     try {
       const current = fs.realpathSync(process.argv[1]);
-      const destination = fs.realpathSync(path.join(root, "@vegamo/deepcode-cli"));
+      const destination = fs.realpathSync(path.join(root, "colmena-cli"));
       if (!current.startsWith(destination + path.sep))
         checks.push({
           status: "WARN",
@@ -348,7 +347,7 @@ export async function inspectUpdates(options: {
       checks.push({
         status: "WARN",
         name: "Global installation",
-        detail: `${path.join(root, "@vegamo/deepcode-cli")}: no matching global installation found. This may be a source checkout or a temporary installation.`,
+        detail: `${path.join(root, "colmena-cli")}: no matching global installation found. This may be a source checkout or a temporary installation.`,
       });
     }
   }

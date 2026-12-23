@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
-import { getMessages, setLanguage, t, type MessageKey } from "@vegamo/deepcode-core";
+import { getMessages, setLanguage, t, type MessageKey } from "colmena-core";
 
 const html = fs.readFileSync(new URL("../../resources/webview.html", import.meta.url), "utf8");
 const manifest = JSON.parse(fs.readFileSync(new URL("../../package.json", import.meta.url), "utf8"));

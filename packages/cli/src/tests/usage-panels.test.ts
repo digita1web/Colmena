@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setLanguage } from "@vegamo/deepcode-core";
+import { setLanguage } from "colmena-core";
 
 // These tests check the Spanish interface; each test file runs in its own process.
 process.env.COLMENA_LANGUAGE = "es";
 setLanguage("es");
-import type { ContextReport, SessionEntry, UsageReport } from "@vegamo/deepcode-core";
+import type { ContextReport, SessionEntry, UsageReport } from "colmena-core";
 import {
   buildContextSections,
   buildUsageSections,

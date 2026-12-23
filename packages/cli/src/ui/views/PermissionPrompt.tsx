@@ -2,7 +2,7 @@ import React, { useMemo, useRef, useState } from "react";
 import { Box, Text } from "ink";
 import { useTerminalInput } from "../hooks";
 import { DiffPreview } from "../components/MessageView";
-import { t, type AskPermissionRequest, type AskPermissionScope, type PermissionScope } from "@vegamo/deepcode-core";
+import { t, type AskPermissionRequest, type AskPermissionScope, type PermissionScope } from "colmena-core";
 import {
   buildScopePrompts,
   resolvePermissionPrompt,

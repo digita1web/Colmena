@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useCallback } from "react";
 import { Box, Text, useInput, useWindowSize } from "ink";
-import { t, type SessionEntry, type SessionStatus } from "@vegamo/deepcode-core";
+import { t, type SessionEntry, type SessionStatus } from "colmena-core";
 import { truncate } from "../components/MessageView/utils";
 
 type Props = {

@@ -1,4 +1,4 @@
-// Test runner for @vegamo/deepcode-cli
+// Test runner for colmena-cli
 import { globSync } from "glob";
 import { spawnSync } from "child_process";
 import { fileURLToPath } from "url";

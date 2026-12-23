@@ -17,7 +17,7 @@ export async function getPackageJson(): Promise<PackageJson> {
 
   const result = await readPackageUp({ cwd: __dirname });
   if (!result) {
-    return { name: "@vegamo/deepcode-cli", version: CLI_VERSION ?? "" };
+    return { name: "colmena-cli", version: CLI_VERSION ?? "" };
   }
 
   packageJson = result.packageJson;

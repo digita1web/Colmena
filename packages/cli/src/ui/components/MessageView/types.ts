@@ -1,4 +1,4 @@
-import type { SessionMessage } from "@vegamo/deepcode-core";
+import type { SessionMessage } from "colmena-core";
 import type { ImagePreview } from "../../core/image-preview";
 
 export type MessageViewProps = {

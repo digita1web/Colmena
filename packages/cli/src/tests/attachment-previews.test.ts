@@ -9,7 +9,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { syncBuiltinESMExports } from "node:module";
-import { SessionManager } from "@vegamo/deepcode-core";
+import { SessionManager } from "colmena-core";
 import App from "../ui/views/App";
 import { AttachmentPreviews } from "../ui/components/AttachmentPreviews";
 import { MessageView } from "../ui/components/MessageView";
@@ -18,7 +18,7 @@ import { TerminalImages } from "../ui/core/terminal-images";
 import { ImagePreviewCache } from "../ui/core/image-preview-cache";
 import { createImageInput } from "../ui/core/terminal-image-input";
 import { StaticMessageHistory } from "../ui/components/StaticMessageHistory";
-import type { SessionMessage } from "@vegamo/deepcode-core";
+import type { SessionMessage } from "colmena-core";
 import { terminal } from "./terminal-helper";
 
 async function imageUrl(width = 800, height = 600) {

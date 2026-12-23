@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Box, Text } from "ink";
-import { t, type SkillInfo } from "@vegamo/deepcode-core";
-import type { ResolvedDeepcodingSettings } from "@vegamo/deepcode-core";
+import { t, type SkillInfo } from "colmena-core";
+import type { ResolvedDeepcodingSettings } from "colmena-core";
 import { buildSlashCommands, BUILTIN_SLASH_COMMANDS, formatSlashCommandDescription } from "../core/slash-commands";
 import { ThemedGradient } from "./ThemedGradient";
 import { AsciiLogo } from "../ascii-art";
