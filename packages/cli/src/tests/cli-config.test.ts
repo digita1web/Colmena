@@ -9,7 +9,7 @@ function setup(t: TestContext) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "deepcode-cli-config-"));
   t.mock.method(os, "homedir", () => root);
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  const directory = path.join(root, ".deepcode");
+  const directory = path.join(root, ".colmena");
   const file = path.join(directory, "cli.json");
   return { directory, file };
 }

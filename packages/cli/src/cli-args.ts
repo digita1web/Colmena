@@ -47,11 +47,11 @@ export interface ParsedCliArgs {
 
 const EPILOG = [
   "Configuration:",
-  "  ~/.deepcode/settings.json    User-level API key, model, base URL",
-  "  ./.deepcode/settings.json    Project-level settings",
-  "  ./.deepcode/skills/*/SKILL.md Project-level native skills",
+  "  ~/.colmena/settings.json     User-level API key, model, base URL",
+  "  ./.colmena/settings.json     Project-level settings",
+  "  ./.colmena/skills/*/SKILL.md  Project-level native skills",
   "  ./.agents/skills/*/SKILL.md   Project-level interoperable skills",
-  "  ~/.deepcode/skills/*/SKILL.md User-level native skills",
+  "  ~/.colmena/skills/*/SKILL.md  User-level native skills",
   "  ~/.agents/skills/*/SKILL.md   User-level interoperable skills",
   "",
   "Inside the TUI:",

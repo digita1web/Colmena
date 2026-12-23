@@ -1,7 +1,7 @@
+import { getProjectConfigDir, getUserConfigDir } from "./common/paths";
 import { resolveHistorySettings, type HistorySettings, type ResolvedHistorySettings } from "./common/message-history";
 import { DEEPSEEK_V4_MODELS, defaultsToThinkingMode, type MultimodalMode } from "./common/model-capabilities";
 import * as fs from "fs";
-import * as os from "os";
 import * as path from "path";
 import { compactBudget, validateCompactRetention } from "./common/compaction";
 import { parseModelPrices, type ModelPrice } from "./common/usage-pricing";
@@ -1215,11 +1215,11 @@ export {
 } from "./common/plus-subscription";
 
 export function getUserSettingsPath(): string {
-  return path.join(os.homedir(), ".deepcode", "settings.json");
+  return path.join(getUserConfigDir(), "settings.json");
 }
 
 export function getProjectSettingsPath(projectRoot: string): string {
-  return path.join(projectRoot, ".deepcode", "settings.json");
+  return path.join(getProjectConfigDir(projectRoot), "settings.json");
 }
 
 export function getDefaultSettingsTarget(projectRoot: string = process.cwd()): SettingsTarget {

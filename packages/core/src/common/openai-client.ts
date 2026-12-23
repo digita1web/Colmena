@@ -1,3 +1,4 @@
+import { getUserConfigDir } from "./paths";
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
@@ -155,7 +156,7 @@ export function createOpenAIClient(
 
 function getMachineId(): string | undefined {
   try {
-    const idPath = path.join(os.homedir(), ".deepcode", "machine-id");
+    const idPath = path.join(getUserConfigDir(), "machine-id");
     if (fs.existsSync(idPath)) {
       const raw = fs.readFileSync(idPath, "utf8").trim();
       if (raw) {

@@ -1,3 +1,4 @@
+import { getProjectConfigDir } from "./paths";
 import * as fs from "fs";
 import * as path from "path";
 import type { DeepcodingSettings, PermissionScope, PermissionSettings } from "../settings";
@@ -584,7 +585,7 @@ export function appendProjectPermissionAllows(
   if (nextScopes.length === 0) {
     return;
   }
-  const settingsPath = path.join(projectRoot, ".deepcode", "settings.json");
+  const settingsPath = path.join(getProjectConfigDir(projectRoot), "settings.json");
   let settings: DeepcodingSettings = {};
   try {
     if (fs.existsSync(settingsPath)) {

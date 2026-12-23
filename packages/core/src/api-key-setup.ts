@@ -66,7 +66,7 @@ export function submitApiKey(
     writeUserApiKey(key);
     return { step: "done" };
   } catch {
-    return { step: "input", error: "Unable to save the API Key. Check ~/.deepcode/settings.json and its permissions." };
+    return { step: "input", error: "Unable to save the API Key. Check ~/.colmena/settings.json and its permissions." };
   }
 }
 

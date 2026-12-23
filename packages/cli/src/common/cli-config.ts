@@ -1,12 +1,12 @@
+import { getUserConfigDir } from "@vegamo/deepcode-core/common/paths";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 
 export type PersistedRawMode = "lite" | "normal";
 
 function getCliConfigPath(): string {
-  return path.join(os.homedir(), ".deepcode", "cli.json");
+  return path.join(getUserConfigDir(), "cli.json");
 }
 
 function readCliConfig(): Record<string, unknown> {

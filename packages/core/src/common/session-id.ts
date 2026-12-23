@@ -1,5 +1,5 @@
+import { getUserConfigDir } from "./paths";
 import * as fs from "node:fs";
-import * as os from "node:os";
 import * as path from "node:path";
 
 // RFC 9562 UUIDs (versions 1–8), including the special Nil and Max values.
@@ -24,7 +24,7 @@ export function assertSessionIdAvailable(sessionId: string): void {
 }
 
 function hasPersistedSession(sessionId: string): boolean {
-  const projectsDir = path.join(os.homedir(), ".deepcode", "projects");
+  const projectsDir = path.join(getUserConfigDir(), "projects");
   let projects: fs.Dirent[];
   try {
     projects = fs.readdirSync(projectsDir, { withFileTypes: true });

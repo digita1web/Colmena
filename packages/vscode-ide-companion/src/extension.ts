@@ -1,3 +1,4 @@
+import { getProjectConfigDir, getUserConfigDir } from "@vegamo/deepcode-core/common/paths";
 import * as vscode from "vscode";
 import * as fs from "fs";
 import * as path from "path";
@@ -648,7 +649,7 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
 
   private readUserSettings(): DeepcodingSettings | null {
     try {
-      const settingsPath = path.join(os.homedir(), ".deepcode", "settings.json");
+      const settingsPath = path.join(getUserConfigDir(), "settings.json");
       if (!fs.existsSync(settingsPath)) {
         return null;
       }
@@ -658,7 +659,7 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       vscode.window.showErrorMessage(
-        t("extension.settingsReadFailed", { path: "~/.deepcode/settings.json", error: message })
+        t("extension.settingsReadFailed", { path: "~/.colmena/settings.json", error: message })
       );
       return null;
     }
@@ -667,7 +668,7 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
   private readProjectSettings(): DeepcodingSettings | null {
     const workspaceRoot = this.getWorkspaceRoot();
     try {
-      const settingsPath = path.join(workspaceRoot, ".deepcode", "settings.json");
+      const settingsPath = path.join(getProjectConfigDir(workspaceRoot), "settings.json");
       if (!fs.existsSync(settingsPath)) {
         return null;
       }
@@ -678,7 +679,7 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
       const message = error instanceof Error ? error.message : String(error);
       vscode.window.showErrorMessage(
         t("extension.settingsReadFailed", {
-          path: path.join(workspaceRoot, ".deepcode", "settings.json"),
+          path: path.join(getProjectConfigDir(workspaceRoot), "settings.json"),
           error: message,
         })
       );

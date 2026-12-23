@@ -302,7 +302,7 @@ test("WebSearch returns a configuration error when neither a script nor an LLM c
   assert.equal(result.ok, false);
   assert.equal(
     result.error,
-    "WebSearch default mode requires a valid LLM configuration in ~/.deepcode/settings.json or ./.deepcode/settings.json."
+    "WebSearch default mode requires a valid LLM configuration in ~/.colmena/settings.json or ./.colmena/settings.json."
   );
 });
 

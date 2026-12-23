@@ -19,8 +19,8 @@ function fixture(t: TestContext) {
   const home = path.join(root, "user");
   const project = path.join(root, "project");
   const file = path.join(project, "custom settings.json");
-  const userFile = path.join(home, ".deepcode/settings.json");
-  const projectFile = path.join(project, ".deepcode/settings.json");
+  const userFile = path.join(home, ".colmena/settings.json");
+  const projectFile = path.join(project, ".colmena/settings.json");
   const env = process.env;
   process.env = Object.fromEntries(Object.entries(env).filter(([key]) => !key.startsWith("DEEPCODE_")));
   t.mock.method(os, "homedir", () => home);

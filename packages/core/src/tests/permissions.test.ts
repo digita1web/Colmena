@@ -430,7 +430,7 @@ test("computeToolCallPermissions allows read tool calls under skill scan paths",
 test("UnderstandImage requires network and exempts only configured image directories from read scope", () => {
   const projectRoot = createTempDir("deepcode-permissions-image-workspace-");
   const home = createTempDir("deepcode-permissions-image-home-", process.cwd());
-  const sessionImages = path.join(home, ".deepcode", "projects", "project", "images", "session-1");
+  const sessionImages = path.join(home, ".colmena", "projects", "project", "images", "session-1");
   const currentImage = path.join(sessionImages, "current.png");
   const projectImage = path.join(projectRoot, "project.png");
   const outsideImage = path.join(home, "outside.png");
@@ -514,7 +514,7 @@ test("isPathInAnyDirectory matches absolute and project-relative directories wit
   const projectRoot = createTempDir("deepcode-permissions-directory-match-workspace-");
   const home = createTempDir("deepcode-permissions-directory-match-home-");
   const absoluteSkillRoot = path.join(home, ".agents", "skills");
-  const relativeSkillRoot = path.join(".deepcode", "skills");
+  const relativeSkillRoot = path.join(".colmena", "skills");
 
   assert.equal(
     isPathInAnyDirectory(projectRoot, path.join(absoluteSkillRoot, "pdf", "scripts", "extract.py"), [
@@ -533,7 +533,7 @@ test("isPathInAnyDirectory matches absolute and project-relative directories wit
     false
   );
   assert.equal(
-    isPathInAnyDirectory(projectRoot, path.join(projectRoot, ".deepcode", "skills-extra", "file.md"), [
+    isPathInAnyDirectory(projectRoot, path.join(projectRoot, ".colmena", "skills-extra", "file.md"), [
       relativeSkillRoot,
     ]),
     false
@@ -613,7 +613,7 @@ test("computeToolCallPermissions applies temporary and additional working direct
 
 test("appendProjectPermissionAllows writes unique project-level allow scopes", () => {
   const projectRoot = createTempDir("deepcode-permission-settings-");
-  const settingsPath = path.join(projectRoot, ".deepcode", "settings.json");
+  const settingsPath = path.join(projectRoot, ".colmena", "settings.json");
   fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
   fs.writeFileSync(settingsPath, JSON.stringify({ permissions: { allow: ["read-in-cwd"] } }), "utf8");
 
@@ -637,7 +637,7 @@ test("appendProjectPermissionAllows seeds inherited permissions before adding al
     },
   });
 
-  const settingsPath = path.join(projectRoot, ".deepcode", "settings.json");
+  const settingsPath = path.join(projectRoot, ".colmena", "settings.json");
   const settings = JSON.parse(fs.readFileSync(settingsPath, "utf8"));
   assert.deepEqual(settings.permissions, {
     allow: ["read-in-cwd", "query-git-log"],
@@ -660,7 +660,7 @@ test("appendProjectPermissionAllows moves inherited ask and deny scopes into all
     },
   });
 
-  const settingsPath = path.join(projectRoot, ".deepcode", "settings.json");
+  const settingsPath = path.join(projectRoot, ".colmena", "settings.json");
   const settings = JSON.parse(fs.readFileSync(settingsPath, "utf8"));
   assert.deepEqual(settings.permissions, {
     allow: ["read-in-cwd", "network", "write-out-cwd"],
@@ -682,7 +682,7 @@ test("appendProjectPermissionAllows writes inherited permissions even when scope
     },
   });
 
-  const settingsPath = path.join(projectRoot, ".deepcode", "settings.json");
+  const settingsPath = path.join(projectRoot, ".colmena", "settings.json");
   const settings = JSON.parse(fs.readFileSync(settingsPath, "utf8"));
   assert.deepEqual(settings.permissions, {
     allow: ["read-in-cwd"],
@@ -694,7 +694,7 @@ test("appendProjectPermissionAllows writes inherited permissions even when scope
 
 test("appendProjectPermissionAllows preserves existing project permissions", () => {
   const projectRoot = createTempDir("deepcode-permission-settings-explicit-default-");
-  const settingsPath = path.join(projectRoot, ".deepcode", "settings.json");
+  const settingsPath = path.join(projectRoot, ".colmena", "settings.json");
   fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
   fs.writeFileSync(
     settingsPath,
@@ -720,7 +720,7 @@ test("appendProjectPermissionAllows preserves existing project permissions", () 
 
 test("appendProjectPermissionAllows removes existing ask and deny conflicts", () => {
   const projectRoot = createTempDir("deepcode-permission-settings-existing-conflict-");
-  const settingsPath = path.join(projectRoot, ".deepcode", "settings.json");
+  const settingsPath = path.join(projectRoot, ".colmena", "settings.json");
   fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
   fs.writeFileSync(
     settingsPath,

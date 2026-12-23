@@ -16,8 +16,8 @@ for (const hasProject of [true, false]) {
   test(`TUI uses custom settings while preserving save scope (project exists: ${hasProject})`, async (t) => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "cli-settings-file-"));
     const project = path.join(root, "project");
-    const projectFile = path.join(project, ".deepcode/settings.json");
-    const userFile = path.join(root, ".deepcode/settings.json");
+    const projectFile = path.join(project, ".colmena/settings.json");
+    const userFile = path.join(root, ".colmena/settings.json");
     const settingsFile = path.join(root, "custom.json");
     fs.mkdirSync(path.dirname(projectFile), { recursive: true });
     fs.mkdirSync(path.dirname(userFile), { recursive: true });

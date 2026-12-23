@@ -20,7 +20,7 @@ async function harness(t: TestContext, config?: string) {
   process.env = Object.fromEntries(Object.entries(originalEnv).filter(([key]) => !key.startsWith("DEEPCODE_")));
   t.mock.method(os, "homedir", () => root);
   syncBuiltinESMExports();
-  const directory = path.join(root, ".deepcode");
+  const directory = path.join(root, ".colmena");
   fs.mkdirSync(directory);
   const file = path.join(directory, "cli.json");
   if (config !== undefined) fs.writeFileSync(file, config);

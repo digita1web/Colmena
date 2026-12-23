@@ -1,6 +1,6 @@
+import { getUserConfigDir } from "./paths";
 import fs from "node:fs/promises";
 import type { FileHandle } from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import lockfile from "proper-lockfile";
@@ -55,7 +55,7 @@ export type HistoryBatch = {
 };
 
 export function getMessageHistoryPath(): string {
-  return path.join(os.homedir(), ".deepcode", "history.jsonl");
+  return path.join(getUserConfigDir(), "history.jsonl");
 }
 
 function revisionOf(stat: Awaited<ReturnType<FileHandle["stat"]>>): string {

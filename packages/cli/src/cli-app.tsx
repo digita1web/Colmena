@@ -1,7 +1,7 @@
+import { getUserConfigDir } from "@vegamo/deepcode-core/common/paths";
 import { render } from "ink";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { homedir } from "node:os";
 import { setShellIfWindows, getProjectCode, resolveCurrentSettings } from "@vegamo/deepcode-core";
 import { checkForNpmUpdate, promptForPendingUpdate } from "./common/update-check";
 import { AppContainer } from "./ui";
@@ -37,7 +37,7 @@ export async function runCliApp(parsed: ParsedCliArgs, packageInfo: PackageJson)
   // Resolve --last to the most recent session ID for the current project
   if (parsed.last) {
     const projectCode = getProjectCode(projectRoot);
-    const indexPath = join(homedir(), ".deepcode", "projects", projectCode, "sessions-index.json");
+    const indexPath = join(getUserConfigDir(), "projects", projectCode, "sessions-index.json");
     try {
       const index = JSON.parse(readFileSync(indexPath, "utf-8"));
       const entries: { id: string; updateTime: string }[] = Array.isArray(index?.entries) ? index.entries : [];
@@ -55,7 +55,7 @@ export async function runCliApp(parsed: ParsedCliArgs, packageInfo: PackageJson)
 
   if (forkSessionId === true) {
     const projectCode = getProjectCode(projectRoot);
-    const indexPath = join(homedir(), ".deepcode", "projects", projectCode, "sessions-index.json");
+    const indexPath = join(getUserConfigDir(), "projects", projectCode, "sessions-index.json");
     try {
       const index = JSON.parse(readFileSync(indexPath, "utf-8"));
       const entries: { id: string; updateTime: string }[] = Array.isArray(index?.entries) ? index.entries : [];
@@ -92,7 +92,7 @@ export async function runCliApp(parsed: ParsedCliArgs, packageInfo: PackageJson)
   // Validate --resume <sessionId> before entering TUI
   if (typeof resumeSessionId === "string") {
     const projectCode = getProjectCode(projectRoot);
-    const indexPath = join(homedir(), ".deepcode", "projects", projectCode, "sessions-index.json");
+    const indexPath = join(getUserConfigDir(), "projects", projectCode, "sessions-index.json");
     try {
       const index = JSON.parse(readFileSync(indexPath, "utf-8"));
       const found =
@@ -109,7 +109,7 @@ export async function runCliApp(parsed: ParsedCliArgs, packageInfo: PackageJson)
 
   if (typeof forkSessionId === "string") {
     const projectCode = getProjectCode(projectRoot);
-    const indexPath = join(homedir(), ".deepcode", "projects", projectCode, "sessions-index.json");
+    const indexPath = join(getUserConfigDir(), "projects", projectCode, "sessions-index.json");
     try {
       const index = JSON.parse(readFileSync(indexPath, "utf-8"));
       const found = Array.isArray(index?.entries) && index.entries.some((e: { id: string }) => e.id === forkSessionId);

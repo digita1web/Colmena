@@ -1,7 +1,7 @@
+import { getUserConfigDir } from "@vegamo/deepcode-core/common/paths";
 import { spawn, type ChildProcess, type SpawnOptions } from "child_process";
 import React from "react";
 import * as fs from "fs";
-import * as os from "os";
 import * as path from "path";
 import { render, type Instance } from "ink";
 import { UpdatePrompt, type UpdatePromptChoice } from "../ui";
@@ -130,7 +130,7 @@ export function compareVersions(a: string, b: string): number {
 }
 
 export function getUpdateStatePath(): string {
-  return path.join(os.homedir(), ".deepcode", UPDATE_STATE_FILE);
+  return path.join(getUserConfigDir(), UPDATE_STATE_FILE);
 }
 
 async function promptUpdateChoice({

@@ -1,3 +1,4 @@
+import { getUserConfigDir } from "@vegamo/deepcode-core/common/paths";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -186,7 +187,7 @@ export async function inspectRuntime(options: {
           ? "Interactive terminal available."
           : "Not an interactive terminal. Interactive startup requires a TTY; --doctor and --exec work without one.",
     },
-    checkWritable(path.join(options.home, ".deepcode"), "Deep Code state directory"),
+    checkWritable(getUserConfigDir(options.home), "Colmena state directory"),
     checkWritable(path.join(options.home, ".deepcode-plus"), "Plus settings directory", false),
   ];
   checks.push(await inspectShell(run));
@@ -215,7 +216,7 @@ export async function inspectRuntime(options: {
       : "No deepcode executable on PATH; this may be a source checkout or a direct invocation.",
   });
   for (const fileName of ["cli.json", "update-check.json"]) {
-    const file = inspectJsonFile(path.join(options.home, ".deepcode", fileName));
+    const file = inspectJsonFile(path.join(getUserConfigDir(options.home), fileName));
     checks.push({
       status: file.status === "loaded" ? "PASS" : file.status === "missing" ? "SKIP" : "WARN",
       name: fileName,
@@ -360,7 +361,7 @@ export async function inspectUpdates(options: {
     name: "Update routing",
     detail: `Version checks try ${TENCENT_MIRROR_REGISTRY} first, then npm's configured registry. Installation uses ${registry ?? "the npm registry (could not determine its address)"}. Registry probes check public metadata without npm authentication.`,
   });
-  const state = inspectJsonFile(path.join(options.home, ".deepcode/update-check.json"));
+  const state = inspectJsonFile(path.join(getUserConfigDir(options.home), "update-check.json"));
   if (state.value) {
     const pending = state.value.pending;
     if (

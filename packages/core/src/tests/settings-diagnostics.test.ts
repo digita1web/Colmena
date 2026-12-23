@@ -14,8 +14,8 @@ function fixture(t: TestContext) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, JSON.stringify(value));
   };
-  const user = path.join(home, ".deepcode/settings.json");
-  const project = path.join(projectRoot, ".deepcode/settings.json");
+  const user = path.join(home, ".colmena/settings.json");
+  const project = path.join(projectRoot, ".colmena/settings.json");
   const plus = path.join(home, ".deepcode-plus/settings.json");
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   return { root, home, projectRoot, write, user, project, plus, env: {} };

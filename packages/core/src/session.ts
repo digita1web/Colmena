@@ -1,3 +1,9 @@
+import {
+  getProjectConfigDir,
+  getProjectConfigDisplayDir,
+  getUserConfigDir,
+  USER_CONFIG_DISPLAY_DIR,
+} from "./common/paths";
 import { SessionRuntime, type PromptContent, type QueuedMessage, type QueuePausedReason } from "./prompt-queue";
 import { appendHistoryEntry, type ResolvedHistorySettings } from "./common/message-history";
 import * as fs from "fs";
@@ -1227,9 +1233,12 @@ ${agentInstructions}
   private getSkillScanRoots(): Array<{ root: string; displayRoot: string }> {
     const homeDir = os.homedir();
     return [
-      { root: path.join(this.projectRoot, ".deepcode", "skills"), displayRoot: "./.deepcode/skills" },
+      {
+        root: path.join(getProjectConfigDir(this.projectRoot), "skills"),
+        displayRoot: `${getProjectConfigDisplayDir(this.projectRoot)}/skills`,
+      },
       { root: path.join(this.projectRoot, ".agents", "skills"), displayRoot: "./.agents/skills" },
-      { root: path.join(homeDir, ".deepcode", "skills"), displayRoot: "~/.deepcode/skills" },
+      { root: path.join(getUserConfigDir(homeDir), "skills"), displayRoot: `${USER_CONFIG_DISPLAY_DIR}/skills` },
       { root: path.join(homeDir, ".agents", "skills"), displayRoot: "~/.agents/skills" },
       { root: this.getBundledSkillsRoot(), displayRoot: "bundled:" },
     ];
@@ -2024,7 +2033,7 @@ ${agentInstructions}
         this.buildAssistantMessage(
           sessionId,
           configurationError ??
-            "API key not found. Please configure ~/.deepcode/settings.json or ./.deepcode/settings.json.",
+            "API key not found. Please configure ~/.colmena/settings.json or ./.colmena/settings.json.",
           null
         ),
         false
@@ -3274,7 +3283,7 @@ ${agentInstructions}
     sessionsIndexPath: string;
   } {
     const projectCode = getProjectCode(this.projectRoot);
-    const projectDir = path.join(os.homedir(), ".deepcode", "projects", projectCode);
+    const projectDir = path.join(getUserConfigDir(), "projects", projectCode);
     const sessionsIndexPath = path.join(projectDir, "sessions-index.json");
     return { projectCode, projectDir, sessionsIndexPath };
   }
@@ -3814,8 +3823,8 @@ ${agentInstructions}
   private loadProjectAgentInstructions(): { content: string; displayPath: string } | null {
     const candidatePaths = [
       {
-        absolutePath: path.join(this.projectRoot, ".deepcode", "AGENTS.md"),
-        displayPath: "./.deepcode/AGENTS.md",
+        absolutePath: path.join(getProjectConfigDir(this.projectRoot), "AGENTS.md"),
+        displayPath: `${getProjectConfigDisplayDir(this.projectRoot)}/AGENTS.md`,
       },
       {
         absolutePath: path.join(this.projectRoot, "AGENTS.md"),
@@ -3854,7 +3863,7 @@ ${agentInstructions}
       return projectInstructions.content;
     }
 
-    return this.readNonEmptyFile(path.join(os.homedir(), ".deepcode", "AGENTS.md"));
+    return this.readNonEmptyFile(path.join(getUserConfigDir(), "AGENTS.md"));
   }
 
   private buildSystemMessage(

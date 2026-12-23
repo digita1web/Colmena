@@ -1,3 +1,4 @@
+import { getProjectConfigDir, getUserConfigDir } from "./common/paths";
 import { resolveHistorySettings, type HistorySettings } from "./common/message-history";
 import fs from "node:fs";
 import os from "node:os";
@@ -71,8 +72,8 @@ export function inspectSettings(options: {
 }) {
   const home = options.home ?? os.homedir();
   const processEnv = options.env ?? process.env;
-  const userPath = path.resolve(home, ".deepcode/settings.json");
-  const defaultProjectPath = path.resolve(options.projectRoot, ".deepcode/settings.json");
+  const userPath = path.join(getUserConfigDir(home), "settings.json");
+  const defaultProjectPath = path.join(getProjectConfigDir(path.resolve(options.projectRoot)), "settings.json");
   const projectPath =
     options.settingsFile === undefined ? defaultProjectPath : path.resolve(options.projectRoot, options.settingsFile);
   const plusPath = path.join(home, ".deepcode-plus/settings.json");

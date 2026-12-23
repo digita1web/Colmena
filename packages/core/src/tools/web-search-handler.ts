@@ -66,7 +66,7 @@ export async function handleWebSearchTool(
       ok: false,
       name: "WebSearch",
       error:
-        "WebSearch default mode requires a valid LLM configuration in ~/.deepcode/settings.json or ./.deepcode/settings.json.",
+        "WebSearch default mode requires a valid LLM configuration in ~/.colmena/settings.json or ./.colmena/settings.json.",
     };
   }
 

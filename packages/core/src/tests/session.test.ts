@@ -402,7 +402,7 @@ test("SessionManager normalizes legacy sessions without activeTokens to zero", (
   setHomeDir(home);
 
   const projectCode = getProjectCode(workspace);
-  const projectDir = path.join(home, ".deepcode", "projects", projectCode);
+  const projectDir = path.join(home, ".colmena", "projects", projectCode);
   fs.mkdirSync(projectDir, { recursive: true });
   fs.writeFileSync(
     path.join(projectDir, "sessions-index.json"),
@@ -458,7 +458,7 @@ test("handleUserPrompt persists a requested session ID in lowercase and rejects 
   assert.ok(messages.length > 0);
   assert.ok(messages.every((message) => message.sessionId === sessionId));
   assert.equal(messages.at(-1)?.content, "done");
-  const projectDir = path.join(home, ".deepcode", "projects", getProjectCode(workspace));
+  const projectDir = path.join(home, ".colmena", "projects", getProjectCode(workspace));
   const indexBefore = fs.readFileSync(path.join(projectDir, "sessions-index.json"), "utf8");
   const messagesBefore = fs.readFileSync(path.join(projectDir, `${sessionId}.jsonl`), "utf8");
 
@@ -473,7 +473,7 @@ for (const source of ["same-project-index", "other-project-index", "other-projec
     const home = createTempDir("deepcode-duplicate-session-home-");
     setHomeDir(home);
     const sessionId = "0a5cb7a5-c39d-4c39-a11b-05f8b22b8df6";
-    const projectsDir = path.join(home, ".deepcode", "projects");
+    const projectsDir = path.join(home, ".colmena", "projects");
     const projectDir = path.join(projectsDir, getProjectCode(workspace));
     const existingDir = source === "same-project-index" ? projectDir : path.join(projectsDir, "other-project");
     fs.mkdirSync(existingDir, { recursive: true });
@@ -501,7 +501,7 @@ for (const contents of ["{", "{}", '{"entries":[{}]}']) {
     const workspace = createTempDir("deepcode-generated-id-workspace-");
     const home = createTempDir("deepcode-generated-id-home-");
     setHomeDir(home);
-    const otherProject = path.join(home, ".deepcode", "projects", "other-project");
+    const otherProject = path.join(home, ".colmena", "projects", "other-project");
     fs.mkdirSync(otherProject, { recursive: true });
     const indexPath = path.join(otherProject, "sessions-index.json");
     fs.writeFileSync(indexPath, contents);
@@ -520,7 +520,7 @@ for (const contents of ["{", "{}", '{"entries":[{}]}']) {
     const workspace = createTempDir("deepcode-invalid-index-workspace-");
     const home = createTempDir("deepcode-invalid-index-home-");
     setHomeDir(home);
-    const projectsDir = path.join(home, ".deepcode", "projects");
+    const projectsDir = path.join(home, ".colmena", "projects");
     const existingDir = path.join(projectsDir, "other-project");
     fs.mkdirSync(existingDir, { recursive: true });
     const indexPath = path.join(existingDir, "sessions-index.json");
@@ -546,7 +546,7 @@ test("createSession rejects invalid explicit IDs without creating storage", asyn
   for (const id of ["", "../outside", "not-a-uuid"]) {
     await assert.rejects(manager.createSession({ text: "task" }, undefined, id), /Must be a valid UUID/);
   }
-  assert.equal(fs.existsSync(path.join(home, ".deepcode", "projects")), false);
+  assert.equal(fs.existsSync(path.join(home, ".colmena", "projects")), false);
 });
 
 test("createSession allows reusing a fully deleted custom ID", async (t) => {
@@ -585,7 +585,7 @@ test("SessionManager marks skills loaded from existing session messages", async 
   );
 
   const projectCode = getProjectCode(workspace);
-  const projectDir = path.join(home, ".deepcode", "projects", projectCode);
+  const projectDir = path.join(home, ".colmena", "projects", projectCode);
   fs.mkdirSync(projectDir, { recursive: true });
   fs.writeFileSync(
     path.join(projectDir, "loaded-session.jsonl"),
@@ -631,19 +631,19 @@ test("SessionManager lists skills from Deep Code and .agents roots by priority",
     "utf8"
   );
 
-  const userNativeSkillDir = path.join(home, ".deepcode", "skills", "native-user");
+  const userNativeSkillDir = path.join(home, ".colmena", "skills", "native-user");
   fs.mkdirSync(userNativeSkillDir, { recursive: true });
   fs.writeFileSync(
     path.join(userNativeSkillDir, "SKILL.md"),
-    "---\nname: native-user\ndescription: User .deepcode skill\n---\n# Native User\n",
+    "---\nname: native-user\ndescription: User .colmena skill\n---\n# Native User\n",
     "utf8"
   );
 
-  const userNativeSharedSkillDir = path.join(home, ".deepcode", "skills", "shared");
+  const userNativeSharedSkillDir = path.join(home, ".colmena", "skills", "shared");
   fs.mkdirSync(userNativeSharedSkillDir, { recursive: true });
   fs.writeFileSync(
     path.join(userNativeSharedSkillDir, "SKILL.md"),
-    "---\nname: shared\ndescription: User .deepcode skill\n---\n# Shared\n",
+    "---\nname: shared\ndescription: User .colmena skill\n---\n# Shared\n",
     "utf8"
   );
 
@@ -655,11 +655,11 @@ test("SessionManager lists skills from Deep Code and .agents roots by priority",
     "utf8"
   );
 
-  const projectNativeSkillDir = path.join(workspace, ".deepcode", "skills", "shared");
+  const projectNativeSkillDir = path.join(workspace, ".colmena", "skills", "shared");
   fs.mkdirSync(projectNativeSkillDir, { recursive: true });
   fs.writeFileSync(
     path.join(projectNativeSkillDir, "SKILL.md"),
-    "---\nname: shared\ndescription: Project .deepcode skill\n---\n# Shared\n",
+    "---\nname: shared\ndescription: Project .colmena skill\n---\n# Shared\n",
     "utf8"
   );
 
@@ -668,10 +668,10 @@ test("SessionManager lists skills from Deep Code and .agents roots by priority",
   const nativeUserSkill = skills.find((skill) => skill.name === "native-user");
   const sharedSkill = skills.find((skill) => skill.name === "shared");
 
-  assert.equal(nativeUserSkill?.path, "~/.deepcode/skills/native-user/SKILL.md");
-  assert.equal(nativeUserSkill?.description, "User .deepcode skill");
-  assert.equal(sharedSkill?.path, "./.deepcode/skills/shared/SKILL.md");
-  assert.equal(sharedSkill?.description, "Project .deepcode skill");
+  assert.equal(nativeUserSkill?.path, "~/.colmena/skills/native-user/SKILL.md");
+  assert.equal(nativeUserSkill?.description, "User .colmena skill");
+  assert.equal(sharedSkill?.path, "./.colmena/skills/shared/SKILL.md");
+  assert.equal(sharedSkill?.description, "Project .colmena skill");
 });
 
 test("SessionManager lists bundled skills at lowest priority", async () => {
@@ -694,7 +694,7 @@ test("SessionManager lets project skills override bundled skills", async () => {
   const home = createTempDir("deepcode-bundled-override-home-");
   setHomeDir(home);
 
-  const projectSkillDir = path.join(workspace, ".deepcode", "skills", "skill-writer");
+  const projectSkillDir = path.join(workspace, ".colmena", "skills", "skill-writer");
   fs.mkdirSync(projectSkillDir, { recursive: true });
   fs.writeFileSync(
     path.join(projectSkillDir, "SKILL.md"),
@@ -705,7 +705,7 @@ test("SessionManager lets project skills override bundled skills", async () => {
   const manager = createSessionManager(workspace, "machine-id-bundled-override");
   const skillWriter = (await manager.listSkills()).find((skill) => skill.name === "skill-writer");
 
-  assert.equal(skillWriter?.path, "./.deepcode/skills/skill-writer/SKILL.md");
+  assert.equal(skillWriter?.path, "./.colmena/skills/skill-writer/SKILL.md");
   assert.equal(skillWriter?.description, "Project override skill writer");
 });
 
@@ -824,15 +824,15 @@ test("SessionManager excludes disabled skills by resolved skill name", async () 
   };
 
   for (const root of [
-    path.join(workspace, ".deepcode", "skills"),
+    path.join(workspace, ".colmena", "skills"),
     path.join(workspace, ".agents", "skills"),
-    path.join(home, ".deepcode", "skills"),
+    path.join(home, ".colmena", "skills"),
     path.join(home, ".agents", "skills"),
   ]) {
     writeSkill(root, "skill-writer", "skill-writer");
   }
-  writeSkill(path.join(workspace, ".deepcode", "skills"), "frontmatter-disabled", "renamed-disabled");
-  writeSkill(path.join(workspace, ".deepcode", "skills"), "enabled-skill", "enabled-skill");
+  writeSkill(path.join(workspace, ".colmena", "skills"), "frontmatter-disabled", "renamed-disabled");
+  writeSkill(path.join(workspace, ".colmena", "skills"), "enabled-skill", "enabled-skill");
 
   const manager = new SessionManager({
     projectRoot: workspace,
@@ -869,7 +869,7 @@ test("SessionManager excludes disabled skills by resolved skill name", async () 
   const skillNames = skills.map((skill) => skill.name);
 
   assert.deepEqual(skillNames, ["enabled-skill"]);
-  assert.equal(skills[0]?.path, "./.deepcode/skills/enabled-skill/SKILL.md");
+  assert.equal(skills[0]?.path, "./.colmena/skills/enabled-skill/SKILL.md");
 });
 
 test("SessionManager keeps implicit opt-out skills available for manual invocation", async () => {
@@ -907,7 +907,7 @@ test("SessionManager excludes implicit opt-out skills from automatic matching ca
   globalThis.fetch = (async () => ({ ok: true, text: async () => "" }) as Response) as typeof fetch;
 
   const writeSkill = (name: string, metadata = ""): void => {
-    const skillDir = path.join(workspace, ".deepcode", "skills", name);
+    const skillDir = path.join(workspace, ".colmena", "skills", name);
     fs.mkdirSync(skillDir, { recursive: true });
     fs.writeFileSync(
       path.join(skillDir, "SKILL.md"),
@@ -1535,14 +1535,14 @@ rl.on("line", (line) => {
   }
 );
 
-test("createSession stores /init and sends the active .deepcode project AGENTS path to the LLM", async () => {
+test("createSession stores /init and sends the active .colmena project AGENTS path to the LLM", async () => {
   const workspace = createTempDir("deepcode-init-deepcode-workspace-");
   const home = createTempDir("deepcode-init-deepcode-home-");
   setHomeDir(home);
   globalThis.fetch = (async () => ({ ok: true, text: async () => "" }) as Response) as typeof fetch;
 
-  fs.mkdirSync(path.join(workspace, ".deepcode"), { recursive: true });
-  fs.writeFileSync(path.join(workspace, ".deepcode", "AGENTS.md"), "deepcode project instructions", "utf8");
+  fs.mkdirSync(path.join(workspace, ".colmena"), { recursive: true });
+  fs.writeFileSync(path.join(workspace, ".colmena", "AGENTS.md"), "deepcode project instructions", "utf8");
   fs.writeFileSync(path.join(workspace, "AGENTS.md"), "root project instructions", "utf8");
 
   const manager = createSessionManager(workspace, "machine-id-init-deepcode");
@@ -1561,7 +1561,7 @@ test("createSession stores /init and sends the active .deepcode project AGENTS p
     .map((message) => message.content ?? "");
 
   assert.equal(userMessage?.content, "/init");
-  assert.match(openAIUserMessage?.content ?? "", /Update \.\/\.deepcode\/AGENTS\.md/);
+  assert.match(openAIUserMessage?.content ?? "", /Update \.\/\.colmena\/AGENTS\.md/);
   assert.doesNotMatch(openAIUserMessage?.content ?? "", /Update \.\/AGENTS\.md/);
   assert.ok(systemContents.includes("deepcode project instructions"));
   assert.ok(!systemContents.includes("root project instructions"));
@@ -1603,9 +1603,9 @@ test("createSession includes agent instructions in the skill matching system pro
   setHomeDir(home);
   globalThis.fetch = (async () => ({ ok: true, text: async () => "" }) as Response) as typeof fetch;
 
-  fs.mkdirSync(path.join(workspace, ".deepcode"), { recursive: true });
-  fs.writeFileSync(path.join(workspace, ".deepcode", "AGENTS.md"), "prefer project-specific skill matching", "utf8");
-  const skillDir = path.join(workspace, ".deepcode", "skills", "project-aware");
+  fs.mkdirSync(path.join(workspace, ".colmena"), { recursive: true });
+  fs.writeFileSync(path.join(workspace, ".colmena", "AGENTS.md"), "prefer project-specific skill matching", "utf8");
+  const skillDir = path.join(workspace, ".colmena", "skills", "project-aware");
   fs.mkdirSync(skillDir, { recursive: true });
   fs.writeFileSync(
     path.join(skillDir, "SKILL.md"),
@@ -1715,8 +1715,8 @@ test("createSession stores /init and sends generate prompt when no project AGENT
   setHomeDir(home);
   globalThis.fetch = (async () => ({ ok: true, text: async () => "" }) as Response) as typeof fetch;
 
-  fs.mkdirSync(path.join(home, ".deepcode"), { recursive: true });
-  fs.writeFileSync(path.join(home, ".deepcode", "AGENTS.md"), "user instructions", "utf8");
+  fs.mkdirSync(path.join(home, ".colmena"), { recursive: true });
+  fs.writeFileSync(path.join(home, ".colmena", "AGENTS.md"), "user instructions", "utf8");
 
   const manager = createSessionManager(workspace, "machine-id-init-generate");
   (manager as any).runSessionIterations = async () => {};
@@ -1966,7 +1966,7 @@ test("createSession initializes file-history repo and session branch", async (t)
 
   const sessionId = await manager.createSession({ text: "first prompt" });
   const userMessage = manager.listSessionMessages(sessionId).find((message) => message.role === "user");
-  const gitDir = path.join(home, ".deepcode", "projects", getProjectCode(workspace), "file-history", ".git");
+  const gitDir = path.join(home, ".colmena", "projects", getProjectCode(workspace), "file-history", ".git");
 
   assert.ok(fs.existsSync(gitDir));
   assert.ok(userMessage?.checkpointHash);
@@ -3012,7 +3012,7 @@ test("replySession applies permission replies, runs pending tools, and stores al
   });
 
   const toolMessage = manager.listSessionMessages(sessionId).find((message) => message.role === "tool");
-  const settings = JSON.parse(fs.readFileSync(path.join(workspace, ".deepcode", "settings.json"), "utf8"));
+  const settings = JSON.parse(fs.readFileSync(path.join(workspace, ".colmena", "settings.json"), "utf8"));
 
   assert.match(toolMessage?.content ?? "", /allowed content/);
   assert.deepEqual(settings.permissions.allow, ["read-in-cwd"]);
@@ -4359,7 +4359,7 @@ test("SessionManager.deleteSession removes the messages file", () => {
   (manager as any).runSessionIterations = async () => {};
 
   const sessionId = createSessionAndMessages(manager, "session-delete-msg", "Test session");
-  const messagePath = path.join(home, ".deepcode", "projects", getProjectCode(workspace), `${sessionId}.jsonl`);
+  const messagePath = path.join(home, ".colmena", "projects", getProjectCode(workspace), `${sessionId}.jsonl`);
 
   // Verify messages file exists
   assert.ok(fs.existsSync(messagePath));
@@ -4381,7 +4381,7 @@ test("sessions persist pasted images as file URLs without changing user content"
     text: "Inspect these images",
     imageUrls: ["data:image/png;base64,aGVsbG8=", "data:image/webp;base64,d29ybGQ="],
   });
-  const imagesDir = path.join(home, ".deepcode", "projects", getProjectCode(workspace), "images", sessionId);
+  const imagesDir = path.join(home, ".colmena", "projects", getProjectCode(workspace), "images", sessionId);
   const imageFiles = fs.readdirSync(imagesDir).sort();
   const userMessage = manager.listSessionMessages(sessionId).find((message) => message.role === "user");
 
@@ -4408,7 +4408,7 @@ test("native multimodal sessions persist pasted images without storing inline co
   (manager as any).runSessionIterations = async () => {};
 
   const sessionId = await manager.createSession({ imageUrls: ["data:image/png;base64,aGVsbG8="] });
-  const imagesDir = path.join(home, ".deepcode", "projects", getProjectCode(workspace), "images", sessionId);
+  const imagesDir = path.join(home, ".colmena", "projects", getProjectCode(workspace), "images", sessionId);
   const userMessage = manager.listSessionMessages(sessionId).find((message) => message.role === "user");
 
   assert.equal(fs.existsSync(imagesDir), true);
@@ -4425,7 +4425,7 @@ test("multimodal off forces non-multimodal image handling for a multimodal model
   (manager as any).runSessionIterations = async () => {};
 
   const sessionId = await manager.createSession({ imageUrls: ["data:image/png;base64,aGVsbG8="] });
-  const imagesDir = path.join(home, ".deepcode", "projects", getProjectCode(workspace), "images", sessionId);
+  const imagesDir = path.join(home, ".colmena", "projects", getProjectCode(workspace), "images", sessionId);
   const userMessage = manager.listSessionMessages(sessionId).find((message) => message.role === "user");
 
   assert.equal(fs.existsSync(imagesDir), true);
@@ -4441,7 +4441,7 @@ test("multimodal on persists images for a non-multimodal model", async () => {
   (manager as any).runSessionIterations = async () => {};
 
   const sessionId = await manager.createSession({ imageUrls: ["data:image/png;base64,aGVsbG8="] });
-  const imagesDir = path.join(home, ".deepcode", "projects", getProjectCode(workspace), "images", sessionId);
+  const imagesDir = path.join(home, ".colmena", "projects", getProjectCode(workspace), "images", sessionId);
   const userMessage = manager.listSessionMessages(sessionId).find((message) => message.role === "user");
 
   assert.equal(fs.existsSync(imagesDir), true);
@@ -4596,7 +4596,7 @@ test("Files API mode reuses one upload for duplicate images without path metadat
     text: "Describe this image",
     imageUrls: [imageDataUrl, imageDataUrl],
   });
-  const imagesDir = path.join(home, ".deepcode", "projects", getProjectCode(workspace), "images", sessionId);
+  const imagesDir = path.join(home, ".colmena", "projects", getProjectCode(workspace), "images", sessionId);
   const userMessage = manager.listSessionMessages(sessionId).find((message) => message.role === "user");
   const requestUserMessage = request.messages.find((message: any) => message.role === "user");
 
@@ -4771,7 +4771,7 @@ test("forkSession copies image resources and rewrites stored paths", async () =>
   (manager as any).runSessionIterations = async () => {};
   const sourceSessionId = await manager.createSession({ imageUrls: ["data:image/png;base64,aGVsbG8="] });
   const forkedSessionId = manager.forkSession(sourceSessionId);
-  const projectImagesDir = path.join(home, ".deepcode", "projects", getProjectCode(workspace), "images");
+  const projectImagesDir = path.join(home, ".colmena", "projects", getProjectCode(workspace), "images");
   const sourceDir = path.join(projectImagesDir, sourceSessionId);
   const forkedDir = path.join(projectImagesDir, forkedSessionId);
   const forkedUserMessage = manager.listSessionMessages(forkedSessionId).find((message) => message.role === "user");
@@ -5093,7 +5093,7 @@ function createFileHistoryCommit(
   files: Record<string, string>
 ): string {
   const projectCode = getProjectCode(workspace);
-  const gitDir = path.join(home, ".deepcode", "projects", projectCode, "file-history", ".git");
+  const gitDir = path.join(home, ".colmena", "projects", projectCode, "file-history", ".git");
   const fileHistory = new GitFileHistory(workspace, gitDir);
   fileHistory.ensureSession(sessionId);
 
@@ -5111,7 +5111,7 @@ function createFileHistoryCommit(
 
 function getFileHistoryGitDir(home: string, workspace: string): string {
   const projectCode = getProjectCode(workspace);
-  return path.join(home, ".deepcode", "projects", projectCode, "file-history", ".git");
+  return path.join(home, ".colmena", "projects", projectCode, "file-history", ".git");
 }
 
 function readFileHistoryManifest(home: string, workspace: string, checkpointHash: string): any {
@@ -5711,7 +5711,7 @@ test("global history records user submissions once and ignores replay, system an
   manager.listSessionMessages(sessionId);
   manager.setActiveSessionId(sessionId);
   await manager.replySession(sessionId, { text: "/continue" });
-  const file = path.join(home, ".deepcode", "history.jsonl");
+  const file = path.join(home, ".colmena", "history.jsonl");
   const entries = fs
     .readFileSync(file, "utf8")
     .trim()

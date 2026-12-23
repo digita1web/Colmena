@@ -25,7 +25,7 @@ function fixture(t: TestContext) {
     syncBuiltinESMExports();
     fs.rmSync(root, { recursive: true, force: true });
   });
-  const file = (dir: string) => path.join(dir, ".deepcode", "settings.json");
+  const file = (dir: string) => path.join(dir, ".colmena", "settings.json");
   const write = (dir: string, settings: unknown) => {
     fs.mkdirSync(path.dirname(file(dir)), { recursive: true });
     fs.writeFileSync(file(dir), JSON.stringify(settings));

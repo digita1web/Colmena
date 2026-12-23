@@ -44,7 +44,7 @@ test("experimental saves preserve other fields and global saves remove only the 
     syncBuiltinESMExports();
     fs.rmSync(root, { recursive: true, force: true });
   });
-  const file = (dir: string) => path.join(dir, ".deepcode", "settings.json");
+  const file = (dir: string) => path.join(dir, ".colmena", "settings.json");
   const read = (dir: string) => JSON.parse(fs.readFileSync(file(dir), "utf8"));
   writeReasoningSummarySelection("on", project, "user");
   assert.equal(fs.existsSync(file(project)), false);

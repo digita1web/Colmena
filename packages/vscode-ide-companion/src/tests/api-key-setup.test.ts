@@ -62,7 +62,7 @@ test("standalone setup page preserves paste shortcuts and handles Escape without
 function setup(t: TestContext, checkSubscription?: PlusSetupDependencies["checkSubscription"]) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "deepcode-vscode-key-"));
   const project = path.join(home, "project");
-  const user = path.join(home, ".deepcode/settings.json");
+  const user = path.join(home, ".colmena/settings.json");
   const plus = path.join(home, ".deepcode-plus/settings.json");
   const env = process.env;
   process.env = Object.fromEntries(Object.entries(env).filter(([key]) => !key.startsWith("DEEPCODE_")));

@@ -1,6 +1,6 @@
+import { getUserConfigDir } from "./paths";
 import * as crypto from "crypto";
 import * as fs from "fs";
-import * as os from "os";
 import * as path from "path";
 
 export const DEEPSEEK_FILES_BASE_URL = "https://api.deepseek.com";
@@ -229,7 +229,7 @@ export class DeepSeekFileStore {
   private readonly inflight = new Map<string, Promise<DeepSeekFileReference>>();
 
   constructor(
-    private readonly cachePath = path.join(os.homedir(), ".deepcode", "files-api-cache.json"),
+    private readonly cachePath = path.join(getUserConfigDir(), "files-api-cache.json"),
     private readonly fetchImpl: typeof fetch = globalThis.fetch,
     private readonly now: () => number = Date.now
   ) {}

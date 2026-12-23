@@ -42,9 +42,9 @@ function setup(t: TestContext) {
   return {
     app,
     projectRoot,
-    user: path.join(root, ".deepcode/settings.json"),
+    user: path.join(root, ".colmena/settings.json"),
     plus: path.join(root, ".deepcode-plus/settings.json"),
-    project: path.join(projectRoot, ".deepcode/settings.json"),
+    project: path.join(projectRoot, ".colmena/settings.json"),
   };
 }
 
