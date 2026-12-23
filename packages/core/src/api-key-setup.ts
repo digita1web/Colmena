@@ -1,9 +1,4 @@
-import {
-  settingsEnvVarName,
-  writeUserApiKey,
-  type ResolvedDeepcodingSettings,
-  type SettingsTrace,
-} from "./settings";
+import { settingsEnvVarName, writeUserApiKey, type ResolvedDeepcodingSettings, type SettingsTrace } from "./settings";
 import {
   checkPlusSubscription,
   getPlusApiKeyRegion,

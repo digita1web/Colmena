@@ -39,7 +39,7 @@ jobs:
         run: npm run check
 
       - name: Build Core
-        run: npm run build --workspace=@vegamo/deepcode-core
+        run: npm run build --workspace=colmena-core
 
       - name: Bundle CLI
         run: npm run bundle
