@@ -9,16 +9,16 @@ import { buildAislopArgs } from "../common/quality-gate-runner";
 
 /**
  * A fake checker with aislop's command line: prints the report from FAKE_AISLOP_REPORT and records
- * its arguments and telemetry variables, so the gate is tested without aislop installed.
+ * its arguments and telemetry variables, so the gate is tested without aislop installed. On Windows
+ * it is a .cmd shim, like the one npm installs for aislop there.
  */
 function writeFakeChecker(dir: string): { command: string; log: string; report: string } {
-  const command = path.join(dir, "fake-aislop");
   const log = path.join(dir, "calls.jsonl");
   const report = path.join(dir, "report.json");
+  const script = path.join(dir, "fake-aislop.js");
   fs.writeFileSync(
-    command,
-    `#!${process.execPath}
-const fs = require("fs");
+    script,
+    `const fs = require("fs");
 fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({
   args: process.argv.slice(2),
   telemetryOff: process.env.AISLOP_NO_TELEMETRY === "1" && process.env.DO_NOT_TRACK === "1",
@@ -26,9 +26,15 @@ fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({
 }) + "\\n");
 process.stdout.write(fs.readFileSync(${JSON.stringify(report)}, "utf8"));
 process.exit(1); // aislop exits non-zero when it finds problems
-`,
-    { mode: 0o755 }
+`
   );
+  if (process.platform === "win32") {
+    const command = path.join(dir, "fake-aislop.cmd");
+    fs.writeFileSync(command, `@"${process.execPath}" "${script}" %*\r\n`);
+    return { command, log, report };
+  }
+  const command = path.join(dir, "fake-aislop");
+  fs.writeFileSync(command, `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`, { mode: 0o755 });
   return { command, log, report };
 }
 

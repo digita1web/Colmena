@@ -1,4 +1,4 @@
-import { spawn } from "child_process";
+import crossSpawn from "cross-spawn";
 import { killProcessTree } from "./process-tree";
 import { parseAislopReport, type QualityFinding } from "./quality-gate";
 
@@ -19,6 +19,13 @@ export type QualityCheckRequest = {
   timeoutMs: number;
   signal?: AbortSignal;
 };
+
+/**
+ * Starts the checker like child_process.spawn, but also on Windows, where npm installs it as a
+ * .cmd shim that spawn without a shell cannot run; arguments are still escaped, never interpreted.
+ */
+export const spawnChecker = crossSpawn;
+export const spawnCheckerSync = crossSpawn.sync;
 
 /** aislop arguments: JSON output, limited to the given files. */
 export function buildAislopArgs(files: readonly string[]): string[] {
@@ -42,7 +49,7 @@ export function runQualityCheck(request: QualityCheckRequest): Promise<QualityCh
       resolve(result);
     };
 
-    const child = spawn(request.command, buildAislopArgs(request.files), {
+    const child = spawnChecker(request.command, buildAislopArgs(request.files), {
       cwd: request.projectRoot,
       shell: false,
       stdio: ["ignore", "pipe", "ignore"],

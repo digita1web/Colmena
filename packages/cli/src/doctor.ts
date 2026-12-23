@@ -1,4 +1,5 @@
-import { spawnSync } from "child_process";
+import type { spawnSync } from "child_process";
+import { spawnCheckerSync } from "colmena-core/common/quality-gate-runner";
 import { hasProxyEnv } from "colmena-core/common/network-dispatcher";
 import os from "node:os";
 import { inspectSettings, type DiagnosticCheck } from "colmena-core/settings-diagnostics";
@@ -227,7 +228,7 @@ export function formatDoctorReport(sections: DoctorSection[], secrets: Iterable<
 /** Whether the quality gate can run: the checker is called the same way, with telemetry off. */
 export function inspectQualityGate(
   settings: { qualityGate?: { enabled: boolean; command: string } } | null | undefined,
-  run: typeof spawnSync = spawnSync
+  run: typeof spawnSync = spawnCheckerSync as typeof spawnSync
 ): DiagnosticCheck[] {
   const gate = settings?.qualityGate ?? { enabled: true, command: "aislop" };
   if (!gate.enabled) {
