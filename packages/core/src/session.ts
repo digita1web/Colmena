@@ -116,7 +116,9 @@ import { findSecrets, mergeFindings } from "./common/secret-scan";
 import {
   DEFAULT_VERIFICATION_GATE,
   detectVerificationChecks,
+  formatTestFeedback,
   formatVerificationFeedback,
+  listFiles,
   needsVerification,
   newVerificationCycle,
   pendingChecks,
@@ -124,6 +126,7 @@ import {
   recordEdit,
   type ResolvedVerificationGate,
   type VerificationCycle,
+  untestedFiles,
 } from "./common/verification-gate";
 import { t } from "./common/i18n";
 
@@ -3457,7 +3460,7 @@ ${agentInstructions}
       cycle = newVerificationCycle();
       this.verificationCycles.set(sessionId, cycle);
     }
-    recordEdit(cycle);
+    recordEdit(cycle, relativePath.split(path.sep).join("/"));
   }
 
   private recordVerificationCommand(sessionId: string, command: string, ok: boolean): void {
@@ -3480,8 +3483,21 @@ ${agentInstructions}
     };
     const settings = this.getResolvedSettings().verificationGate ?? DEFAULT_VERIFICATION_GATE;
     if (!settings.enabled) return endCycle();
-    const pending = pendingChecks(cycle, detectVerificationChecks(this.projectRoot, settings.commands));
-    if (pending.length === 0) return endCycle();
+    const checks = detectVerificationChecks(this.projectRoot, settings.commands);
+    const untested = settings.requireTests ? untestedFiles(cycle, checks) : [];
+    if (untested.length > 0 && !cycle.testsRequested) {
+      // Asked once: the model may explain why the change needs no test.
+      cycle.testsRequested = true;
+      this.showQualityNotice(sessionId, t("verificationGate.testsNotice", { files: listFiles(untested) }));
+      this.appendVerificationFeedback(sessionId, formatTestFeedback(untested));
+      return true;
+    }
+    const pending = pendingChecks(cycle, checks);
+    if (pending.length === 0) {
+      if (untested.length > 0)
+        this.showQualityNotice(sessionId, t("verificationGate.untested", { files: listFiles(untested) }));
+      return endCycle();
+    }
     const commands = pending.map((item) => item.command).join(", ");
     if (cycle.rounds >= settings.maxRounds) {
       this.showQualityNotice(sessionId, t("verificationGate.unresolved", { commands }), true);
@@ -3492,12 +3508,17 @@ ${agentInstructions}
       sessionId,
       t("verificationGate.notice", { commands, round: cycle.rounds, rounds: settings.maxRounds })
     );
+    this.appendVerificationFeedback(sessionId, formatVerificationFeedback(pending, cycle.rounds, settings.maxRounds));
+    return true;
+  }
+
+  private appendVerificationFeedback(sessionId: string, content: string): void {
     const now = new Date().toISOString();
     this.appendSessionMessage(sessionId, {
       id: crypto.randomUUID(),
       sessionId,
       role: "user",
-      content: formatVerificationFeedback(pending, cycle.rounds, settings.maxRounds),
+      content,
       contentParams: null,
       messageParams: null,
       compacted: false,
@@ -3506,7 +3527,6 @@ ${agentInstructions}
       updateTime: now,
       meta: { isVerificationFeedback: true },
     });
-    return true;
   }
 
   private showQualityNotice(sessionId: string, text: string, gateWarning = false): void {

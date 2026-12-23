@@ -58,7 +58,7 @@ test("without resolved settings the defaults are checked", () => {
 test("the verification gate lists the checks it will require, or warns when there are none", (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-doctor-verify-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  const gate = { enabled: true, commands: null, maxRounds: 2 };
+  const gate = { enabled: true, commands: null, maxRounds: 2, requireTests: true };
   assert.equal(inspectVerificationGate({ verificationGate: gate }, root)[0].status, "WARN");
 
   fs.writeFileSync(

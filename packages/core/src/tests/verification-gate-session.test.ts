@@ -18,11 +18,10 @@ async function fixture(t: TestContext, gate: Partial<ResolvedVerificationGate>, 
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-verification-"));
   const project = path.join(root, "project");
   fs.mkdirSync(path.join(project, "src"), { recursive: true });
-  // The project's check passes unless src/broken exists.
-  fs.writeFileSync(
-    path.join(project, "check.js"),
-    'process.exit(require("fs").existsSync(require("path").join(__dirname, "src/broken")) ? 1 : 0);\n'
-  );
+  // The project's check passes unless src/broken exists; test.js is the same check named as a test run.
+  const check = 'process.exit(require("fs").existsSync(require("path").join(__dirname, "src/broken")) ? 1 : 0);\n';
+  fs.writeFileSync(path.join(project, "check.js"), check);
+  fs.writeFileSync(path.join(project, "test.js"), check);
   const shown: SessionMessage[] = [];
   const requests: string[][] = [];
   const manager = new SessionManager({
@@ -161,4 +160,54 @@ test("a project without detectable checks asks for nothing", async (t) => {
   await f.manager.activateSession(f.id);
   assert.equal(f.requests.length, 2);
   assert.deepEqual(f.feedback(), []);
+});
+
+test("code changed without a test gets one request for a test, then the checks", async (t) => {
+  const f = await fixture(t, { commands: ["node test.js"] }, [
+    { write: { file: "src/a.js", content: "module.exports = 1;\n" } },
+    { content: "done" },
+    { write: { file: "src/a.test.js", content: 'require("./a");\n' } },
+    { bash: "node test.js" },
+    { content: "added a test, checks pass" },
+  ]);
+  await f.manager.activateSession(f.id);
+  assert.equal(f.requests.length, 5);
+  const [request] = f.feedback();
+  assert.match(request?.content ?? "", /you changed code \(src\/a\.js\) but no test file/);
+  assert.equal(f.feedback().length, 1, "no further feedback once a test was added and the checks passed");
+  assert.deepEqual(f.notices(), ["Tests: code changed without a test (src/a.js), asking the agent for one."]);
+});
+
+test("the test request is made once; a change that still has no test is reported to the user", async (t) => {
+  const f = await fixture(t, { commands: ["node test.js"] }, [
+    { write: { file: "src/a.js", content: "module.exports = 1;\n" } },
+    { content: "done" },
+    { bash: "node test.js" },
+    { content: "a rename the existing tests cover, so no new test" },
+  ]);
+  await f.manager.activateSession(f.id);
+  assert.equal(f.requests.length, 4);
+  assert.equal(f.feedback().length, 1);
+  assert.match(f.notices()[1] ?? "", /this change has no new or updated test \(src\/a\.js\)/);
+  assert.deepEqual(f.warnings(), [], "a missing test is reported, not treated as unverified work");
+});
+
+test("code changed together with its test, or with requireTests off, gets no request", async (t) => {
+  const withTest = await fixture(t, { commands: ["node test.js"] }, [
+    { write: { file: "src/a.js", content: "1;\n" } },
+    { write: { file: "test/a.js", content: "2;\n" } },
+    { bash: "node test.js" },
+    { content: "done" },
+  ]);
+  await withTest.manager.activateSession(withTest.id);
+  assert.deepEqual(withTest.feedback(), []);
+
+  const off = await fixture(t, { commands: ["node test.js"], requireTests: false }, [
+    { write: { file: "src/a.js", content: "1;\n" } },
+    { bash: "node test.js" },
+    { content: "done" },
+  ]);
+  await off.manager.activateSession(off.id);
+  assert.deepEqual(off.feedback(), []);
+  assert.deepEqual(off.notices(), []);
 });

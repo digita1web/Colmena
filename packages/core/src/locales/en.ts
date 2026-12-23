@@ -325,6 +325,8 @@ export const en = {
     notice:
       "Verification: project checks have not passed since the last edit ({{commands}}), asking the agent to run them (round {{round}} of {{rounds}}).",
     unresolved: "Verification: {{commands}} did not pass after the last edit. Treat this work as unverified.",
+    testsNotice: "Tests: code changed without a test ({{files}}), asking the agent for one.",
+    untested: "Tests: this change has no new or updated test ({{files}}).",
   },
 };
 

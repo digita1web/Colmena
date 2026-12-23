@@ -326,5 +326,7 @@ export const es: Messages = {
       "Verificación: las comprobaciones del proyecto no han pasado desde la última edición ({{commands}}), pidiendo al agente que las corra (ronda {{round}} de {{rounds}}).",
     unresolved:
       "Verificación: {{commands}} no pasó después de la última edición. Considera este trabajo sin verificar.",
+    testsNotice: "Pruebas: el código cambió sin ninguna prueba ({{files}}), pidiéndole una al agente.",
+    untested: "Pruebas: este cambio no trae pruebas nuevas ni actualizadas ({{files}}).",
   },
 };

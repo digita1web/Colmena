@@ -15,6 +15,8 @@ export type VerificationGateConfig = {
   commands?: string[];
   /** Times per cycle the agent is sent back to run the checks; 0 only reports them. */
   maxRounds?: number;
+  /** Ask once for a test when the agent changes code without touching any test file. */
+  requireTests?: boolean;
 };
 
 export type ResolvedVerificationGate = {
@@ -22,12 +24,14 @@ export type ResolvedVerificationGate = {
   /** null: detect the checks from the project's files. */
   commands: string[] | null;
   maxRounds: number;
+  requireTests: boolean;
 };
 
 export const DEFAULT_VERIFICATION_GATE: ResolvedVerificationGate = {
   enabled: true,
   commands: null,
   maxRounds: 2,
+  requireTests: true,
 };
 
 const MAX_COMMANDS = 10;
@@ -51,6 +55,7 @@ function pick(config: unknown): VerificationGateConfig {
       typeof maxRounds === "number" && Number.isInteger(maxRounds) && maxRounds >= 0 && maxRounds <= 5
         ? maxRounds
         : undefined,
+    requireTests: typeof record.requireTests === "boolean" ? record.requireTests : undefined,
   };
 }
 
@@ -65,6 +70,7 @@ export function resolveVerificationGate(userConfig: unknown, projectConfig: unkn
     enabled: project.enabled ?? user.enabled ?? DEFAULT_VERIFICATION_GATE.enabled,
     commands: user.commands ?? DEFAULT_VERIFICATION_GATE.commands,
     maxRounds: project.maxRounds ?? user.maxRounds ?? DEFAULT_VERIFICATION_GATE.maxRounds,
+    requireTests: project.requireTests ?? user.requireTests ?? DEFAULT_VERIFICATION_GATE.requireTests,
   };
 }
 
@@ -176,6 +182,52 @@ export function needsVerification(file: string): boolean {
   return !DOCUMENT_EXTENSIONS.has(path.extname(file).toLowerCase());
 }
 
+const CODE_EXTENSIONS = new Set([
+  ".js",
+  ".jsx",
+  ".mjs",
+  ".cjs",
+  ".ts",
+  ".tsx",
+  ".mts",
+  ".cts",
+  ".vue",
+  ".svelte",
+  ".py",
+  ".go",
+  ".rs",
+  ".java",
+  ".kt",
+  ".rb",
+  ".php",
+  ".cs",
+  ".swift",
+  ".c",
+  ".cc",
+  ".cpp",
+  ".h",
+  ".hpp",
+]);
+const TEST_DIRECTORY = /(^|\/)(tests?|__tests__|spec|specs|e2e)\//;
+const TEST_NAME = /(\.(test|spec)\.[^/]+$)|(^|\/)test_[^/]+\.py$|_test\.(py|go)$|Tests?\.(java|kt|cs|swift)$/;
+
+/** A file holding tests, by the naming conventions of the common test runners. Paths use "/". */
+export function isTestFile(file: string): boolean {
+  return TEST_DIRECTORY.test(file) || TEST_NAME.test(file);
+}
+
+/** Code whose behavior tests can cover: not a test, not a type declaration, not a tool's config file. */
+export function isSourceFile(file: string): boolean {
+  const name = path.posix.basename(file);
+  if (!CODE_EXTENSIONS.has(path.posix.extname(name).toLowerCase()) || isTestFile(file)) return false;
+  return !/\.d\.[cm]?ts$/.test(name) && !/\.config\.[^.]+$/.test(name) && !/^\./.test(name);
+}
+
+/** Whether one of the checks runs the project's tests, so asking for a test makes sense. */
+export function hasTestCheck(checks: readonly VerificationCheck[]): boolean {
+  return checks.some((check) => /\b(test|pytest|jest|vitest|mocha)\b/.test(check.command));
+}
+
 const SEPARATOR = /(&&|\|\||;|\||&|\n)/;
 const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=\S*\s+/;
 
@@ -211,15 +263,52 @@ export type VerificationCycle = {
   lastEdit: number;
   results: Map<string, CheckResult>;
   rounds: number;
+  /** Source and test files edited in this cycle, relative to the project with "/" separators. */
+  sourceFiles: Set<string>;
+  testFiles: Set<string>;
+  testsRequested: boolean;
 };
 
 export function newVerificationCycle(): VerificationCycle {
-  return { counter: 0, lastEdit: 0, results: new Map(), rounds: 0 };
+  return {
+    counter: 0,
+    lastEdit: 0,
+    results: new Map(),
+    rounds: 0,
+    sourceFiles: new Set(),
+    testFiles: new Set(),
+    testsRequested: false,
+  };
 }
 
-export function recordEdit(cycle: VerificationCycle): void {
+export function recordEdit(cycle: VerificationCycle, file?: string): void {
   cycle.counter += 1;
   cycle.lastEdit = cycle.counter;
+  if (file && isTestFile(file)) cycle.testFiles.add(file);
+  else if (file && isSourceFile(file)) cycle.sourceFiles.add(file);
+}
+
+/** Source files changed in a cycle that touched no test, when the project has tests to add to. */
+export function untestedFiles(cycle: VerificationCycle, checks: readonly VerificationCheck[]): string[] {
+  if (cycle.testFiles.size > 0 || !hasTestCheck(checks)) return [];
+  return [...cycle.sourceFiles];
+}
+
+const MAX_FILES_LISTED = 5;
+
+/** Up to a few file names for a notice, with how many more there are. */
+export function listFiles(files: readonly string[]): string {
+  const shown = files.slice(0, MAX_FILES_LISTED).join(", ");
+  return files.length > MAX_FILES_LISTED ? `${shown} (+${files.length - MAX_FILES_LISTED})` : shown;
+}
+
+/** Message that asks the model for a test. Written for the model, so it stays in English. */
+export function formatTestFeedback(files: readonly string[]): string {
+  return [
+    `Tests: you changed code (${listFiles(files)}) but no test file.`,
+    "",
+    "Add or update a test that fails without your change and passes with it, following the project's existing tests (the writing-tests skill explains how). Then run the project's checks. If the change needs no new test (for example a refactor the existing tests already cover, or a change to comments or formatting), say why in one sentence instead of adding one.",
+  ].join("\n");
 }
 
 /**
@@ -264,6 +353,6 @@ export function formatVerificationFeedback(pending: readonly PendingCheck[], rou
     "",
     ...lines,
     "",
-    "Run each one with the bash tool in the foreground, without piping its output into another command or adding anything after it that hides its exit status (use `&&` to chain). Fix the failures in your own changes and run the checks again. Do not say the work is done until all of them pass. If a check cannot run in this environment, say so plainly and explain why instead of claiming success.",
+    "Run each one with the bash tool in the foreground, without piping its output into another command or adding anything after it that hides its exit status (use `&&` to chain). Fix the failures your changes caused and run the checks again. Do not say the work is done until all of them pass. If a check still fails only because of problems that were there before your change and are outside what the user asked for, do not fix them: show that your change adds no new failure (for example, the failing tests are the same ones that failed before) and tell the user plainly which failures were already there. If a check cannot run in this environment, say so plainly and explain why instead of claiming success.",
   ].join("\n");
 }

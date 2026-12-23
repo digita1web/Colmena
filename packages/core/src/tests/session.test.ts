@@ -858,6 +858,7 @@ test("SessionManager excludes disabled skills by resolved skill name", async () 
         "writing-tests": false,
         "simplifying-a-codebase": false,
         "verification-before-completion": false,
+        "systematic-debugging": false,
         plan: false,
         "enabled-skill": true,
       },
