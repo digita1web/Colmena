@@ -134,7 +134,7 @@ export function buildPrunedToolContent(content: string | null): string {
   return JSON.stringify(pruned, null, 2);
 }
 
-/** Replaces the content of tool messages marked as pruned. Never mutates the input. */
+/** Never mutates the input; returns the same array when no message is pruned. */
 export function applyPrunedToolOutputs(messages: SessionMessage[]): SessionMessage[] {
   if (!messages.some((message) => message.role === "tool" && message.meta?.prunedOutput)) {
     return messages;

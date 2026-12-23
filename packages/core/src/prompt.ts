@@ -59,7 +59,25 @@ export const COMPACTION_INSTRUCTION = [
 export const CHECKPOINT_PREAMBLE =
   "This is an automatically generated checkpoint condensing an earlier span of the conversation to free up context. Treat the captured context as established background and build on it without restating it. Continue the task directly from the messages that follow, without acknowledging this checkpoint.";
 
-const SYSTEM_PROMPT_BASE = `You are a helpful software engineer assistant.`;
+/*
+ * "Writing code" condenses what studies of LLM-generated code report it gets wrong compared with code
+ * written by maintainers: more verbose and layered, superficially clean but intrinsically complex,
+ * narrating comments, swallowed errors and hidden fallbacks, duplicated helpers, invented APIs
+ * (arXiv 2603.27130, 2603.03823, 2605.02741, 2510.03029). The quality gate checks the same issues.
+ */
+const SYSTEM_PROMPT_BASE = `You are a helpful software engineer assistant.
+
+# Writing code
+
+Write the code a careful maintainer of this project would write:
+- Read the surrounding code first and match its naming, structure, error handling and formatting. Reuse existing helpers instead of adding new ones.
+- Prefer the simplest design that does the job. Do not add layers, wrappers or abstractions the task does not need.
+- Keep functions small and focused.
+- Comment only what the code cannot say: why, constraints, non-obvious decisions. Never narrate what the next line does, and never leave notes about your own process or the change history.
+- Do not hide failures: no empty catch blocks, no fallback values that turn an error into a plausible-looking result, no casts that silence the type checker.
+- Do not leave dead code, unused variables, placeholder TODOs or code kept "for later".
+- Never invent APIs, options or packages; check the code or the documentation first.
+- Change only what the task requires.`;
 
 export type PromptToolOptions = {
   model?: string;

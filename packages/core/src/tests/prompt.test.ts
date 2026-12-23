@@ -323,3 +323,13 @@ test("deepseek-flash uses native image tools unless multimodal is disabled", () 
     assert.equal(prompt.includes("## UnderstandImage"), !native);
   }
 });
+
+test("getSystemPrompt includes the code-writing rules before the tool docs", () => {
+  const prompt = getSystemPrompt("/tmp/project");
+  const rules = prompt.indexOf("# Writing code");
+  assert.ok(rules > 0, "the rules are part of every system prompt");
+  assert.ok(rules < prompt.indexOf("# Available Tools"), "the session still finds the tool docs heading");
+  assert.match(prompt, /Reuse existing helpers/);
+  assert.match(prompt, /Do not hide failures/);
+  assert.match(prompt, /Never invent APIs/);
+});
