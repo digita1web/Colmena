@@ -67,6 +67,7 @@ export async function runExecMode(
   let manager: ExecSessionManager | null = null;
   let interrupted = false;
   const result: { message?: SessionMessage } = {};
+  const gateWarnings: string[] = [];
 
   const handleSigint = (): void => {
     interrupted = true;
@@ -83,7 +84,8 @@ export async function runExecMode(
       renderMarkdown: (text) => text,
       nonInteractive: true,
       onAssistantMessage: (message, shouldConnect) => {
-        // Ignore transient notices and tool messages; retain model responses.
+        // Ignore transient notices and tool messages; retain model responses and unverified-work warnings.
+        if (message.meta?.isGateWarning && message.content) gateWarnings.push(message.content);
         if (shouldConnect && message.role === "assistant") result.message = message;
       },
     });
@@ -146,6 +148,8 @@ export async function runExecMode(
       return 1;
     }
 
+    // On stderr so --json output stays one JSON object; the exit code is unchanged for existing scripts.
+    for (const warning of gateWarnings) deps.writeStderrLine(warning);
     if (options.json) {
       if (!result.message || result.message.sessionId !== sessionId) {
         deps.writeStderrLine("Execution completed without a final assistant message.");
@@ -161,7 +165,7 @@ export async function runExecMode(
       return 130;
     }
     const message = error instanceof Error ? error.message : String(error);
-    deps.writeStderrLine(`deepcode: ${message}`);
+    deps.writeStderrLine(`colmena: ${message}`);
     return 1;
   } finally {
     deps.signalTarget.off("SIGINT", handleSigint);

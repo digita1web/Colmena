@@ -95,6 +95,7 @@ type ManagerScenario = {
   duringPrompt?: () => void;
   askPermissions?: AskPermissionRequest[];
   permissions?: ResolvedDeepcodingSettings["permissions"];
+  gateWarning?: string;
 };
 
 function createHarness(scenario: ManagerScenario = {}) {
@@ -173,6 +174,10 @@ function createHarness(scenario: ManagerScenario = {}) {
           };
           options.onAssistantMessage(finalMessage, true);
           options.onAssistantMessage({ ...finalMessage, id: "notice", content: "diagnostic" }, false);
+          if (scenario.gateWarning) {
+            const meta = { asThinking: true, isGateWarning: true };
+            options.onAssistantMessage({ ...finalMessage, id: "warning", content: scenario.gateWarning, meta }, false);
+          }
           options.onAssistantMessage({ ...finalMessage, id: "tool", role: "tool", content: "tool output" }, true);
           options.onSessionEntryUpdated?.(entry);
         },
@@ -230,6 +235,22 @@ test("runExecMode creates a non-interactive session without progress output", as
   assert.equal(harness.initializedMcp, undefined);
   assert.deepEqual(harness.stderr, []);
   assert.equal(harness.disposed, 1);
+});
+
+test("runExecMode reports unverified work on stderr and keeps stdout and the exit code", async () => {
+  const warning = "Verification: npm test did not pass after the last edit. Treat this work as unverified.";
+  for (const json of [false, true]) {
+    const harness = createHarness({ gateWarning: warning });
+    const code = await runExecMode(
+      { prompt: "task", projectRoot: "/tmp/project", input: ttyInput(), json },
+      harness.dependencies
+    );
+    assert.equal(code, 0);
+    assert.deepEqual(harness.stderr, [warning]);
+    assert.equal(harness.stdout.length, 1);
+    if (json) assert.equal(JSON.parse(harness.stdout[0]).id, "final-message");
+    else assert.deepEqual(harness.stdout, ["final answer"]);
+  }
 });
 
 test("runExecMode submits piped stdin in the persisted user prompt", async () => {
@@ -465,7 +486,7 @@ test("runExecMode catches prompt execution errors and disposes resources", async
   );
 
   assert.equal(code, 1);
-  assert.match(harness.stderr.join("\n"), /deepcode: request exploded/);
+  assert.match(harness.stderr.join("\n"), /colmena: request exploded/);
   assert.equal(harness.disposed, 1);
 });
 

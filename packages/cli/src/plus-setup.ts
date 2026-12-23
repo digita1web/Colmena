@@ -38,7 +38,7 @@ export async function runPlusSetup(
   const errorOutput = dependencies.errorOutput ?? process.stderr;
   const fail = (message: string) => errorOutput.write(`${message}\n`);
   if (!input.isTTY) {
-    fail("deepcode --plus requires an interactive terminal (TTY).");
+    fail("colmena --plus requires an interactive terminal (TTY).");
     return 1;
   }
 

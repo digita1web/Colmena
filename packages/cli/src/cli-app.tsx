@@ -85,7 +85,7 @@ export async function runCliApp(parsed: ParsedCliArgs, packageInfo: PackageJson)
   }
 
   if (!process.stdin.isTTY) {
-    writeStderrLine("deepcode requires an interactive terminal (TTY). Re-run from a real terminal session.\n");
+    writeStderrLine("colmena requires an interactive terminal (TTY). Re-run from a real terminal session.\n");
     process.exit(1);
   }
 

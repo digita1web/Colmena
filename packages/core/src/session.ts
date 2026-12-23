@@ -407,6 +407,8 @@ export type MessageMeta = {
   isQualityFeedback?: boolean;
   /** Project checks the model must still pass; not a turn typed by the user. */
   isVerificationFeedback?: boolean;
+  /** A notice that a quality or verification gate gave up with problems left: the work is unverified. */
+  isGateWarning?: boolean;
   omittedImages?: string[];
   isModelChange?: boolean;
   skill?: SkillInfo;
@@ -3399,7 +3401,7 @@ ${agentInstructions}
     const introduced = selectIntroducedFindings(result.findings, changes);
     if (introduced.length === 0) return endCycle();
     if (cycle.rounds >= settings.maxRounds) {
-      this.showQualityNotice(sessionId, t("qualityGate.unresolved", { count: introduced.length }));
+      this.showQualityNotice(sessionId, t("qualityGate.unresolved", { count: introduced.length }), true);
       return endCycle();
     }
     cycle.rounds += 1;
@@ -3461,7 +3463,7 @@ ${agentInstructions}
     if (pending.length === 0) return endCycle();
     const commands = pending.map((item) => item.command).join(", ");
     if (cycle.rounds >= settings.maxRounds) {
-      this.showQualityNotice(sessionId, t("verificationGate.unresolved", { commands }));
+      this.showQualityNotice(sessionId, t("verificationGate.unresolved", { commands }), true);
       return endCycle();
     }
     cycle.rounds += 1;
@@ -3486,9 +3488,9 @@ ${agentInstructions}
     return true;
   }
 
-  private showQualityNotice(sessionId: string, text: string): void {
+  private showQualityNotice(sessionId: string, text: string, gateWarning = false): void {
     const notice = this.buildAssistantMessage(sessionId, text, null);
-    notice.meta = { asThinking: true };
+    notice.meta = gateWarning ? { asThinking: true, isGateWarning: true } : { asThinking: true };
     this.onAssistantMessage(notice, false);
   }
 

@@ -74,7 +74,8 @@ async function fixture(t: TestContext, gate: Partial<ResolvedVerificationGate>, 
   const feedback = () => manager.listSessionMessages(id).filter((message) => message.meta?.isVerificationFeedback);
   const notices = () =>
     shown.filter((message) => message.meta?.asThinking && message.content).map((message) => message.content);
-  return { manager, id, project, requests, feedback, notices, internal };
+  const warnings = () => shown.filter((message) => message.meta?.isGateWarning).map((message) => message.content);
+  return { manager, id, project, requests, feedback, notices, warnings, internal };
 }
 
 test("an agent that edits code and stops without running the checks is sent back to run them", async (t) => {
@@ -122,6 +123,7 @@ test("a failing check is reported, and after the last round the user is told the
   assert.match(f.feedback()[0]?.content ?? "", /`node check\.js`: failed on its last run/);
   assert.equal(f.notices().length, 2);
   assert.match(f.notices()[1] ?? "", /did not pass/);
+  assert.deepEqual(f.warnings(), [f.notices()[1]], "only the final notice marks the work as unverified");
   assert.equal(f.internal.verificationCycles.has(f.id), false, "the cycle ends after the last round");
 });
 
