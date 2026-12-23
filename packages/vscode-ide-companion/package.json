@@ -41,8 +41,6 @@
     "resources/**",
     "templates/**",
     "README.md",
-    "README_cn.md",
-    "README_en.md",
     "LICENSE",
     "package.nls.json",
     "package.nls.es.json"

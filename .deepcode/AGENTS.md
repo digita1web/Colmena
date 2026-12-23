@@ -14,7 +14,7 @@ npm workspaces monorepo under `packages/`:
 - `npm test` — all workspace tests.
 - `npm run build` / `npm run build:vscode` — build the CLI / extension; `npm start` runs the bundle.
 - Single test: `node --import tsx --test packages/core/src/tests/session.test.ts`.
-- Release: `npm run release:version -- <bump>`, then `npm run prepare:package` / `npm run prepare:vscode` (`RELEASE.md`; v0.4.5).
+- Release: `npm run release:version -- <bump>`, then `npm run prepare:package` / `npm run prepare:vscode`.
 
 ## Coding Style & Naming Conventions
 
