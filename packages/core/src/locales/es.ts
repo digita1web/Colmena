@@ -319,4 +319,10 @@ export const es: Messages = {
     unresolved: "Revisión de calidad: quedan {{count}} problema(s) en las líneas cambiadas.",
     failed: "Revisión de calidad omitida: {{reason}}.",
   },
+  verificationGate: {
+    notice:
+      "Verificación: las comprobaciones del proyecto no han pasado desde la última edición ({{commands}}), pidiendo al agente que las corra (ronda {{round}} de {{rounds}}).",
+    unresolved:
+      "Verificación: {{commands}} no pasó después de la última edición. Considera este trabajo sin verificar.",
+  },
 };

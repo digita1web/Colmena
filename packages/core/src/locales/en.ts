@@ -319,6 +319,11 @@ export const en = {
     unresolved: "Quality check: {{count}} problem(s) remain in the changed lines.",
     failed: "Quality check skipped: {{reason}}.",
   },
+  verificationGate: {
+    notice:
+      "Verification: project checks have not passed since the last edit ({{commands}}), asking the agent to run them (round {{round}} of {{rounds}}).",
+    unresolved: "Verification: {{commands}} did not pass after the last edit. Treat this work as unverified.",
+  },
 };
 
 type Shape<T> = { [K in keyof T]: T[K] extends string ? string : Shape<T[K]> };

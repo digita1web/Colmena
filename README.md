@@ -14,6 +14,7 @@ Agente de programación con IA para la terminal y VS Code, pensado para los mode
 |---|---|
 | **Calidad del código** | Reglas de escritura en el prompt del agente: imitar el estilo del proyecto, reutilizar lo que existe, diseño simple, comentar solo el porqué, no esconder errores, no inventar APIs. |
 | | Revisión automática: al terminar cada turno, [aislop](https://github.com/scanaislop/aislop) revisa **solo las líneas que el agente cambió** y le devuelve los problemas para corregirlos (como máximo 2 rondas). Su telemetría va siempre apagada. |
+| | Verificación obligatoria: si el agente editó código, no puede dar el turno por terminado mientras las comprobaciones del propio proyecto (tipos, lint, pruebas) no hayan pasado después de su última edición. Colmena las detecta solas (`package.json`, pytest, ruff, cargo, go) y vigila los comandos que el agente corre; no ejecuta nada por su cuenta. Si tras 2 rondas siguen fallando, te avisa de que el trabajo quedó sin verificar. Incluye la skill `verification-before-completion` de [obra/superpowers](https://github.com/obra/superpowers). |
 | | Skills integradas de método de trabajo: investigar antes de decidir, probar con experimentos cortos, cuestionar premisas, escribir buenas pruebas y simplificar código. |
 | **Ahorro de tokens** | La salida larga de comandos conserva el principio y el final (donde suelen estar los errores) y guarda la copia completa en un archivo privado. |
 | | Las salidas viejas de herramientas dejan de reenviarse al modelo, sin perder el historial y sin romper la caché de DeepSeek. |
@@ -83,6 +84,7 @@ Ajustes propios de Colmena (todos opcionales):
 | `"toolOutputPruning": false` | Desactiva la poda de salidas viejas. |
 | `"autoCompactWindow": 150000` | Umbral de compactación automática. Es más cómodo cambiarlo desde `/ajustes`. |
 | `"qualityGate": { "enabled": false }` | Desactiva la revisión automática. También acepta `maxRounds` (0 a 5) y `timeoutMs`. El comando del revisor (`command`) solo se puede fijar en tu configuración personal, nunca en la de un proyecto. |
+| `"verificationGate": { "enabled": false }` | Desactiva la verificación obligatoria. También acepta `maxRounds` (0 a 5). Para elegir tú las comprobaciones en vez de detectarlas: `"commands": ["make check"]`, solo en tu configuración personal, nunca en la de un proyecto. `colmena --doctor` muestra cuáles se exigirán en la carpeta actual. |
 | `"pricing": { "modelo": { "cacheHit": 0.006, "cacheMiss": 0.3, "output": 1.2, "offPeakMultiplier": 0.5 } }` | Precios por millón de tokens si cambian los de DeepSeek o usas otro modelo. |
 
 ## Comandos principales

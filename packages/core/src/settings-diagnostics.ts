@@ -172,6 +172,7 @@ export function inspectSettings(options: {
       "pricing",
       "language",
       "qualityGate",
+      "verificationGate",
       "multimodal",
       "filesApiEnabled",
       "filesApiTimeoutMs",

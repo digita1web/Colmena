@@ -49,6 +49,30 @@ test("each working-method skill keeps the author's MIT license and the Colmena n
   }
 });
 
+test("verification-before-completion is bundled with the superpowers MIT license and the Colmena notes", async () => {
+  const name = "verification-before-completion";
+  const license = fs.readFileSync(path.join(bundledRoot, name, "LICENSE"), "utf8");
+  assert.match(license, /MIT License/);
+  assert.match(license, /Jesse Vincent/);
+  const skill = fs.readFileSync(path.join(bundledRoot, name, "SKILL.md"), "utf8");
+  assert.match(skill, /^---\nname: verification-before-completion\n/);
+  assert.match(skill, /## Colmena notes/);
+  assert.match(skill, /obra\/superpowers/);
+
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-bundled-"));
+  directories.push(root);
+  process.env.HOME = root;
+  const manager = new SessionManager({
+    projectRoot: root,
+    createOpenAIClient: () => ({ client: null, model: "m", thinkingEnabled: false }),
+    getResolvedSettings: () => ({ model: "m" }),
+    renderMarkdown: (text) => text,
+    onAssistantMessage: () => undefined,
+  });
+  const listed = (await manager.listSkills()).find((item) => item.name === name);
+  assert.equal(listed?.path, `bundled:${name}/SKILL.md`);
+});
+
 test("links from a skill to its reference files resolve", () => {
   for (const name of WORKING_METHOD) {
     const skill = fs.readFileSync(path.join(bundledRoot, name, "SKILL.md"), "utf8");

@@ -1,7 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { spawnSync } from "node:child_process";
-import { inspectQualityGate } from "../doctor";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import { inspectQualityGate, inspectVerificationGate } from "../doctor";
 
 type Run = typeof spawnSync;
 
@@ -50,4 +53,24 @@ test("without resolved settings the defaults are checked", () => {
   const calls: unknown[][] = [];
   inspectQualityGate(null, fakeRun({ status: 0, stdout: "1.0.0" }, calls));
   assert.equal(calls[0]?.[0], "aislop");
+});
+
+test("the verification gate lists the checks it will require, or warns when there are none", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-doctor-verify-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const gate = { enabled: true, commands: null, maxRounds: 2 };
+  assert.equal(inspectVerificationGate({ verificationGate: gate }, root)[0].status, "WARN");
+
+  fs.writeFileSync(
+    path.join(root, "package.json"),
+    JSON.stringify({ scripts: { test: "node --test", lint: "eslint ." } })
+  );
+  const [detected] = inspectVerificationGate({ verificationGate: gate }, root);
+  assert.equal(detected.status, "PASS");
+  assert.match(detected.detail, /npm run lint, npm test \(detected in the project\)/);
+
+  const [custom] = inspectVerificationGate({ verificationGate: { ...gate, commands: ["make check"] } }, root);
+  assert.match(custom.detail, /make check \(from verificationGate\.commands\)/);
+  const [off] = inspectVerificationGate({ verificationGate: { ...gate, enabled: false } }, root);
+  assert.equal(off.status, "SKIP");
 });

@@ -109,6 +109,18 @@ import {
   type ResolvedQualityGate,
 } from "./common/quality-gate";
 import { runQualityCheck } from "./common/quality-gate-runner";
+import {
+  DEFAULT_VERIFICATION_GATE,
+  detectVerificationChecks,
+  formatVerificationFeedback,
+  needsVerification,
+  newVerificationCycle,
+  pendingChecks,
+  recordCommand,
+  recordEdit,
+  type ResolvedVerificationGate,
+  type VerificationCycle,
+} from "./common/verification-gate";
 import { t } from "./common/i18n";
 
 /** Larger files are not reviewed: diffing them costs more than it is worth. */
@@ -393,6 +405,8 @@ export type MessageMeta = {
   isToolFollowUp?: boolean;
   /** Static-check findings sent back to the model; not a turn typed by the user. */
   isQualityFeedback?: boolean;
+  /** Project checks the model must still pass; not a turn typed by the user. */
+  isVerificationFeedback?: boolean;
   omittedImages?: string[];
   isModelChange?: boolean;
   skill?: SkillInfo;
@@ -467,6 +481,7 @@ export type SessionManagerOptions = {
     toolOutputPruning?: boolean;
     pricing?: Record<string, ModelPrice>;
     qualityGate?: ResolvedQualityGate;
+    verificationGate?: ResolvedVerificationGate;
     webSearchTool?: string;
     mcpServers?: Record<string, McpServerConfig>;
     permissions?: Required<PermissionSettings>;
@@ -524,6 +539,7 @@ export class SessionManager {
     toolOutputPruning?: boolean;
     pricing?: Record<string, ModelPrice>;
     qualityGate?: ResolvedQualityGate;
+    verificationGate?: ResolvedVerificationGate;
     webSearchTool?: string;
     mcpServers?: Record<string, McpServerConfig>;
     permissions?: Required<PermissionSettings>;
@@ -624,6 +640,7 @@ export class SessionManager {
   private readonly compactingSessions = new Set<string>();
   /** Per session: content of each file before its first edit since the last quality review. */
   private readonly qualityCycles = new Map<string, { before: Map<string, string | null>; rounds: number }>();
+  private readonly verificationCycles = new Map<string, VerificationCycle>();
   private qualityCheckerUnavailable = false;
   private readonly titleControllers = new Map<string, AbortController>();
   private readonly requestUsageAnchors = new Map<
@@ -2221,7 +2238,7 @@ ${agentInstructions}
         }
 
         if (!toolCalls && !this.getRuntime(sessionId).queue.executable().length) {
-          if (await this.runQualityGate(sessionId, sessionController.signal)) {
+          if ((await this.runQualityGate(sessionId, sessionController.signal)) || this.runVerificationGate(sessionId)) {
             qualityFollowUp = true;
             continue;
           }
@@ -3407,6 +3424,68 @@ ${agentInstructions}
     return true;
   }
 
+  /** Starts a verification cycle at the first edit to a file that can change behavior. */
+  private recordVerificationEdit(sessionId: string, filePath: string): void {
+    const relativePath = path.relative(this.projectRoot, path.resolve(this.projectRoot, filePath));
+    if (!relativePath || relativePath.startsWith("..") || path.isAbsolute(relativePath)) return;
+    if (!needsVerification(relativePath)) return;
+    let cycle = this.verificationCycles.get(sessionId);
+    if (!cycle) {
+      cycle = newVerificationCycle();
+      this.verificationCycles.set(sessionId, cycle);
+    }
+    recordEdit(cycle);
+  }
+
+  private recordVerificationCommand(sessionId: string, command: string, ok: boolean): void {
+    const cycle = this.verificationCycles.get(sessionId);
+    if (!cycle || !command) return;
+    const settings = this.getResolvedSettings().verificationGate ?? DEFAULT_VERIFICATION_GATE;
+    recordCommand(cycle, detectVerificationChecks(this.projectRoot, settings.commands), command, ok);
+  }
+
+  /**
+   * Sends the agent back when the project's checks have not passed since its last edit. Returns
+   * true when it did, so the loop must request another completion.
+   */
+  private runVerificationGate(sessionId: string): boolean {
+    const cycle = this.verificationCycles.get(sessionId);
+    if (!cycle) return false;
+    const endCycle = () => {
+      this.verificationCycles.delete(sessionId);
+      return false;
+    };
+    const settings = this.getResolvedSettings().verificationGate ?? DEFAULT_VERIFICATION_GATE;
+    if (!settings.enabled) return endCycle();
+    const pending = pendingChecks(cycle, detectVerificationChecks(this.projectRoot, settings.commands));
+    if (pending.length === 0) return endCycle();
+    const commands = pending.map((item) => item.command).join(", ");
+    if (cycle.rounds >= settings.maxRounds) {
+      this.showQualityNotice(sessionId, t("verificationGate.unresolved", { commands }));
+      return endCycle();
+    }
+    cycle.rounds += 1;
+    this.showQualityNotice(
+      sessionId,
+      t("verificationGate.notice", { commands, round: cycle.rounds, rounds: settings.maxRounds })
+    );
+    const now = new Date().toISOString();
+    this.appendSessionMessage(sessionId, {
+      id: crypto.randomUUID(),
+      sessionId,
+      role: "user",
+      content: formatVerificationFeedback(pending, cycle.rounds, settings.maxRounds),
+      contentParams: null,
+      messageParams: null,
+      compacted: false,
+      visible: false,
+      createTime: now,
+      updateTime: now,
+      meta: { isVerificationFeedback: true },
+    });
+    return true;
+  }
+
   private showQualityNotice(sessionId: string, text: string): void {
     const notice = this.buildAssistantMessage(sessionId, text, null);
     notice.meta = { asThinking: true };
@@ -3604,6 +3683,7 @@ ${agentInstructions}
 
     this.requestUsageAnchors.delete(sessionId);
     this.qualityCycles.delete(sessionId);
+    this.verificationCycles.delete(sessionId);
     this.sessionPermissionAllows.delete(sessionId);
     clearSessionState(sessionId);
     clearSessionWorkingDir(sessionId);
@@ -4063,6 +4143,7 @@ ${agentInstructions}
       onBackgroundProcessComplete: (completion) => this.addBackgroundProcessCompletionMessage(sessionId, completion),
       onBeforeFileMutation: (filePath) => {
         this.captureContentBeforeEdit(sessionId, filePath);
+        this.recordVerificationEdit(sessionId, filePath);
         this.prepareFileMutationCheckpoint(sessionId, filePath);
       },
       onAfterFileMutation: (filePath) => this.recordFileMutationCheckpoint(sessionId, filePath),
@@ -4089,6 +4170,9 @@ ${agentInstructions}
       // Publish each result before starting the next command so Process Output can retain it.
       for (const execution of executions) {
         if (execution.result.awaitUserResponse === true) waitingForUser = true;
+        if (execution.result.name === "bash" && execution.result.metadata?.backgroundTaskId === undefined) {
+          this.recordVerificationCommand(sessionId, readBashCommand(toolCall), execution.result.ok);
+        }
         const toolFunction = this.messageConverter.findToolFunction(toolCalls, execution.toolCallId);
         const toolMessage = this.buildToolMessage(
           sessionId,
@@ -4650,5 +4734,15 @@ ${agentInstructions}
       serialized[pid] = entry;
     }
     return serialized;
+  }
+}
+
+/** The command of a bash tool call, or "" when its arguments cannot be read. */
+function readBashCommand(toolCall: PermissionToolCall): string {
+  try {
+    const args = JSON.parse(toolCall.function.arguments) as { command?: unknown };
+    return typeof args.command === "string" ? args.command : "";
+  } catch {
+    return "";
   }
 }

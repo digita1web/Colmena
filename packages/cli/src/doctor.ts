@@ -4,6 +4,11 @@ import os from "node:os";
 import { inspectSettings, type DiagnosticCheck } from "colmena-core/settings-diagnostics";
 import { probeModels, type ModelsProbe } from "colmena-core/common/doctor-api";
 import {
+  DEFAULT_VERIFICATION_GATE,
+  detectVerificationChecks,
+  type ResolvedVerificationGate,
+} from "colmena-core/common/verification-gate";
+import {
   resolveOpenAIConnection,
   resolvePlusLlmHost,
   type PlusSubscriptionStatus,
@@ -258,6 +263,36 @@ export function inspectQualityGate(
   ];
 }
 
+/** Which project checks the agent must pass after editing code in this project. */
+export function inspectVerificationGate(
+  settings: { verificationGate?: ResolvedVerificationGate } | null | undefined,
+  projectRoot: string
+): DiagnosticCheck[] {
+  const gate = settings?.verificationGate ?? DEFAULT_VERIFICATION_GATE;
+  if (!gate.enabled) {
+    return [{ status: "SKIP", name: "Verification gate", detail: "Disabled by the verificationGate.enabled setting." }];
+  }
+  const checks = detectVerificationChecks(projectRoot, gate.commands);
+  if (checks.length === 0) {
+    return [
+      {
+        status: "WARN",
+        name: "Verification gate",
+        detail:
+          "No checks found for this project (package.json scripts typecheck/lint/test, pytest, ruff, cargo or go). Edits are not verified; set verificationGate.commands in your user settings to choose them.",
+      },
+    ];
+  }
+  const source = gate.commands ? "from verificationGate.commands" : "detected in the project";
+  return [
+    {
+      status: "PASS",
+      name: "Verification gate",
+      detail: `After editing code the agent must pass: ${checks.map((check) => check.command).join(", ")} (${source}).`,
+    },
+  ];
+}
+
 export async function runDoctor(options: DoctorOptions = {}): Promise<number> {
   const projectRoot = options.projectRoot ?? process.cwd();
   const home = options.home ?? os.homedir();
@@ -300,7 +335,13 @@ export async function runDoctor(options: DoctorOptions = {}): Promise<number> {
     { name: "Configuration", checks: inspection.checks },
     { name: "Effective settings", checks: effectiveSettingsChecks(inspection) },
     api,
-    { name: "Code quality", checks: inspectQualityGate(inspection.settings) },
+    {
+      name: "Code quality",
+      checks: [
+        ...inspectQualityGate(inspection.settings),
+        ...inspectVerificationGate(inspection.settings, projectRoot),
+      ],
+    },
     updates,
   ];
   process.stdout.write(formatDoctorReport(sections, inspection.secrets));

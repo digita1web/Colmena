@@ -7,6 +7,11 @@ import { compactBudget, validateCompactRetention } from "./common/compaction";
 import { parseModelPrices, type ModelPrice } from "./common/usage-pricing";
 import { DEFAULT_LANGUAGE, parseLanguage, type Language } from "./common/i18n";
 import { resolveQualityGate, type QualityGateConfig, type ResolvedQualityGate } from "./common/quality-gate";
+import {
+  resolveVerificationGate,
+  type ResolvedVerificationGate,
+  type VerificationGateConfig,
+} from "./common/verification-gate";
 import { normalizePlusApiKey } from "./common/plus-subscription";
 
 export type DeepcodingEnv = Record<string, string | undefined> & {
@@ -125,6 +130,8 @@ export type DeepcodingSettings = {
   language?: string;
   /** Static review of the agent's edits after each turn (aislop). */
   qualityGate?: QualityGateConfig;
+  /** Require the project's checks to pass after the agent edits files. */
+  verificationGate?: VerificationGateConfig;
   multimodal?: MultimodalMode;
   filesApiEnabled?: boolean;
   filesApiTimeoutMs?: number;
@@ -165,6 +172,7 @@ export type ResolvedDeepcodingSettings = {
   language?: Language;
   /** Optional so hand-built settings keep compiling; undefined means the defaults. */
   qualityGate?: ResolvedQualityGate;
+  verificationGate?: ResolvedVerificationGate;
   multimodal: MultimodalMode;
   filesApiEnabled: boolean;
   filesApiTimeoutMs: number;
@@ -1140,6 +1148,7 @@ export function resolveSettingsSources(
     toolOutputPruning,
     language,
     qualityGate: resolveQualityGate(userSettings?.qualityGate, projectSettings?.qualityGate),
+    verificationGate: resolveVerificationGate(userSettings?.verificationGate, projectSettings?.verificationGate),
     ...(pricing ? { pricing } : {}),
     multimodal,
     filesApiEnabled,
