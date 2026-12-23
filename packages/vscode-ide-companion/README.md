@@ -9,7 +9,7 @@ Agente de programación con IA en tu editor, pensado para los modelos de DeepSee
 
 ## Configuración
 
-Crea `~/.deepcode/settings.json` con tu clave de DeepSeek:
+Crea `~/.colmena/settings.json` con tu clave de DeepSeek:
 
 ```json
 {

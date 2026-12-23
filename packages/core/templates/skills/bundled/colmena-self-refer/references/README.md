@@ -1,0 +1,110 @@
+# Colmena
+
+Agente de programación con IA para la terminal y VS Code, pensado para los modelos de DeepSeek. Escribe código con el estilo de tu proyecto, revisa lo que cambia y te muestra cuánto cuesta cada sesión.
+
+> **Estado:** en desarrollo. Se instala desde el código fuente; todavía no está publicado en npm ni en el Marketplace de VS Code.
+
+## Qué hace
+
+| Área | Qué hay |
+|---|---|
+| **Calidad del código** | Reglas de escritura en el prompt del agente: imitar el estilo del proyecto, reutilizar lo que existe, diseño simple, comentar solo el porqué, no esconder errores, no inventar APIs. |
+| | Revisión automática: al terminar cada turno, [aislop](https://github.com/scanaislop/aislop) revisa **solo las líneas que el agente cambió** y le devuelve los problemas para corregirlos (como máximo 2 rondas). Su telemetría va siempre apagada. |
+| | Skills integradas de método de trabajo: investigar antes de decidir, probar con experimentos cortos, cuestionar premisas, escribir buenas pruebas y simplificar código. |
+| **Ahorro de tokens** | La salida larga de comandos conserva el principio y el final (donde suelen estar los errores) y guarda la copia completa en un archivo privado. |
+| | Las salidas viejas de herramientas dejan de reenviarse al modelo, sin perder el historial y sin romper la caché de DeepSeek. |
+| | Compactación automática a un tamaño razonable aunque el modelo admita 1M de tokens. |
+| **Consumo visible** | `/consumo`: tokens, acierto de caché y costo estimado de la sesión, con los precios de DeepSeek y su descuento fuera de horas pico. |
+| | `/contexto`: qué ocupa la ventana de contexto y cuánto falta para compactar. |
+| | Barra de estado con caché y costo. |
+| **Ajustes** | `/ajustes`: modelo, pensamiento, compactación y poda en un solo menú, para todos los proyectos o solo para el actual. |
+| **Idioma** | Interfaz en español por defecto, con inglés disponible. |
+| **Red** | Respeta `HTTPS_PROXY`, `HTTP_PROXY` y `NO_PROXY`. |
+
+## Requisitos
+
+- Node.js 22 o superior.
+- Una clave de la API de DeepSeek.
+- Opcional, para la revisión automática: `npm install -g aislop`.
+
+## Instalación desde el código
+
+```bash
+git clone https://github.com/digita1web/Colmena.git
+cd Colmena
+npm ci
+npm run generate
+npm run build
+cd packages/cli && npm link
+```
+
+Desde ese momento el comando `colmena` funciona en cualquier carpeta. Para comprobar la configuración, la conexión con la API y si la revisión de calidad está activa:
+
+```bash
+colmena --doctor
+```
+
+### Extensión de VS Code
+
+```bash
+npm run build:vscode
+code --install-extension packages/vscode-ide-companion/colmena-0.7.2.vsix
+```
+
+Después recarga VS Code: aparece la abeja en la barra lateral.
+
+## Configuración
+
+Crea `~/.colmena/settings.json`. Si ya usabas `~/.deepcode`, Colmena copia esa carpeta la primera vez que arranca, así que no hace falta hacer nada.
+
+```json
+{
+  "env": {
+    "MODEL": "deepseek-flash",
+    "BASE_URL": "https://api.deepseek.com",
+    "API_KEY": "sk-..."
+  },
+  "thinkingEnabled": true,
+  "reasoningEffort": "high"
+}
+```
+
+**No subas este archivo a ningún repositorio: contiene tu clave.** Un proyecto puede tener su propia configuración en `.colmena/settings.json`, que tiene prioridad sobre la tuya.
+
+Ajustes propios de Colmena (todos opcionales):
+
+| Ajuste | Para qué |
+|---|---|
+| `"language": "en"` | Interfaz en inglés. También se puede forzar con la variable `COLMENA_LANGUAGE`. |
+| `"toolOutputPruning": false` | Desactiva la poda de salidas viejas. |
+| `"autoCompactWindow": 150000` | Umbral de compactación automática. Es más cómodo cambiarlo desde `/ajustes`. |
+| `"qualityGate": { "enabled": false }` | Desactiva la revisión automática. También acepta `maxRounds` (0 a 5) y `timeoutMs`. El comando del revisor (`command`) solo se puede fijar en tu configuración personal, nunca en la de un proyecto. |
+| `"pricing": { "modelo": { "cacheHit": 0.006, "cacheMiss": 0.3, "output": 1.2, "offPeakMultiplier": 0.5 } }` | Precios por millón de tokens si cambian los de DeepSeek o usas otro modelo. |
+
+## Comandos principales
+
+| Comando | Qué hace |
+|---|---|
+| `/ajustes` | Modelo, pensamiento, compactación y poda. |
+| `/model` | Cambia de modelo y nivel de pensamiento. |
+| `/consumo` | Tokens, caché y costo de la sesión. |
+| `/contexto` | Qué ocupa el contexto. |
+| `/compact` | Compacta la conversación ahora. |
+| `/new`, `/resume`, `/fork` | Conversación nueva, retomar una anterior o copiar la actual. |
+| `/undo` | Restaura archivos o conversación a un punto anterior. |
+| `/plan` | Modo plan: el agente piensa y propone antes de tocar código. |
+
+Escribe `/` en Colmena para ver la lista completa.
+
+## Desarrollo
+
+```bash
+npm run check   # tipos, lint y formato
+npm test        # pruebas de los tres paquetes
+```
+
+Las pruebas corren en inglés (`COLMENA_LANGUAGE=en`); las de la interfaz en español fijan su idioma. La prueba de punta a punta con aislop real es opcional: `COLMENA_TEST_AISLOP=$(which aislop) npm test`.
+
+## Licencia
+
+MIT. Ver [LICENSE](LICENSE). Las skills integradas de terceros conservan su licencia en su propia carpeta.

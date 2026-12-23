@@ -205,7 +205,7 @@ export async function inspectApi(
 }
 
 export function formatDoctorReport(sections: DoctorSection[], secrets: Iterable<string>): string {
-  const lines = ["Deep Code doctor", ""];
+  const lines = ["Colmena doctor", ""];
   for (const section of sections) {
     lines.push(section.name);
     for (const check of section.checks)

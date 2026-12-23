@@ -52,14 +52,14 @@ colmena --doctor
 
 ```bash
 npm run build:vscode
-code --install-extension packages/vscode-ide-companion/deepcode-vscode-0.7.2.vsix
+code --install-extension packages/vscode-ide-companion/colmena-0.7.2.vsix
 ```
 
 Después recarga VS Code: aparece la abeja en la barra lateral.
 
 ## Configuración
 
-Crea `~/.deepcode/settings.json`:
+Crea `~/.colmena/settings.json`. Si ya usabas `~/.deepcode`, Colmena copia esa carpeta la primera vez que arranca, así que no hace falta hacer nada.
 
 ```json
 {
@@ -73,7 +73,7 @@ Crea `~/.deepcode/settings.json`:
 }
 ```
 
-**No subas este archivo a ningún repositorio: contiene tu clave.** Un proyecto puede tener su propia configuración en `.deepcode/settings.json`, que tiene prioridad sobre la tuya.
+**No subas este archivo a ningún repositorio: contiene tu clave.** Un proyecto puede tener su propia configuración en `.colmena/settings.json`, que tiene prioridad sobre la tuya.
 
 Ajustes propios de Colmena (todos opcionales):
 

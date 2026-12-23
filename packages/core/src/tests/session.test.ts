@@ -682,10 +682,10 @@ test("SessionManager lists bundled skills at lowest priority", async () => {
   const manager = createSessionManager(workspace, "machine-id-bundled-skills");
   const skills = await manager.listSkills();
   const skillWriter = skills.find((skill) => skill.name === "skill-writer");
-  const selfRefer = skills.find((skill) => skill.name === "deepcode-self-refer");
+  const selfRefer = skills.find((skill) => skill.name === "colmena-self-refer");
 
   assert.equal(skillWriter?.path, "bundled:skill-writer/SKILL.md");
-  assert.equal(selfRefer?.path, "bundled:deepcode-self-refer/SKILL.md");
+  assert.equal(selfRefer?.path, "bundled:colmena-self-refer/SKILL.md");
   assert.match(skillWriter?.description ?? "", /Guide users through creating/);
 });
 
@@ -848,7 +848,7 @@ test("SessionManager excludes disabled skills by resolved skill name", async () 
       enabledSkills: {
         "skill-writer": false,
         "renamed-disabled": false,
-        "deepcode-self-refer": false,
+        "colmena-self-refer": false,
         "image-generator": false,
         "video-generator": false,
         "skill-digester": false,

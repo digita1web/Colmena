@@ -1,25 +1,25 @@
-# Deep Code Task Status Notifications
+# Colmena Task Status Notifications
 
-When a session completes, fails, waits for user input, or waits for permission approval, Deep Code can automatically execute a notification script to send the session status to your chosen channel (Slack, system notifications, etc.).
+When a session completes, fails, waits for user input, or waits for permission approval, Colmena can automatically execute a notification script to send the session status to your chosen channel (Slack, system notifications, etc.).
 
 ## How It Works
 
-Configure the `notify` field in `settings.json` with the full path to an executable script. Each time a session enters one of these states, Deep Code executes that script and injects context as environment variables. After the session resumes, another notification is sent when it pauses or ends again.
+Configure the `notify` field in `settings.json` with the full path to an executable script. Each time a session enters one of these states, Colmena executes that script and injects context as environment variables. After the session resumes, another notification is sent when it pauses or ends again.
 
 ## Injected Environment Variables
 
-| Variable      | Description                                                                                                                                      |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `DURATION`    | Elapsed time from the start of the current execution until it pauses or ends, in whole seconds; resets when execution resumes                    |
-| `STATUS`      | Actual session status: `completed`, `failed`, `waiting_for_user` (waiting for user input), or `ask_permission` (waiting for permission approval) |
-| `FAIL_REASON` | Failure reason (only set on failure)                                                                                                             |
-| `BODY`        | The text content of the last AI assistant reply                                                                                                  |
-| `TITLE`       | Session title (matches the resume list title)                                                                                                    |
-| `SESSION_ID`  | ID of the session that triggered the notification                                                                                                |
+| Variable | Description |
+|----------|-------------|
+| `DURATION` | Elapsed time from the start of the current execution until it pauses or ends, in whole seconds; resets when execution resumes |
+| `STATUS` | Actual session status: `completed`, `failed`, `waiting_for_user` (waiting for user input), or `ask_permission` (waiting for permission approval) |
+| `FAIL_REASON` | Failure reason (only set on failure) |
+| `BODY` | The text content of the last AI assistant reply |
+| `TITLE` | Session title (matches the resume list title) |
+| `SESSION_ID` | ID of the session that triggered the notification |
 
 ## Configuration
 
-Edit `~/.deepcode/settings.json` and add the `notify` field:
+Edit `~/.colmena/settings.json` and add the `notify` field:
 
 ```json
 {
@@ -44,7 +44,7 @@ You can also configure custom environment variables for the notify script in `en
     "API_KEY": "sk-...",
     "SLACK_WEBHOOK_URL": "https://hooks.slack.com/services/*****/****/**********"
   },
-  "notify": "/Users/you/.deepcode/notify-slack.sh"
+  "notify": "/Users/you/.colmena/notify-slack.sh"
 }
 ```
 
@@ -59,7 +59,7 @@ These `env` variables are injected into the script's execution environment.
 
 ### 2. Create the Notification Script
 
-Create `~/.deepcode/notify-slack.sh`:
+Create `~/.colmena/notify-slack.sh`:
 
 ```bash
 #!/usr/bin/env bash
@@ -69,14 +69,14 @@ BRANCH=$(git branch --show-current 2>/dev/null)
 curl -X POST "$SLACK_WEBHOOK_URL" \
   -H "Content-type: application/json" \
   --data "{
-      \"text\": \"Deep Code task status: ${STATUS}\n · cwd: $CURRENT_DIR\n · Branch: $BRANCH\n · Duration: $DURATION s\"
+      \"text\": \"Colmena task status: ${STATUS}\n · cwd: $CURRENT_DIR\n · Branch: $BRANCH\n · Duration: $DURATION s\"
   }"
 ```
 
 Make the script executable:
 
 ```bash
-chmod +x ~/.deepcode/notify-slack.sh
+chmod +x ~/.colmena/notify-slack.sh
 ```
 
 ### 3. Configure settings.json
@@ -86,7 +86,7 @@ chmod +x ~/.deepcode/notify-slack.sh
   "env": {
     "SLACK_WEBHOOK_URL": "https://hooks.slack.com/services/*****/****/**********"
   },
-  "notify": "/Users/you/.deepcode/notify-slack.sh"
+  "notify": "/Users/you/.colmena/notify-slack.sh"
 }
 ```
 
@@ -109,7 +109,7 @@ PAYLOAD=$(node -e "
 process.stdout.write(JSON.stringify({
   msg_type: 'interactive',
   card: {
-    header: { title: { tag: 'plain_text', content: 'DeepCode: ' + process.env.TITLE + ' ' + process.env.STATUS + ' [' + process.env.DURATION + 's]' } },
+    header: { title: { tag: 'plain_text', content: 'Colmena: ' + process.env.TITLE + ' ' + process.env.STATUS + ' [' + process.env.DURATION + 's]' } },
     elements: [{ tag: 'markdown', content: (process.env.BODY || '').slice(0, 2000) || '(no output)' }]
   }
 }))
@@ -125,7 +125,7 @@ curl -s -X POST "$WEBHOOK_URL" \
   "env": {
     "WEBHOOK_URL": "https://open.feishu.cn/open-apis/bot/v2/hook/xxxxxxxxxx"
   },
-  "notify": "/Users/you/.deepcode/notify-feishu.sh"
+  "notify": "/Users/you/.colmena/notify-feishu.sh"
 }
 ```
 
@@ -135,17 +135,17 @@ Replace `WEBHOOK_URL` with your Feishu bot webhook URL. This pattern also works 
 
 On iTerm2 or Windows Terminal, you can use the OSC 9 escape sequence for native terminal notifications with zero dependencies.
 
-Create `~/.deepcode/notify.sh`:
+Create `~/.colmena/notify.sh`:
 
 ```bash
 #!/bin/bash
 # iTerm2 / Windows Terminal OSC 9 notification
-printf '\x1b]9;DeepCode: task %s (%ss)\x07' "${STATUS:-completed}" "${DURATION}"
+printf '\x1b]9;Colmena: task %s (%ss)\x07' "${STATUS:-completed}" "${DURATION}"
 ```
 
 ```json
 {
-  "notify": "/Users/you/.deepcode/notify.sh"
+  "notify": "/Users/you/.colmena/notify.sh"
 }
 ```
 
@@ -154,7 +154,7 @@ Windows users on Git Bash can use the same script; alternatively, create a `.bat
 ```batch
 @echo off
 REM Windows Terminal OSC 9 notification
-echo \x1b]9;DeepCode: task %STATUS% (%DURATION%s)\x07
+echo \x1b]9;Colmena: task %STATUS% (%DURATION%s)\x07
 ```
 
 ## macOS System Notification
@@ -162,12 +162,12 @@ echo \x1b]9;DeepCode: task %STATUS% (%DURATION%s)\x07
 ```bash
 #!/bin/bash
 # macOS system notification
-osascript -e "display notification \"Task ${STATUS:-completed}, took ${DURATION}s\" with title \"DeepCode\""
+osascript -e "display notification \"Task ${STATUS:-completed}, took ${DURATION}s\" with title \"Colmena\""
 ```
 
 ```json
 {
-  "notify": "/Users/you/.deepcode/notify.sh"
+  "notify": "/Users/you/.colmena/notify.sh"
 }
 ```
 
@@ -179,17 +179,17 @@ Requires `libnotify-bin`:
 sudo apt install libnotify-bin   # Debian/Ubuntu
 ```
 
-Create `~/.deepcode/notify.sh`:
+Create `~/.colmena/notify.sh`:
 
 ```bash
 #!/bin/bash
 # Linux notify-send notification
-notify-send "DeepCode" "Task ${STATUS:-completed}, took ${DURATION}s"
+notify-send "Colmena" "Task ${STATUS:-completed}, took ${DURATION}s"
 ```
 
 ```json
 {
-  "notify": "/home/you/.deepcode/notify.sh"
+  "notify": "/home/you/.colmena/notify.sh"
 }
 ```
 
@@ -198,12 +198,12 @@ notify-send "DeepCode" "Task ${STATUS:-completed}, took ${DURATION}s"
 ```batch
 @echo off
 REM Windows msg popup notification
-msg %USERNAME% "DeepCode: task %STATUS% (%DURATION%s)"
+msg %USERNAME% "Colmena: task %STATUS% (%DURATION%s)"
 ```
 
 ```json
 {
-  "notify": "C:\\Users\\you\\.deepcode\\notify.bat"
+  "notify": "C:\\Users\\you\\.colmena\\notify.bat"
 }
 ```
 

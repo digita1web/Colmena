@@ -172,7 +172,7 @@ export async function inspectRuntime(options: {
 }): Promise<DiagnosticCheck[]> {
   const run = options.run ?? runDoctorCommand;
   const checks: DiagnosticCheck[] = [
-    { status: "PASS", name: "Deep Code", detail: `${options.version}; ${process.argv[1] ?? "unknown entry point"}` },
+    { status: "PASS", name: "Colmena", detail: `${options.version}; ${process.argv[1] ?? "unknown entry point"}` },
     {
       status: Number(process.versions.node.split(".")[0]) >= 22 ? "PASS" : "FAIL",
       name: "Node.js",
@@ -197,7 +197,7 @@ export async function inspectRuntime(options: {
     name: "Git",
     detail: git.code === 0 ? git.stdout : `${commandFailure(git)} Git-dependent features will be unavailable.`,
   });
-  const installs = executablePaths("deepcode");
+  const installs = executablePaths("colmena");
   const real = (file: string) => {
     try {
       return fs.realpathSync(file);
@@ -210,10 +210,10 @@ export async function inspectRuntime(options: {
   checks.push({
     status:
       distinct.length > 1 || (distinct.length && current !== distinct[0]) ? "WARN" : installs.length ? "PASS" : "SKIP",
-    name: "Deep Code on PATH",
+    name: "Colmena on PATH",
     detail: installs.length
       ? `${installs.join(", ")}${distinct.length > 1 || current !== distinct[0] ? ". PATH may select a different installation. Compare these paths with the running entry point before updating." : ""}`
-      : "No deepcode executable on PATH; this may be a source checkout or a direct invocation.",
+      : "No colmena executable on PATH; this may be a source checkout or a direct invocation.",
   });
   for (const fileName of ["cli.json", "update-check.json"]) {
     const file = inspectJsonFile(path.join(getUserConfigDir(options.home), fileName));

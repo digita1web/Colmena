@@ -341,7 +341,7 @@ function App({
   );
   useEffect(() => {
     const entry = activeSessionId ? sessionManager.getSession(activeSessionId) : null;
-    terminalTitle.set(entry?.summary || "Deep Code", terminalTitleState(entry?.status));
+    terminalTitle.set(entry?.summary || "Colmena", terminalTitleState(entry?.status));
   }, [activeSessionId, sessionManager, sessions, terminalTitle]);
 
   useEffect(() => () => terminalTitle.clear(), [terminalTitle]);

@@ -1,4 +1,4 @@
-# Deep Code Configuration
+# Colmena Configuration
 
 ## Configuration Hierarchy
 
@@ -13,12 +13,12 @@ Configuration is applied in the following priority order (lower-numbered sources
 
 ## Settings File
 
-Deep Code uses the `settings.json` file for persistent configuration, supporting two storage locations:
+Colmena uses the `settings.json` file for persistent configuration, supporting two storage locations:
 
 | File Type           | Location                                  | Scope                                                                 |
 | ------------------- | ----------------------------------------- | --------------------------------------------------------------------- |
-| User settings file  | `~/.deepcode/settings.json`               | Applies to all Deep Code sessions for the current user.               |
-| Project settings file | `<project root>/.deepcode/settings.json` | Takes effect only when running Deep Code in that specific project. Project settings override user settings. |
+| User settings file  | `~/.colmena/settings.json`               | Applies to all Colmena sessions for the current user.               |
+| Project settings file | `<project root>/.colmena/settings.json` | Takes effect only when running Colmena in that specific project. Project settings override user settings. |
 
 ### Available Settings in `settings.json`
 
@@ -40,7 +40,7 @@ The following are all the top-level fields supported in `settings.json`, along w
 | `filesApiTimeoutMs` | number | Per-image Files API timeout; defaults to `60000`, maximum `600000` ms       |
 | `fileExpiresAfterSeconds` | number | Remote file lifetime, default `604800` seconds                       |
 | `fileRefreshMarginSeconds` | number | Refresh cached IDs below this remaining lifetime, default `3600` seconds |
-| `fileQuotaCleanupBatch` | number | Oldest Deep Code files removed during quota recovery, default `100`    |
+| `fileQuotaCleanupBatch` | number | Oldest Colmena files removed during quota recovery, default `100`    |
 | `maxRequestFilesBytes` | number | Raw image byte limit per request, default `134217728` (128 MiB)          |
 | `debugLogEnabled`  | boolean | Enable debug log output (default `false`)                                   |
 | `telemetryEnabled` | boolean | Enable anonymous usage reporting (default `true`)                           |
@@ -167,7 +167,7 @@ When `BASE_URL` is `https://api.deepseek.com`, enabling `filesApiEnabled` upload
 }
 ```
 
-Each file is limited to 64 MiB, and the upload timeout cannot exceed DeepSeek's 10-minute limit. Remote IDs are cached in `~/.deepcode/files-api-cache.json` without storing the plaintext API key. On a remote storage-quota error, only the oldest files whose names start with `deepcode-` are removed before one retry.
+Each file is limited to 64 MiB, and the upload timeout cannot exceed DeepSeek's 10-minute limit. Remote IDs are cached in `~/.colmena/files-api-cache.json` without storing the plaintext API key. On a remote storage-quota error, only the oldest files whose names start with `deepcode-` are removed before one retry.
 
 #### `notify` — Task Status Notifications
 
@@ -194,7 +194,7 @@ The following context is injected as environment variables when the notify scrip
 
 #### `webSearchTool` — Custom Web Search
 
-Deep Code has a built-in, free-to-use Web Search tool. If you need custom search logic, set `webSearchTool` to the full path of an executable script:
+Colmena has a built-in, free-to-use Web Search tool. If you need custom search logic, set `webSearchTool` to the full path of an executable script:
 
 ```json
 {
@@ -206,7 +206,7 @@ The script receives a search query as an argument and outputs results in JSON fo
 
 #### `deepseekSearchApiEnabled` — Enable the DeepSeek Web Search API
 
-Deep Code supports the latest [DeepSeek official web search API](https://api-docs.deepseek.com/guides/search). Set `deepseekSearchApiEnabled: true` to enable it when the `BASE_URL` is `https://api.deepseek.com`. According to the official documentation as of October 30, 2026, web search is billed per request, rather than by tokens or the number of results returned, at $0.75 per 1,000 successful requests.
+Colmena supports the latest [DeepSeek official web search API](https://api-docs.deepseek.com/guides/search). Set `deepseekSearchApiEnabled: true` to enable it when the `BASE_URL` is `https://api.deepseek.com`. According to the official documentation as of October 30, 2026, web search is billed per request, rather than by tokens or the number of results returned, at $0.75 per 1,000 successful requests.
 
 `deepseekSearchApiEnabled` defaults to `false`. When disabled or using another API address, the existing search behavior applies.
 
@@ -251,7 +251,7 @@ Configuration for MCP (Model Context Protocol) servers. The value is a key-value
 | `args`                | string[] | No       | List of arguments passed to the command                                  |
 | `env`                 | object   | No       | Environment variables passed to the MCP server process                   |
 
-> When `command` is `npx`, Deep Code automatically prepends `-y` to the arguments.
+> When `command` is `npx`, Colmena automatically prepends `-y` to the arguments.
 
 For detailed MCP usage instructions, refer to [mcp.md](mcp.md).
 
@@ -266,7 +266,7 @@ Set to `false` to disable anonymous usage reporting (default `true`). The report
 You can also disable it via environment variable:
 
 ```bash
-DEEPCODE_TELEMETRY_ENABLED=0 deepcode
+DEEPCODE_TELEMETRY_ENABLED=0 colmena
 ```
 
 ## Environment Variable Priority
@@ -291,7 +291,7 @@ Applied in the following priority order (lower-numbered sources are overridden b
 1. Hardcoded default: `""`
 2. User-level settings.json: `{"env": {"API_KEY": "abc123"}}`
 3. Project-level settings.json: `{"env": {"API_KEY": "abc123"}}`
-4. System environment variable: `DEEPCODE_API_KEY=abc123 deepcode`
+4. System environment variable: `DEEPCODE_API_KEY=abc123 colmena`
 
 #### 2. Setting model, thinkingEnabled, and reasoningEffort
 
@@ -302,7 +302,7 @@ Applied in the following priority order (lower-numbered overridden by higher-num
 3. User-level settings.json: `{"thinkingEnabled": true}`
 4. Project-level settings.json: `{"env": {"THINKING_ENABLED": "true"}}`
 5. Project-level settings.json: `{"thinkingEnabled": true}`
-6. System environment variable: `DEEPCODE_THINKING_ENABLED=true deepcode`
+6. System environment variable: `DEEPCODE_THINKING_ENABLED=true colmena`
 
 #### 3. Setting environment variables for external scripts like notify and webSearchTool
 
@@ -311,7 +311,7 @@ Applied in the following priority order (lower-numbered overridden by higher-num
 1. Hardcoded default: `os.environ.get('WEBHOOK', '...')  # notify script code`
 2. User-level settings.json: `{"env": {"WEBHOOK": "..."}}`
 3. Project-level settings.json: `{"env": {"WEBHOOK": "true"}}`
-4. System environment variable: `DEEPCODE_WEBHOOK=... deepcode`
+4. System environment variable: `DEEPCODE_WEBHOOK=... colmena`
 
 #### 4. Setting environment variables for an MCP Service
 
@@ -321,13 +321,13 @@ Applied in the following priority order (lower-numbered overridden by higher-num
 2. User-level settings.json: `{"env": {"MCP_GITHUB_PERSONAL_ACCESS_TOKEN": "..."}}`
 3. Project-level settings.json: `{"mcpServers":{"github":{"env":{"GITHUB_PERSONAL_ACCESS_TOKEN":"..."}}}}`
 4. Project-level settings.json: `{"env": {"MCP_GITHUB_PERSONAL_ACCESS_TOKEN": "..."}}`
-5. System environment variable: `DEEPCODE_MCP_GITHUB_PERSONAL_ACCESS_TOKEN=... deepcode`
+5. System environment variable: `DEEPCODE_MCP_GITHUB_PERSONAL_ACCESS_TOKEN=... colmena`
 
 #### Input history and search
 
 Press Ctrl+R to search user input from the current session and saved history. Type to preview matches; Ctrl+R / ↑ finds older matches, and Ctrl+S / ↓ finds newer matches. Enter places the result in the input for editing without sending it. Esc / Ctrl+C cancels and restores the original draft. Use `/raw` to select the raw display mode.
 
-History contains submitted user text only, excluding generated summaries, tool-injected content, and messages from other roles. Cross-session history is stored at `~/.deepcode/history.jsonl`. Configure it in `settings.json`:
+History contains submitted user text only, excluding generated summaries, tool-injected content, and messages from other roles. Cross-session history is stored at `~/.colmena/history.jsonl`. Configure it in `settings.json`:
 
 ```json
 {
@@ -343,7 +343,7 @@ History contains submitted user text only, excluding generated summaries, tool-i
 - The size is checked after every append. When it exceeds the limit, the oldest records are removed to retain about 80% of the limit. The newest record is always kept, even if that record alone exceeds the limit.
 - Project settings override user settings per field. Existing sessions are not automatically copied into global history; resuming a session makes its user input searchable.
 
-## DeepCode PLUS subscription and LLM routing
+## Colmena PLUS subscription and LLM routing
 
 Configure PLUS separately in `~/.deepcode-plus/settings.json`:
 
@@ -360,11 +360,11 @@ Configure PLUS separately in `~/.deepcode-plus/settings.json`:
 - `on`: Use the PLUS key, without a subscription check. A missing PLUS key produces an explicit error without falling back.
 - `off`: Always use the regular connection without checking the subscription.
 
-You can also set `env.PLUS_API_KEY` in user-level or project-level `settings.json`. The built-in image and video generation skills still read only the separate Plus settings file. The CLI also supports `deepcode --plus`, which prompts you to enter your DeepCode Plus API Key. After successful verification, the key is saved to `~/.deepcode-plus/settings.json`.
+You can also set `env.PLUS_API_KEY` in user-level or project-level `settings.json`. The built-in image and video generation skills still read only the separate Plus settings file. The CLI also supports `colmena --plus`, which prompts you to enter your DeepCode Plus API Key. After successful verification, the key is saved to `~/.deepcode-plus/settings.json`.
 
 ## Configuration diagnostics
 
-Run `deepcode --doctor` to check configuration, API access, and the installation environment. Use `deepcode --doctor -s ./settings.json` to diagnose a specific settings file.
+Run `colmena --doctor` to check configuration, API access, and the installation environment. Use `colmena --doctor -s ./settings.json` to diagnose a specific settings file.
 
 The report lists configuration paths, load status, effective values, and their sources, including DeepCode Plus settings. Keys and custom environment values are hidden. Diagnostics do not change settings or install updates.
 

@@ -1,10 +1,10 @@
-# Deep Code 任务状态通知
+# Colmena 任务状态通知
 
-当会话完成、失败、等待用户输入或等待权限确认时，Deep Code 可以自动执行一个通知脚本，将会话状态发送到你指定的渠道（如 Slack、系统通知等）。
+当会话完成、失败、等待用户输入或等待权限确认时，Colmena 可以自动执行一个通知脚本，将会话状态发送到你指定的渠道（如 Slack、系统通知等）。
 
 ## 工作原理
 
-在 `settings.json` 中配置 `notify` 字段，指向一个可执行脚本的完整路径。每次会话进入上述状态时，Deep Code 会执行该脚本，并通过环境变量注入上下文信息。恢复执行后再次暂停或结束时，会再次通知。
+在 `settings.json` 中配置 `notify` 字段，指向一个可执行脚本的完整路径。每次会话进入上述状态时，Colmena 会执行该脚本，并通过环境变量注入上下文信息。恢复执行后再次暂停或结束时，会再次通知。
 
 ## 注入的环境变量
 
@@ -19,7 +19,7 @@
 
 ## 配置方法
 
-编辑 `~/.deepcode/settings.json`，添加 `notify` 字段：
+编辑 `~/.colmena/settings.json`，添加 `notify` 字段：
 
 ```json
 {
@@ -44,7 +44,7 @@
     "API_KEY": "sk-...",
     "SLACK_WEBHOOK_URL": "https://hooks.slack.com/services/*****/****/**********"
   },
-  "notify": "/Users/you/.deepcode/notify-slack.sh"
+  "notify": "/Users/you/.colmena/notify-slack.sh"
 }
 ```
 
@@ -59,7 +59,7 @@
 
 ### 2. 创建通知脚本
 
-创建 `~/.deepcode/notify-slack.sh`：
+创建 `~/.colmena/notify-slack.sh`：
 
 ```bash
 #!/usr/bin/env bash
@@ -69,14 +69,14 @@ BRANCH=$(git branch --show-current 2>/dev/null)
 curl -X POST "$SLACK_WEBHOOK_URL" \
   -H "Content-type: application/json" \
   --data "{
-      \"text\": \"Deep Code 任务状态：${STATUS}\n · cwd: $CURRENT_DIR\n · Branch: $BRANCH\n · Duration: $DURATION 秒\"
+      \"text\": \"Colmena 任务状态：${STATUS}\n · cwd: $CURRENT_DIR\n · Branch: $BRANCH\n · Duration: $DURATION 秒\"
   }"
 ```
 
 给脚本添加可执行权限：
 
 ```bash
-chmod +x ~/.deepcode/notify-slack.sh
+chmod +x ~/.colmena/notify-slack.sh
 ```
 
 ### 3. 配置 settings.json
@@ -86,7 +86,7 @@ chmod +x ~/.deepcode/notify-slack.sh
   "env": {
     "SLACK_WEBHOOK_URL": "https://hooks.slack.com/services/*****/****/**********"
   },
-  "notify": "/Users/you/.deepcode/notify-slack.sh"
+  "notify": "/Users/you/.colmena/notify-slack.sh"
 }
 ```
 
@@ -109,7 +109,7 @@ PAYLOAD=$(node -e "
 process.stdout.write(JSON.stringify({
   msg_type: 'interactive',
   card: {
-    header: { title: { tag: 'plain_text', content: 'DeepCode: ' + process.env.TITLE + ' ' + process.env.STATUS + ' [' + process.env.DURATION + 's]' } },
+    header: { title: { tag: 'plain_text', content: 'Colmena: ' + process.env.TITLE + ' ' + process.env.STATUS + ' [' + process.env.DURATION + 's]' } },
     elements: [{ tag: 'markdown', content: (process.env.BODY || '').slice(0, 2000) || '(no output)' }]
   }
 }))
@@ -125,7 +125,7 @@ curl -s -X POST "$WEBHOOK_URL" \
   "env": {
     "WEBHOOK_URL": "https://open.feishu.cn/open-apis/bot/v2/hook/xxxxxxxxxx"
   },
-  "notify": "/Users/you/.deepcode/notify-feishu.sh"
+  "notify": "/Users/you/.colmena/notify-feishu.sh"
 }
 ```
 
@@ -135,17 +135,17 @@ curl -s -X POST "$WEBHOOK_URL" \
 
 如果你的终端是 iTerm2 或 Windows Terminal，可以直接通过 OSC 9 转义序列弹出终端原生通知，无需额外依赖。
 
-创建 `~/.deepcode/notify.sh`：
+创建 `~/.colmena/notify.sh`：
 
 ```bash
 #!/bin/bash
 # iTerm2 / Windows Terminal OSC 9 通知
-printf '\x1b]9;DeepCode: task %s (%ss)\x07' "${STATUS:-completed}" "${DURATION}"
+printf '\x1b]9;Colmena: task %s (%ss)\x07' "${STATUS:-completed}" "${DURATION}"
 ```
 
 ```json
 {
-  "notify": "/Users/you/.deepcode/notify.sh"
+  "notify": "/Users/you/.colmena/notify.sh"
 }
 ```
 
@@ -154,7 +154,7 @@ Windows 用户如使用 Git Bash，上述脚本同样可用；也可创建 `.bat
 ```batch
 @echo off
 REM Windows Terminal OSC 9 通知
-echo \x1b]9;DeepCode: task %STATUS% (%DURATION%s)\x07
+echo \x1b]9;Colmena: task %STATUS% (%DURATION%s)\x07
 ```
 
 ## macOS 系统通知
@@ -162,12 +162,12 @@ echo \x1b]9;DeepCode: task %STATUS% (%DURATION%s)\x07
 ```bash
 #!/bin/bash
 # macOS 系统通知
-osascript -e "display notification \"任务状态：${STATUS:-completed}，耗时 ${DURATION}s\" with title \"DeepCode\""
+osascript -e "display notification \"任务状态：${STATUS:-completed}，耗时 ${DURATION}s\" with title \"Colmena\""
 ```
 
 ```json
 {
-  "notify": "/Users/you/.deepcode/notify.sh"
+  "notify": "/Users/you/.colmena/notify.sh"
 }
 ```
 
@@ -179,17 +179,17 @@ osascript -e "display notification \"任务状态：${STATUS:-completed}，耗�
 sudo apt install libnotify-bin   # Debian/Ubuntu
 ```
 
-创建 `~/.deepcode/notify.sh`：
+创建 `~/.colmena/notify.sh`：
 
 ```bash
 #!/bin/bash
 # Linux notify-send 通知
-notify-send "DeepCode" "任务状态：${STATUS:-completed}，耗时 ${DURATION}s"
+notify-send "Colmena" "任务状态：${STATUS:-completed}，耗时 ${DURATION}s"
 ```
 
 ```json
 {
-  "notify": "/home/you/.deepcode/notify.sh"
+  "notify": "/home/you/.colmena/notify.sh"
 }
 ```
 
@@ -198,12 +198,12 @@ notify-send "DeepCode" "任务状态：${STATUS:-completed}，耗时 ${DURATION}
 ```batch
 @echo off
 REM Windows msg 弹窗通知
-msg %USERNAME% "DeepCode: task %STATUS% (%DURATION%s)"
+msg %USERNAME% "Colmena: task %STATUS% (%DURATION%s)"
 ```
 
 ```json
 {
-  "notify": "C:\\Users\\you\\.deepcode\\notify.bat"
+  "notify": "C:\\Users\\you\\.colmena\\notify.bat"
 }
 ```
 

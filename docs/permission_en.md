@@ -1,6 +1,6 @@
-# Deep Code Permission Mechanism
+# Colmena Permission Mechanism
 
-Deep Code includes a fine-grained permission control mechanism. Before the AI assistant executes a tool call (such as running a shell command, reading/writing files, accessing the network, etc.), the system determines whether to auto-allow, auto-deny, or prompt for interactive confirmation based on your configured policy.
+Colmena includes a fine-grained permission control mechanism. Before the AI assistant executes a tool call (such as running a shell command, reading/writing files, accessing the network, etc.), the system determines whether to auto-allow, auto-deny, or prompt for interactive confirmation based on your configured policy.
 
 ## Overview
 
@@ -15,7 +15,7 @@ The `unknown` scope offers only **Yes** and **No**. Operations configured as den
 
 ## Permission Scopes
 
-Deep Code defines the following 12 permission scopes, covering various risk scenarios for tool calls:
+Colmena defines the following 12 permission scopes, covering various risk scenarios for tool calls:
 
 | Permission Scope | Description |
 | ---------------- | ----------- |
@@ -36,7 +36,7 @@ There is also a special `unknown` scope used when the LLM cannot classify a comm
 
 ## Permission Configuration
 
-Configure permissions in `~/.deepcode/settings.json` (user-level) or `.deepcode/settings.json` (project-level) via the `permissions` field.
+Configure permissions in `~/.colmena/settings.json` (user-level) or `.colmena/settings.json` (project-level) via the `permissions` field.
 
 You can also enter `/permissions` in the interactive UI to open the permission editor. If the current project already has project-level configuration, the editor changes that configuration; otherwise, it changes user-level configuration. The editor supports:
 
@@ -110,6 +110,6 @@ With this configuration:
 
 ## Authorization Duration
 
-Selecting **Yes, and always allow** saves the scope to the current project's `.deepcode/settings.json`. New sessions and future restarts keep using that choice and do not prompt again for the same kind of operation.
+Selecting **Yes, and always allow** saves the scope to the current project's `.colmena/settings.json`. New sessions and future restarts keep using that choice and do not prompt again for the same kind of operation.
 
 Selecting **Yes, during this session** applies only to this run of the current session and is not written to permission configuration. It remains available if you switch away and back to the session. New sessions, forked sessions, and sessions restored after a restart require authorization again.

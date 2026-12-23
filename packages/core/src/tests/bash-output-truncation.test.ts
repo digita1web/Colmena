@@ -51,8 +51,8 @@ test("truncateOutput reports the exact number of omitted characters", () => {
 });
 
 test("truncateOutput points the model to the saved full output", () => {
-  const result = truncateOutput("y".repeat(20_000), "/tmp/deepcode-output/abc.log");
-  assert.match(result.text, /Full output saved to \/tmp\/deepcode-output\/abc\.log/);
+  const result = truncateOutput("y".repeat(20_000), "/tmp/colmena-output/abc.log");
+  assert.match(result.text, /Full output saved to \/tmp\/colmena-output\/abc\.log/);
 });
 
 test("Bash keeps a failure printed at the end of long output and saves the full output", async () => {

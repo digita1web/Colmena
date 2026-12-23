@@ -1,4 +1,4 @@
-# Deep Code 配置
+# Colmena 配置
 
 ## 配置层级
 
@@ -13,12 +13,12 @@
 
 ## 设置文件
 
-Deep Code 使用 `settings.json` 设置文件进行持久化配置，支持两个层级的存放位置：
+Colmena 使用 `settings.json` 设置文件进行持久化配置，支持两个层级的存放位置：
 
 | 文件类型     | 位置                                 | 作用范围                                              |
 | ------------ | ---------------------------------- | ---------------------------------------------------- |
-| 用户设置文件 | `~/.deepcode/settings.json`         | 适用于当前用户的所有 Deep Code 会话。                      |
-| 项目设置文件 | `项目根目录/.deepcode/settings.json` | 仅在该特定项目中运行 Deep Code 时生效。项目设置会覆盖用户设置。 |
+| 用户设置文件 | `~/.colmena/settings.json`         | 适用于当前用户的所有 Colmena 会话。                      |
+| 项目设置文件 | `项目根目录/.colmena/settings.json` | 仅在该特定项目中运行 Colmena 时生效。项目设置会覆盖用户设置。 |
 
 ### `settings.json` 中的可用设置
 
@@ -40,7 +40,7 @@ Deep Code 使用 `settings.json` 设置文件进行持久化配置，支持两�
 | `filesApiTimeoutMs`  | number    | 单张图片 Files API 处理超时，默认 `60000`，最大 `600000` 毫秒              |
 | `fileExpiresAfterSeconds` | number | 远端文件有效期，默认 `604800` 秒                                      |
 | `fileRefreshMarginSeconds` | number | 剩余有效期低于该值时刷新缓存，默认 `3600` 秒                         |
-| `fileQuotaCleanupBatch` | number | 配额不足时清理的最旧 Deep Code 文件数，默认 `100`                         |
+| `fileQuotaCleanupBatch` | number | 配额不足时清理的最旧 Colmena 文件数，默认 `100`                         |
 | `maxRequestFilesBytes` | number | 单次请求内图片原始字节总上限，默认 `134217728`（128 MiB）                    |
 | `debugLogEnabled`    | boolean   | 是否启用调试日志输出（默认 `false`）                                 |
 | `telemetryEnabled`   | boolean   | 是否启用匿名使用数据上报（默认 `true`）                              |
@@ -154,7 +154,7 @@ Deep Code 使用 `settings.json` 设置文件进行持久化配置，支持两�
 
 #### DeepSeek Files API
 
-当 `BASE_URL` 为 `https://api.deepseek.com` 时，设置 `filesApiEnabled: true` 后，Deep Code 会将图片上传到固定的 `https://api.deepseek.com/files`，并在聊天请求中使用 `file_id`。其他 API 地址不会启用该功能。上传或缓存刷新失败时，本次请求直接失败；关闭开关时图片处理逻辑保持不变。
+当 `BASE_URL` 为 `https://api.deepseek.com` 时，设置 `filesApiEnabled: true` 后，Colmena 会将图片上传到固定的 `https://api.deepseek.com/files`，并在聊天请求中使用 `file_id`。其他 API 地址不会启用该功能。上传或缓存刷新失败时，本次请求直接失败；关闭开关时图片处理逻辑保持不变。
 
 ```json
 {
@@ -167,7 +167,7 @@ Deep Code 使用 `settings.json` 设置文件进行持久化配置，支持两�
 }
 ```
 
-单个文件最大 64 MiB，上传超时不能超过 DeepSeek 规定的 10 分钟。远端文件 ID 会缓存在 `~/.deepcode/files-api-cache.json`；缓存不保存明文 API Key。遇到远端存储配额错误时，只会清理文件名以 `deepcode-` 开头的最旧文件，然后重试一次。
+单个文件最大 64 MiB，上传超时不能超过 DeepSeek 规定的 10 分钟。远端文件 ID 会缓存在 `~/.colmena/files-api-cache.json`；缓存不保存明文 API Key。遇到远端存储配额错误时，只会清理文件名以 `deepcode-` 开头的最旧文件，然后重试一次。
 
 #### `notify` — 任务状态通知
 
@@ -194,7 +194,7 @@ Deep Code 使用 `settings.json` 设置文件进行持久化配置，支持两�
 
 #### `webSearchTool` — 自定义联网搜索
 
-Deep Code 内置免费可用的 Web Search 工具。如果需要自定义搜索逻辑，可将 `webSearchTool` 设为一个可执行脚本的完整路径：
+Colmena 内置免费可用的 Web Search 工具。如果需要自定义搜索逻辑，可将 `webSearchTool` 设为一个可执行脚本的完整路径：
 
 ```json
 {
@@ -206,7 +206,7 @@ Deep Code 内置免费可用的 Web Search 工具。如果需要自定义搜索�
 
 #### `deepseekSearchApiEnabled` — 启用 DeepSeek 网页搜索 API
 
-Deep Code 支持最新的[DeepSeek官方网页搜索API](https://api-docs.deepseek.com/zh-cn/guides/search)。设置 `deepseekSearchApiEnabled: true`，且当前连接的 `BASE_URL` 为 `https://api.deepseek.com` 时启用。按照官方文档介绍（截止2026-10-30），网页搜索按请求次数计费，不按 token 或返回结果条数计费，网页搜索每 1,000 次成功请求	5元。
+Colmena 支持最新的[DeepSeek官方网页搜索API](https://api-docs.deepseek.com/zh-cn/guides/search)。设置 `deepseekSearchApiEnabled: true`，且当前连接的 `BASE_URL` 为 `https://api.deepseek.com` 时启用。按照官方文档介绍（截止2026-10-30），网页搜索按请求次数计费，不按 token 或返回结果条数计费，网页搜索每 1,000 次成功请求	5元。
 
 `deepseekSearchApiEnabled` 默认值为 `false`。关闭开关或使用其他 API 地址时，保持原有搜索行为。
 
@@ -251,7 +251,7 @@ MCP（Model Context Protocol）服务器配置。值是键值对，键为服务�
 | `args`               | string[] | 否   | 传递给命令的参数列表                                                  |
 | `env`                | object   | 否   | 传递给 MCP 服务器进程的环境变量                                       |
 
-> 当 `command` 为 `npx` 时，Deep Code 会自动在参数前补充 `-y`。
+> 当 `command` 为 `npx` 时，Colmena 会自动在参数前补充 `-y`。
 
 详细 MCP 使用说明请参考 [mcp.md](mcp.md)。
 
@@ -267,7 +267,7 @@ MCP（Model Context Protocol）服务器配置。值是键值对，键为服务�
 也可以通过环境变量关闭：
 
 ```bash
-DEEPCODE_TELEMETRY_ENABLED=0 deepcode
+DEEPCODE_TELEMETRY_ENABLED=0 colmena
 ```
 
 ## 环境变量优先级
@@ -292,7 +292,7 @@ DEEPCODE_TELEMETRY_ENABLED=0 deepcode
 1. 硬编码默认值: `""`
 2. 用户级settings.json: `{"env": {"API_KEY": "abc123"}}`
 3. 项目级settings.json: `{"env": {"API_KEY": "abc123"}}`
-4. 系统环境变量: `DEEPCODE_API_KEY=abc123 deepcode`
+4. 系统环境变量: `DEEPCODE_API_KEY=abc123 colmena`
 
 #### 二、设置模型的model, thinkingEnabled, reasoningEffort
 
@@ -303,7 +303,7 @@ DEEPCODE_TELEMETRY_ENABLED=0 deepcode
 3. 用户级settings.json: `{"thinkingEnabled": true}`
 4. 项目级settings.json: `{"env": {"THINKING_ENABLED": "true"}}`
 5. 项目级settings.json: `{"thinkingEnabled": true}`
-6. 系统环境变量: `DEEPCODE_THINKING_ENABLED=true deepcode`
+6. 系统环境变量: `DEEPCODE_THINKING_ENABLED=true colmena`
 
 #### 三、设置启动notify, webSearchTool等外挂脚本的环境变量
 
@@ -312,7 +312,7 @@ DEEPCODE_TELEMETRY_ENABLED=0 deepcode
 1. 硬编码默认值：`os.environ.get('WEBHOOK', '...')  # notify脚本代码`
 2. 用户级settings.json: `{"env": {"WEBHOOK": "..."}}`
 3. 项目级settings.json: `{"env": {"WEBHOOK": "true"}}`
-4. 系统环境变量: `DEEPCODE_WEBHOOK=... deepcode`
+4. 系统环境变量: `DEEPCODE_WEBHOOK=... colmena`
 
 #### 四、设置MCP Service的环境变量
 
@@ -322,13 +322,13 @@ DEEPCODE_TELEMETRY_ENABLED=0 deepcode
 2. 用户级settings.json: `{"env": {"MCP_GITHUB_PERSONAL_ACCESS_TOKEN": "..."}}`
 3. 项目级settings.json: `{"mcpServers":{"github":{"env":{"GITHUB_PERSONAL_ACCESS_TOKEN":"..."}}}}`
 4. 项目级settings.json: `{"env": {"MCP_GITHUB_PERSONAL_ACCESS_TOKEN": "..."}}`
-5. 系统环境变量: `DEEPCODE_MCP_GITHUB_PERSONAL_ACCESS_TOKEN=... deepcode`
+5. 系统环境变量: `DEEPCODE_MCP_GITHUB_PERSONAL_ACCESS_TOKEN=... colmena`
 
 #### 输入历史与搜索
 
 按 Ctrl+R 搜索当前会话及跨会话保存的用户输入。输入关键词实时预览；Ctrl+R / ↑ 查找更早的匹配，Ctrl+S / ↓ 查找更新的匹配。Enter 将结果放入输入框继续编辑，不会发送；Esc / Ctrl+C 取消并恢复原草稿。raw 显示模式仍通过 `/raw` 选择。
 
-历史只保存实际提交的用户文本，不包含自动摘要、工具注入内容或其他角色的消息。跨会话历史位于 `~/.deepcode/history.jsonl`，可在 `settings.json` 中配置：
+历史只保存实际提交的用户文本，不包含自动摘要、工具注入内容或其他角色的消息。跨会话历史位于 `~/.colmena/history.jsonl`，可在 `settings.json` 中配置：
 
 ```json
 {
@@ -344,7 +344,7 @@ DEEPCODE_TELEMETRY_ENABLED=0 deepcode
 - 每次追加后检查文件大小。超限时删除最旧记录，保留最近记录至上限的约 80%；最新一条始终保留，因此单条超大记录仍可能超过上限。
 - 项目配置按字段覆盖用户配置。已有会话不会自动回填到全局历史；恢复会话后可以搜索该会话的用户输入。
 
-## DeepCode PLUS 订阅与 LLM 通道
+## Colmena PLUS 订阅与 LLM 通道
 
 PLUS 独立配置文件为 `~/.deepcode-plus/settings.json`：
 
@@ -361,11 +361,11 @@ PLUS 独立配置文件为 `~/.deepcode-plus/settings.json`：
 - `on`：直接使用 PLUS key，不执行订阅检查。缺少 PLUS key 时明确报错，不回退普通通道。
 - `off`：固定使用普通通道，不执行订阅检查。
 
-也可以在用户级或项目级 `settings.json` 的 `env.PLUS_API_KEY` 中配置 Key。内置图片、视频生成 Skill 仍只读取独立 Plus 配置。CLI也支持运行 `deepcode --plus`，按提示输入 DeepCode Plus API Key。验证通过后，Key 会保存到 `~/.deepcode-plus/settings.json`。
+也可以在用户级或项目级 `settings.json` 的 `env.PLUS_API_KEY` 中配置 Key。内置图片、视频生成 Skill 仍只读取独立 Plus 配置。CLI也支持运行 `colmena --plus`，按提示输入 DeepCode Plus API Key。验证通过后，Key 会保存到 `~/.deepcode-plus/settings.json`。
 
 ## 配置诊断
 
-运行 `deepcode --doctor` 检查配置、API 连接和安装环境；使用 `deepcode --doctor -s ./settings.json` 检查指定的配置文件。
+运行 `colmena --doctor` 检查配置、API 连接和安装环境；使用 `colmena --doctor -s ./settings.json` 检查指定的配置文件。
 
 报告列出配置文件路径、加载状态、最终值及其来源，并覆盖 DeepCode Plus 配置。密钥和自定义环境变量值不会显示。诊断不修改配置或执行更新。
 
