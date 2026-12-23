@@ -43,16 +43,22 @@ The following are all the top-level fields supported in `settings.json`, along w
 | `fileQuotaCleanupBatch` | number | Oldest Colmena files removed during quota recovery, default `100`    |
 | `maxRequestFilesBytes` | number | Raw image byte limit per request, default `134217728` (128 MiB)          |
 | `debugLogEnabled`  | boolean | Enable debug log output (default `false`)                                   |
-| `telemetryEnabled` | boolean | Enable anonymous usage reporting (default `true`)                           |
+| `telemetryEnabled` | boolean | No effect: Colmena sends no usage reports. Accepted so older settings files stay valid |
 | `notify`           | string  | Full path to a task-status notification script (e.g., Slack notification script) |
 | `webSearchTool`    | string  | Full path to a custom web search script                                     |
-| `deepseekSearchApiEnabled` | boolean | Use DeepSeek official web search (default `false`) |
+| `deepseekSearchApiEnabled` | boolean | Use DeepSeek official web search (default `true`) |
 | `mcpServers`       | object  | MCP server configurations (keys are service names, values are McpServerConfig objects) |
 | `temperature`      | number  | Sampling temperature for LLM, from `0` to `2`                 |
 | `permissions`      | object  | Permission policy and additional `addWorkingDirs` workspace roots (see [permission_en.md](./permission_en.md)) |
 | `enabledSkills`    | object  | Per-skill enable/disable map, keyed by skill name                           |
 | `statusline`       | object  | Status line plugins (see [statusline_en.md](./statusline_en.md))            |
 | `history` | object | Persistence and size limit for user input history |
+| `language` | string | Interface language: `"es"` (default) or `"en"`; also `COLMENA_LANGUAGE` |
+| `toolOutputPruning` | boolean | Clear old tool output from model requests without an LLM call (default `true`) |
+| `pricing` | object | Per-model prices (USD per 1M tokens) overriding the built-in DeepSeek prices |
+| `qualityGate` | object | Static and security review of the lines the agent changed, after each turn (see [quality_en.md](./quality_en.md)) |
+| `verificationGate` | object | Require the project's own checks to pass after the agent edits code (see [quality_en.md](./quality_en.md)) |
+| `qualityReport` | object | Save a quality report after each task that changed files (see [quality_en.md](./quality_en.md)) |
 
 #### `env` Sub-fields
 
@@ -66,7 +72,7 @@ The following are all the top-level fields supported in `settings.json`, along w
 | `REASONING_EFFORT`| string | Reasoning intensity                                             |
 | `MULTIMODAL`      | string | Multimodal (image) capability override: `"default"`, `"on"`, or `"off"` |
 | `DEBUG_LOG_ENABLED`| string| Enable debug log output                                         |
-| `TELEMETRY_ENABLED`| string| Enable anonymous usage reporting                                |
+| `TELEMETRY_ENABLED`| string| No effect (see `telemetryEnabled`)                              |
 | `<any other KEY>` | string | Custom environment variable                                     |
 
 #### Context Windows
@@ -208,7 +214,7 @@ The script receives a search query as an argument and outputs results in JSON fo
 
 Colmena supports the latest [DeepSeek official web search API](https://api-docs.deepseek.com/guides/search). Set `deepseekSearchApiEnabled: true` to enable it when the `BASE_URL` is `https://api.deepseek.com`. According to the official documentation as of October 30, 2026, web search is billed per request, rather than by tokens or the number of results returned, at $0.75 per 1,000 successful requests.
 
-`deepseekSearchApiEnabled` defaults to `false`. When disabled or using another API address, the existing search behavior applies.
+`deepseekSearchApiEnabled` defaults to `true`. A script set in `webSearchTool` takes precedence. The upstream DeepCode search service, which receives the query, is used only when a DeepCode Plus key is configured; without one, and with DeepSeek search disabled or another API address, WebSearch reports that it is not configured.
 
 #### `enabledSkills` — Skill Enablement
 
@@ -259,15 +265,11 @@ For detailed MCP usage instructions, refer to [mcp.md](mcp.md).
 
 Set to `true` to enable detailed debug logging (default `false`), useful for troubleshooting API calls and tool execution.
 
-#### `telemetryEnabled` — Anonymous Usage Reporting
+#### `telemetryEnabled` — No usage reports
 
-Set to `false` to disable anonymous usage reporting (default `true`). The report only includes an anonymous machine identifier and does not contain conversation content, code, or API keys.
+Colmena sends no usage reports. Deep Code, the project it comes from, sent one to its own service on every request, with a machine identifier that included the computer's host name; Colmena removed it. The setting is still accepted so older settings files stay valid, and it has no effect.
 
-You can also disable it via environment variable:
-
-```bash
-COLMENA_TELEMETRY_ENABLED=0 colmena
-```
+Only two tools may contact the upstream DeepCode service, and only with a DeepCode Plus key configured: WebSearch, as a last resort after a `webSearchTool` script and DeepSeek search, and UnderstandImage, which analyzes images for models that cannot read them and is not offered without that key.
 
 ## Environment Variable Priority
 

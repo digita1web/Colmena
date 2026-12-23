@@ -1,6 +1,6 @@
 ---
 name: colmena-self-refer
-description: Answers questions about Colmena itself — features, configuration options, slash commands, Skills, MCP integration, permissions, notifications, session persistence, the quality gate, usage and cost, and troubleshooting. Use this when users ask how to configure or use Colmena, set up an MCP server, configure notifications, manage permissions, list available skills, understand slash commands, change the model or thinking mode, read usage and cost, etc.
+description: Answers questions about Colmena itself — features, configuration options, slash commands, Skills, MCP integration, permissions, notifications, session persistence, the quality, verification and security gates, the quality report, usage and cost, and troubleshooting. Use this when users ask how to configure or use Colmena, set up an MCP server, configure notifications, manage permissions, list available skills, understand slash commands, change the model or thinking mode, read usage and cost, etc.
 ---
 
 # Colmena Self-Refer
@@ -21,6 +21,7 @@ Use this Skill when the user asks anything about Colmena itself, for example:
 - "¿Qué comandos `/` hay?"
 - "¿Dónde se guardan las sesiones? ¿Cómo funciona /undo?"
 - "¿Qué hace la revisión de calidad y cómo la desactivo?"
+- "¿Por qué el agente volvió a correr las pruebas?" / "¿Dónde está el informe de calidad?"
 - Any other question about Colmena's features, configuration or usage, in the terminal or in VS Code.
 
 ## Instructions
@@ -35,8 +36,9 @@ Use this Skill when the user asks anything about Colmena itself, for example:
 | **Permissions** | `references/permission.md` | Permission scopes, allow/deny/ask/defaultMode, priority rules, persistence |
 | **Notifications** | `references/notify.md` | Notify script path, injected env vars, Slack/Feishu/desktop examples |
 | **Session persistence** | `references/session-persistence.md` | Storage paths, JSONL format, session index, compaction, `/undo`, code snapshots |
+| **Quality, verification, security, report** | `references/calidad.md` (Spanish), `references/quality_en.md` | `qualityGate`, `verificationGate` (`requireTests`, `commands`), `qualityReport`, credential and dependency checks, ISO/IEC 25010 report, known limits, `bench/` |
 
-Documents without `_en` are in Chinese; `*_en.md` are in English. `references/README.md` is in Spanish. Answer in the user's language whatever the language of the source.
+Documents without `_en` are in Chinese; `*_en.md` are in English. `references/README.md` and `references/calidad.md` are in Spanish. Answer in the user's language whatever the language of the source.
 
 ### Step 2: Read the relevant document(s)
 
@@ -70,7 +72,7 @@ Use the `Read` tool on the documents above; paths are relative to this Skill's r
 
 **Usage and cost:** `/consumo` shows tokens, cache hit rate and estimated cost; `/contexto` shows what fills the context and how far compaction is. Prices can be overridden with the `pricing` setting.
 
-**Quality gate:** after each turn in which the agent edited files, aislop reviews the changed lines and sends problems back for up to `qualityGate.maxRounds` rounds. `colmena --doctor` shows whether it is active; `"qualityGate": { "enabled": false }` turns it off.
+**Quality, verification and report:** read `references/calidad.md`. In short: the quality gate reviews the changed lines (aislop plus Colmena's credential check, security first); the verification gate sends the agent back until the project's checks pass after its last edit, and asks once for a test when code changed without one; a quality report is saved after each task that changed files. `colmena --doctor` lists the active checks. Each piece turns off with `"enabled": false` under `qualityGate`, `verificationGate` or `qualityReport`.
 
 ## Example: "Configura Playwright MCP para este proyecto"
 

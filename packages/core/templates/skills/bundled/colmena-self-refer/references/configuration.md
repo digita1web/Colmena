@@ -43,16 +43,22 @@ Colmena 使用 `settings.json` 设置文件进行持久化配置，支持两个�
 | `fileQuotaCleanupBatch` | number | 配额不足时清理的最旧 Colmena 文件数，默认 `100`                         |
 | `maxRequestFilesBytes` | number | 单次请求内图片原始字节总上限，默认 `134217728`（128 MiB）                    |
 | `debugLogEnabled`    | boolean   | 是否启用调试日志输出（默认 `false`）                                 |
-| `telemetryEnabled`   | boolean   | 是否启用匿名使用数据上报（默认 `true`）                              |
+| `telemetryEnabled`   | boolean   | 无效果：Colmena 不发送任何使用数据上报，保留此字段只为兼容旧配置文件 |
 | `notify`             | string    | 任务状态通知脚本的完整路径（如 Slack 通知脚本）                      |
 | `webSearchTool`      | string    | 自定义联网搜索脚本的完整路径                                         |
-| `deepseekSearchApiEnabled` | boolean | 是否使用 DeepSeek 官方网页搜索（默认 `false`） |
+| `deepseekSearchApiEnabled` | boolean | 是否使用 DeepSeek 官方网页搜索（默认 `true`） |
 | `mcpServers`         | object    | MCP 服务器配置（键为服务名，值为 McpServerConfig 对象）              |
 | `temperature`        | number    | 模型采样温度，范围 `0` 到 `2`                           |
 | `permissions`        | object    | 权限策略及 `addWorkingDirs` 额外工作目录配置（参见 [permission.md](./permission.md)） |
 | `enabledSkills`      | object    | 按 skill 名称启用或禁用 skill 的配置                                 |
 | `statusline`         | object    | 状态栏插件配置(参见 [statusline.md](./statusline.md))               |
 | `history` | object | 用户输入历史的保存和大小限制 |
+| `language` | string | 界面语言：`"es"`（默认）或 `"en"`；也可用 `COLMENA_LANGUAGE` |
+| `toolOutputPruning` | boolean | 不调用 LLM 即从请求中清除旧的工具输出（默认 `true`） |
+| `pricing` | object | 按模型设置价格（每百万 token 美元），覆盖内置的 DeepSeek 价格 |
+| `qualityGate` | object | 每轮结束后审查 Agent 修改过的行（静态检查与安全检查，见 [calidad.md](./calidad.md)） |
+| `verificationGate` | object | Agent 修改代码后，要求项目自身的检查通过（见 [calidad.md](./calidad.md)） |
+| `qualityReport` | object | 每个修改了文件的任务结束后保存质量报告（见 [calidad.md](./calidad.md)） |
 
 #### `env` 子字段
 
@@ -66,7 +72,7 @@ Colmena 使用 `settings.json` 设置文件进行持久化配置，支持两个�
 | `REASONING_EFFORT`  | string | 推理强度                                                |
 | `MULTIMODAL`  | string | 多模态（图片）能力开关，可选 `"default"`、`"on"` 或 `"off"`         |
 | `DEBUG_LOG_ENABLED`  | string | 是否启用调试日志输出                                     |
-| `TELEMETRY_ENABLED`  | string | 是否启用匿名使用数据上报                                   |
+| `TELEMETRY_ENABLED`  | string | 无效果（见 `telemetryEnabled`）                            |
 | `<其他任意KEY>` | string | 自定义环境变量 |
 
 #### 上下文窗口
@@ -208,7 +214,7 @@ Colmena 内置免费可用的 Web Search 工具。如果需要自定义搜索逻
 
 Colmena 支持最新的[DeepSeek官方网页搜索API](https://api-docs.deepseek.com/zh-cn/guides/search)。设置 `deepseekSearchApiEnabled: true`，且当前连接的 `BASE_URL` 为 `https://api.deepseek.com` 时启用。按照官方文档介绍（截止2026-10-30），网页搜索按请求次数计费，不按 token 或返回结果条数计费，网页搜索每 1,000 次成功请求	5元。
 
-`deepseekSearchApiEnabled` 默认值为 `false`。关闭开关或使用其他 API 地址时，保持原有搜索行为。
+`deepseekSearchApiEnabled` 默认值为 `true`。`webSearchTool` 脚本优先。上游 DeepCode 搜索服务会收到查询内容，只有配置了 DeepCode Plus 密钥时才会使用；没有密钥、且关闭 DeepSeek 搜索或使用其他 API 地址时，WebSearch 会提示未配置。
 
 #### `enabledSkills` — Skill 启用配置
 
@@ -260,15 +266,11 @@ MCP（Model Context Protocol）服务器配置。值是键值对，键为服务�
 
 设为 `true` 可让程序输出详细的调试日志（默认 `false`），用于排查 API 调用和工具执行的问题。
 
-#### `telemetryEnabled` — 匿名使用数据上报
+#### `telemetryEnabled` — 不发送使用数据
 
-设为 `false` 可关闭匿名使用数据上报（默认 `true`）。上报仅包含匿名的机器标识，不包含对话内容、代码或 API 密钥。
+Colmena 不发送任何使用数据上报。其来源项目 Deep Code 会在每次请求时向自己的服务上报一次，并附带包含计算机主机名的机器标识；Colmena 已移除该上报。此字段仍可被接受以兼容旧配置文件，但没有任何效果。
 
-也可以通过环境变量关闭：
-
-```bash
-COLMENA_TELEMETRY_ENABLED=0 colmena
-```
+只有两个工具可能联系上游 DeepCode 服务，并且只在配置了 DeepCode Plus 密钥时：WebSearch（在 `webSearchTool` 脚本和 DeepSeek 搜索之后作为最后手段），以及 UnderstandImage（为无法读取图片的模型分析图片，没有该密钥时不提供）。
 
 ## 环境变量优先级
 

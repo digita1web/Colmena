@@ -27,6 +27,9 @@ Agente de programación con IA para la terminal y VS Code, pensado para los mode
 | **Ajustes** | `/ajustes`: modelo, pensamiento, compactación y poda en un solo menú, para todos los proyectos o solo para el actual. |
 | **Idioma** | Interfaz en español por defecto, con inglés disponible. |
 | **Red** | Respeta `HTTPS_PROXY`, `HTTP_PROXY` y `NO_PROXY`. |
+| **Privacidad** | Colmena no envía reportes de uso. La búsqueda web va a la búsqueda oficial de DeepSeek (0,75 USD por cada 1.000 búsquedas, según DeepSeek) o a tu propio script (`webSearchTool`). El servicio de DeepCode original solo se usa si configuras a propósito una clave DeepCode Plus. |
+
+Detalle de las puertas de calidad, verificación y seguridad, del informe y de cómo medir su efecto: [docs/calidad.md](docs/calidad.md).
 
 ## Requisitos
 
