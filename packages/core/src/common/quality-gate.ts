@@ -157,22 +157,59 @@ export function parseAislopReport(report: unknown): QualityFinding[] {
 }
 
 /** What the agent changed in one file during the turn. */
-export type FileChange = { created: boolean; lines: Set<number> };
+export type FileChange = {
+  created: boolean;
+  lines: Set<number>;
+  /** Changed lines whose text is new, by line number: dependencies a manifest change added, secrets. */
+  newText?: ReadonlyMap<number, string>;
+};
+
+/** A line's substance: a trailing comma added so another entry can follow does not make it new. */
+function lineSubstance(line: string): string {
+  return line.trim().replace(/,$/, "");
+}
+
+/** Text of the changed lines whose substance did not appear anywhere in the previous content. */
+export function newLineTexts(before: string | null, after: string, lines: ReadonlySet<number>): Map<number, string> {
+  const previous = new Set(before === null ? [] : splitLines(before).map(lineSubstance));
+  const next = splitLines(after);
+  const result = new Map<number, string>();
+  for (const line of [...lines].sort((a, b) => a - b)) {
+    const text = next[line - 1] ?? "";
+    if (!previous.has(lineSubstance(text))) result.set(line, text);
+  }
+  return result;
+}
+
+export function isSecurityFinding(finding: QualityFinding): boolean {
+  return finding.rule.startsWith("security/");
+}
+
+/** Package named by a dependency audit finding, e.g. "lodash (high) — upgrade to lodash@4.18.1". */
+function auditedPackage(finding: QualityFinding): string | undefined {
+  if (finding.rule !== "security/vulnerable-dependency") return undefined;
+  return /^(\S+) \(/.exec(finding.message)?.[1];
+}
 
 /**
- * Keeps findings the agent introduced: warnings and errors on changed lines, and whole-file
- * findings only for files it created.
+ * Keeps findings the agent introduced: warnings and errors on changed lines, whole-file findings
+ * only for files it created, and known-vulnerable dependencies its changes to a manifest name.
+ * Security findings come first.
  */
 export function selectIntroducedFindings(
   findings: readonly QualityFinding[],
   changes: ReadonlyMap<string, FileChange>
 ): QualityFinding[] {
-  return findings.filter((finding) => {
+  const introduced = findings.filter((finding) => {
     if (finding.severity === "info") return false;
     const change = changes.get(finding.file);
     if (!change) return false;
+    const dependency = auditedPackage(finding);
+    if (dependency)
+      return change.created || [...(change.newText?.values() ?? [])].some((text) => text.includes(`"${dependency}"`));
     return finding.line === 0 ? change.created : change.lines.has(finding.line);
   });
+  return [...introduced.filter(isSecurityFinding), ...introduced.filter((finding) => !isSecurityFinding(finding))];
 }
 
 /** Most findings sent back in one round; more would bloat the context for little gain. */
@@ -187,12 +224,19 @@ export function formatQualityFeedback(findings: readonly QualityFinding[], round
     return `- ${where} [${finding.rule}] ${finding.message}${help}`;
   });
   const hidden = findings.length - shown.length;
+  const security = findings.filter(isSecurityFinding).length;
   return [
     `Quality check (round ${round} of ${maxRounds}): a static checker found ${findings.length} problem(s) in the lines you changed.`,
     "",
     ...lines,
     ...(hidden > 0 ? [`- …and ${hidden} more.`] : []),
     "",
+    ...(security > 0
+      ? [
+          `${security} of them are security problems (listed first): fix those before anything else. Keep secrets out of source code (read them from the environment or a config file the project ignores), pass user input as parameters instead of building SQL or shell commands from it, and upgrade a vulnerable dependency to the fixed version named or choose another package.`,
+          "",
+        ]
+      : []),
     "Fix these in your own changes without changing behavior or touching unrelated code. Prefer the simplest code that a careful human maintainer would write. If a finding is a false positive, leave the code as is and say why in one sentence.",
   ].join("\n");
 }

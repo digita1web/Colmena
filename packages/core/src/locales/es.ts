@@ -317,6 +317,8 @@ export const es: Messages = {
     notice:
       "Revisión de calidad: {{count}} problema(s) en las líneas cambiadas, corrigiendo (ronda {{round}} de {{rounds}}).",
     unresolved: "Revisión de calidad: quedan {{count}} problema(s) en las líneas cambiadas.",
+    unresolvedSecurity:
+      "Revisión de calidad: quedan {{count}} problema(s) en las líneas cambiadas, {{security}} de seguridad. Revísalos antes de usar este código.",
     failed: "Revisión de calidad omitida: {{reason}}.",
   },
   verificationGate: {

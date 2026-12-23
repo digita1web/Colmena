@@ -4,6 +4,7 @@ import {
   changedLines,
   formatQualityFeedback,
   MAX_FINDINGS_PER_ROUND,
+  newLineTexts,
   parseAislopReport,
   selectIntroducedFindings,
   type FileChange,
@@ -130,4 +131,68 @@ test("feedback lists findings with location and help, and caps the list", () => 
   assert.equal(capped.split("\n").filter((line) => line.startsWith("- src/")).length, MAX_FINDINGS_PER_ROUND);
   assert.match(capped, /…and 5 more\./);
   assert.match(capped, /found 25 problem/);
+});
+
+test("security findings come first and the feedback says how to fix them", () => {
+  const changes = new Map<string, FileChange>([["src/app.js", { created: false, lines: new Set([2, 7]) }]]);
+  const selected = selectIntroducedFindings(
+    [
+      finding({ file: "src/app.js", line: 7, rule: "ai-slop/thin-wrapper" }),
+      finding({ file: "src/app.js", line: 2, rule: "security/hardcoded-secret", severity: "error" }),
+    ],
+    changes
+  );
+  assert.deepEqual(
+    selected.map((item) => item.rule),
+    ["security/hardcoded-secret", "ai-slop/thin-wrapper"]
+  );
+  const text = formatQualityFeedback(selected, 1, 2);
+  assert.match(text, /1 of them are security problems \(listed first\)/);
+  assert.match(text, /Keep secrets out of source code/);
+  assert.doesNotMatch(formatQualityFeedback([finding({})], 1, 2), /security problems/);
+});
+
+test("a vulnerable dependency counts only when the agent's manifest change names it", () => {
+  const audit = (pkg: string) =>
+    finding({
+      file: "package.json",
+      line: 0,
+      rule: "security/vulnerable-dependency",
+      severity: "error",
+      message: `${pkg} (high) — upgrade to ${pkg}@9.9.9`,
+    });
+  const changes = new Map<string, FileChange>([
+    [
+      "package.json",
+      {
+        created: false,
+        lines: new Set([5]),
+        newText: new Map([
+          [5, '    "lodash": "4.17.15",'],
+          [6, '    "@scope/pkg": "1.0.0"'],
+        ]),
+      },
+    ],
+  ]);
+  const selected = selectIntroducedFindings([audit("lodash"), audit("@scope/pkg"), audit("minimist")], changes);
+  assert.deepEqual(
+    selected.map((item) => item.message.split(" ")[0]),
+    ["lodash", "@scope/pkg"],
+    "minimist was already vulnerable before this change"
+  );
+  const unchangedManifest = new Map<string, FileChange>([["package.json", { created: false, lines: new Set([1]) }]]);
+  assert.deepEqual(selectIntroducedFindings([audit("lodash")], unchangedManifest), []);
+});
+
+test("only lines with new substance count as added text", () => {
+  const before = '{\n  "a": "1"\n}\n';
+  const after = '{\n  "a": "1",\n  "b": "2"\n}\n';
+  assert.deepEqual([...newLineTexts(before, after, changedLines(before, after))], [[3, '  "b": "2"']]);
+  assert.deepEqual(
+    [...newLineTexts(null, "x\ny\n", new Set([2, 1]))],
+    [
+      [1, "x"],
+      [2, "y"],
+    ]
+  );
 });

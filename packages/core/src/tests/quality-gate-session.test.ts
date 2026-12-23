@@ -32,12 +32,19 @@ process.exit(1); // aislop exits non-zero when it finds problems
   return { command, log, report };
 }
 
-type Turn = { content?: string; editFile?: string; editContent?: string };
+/** editFile goes through the edit hook; rawWrite changes a file behind it, as a package manager run from bash does. */
+type Turn = { content?: string; editFile?: string; editContent?: string; rawWrite?: boolean };
 
-async function fixture(t: TestContext, gate: Partial<ResolvedQualityGate>, turns: Turn[]) {
+async function fixture(
+  t: TestContext,
+  gate: Partial<ResolvedQualityGate>,
+  turns: Turn[],
+  files: Record<string, string> = {}
+) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-quality-"));
   const project = path.join(root, "project");
   fs.mkdirSync(path.join(project, "src"), { recursive: true });
+  for (const [name, content] of Object.entries(files)) fs.writeFileSync(path.join(project, name), content);
   const checker = writeFakeChecker(root);
   const shown: SessionMessage[] = [];
   const requests: unknown[][] = [];
@@ -92,7 +99,7 @@ async function fixture(t: TestContext, gate: Partial<ResolvedQualityGate>, turns
   internal.appendToolMessages = async () => {
     const current = turns[turn - 1];
     const target = path.join(project, current.editFile!);
-    internal.captureContentBeforeEdit(id, target);
+    if (!current.rawWrite) internal.captureContentBeforeEdit(id, target);
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(target, current.editContent ?? "");
     return { waitingForUser: false };
@@ -165,6 +172,41 @@ test("old problems outside the changed lines are not sent back", async (t) => {
   assert.deepEqual(f.notices(), []);
 });
 
+test("a dependency the agent adds with a package manager is audited; old vulnerable ones are not reported", async (t) => {
+  const before = '{\n  "dependencies": {\n    "minimist": "0.0.8"\n  }\n}\n';
+  const after = '{\n  "dependencies": {\n    "minimist": "0.0.8",\n    "lodash": "4.17.15"\n  }\n}\n';
+  const f = await fixture(
+    t,
+    { maxRounds: 1 },
+    [{ editFile: "package.json", editContent: after, rawWrite: true }, { content: "done" }, { content: "upgraded" }],
+    { "package.json": before }
+  );
+  const audit = (pkg: string) => ({
+    filePath: "package.json",
+    engine: "security",
+    rule: "security/vulnerable-dependency",
+    severity: "error",
+    message: `${pkg} (high) — upgrade to ${pkg}@9.9.9`,
+    line: 0,
+  });
+  f.setReport([audit("minimist"), audit("lodash")]);
+  await f.manager.activateSession(f.id);
+
+  assert.deepEqual(f.calls()[0]?.args, buildAislopArgs(["package.json"]), "the changed manifest is scanned");
+  const feedback = f.manager.listSessionMessages(f.id).find((message) => message.meta?.isQualityFeedback);
+  assert.match(feedback?.content ?? "", /lodash \(high\)/);
+  assert.doesNotMatch(feedback?.content ?? "", /minimist/);
+  assert.match(feedback?.content ?? "", /security problems/);
+  assert.match(f.notices()[1] ?? "", /1 of them security problems/);
+});
+
+test("an unchanged package.json is not scanned", async (t) => {
+  const f = await fixture(t, {}, [{ content: "just an answer" }], { "package.json": "{}\n" });
+  await f.manager.activateSession(f.id);
+  assert.equal(f.calls().length, 0);
+  assert.equal(f.internal.qualityCycles.has(f.id), false);
+});
+
 test("a missing checker turns the gate off quietly", async (t) => {
   const f = await fixture(t, { command: path.join(os.tmpdir(), "no-such-checker-binary") }, [
     { editFile: "src/new.ts", editContent: "export const a = 1;\n" },
@@ -173,6 +215,21 @@ test("a missing checker turns the gate off quietly", async (t) => {
   await f.manager.activateSession(f.id);
   assert.equal(f.requests.length, 2);
   assert.deepEqual(f.notices(), []);
+  assert.equal(f.internal.qualityCheckerUnavailable, true);
+});
+
+test("a credential the agent writes is sent back even when the checker is not installed", async (t) => {
+  const token = "sk_" + "live_" + "51HxQ2bF7kLmN8pQrStUvWx";
+  const f = await fixture(t, { command: path.join(os.tmpdir(), "no-such-checker-binary"), maxRounds: 1 }, [
+    { editFile: "src/pay.js", editContent: `const headers = { Authorization: "Bearer ${token}" };\n` },
+    { content: "done" },
+    { content: "moved to the environment" },
+  ]);
+  await f.manager.activateSession(f.id);
+  assert.equal(f.requests.length, 3);
+  const feedback = f.manager.listSessionMessages(f.id).find((message) => message.meta?.isQualityFeedback);
+  assert.match(feedback?.content ?? "", /src\/pay\.js:1 \[security\/hardcoded-secret\] Stripe live key/);
+  assert.doesNotMatch(feedback?.content ?? "", new RegExp(token), "the credential is not copied into the feedback");
   assert.equal(f.internal.qualityCheckerUnavailable, true);
 });
 

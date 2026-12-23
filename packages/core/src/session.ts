@@ -104,11 +104,15 @@ import {
   changedLines,
   DEFAULT_QUALITY_GATE,
   formatQualityFeedback,
+  isSecurityFinding,
+  newLineTexts,
+  type QualityFinding,
   selectIntroducedFindings,
   type FileChange,
   type ResolvedQualityGate,
 } from "./common/quality-gate";
 import { runQualityCheck } from "./common/quality-gate-runner";
+import { findSecrets, mergeFindings } from "./common/secret-scan";
 import {
   DEFAULT_VERIFICATION_GATE,
   detectVerificationChecks,
@@ -1724,6 +1728,9 @@ ${agentInstructions}
     prompt = this.preparePromptImages(sessionId, prompt);
     this.ensureFileHistorySession(sessionId);
     const checkpoint = this.recordUserPromptCheckpoint(sessionId);
+    // The agent may change dependencies with a package manager instead of the edit tools.
+    if (fs.existsSync(path.join(this.projectRoot, "package.json")))
+      this.captureContentBeforeEdit(sessionId, "package.json");
     if (checkpoint.changedFilePaths.length)
       this.appendSessionMessage(
         sessionId,
@@ -3360,7 +3367,12 @@ ${agentInstructions}
         continue; // deleted since the edit
       }
       const lines = changedLines(previous, current);
-      if (lines.size > 0) changes.set(relativePath.split(path.sep).join("/"), { created: previous === null, lines });
+      if (lines.size === 0) continue;
+      changes.set(relativePath.split(path.sep).join("/"), {
+        created: previous === null,
+        lines,
+        newText: newLineTexts(previous, current, lines),
+      });
     }
     return changes;
   }
@@ -3377,31 +3389,40 @@ ${agentInstructions}
       return false;
     };
     const settings = this.getResolvedSettings().qualityGate ?? DEFAULT_QUALITY_GATE;
-    if (!settings.enabled || this.qualityCheckerUnavailable) return endCycle();
+    if (!settings.enabled) return endCycle();
 
     const changes = this.collectQualityChanges(cycle.before);
     if (changes.size === 0) return endCycle();
 
-    const result = await runQualityCheck({
-      command: settings.command,
-      projectRoot: this.projectRoot,
-      files: [...changes.keys()],
-      timeoutMs: settings.timeoutMs,
-      signal,
-    });
-    if (result.status === "unavailable") {
-      this.qualityCheckerUnavailable = true;
-      return endCycle();
-    }
-    if (result.status === "failed") {
-      if (!signal.aborted) this.showQualityNotice(sessionId, t("qualityGate.failed", { reason: result.reason }));
-      return endCycle();
+    // Colmena's own secret check runs even when the checker is missing or fails.
+    const secrets = findSecrets(changes);
+    let checkerFindings: QualityFinding[] = [];
+    if (!this.qualityCheckerUnavailable) {
+      const result = await runQualityCheck({
+        command: settings.command,
+        projectRoot: this.projectRoot,
+        files: [...changes.keys()],
+        timeoutMs: settings.timeoutMs,
+        signal,
+      });
+      if (result.status === "unavailable") this.qualityCheckerUnavailable = true;
+      else if (result.status === "failed") {
+        if (signal.aborted) return endCycle();
+        this.showQualityNotice(sessionId, t("qualityGate.failed", { reason: result.reason }));
+      } else checkerFindings = result.findings;
     }
 
-    const introduced = selectIntroducedFindings(result.findings, changes);
+    const introduced = selectIntroducedFindings(mergeFindings(checkerFindings, secrets), changes);
     if (introduced.length === 0) return endCycle();
     if (cycle.rounds >= settings.maxRounds) {
-      this.showQualityNotice(sessionId, t("qualityGate.unresolved", { count: introduced.length }), true);
+      const security = introduced.filter(isSecurityFinding).length;
+      this.showQualityNotice(
+        sessionId,
+        security > 0
+          ? t("qualityGate.unresolvedSecurity", { count: introduced.length, security })
+          : t("qualityGate.unresolved", { count: introduced.length }),
+        true
+      );
       return endCycle();
     }
     cycle.rounds += 1;

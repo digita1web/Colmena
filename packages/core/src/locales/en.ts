@@ -317,6 +317,8 @@ export const en = {
   qualityGate: {
     notice: "Quality check: {{count}} problem(s) in the changed lines, fixing (round {{round}} of {{rounds}}).",
     unresolved: "Quality check: {{count}} problem(s) remain in the changed lines.",
+    unresolvedSecurity:
+      "Quality check: {{count}} problem(s) remain in the changed lines, {{security}} of them security problems. Review them before using this code.",
     failed: "Quality check skipped: {{reason}}.",
   },
   verificationGate: {
