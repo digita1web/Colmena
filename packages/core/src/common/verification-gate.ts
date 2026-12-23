@@ -220,7 +220,7 @@ export function isTestFile(file: string): boolean {
 export function isSourceFile(file: string): boolean {
   const name = path.posix.basename(file);
   if (!CODE_EXTENSIONS.has(path.posix.extname(name).toLowerCase()) || isTestFile(file)) return false;
-  return !/\.d\.[cm]?ts$/.test(name) && !/\.config\.[^.]+$/.test(name) && !/^\./.test(name);
+  return !/\.d\.[cm]?ts$/.test(name) && !/\.config\.[^.]+$/.test(name) && !name.startsWith(".");
 }
 
 /** Whether one of the checks runs the project's tests, so asking for a test makes sense. */
@@ -229,11 +229,22 @@ export function hasTestCheck(checks: readonly VerificationCheck[]): boolean {
 }
 
 const SEPARATOR = /(&&|\|\||;|\||&|\n)/;
+// Redirections such as `2>&1` and `&> log` contain "&" but keep the command's exit status.
+const REDIRECTION = /\d*>&\d+|&>>?|>&(?=\s*[^\s\d])/g;
 const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=\S*\s+/;
+// Wrappers that run the command and return its exit status (timeout's own 124 is a failure too).
+const WRAPPER =
+  /^(?:time|command|nice(?:\s+-n\s*-?\d+)?|env|timeout(?:\s+-{1,2}[A-Za-z-]+(?:[= ]\S+)?)*\s+\d+(?:\.\d+)?[smhd]?)\s+/;
 
 function startsWithAlias(segment: string, alias: string): boolean {
-  let text = segment.trim();
-  while (ENV_ASSIGNMENT.test(text)) text = text.replace(ENV_ASSIGNMENT, "");
+  let text = segment
+    .trim()
+    .replace(/^\(+\s*/, "")
+    .replace(/\s*\)+$/, "");
+  for (let previous = ""; previous !== text; ) {
+    previous = text;
+    text = text.replace(ENV_ASSIGNMENT, "").replace(WRAPPER, "");
+  }
   return text === alias || (text.startsWith(alias) && /\s/.test(text.charAt(alias.length)));
 }
 
@@ -243,7 +254,7 @@ function startsWithAlias(segment: string, alias: string): boolean {
  * null when the command does not run it.
  */
 export function matchCheck(command: string, check: VerificationCheck): "reliable" | "masked" | null {
-  const parts = command.split(SEPARATOR);
+  const parts = command.replace(REDIRECTION, " ").split(SEPARATOR);
   let found: "reliable" | "masked" | null = null;
   for (let index = 0; index < parts.length; index += 2) {
     if (!check.aliases.some((alias) => startsWithAlias(parts[index], alias))) continue;

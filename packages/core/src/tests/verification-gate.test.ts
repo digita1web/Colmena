@@ -219,3 +219,23 @@ test("feedback tells the model not to fix failures that were already there", () 
   assert.match(text, /were there before your change and are outside what the user asked for, do not fix them/);
   assert.match(text, /tell the user plainly which failures were already there/);
 });
+
+test("redirections and wrappers that keep the exit status still count as running the check", () => {
+  const check = { command: "npm test", aliases: ["npm test"] };
+  for (const command of [
+    "npm test 2>&1",
+    "npm test 2>&1 && echo ok",
+    "npm test > out.txt 2>&1",
+    "npm test &> out.txt",
+    "timeout 120 npm test",
+    "timeout --signal=KILL 2m npm test 2>&1",
+    "time npm test",
+    "nice -n 10 npm test",
+    "env CI=1 npm test",
+    "(npm test)",
+  ])
+    assert.equal(matchCheck(command, check), "reliable", command);
+  for (const command of ["npm test 2>&1 | tail -20", "npm test & sleep 1"])
+    assert.equal(matchCheck(command, check), "masked", command);
+  assert.equal(matchCheck("timeoutx 5 npm test", check), null);
+});

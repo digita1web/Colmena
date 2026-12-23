@@ -125,6 +125,7 @@ test("feedback lists findings with location and help, and caps the list", () => 
   assert.match(text, /- src\/a\.ts:4 \[ai-slop\/hidden-fallback\] Hides failure \(Throw instead\)/);
   assert.match(text, /without changing behavior/);
   assert.match(text, /false positive/);
+  assert.match(text, /Keep what the user explicitly asked for/);
 
   const many = Array.from({ length: MAX_FINDINGS_PER_ROUND + 5 }, (_, i) => finding({ line: i + 1 }));
   const capped = formatQualityFeedback(many, 2, 2);
