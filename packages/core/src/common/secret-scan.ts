@@ -55,3 +55,12 @@ export function mergeFindings(checker: readonly QualityFinding[], own: readonly 
   const seen = new Set(checker.map(key));
   return [...checker, ...own.filter((finding) => !seen.has(key(finding)))];
 }
+
+/** Text with every recognized credential cut down to its first characters, for anything Colmena saves. */
+export function maskSecrets(text: string): string {
+  let masked = text;
+  for (const { pattern } of SECRET_FORMATS) {
+    masked = masked.replace(new RegExp(pattern.source, "g"), (value) => mask(value));
+  }
+  return masked;
+}

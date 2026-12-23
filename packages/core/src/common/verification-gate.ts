@@ -267,6 +267,8 @@ export type VerificationCycle = {
   sourceFiles: Set<string>;
   testFiles: Set<string>;
   testsRequested: boolean;
+  /** Times each check ran, for the quality report. */
+  runs: Map<string, number>;
 };
 
 export function newVerificationCycle(): VerificationCycle {
@@ -278,6 +280,7 @@ export function newVerificationCycle(): VerificationCycle {
     sourceFiles: new Set(),
     testFiles: new Set(),
     testsRequested: false,
+    runs: new Map(),
   };
 }
 
@@ -324,6 +327,7 @@ export function recordCommand(
   cycle.counter += 1;
   for (const check of checks) {
     const match = matchCheck(command, check);
+    if (match) cycle.runs.set(check.command, (cycle.runs.get(check.command) ?? 0) + 1);
     if (!match || (ok && match === "masked")) continue;
     cycle.results.set(check.command, { order: cycle.counter, ok });
   }

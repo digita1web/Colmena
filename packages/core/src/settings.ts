@@ -7,6 +7,7 @@ import { compactBudget, validateCompactRetention } from "./common/compaction";
 import { parseModelPrices, type ModelPrice } from "./common/usage-pricing";
 import { DEFAULT_LANGUAGE, parseLanguage, type Language } from "./common/i18n";
 import { resolveQualityGate, type QualityGateConfig, type ResolvedQualityGate } from "./common/quality-gate";
+import { resolveQualityReport, type QualityReportConfig, type ResolvedQualityReport } from "./common/quality-report";
 import {
   resolveVerificationGate,
   type ResolvedVerificationGate,
@@ -132,6 +133,8 @@ export type DeepcodingSettings = {
   qualityGate?: QualityGateConfig;
   /** Require the project's checks to pass after the agent edits files. */
   verificationGate?: VerificationGateConfig;
+  /** Save a quality report after each task that changed files. */
+  qualityReport?: QualityReportConfig;
   multimodal?: MultimodalMode;
   filesApiEnabled?: boolean;
   filesApiTimeoutMs?: number;
@@ -173,6 +176,7 @@ export type ResolvedDeepcodingSettings = {
   /** Optional so hand-built settings keep compiling; undefined means the defaults. */
   qualityGate?: ResolvedQualityGate;
   verificationGate?: ResolvedVerificationGate;
+  qualityReport?: ResolvedQualityReport;
   multimodal: MultimodalMode;
   filesApiEnabled: boolean;
   filesApiTimeoutMs: number;
@@ -1149,6 +1153,7 @@ export function resolveSettingsSources(
     language,
     qualityGate: resolveQualityGate(userSettings?.qualityGate, projectSettings?.qualityGate),
     verificationGate: resolveVerificationGate(userSettings?.verificationGate, projectSettings?.verificationGate),
+    qualityReport: resolveQualityReport(userSettings?.qualityReport, projectSettings?.qualityReport),
     ...(pricing ? { pricing } : {}),
     multimodal,
     filesApiEnabled,

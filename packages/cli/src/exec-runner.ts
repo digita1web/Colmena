@@ -84,8 +84,10 @@ export async function runExecMode(
       renderMarkdown: (text) => text,
       nonInteractive: true,
       onAssistantMessage: (message, shouldConnect) => {
-        // Ignore transient notices and tool messages; retain model responses and unverified-work warnings.
-        if (message.meta?.isGateWarning && message.content) gateWarnings.push(message.content);
+        // Ignore transient notices and tool messages; retain model responses, unverified-work warnings
+        // and where the quality report was saved.
+        if ((message.meta?.isGateWarning || message.meta?.reportPath) && message.content)
+          gateWarnings.push(message.content);
         if (shouldConnect && message.role === "assistant") result.message = message;
       },
     });

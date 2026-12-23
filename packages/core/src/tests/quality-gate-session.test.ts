@@ -116,7 +116,9 @@ async function fixture(
       : [];
   // Notices are thinking-style messages with text; the empty one is the tool-call message itself.
   const notices = () =>
-    shown.filter((message) => message.meta?.asThinking && message.content).map((message) => message.content);
+    shown
+      .filter((message) => message.meta?.asThinking && message.content && !message.meta.reportPath)
+      .map((message) => message.content);
   return { manager, id, project, setReport, calls, requests, notices, internal };
 }
 

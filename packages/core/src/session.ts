@@ -112,7 +112,15 @@ import {
   type ResolvedQualityGate,
 } from "./common/quality-gate";
 import { runQualityCheck } from "./common/quality-gate-runner";
-import { findSecrets, mergeFindings } from "./common/secret-scan";
+import { findSecrets, maskSecrets, mergeFindings } from "./common/secret-scan";
+import {
+  DEFAULT_QUALITY_REPORT,
+  newTaskEvidence,
+  renderQualityReport,
+  reportFileName,
+  type ResolvedQualityReport,
+  type TaskEvidence,
+} from "./common/quality-report";
 import {
   DEFAULT_VERIFICATION_GATE,
   detectVerificationChecks,
@@ -125,7 +133,9 @@ import {
   recordCommand,
   recordEdit,
   type ResolvedVerificationGate,
+  type VerificationCheck,
   type VerificationCycle,
+  hasTestCheck,
   untestedFiles,
 } from "./common/verification-gate";
 import { t } from "./common/i18n";
@@ -416,6 +426,8 @@ export type MessageMeta = {
   isVerificationFeedback?: boolean;
   /** A notice that a quality or verification gate gave up with problems left: the work is unverified. */
   isGateWarning?: boolean;
+  /** Path of the quality report a notice announces. */
+  reportPath?: string;
   omittedImages?: string[];
   isModelChange?: boolean;
   skill?: SkillInfo;
@@ -491,6 +503,7 @@ export type SessionManagerOptions = {
     pricing?: Record<string, ModelPrice>;
     qualityGate?: ResolvedQualityGate;
     verificationGate?: ResolvedVerificationGate;
+    qualityReport?: ResolvedQualityReport;
     webSearchTool?: string;
     mcpServers?: Record<string, McpServerConfig>;
     permissions?: Required<PermissionSettings>;
@@ -549,6 +562,7 @@ export class SessionManager {
     pricing?: Record<string, ModelPrice>;
     qualityGate?: ResolvedQualityGate;
     verificationGate?: ResolvedVerificationGate;
+    qualityReport?: ResolvedQualityReport;
     webSearchTool?: string;
     mcpServers?: Record<string, McpServerConfig>;
     permissions?: Required<PermissionSettings>;
@@ -650,6 +664,7 @@ export class SessionManager {
   /** Per session: content of each file before its first edit since the last quality review. */
   private readonly qualityCycles = new Map<string, { before: Map<string, string | null>; rounds: number }>();
   private readonly verificationCycles = new Map<string, VerificationCycle>();
+  private readonly taskEvidence = new Map<string, TaskEvidence>();
   private qualityCheckerUnavailable = false;
   private readonly titleControllers = new Map<string, AbortController>();
   private readonly requestUsageAnchors = new Map<
@@ -1734,6 +1749,15 @@ ${agentInstructions}
     // The agent may change dependencies with a package manager instead of the edit tools.
     if (fs.existsSync(path.join(this.projectRoot, "package.json")))
       this.captureContentBeforeEdit(sessionId, "package.json");
+    this.taskEvidence.set(
+      sessionId,
+      newTaskEvidence({
+        sessionId,
+        projectRoot: this.projectRoot,
+        request: prompt.text ?? "",
+        model: this.getResolvedSettings().model,
+      })
+    );
     if (checkpoint.changedFilePaths.length)
       this.appendSessionMessage(
         sessionId,
@@ -2254,6 +2278,7 @@ ${agentInstructions}
             qualityFollowUp = true;
             continue;
           }
+          this.finishQualityReport(sessionId);
           return;
         }
       }
@@ -3392,10 +3417,19 @@ ${agentInstructions}
       return false;
     };
     const settings = this.getResolvedSettings().qualityGate ?? DEFAULT_QUALITY_GATE;
-    if (!settings.enabled) return endCycle();
+    const evidence = this.taskEvidence.get(sessionId);
+    if (evidence) evidence.staticReview.checker = settings.command;
+    if (!settings.enabled) {
+      if (evidence) evidence.staticReview.status = "disabled";
+      return endCycle();
+    }
 
     const changes = this.collectQualityChanges(cycle.before);
     if (changes.size === 0) return endCycle();
+    if (evidence) {
+      for (const [file, change] of changes) evidence.files[file] ??= { created: change.created };
+      evidence.staticReview.status = "ran";
+    }
 
     // Colmena's own secret check runs even when the checker is missing or fails.
     const secrets = findSecrets(changes);
@@ -3412,10 +3446,13 @@ ${agentInstructions}
       else if (result.status === "failed") {
         if (signal.aborted) return endCycle();
         this.showQualityNotice(sessionId, t("qualityGate.failed", { reason: result.reason }));
+        if (evidence) evidence.staticReview.status = "failed";
       } else checkerFindings = result.findings;
     }
+    if (evidence && this.qualityCheckerUnavailable) evidence.staticReview.status = "unavailable";
 
     const introduced = selectIntroducedFindings(mergeFindings(checkerFindings, secrets), changes);
+    if (evidence) evidence.staticReview.remaining = introduced;
     if (introduced.length === 0) return endCycle();
     if (cycle.rounds >= settings.maxRounds) {
       const security = introduced.filter(isSecurityFinding).length;
@@ -3429,6 +3466,10 @@ ${agentInstructions}
       return endCycle();
     }
     cycle.rounds += 1;
+    if (evidence) {
+      evidence.staticReview.rounds += 1;
+      evidence.staticReview.sentBack.push(...introduced);
+    }
     this.showQualityNotice(
       sessionId,
       t("qualityGate.notice", { count: introduced.length, round: cycle.rounds, rounds: settings.maxRounds })
@@ -3482,8 +3523,9 @@ ${agentInstructions}
       return false;
     };
     const settings = this.getResolvedSettings().verificationGate ?? DEFAULT_VERIFICATION_GATE;
+    const checks = settings.enabled ? detectVerificationChecks(this.projectRoot, settings.commands) : [];
+    this.recordVerificationEvidence(sessionId, cycle, checks, settings);
     if (!settings.enabled) return endCycle();
-    const checks = detectVerificationChecks(this.projectRoot, settings.commands);
     const untested = settings.requireTests ? untestedFiles(cycle, checks) : [];
     if (untested.length > 0 && !cycle.testsRequested) {
       // Asked once: the model may explain why the change needs no test.
@@ -3527,6 +3569,75 @@ ${agentInstructions}
       updateTime: now,
       meta: { isVerificationFeedback: true },
     });
+  }
+
+  /** Remembers each file the task edits, and whether it was new, for the quality report. */
+  private recordEvidenceEdit(sessionId: string, filePath: string): void {
+    const evidence = this.taskEvidence.get(sessionId);
+    if (!evidence) return;
+    const absolutePath = path.resolve(this.projectRoot, filePath);
+    const relativePath = path.relative(this.projectRoot, absolutePath);
+    if (!relativePath || relativePath.startsWith("..") || path.isAbsolute(relativePath)) return;
+    evidence.files[relativePath.split(path.sep).join("/")] ??= { created: !fs.existsSync(absolutePath) };
+  }
+
+  private recordVerificationEvidence(
+    sessionId: string,
+    cycle: VerificationCycle,
+    checks: readonly VerificationCheck[],
+    settings: ResolvedVerificationGate
+  ): void {
+    const evidence = this.taskEvidence.get(sessionId);
+    if (!evidence) return;
+    evidence.verification = {
+      enabled: settings.enabled,
+      required: true,
+      rounds: cycle.rounds,
+      checks: checks.map((check) => {
+        const result = cycle.results.get(check.command);
+        return {
+          command: check.command,
+          runs: cycle.runs.get(check.command) ?? 0,
+          lastOk: result ? result.ok : null,
+          afterLastEdit: result ? result.order > cycle.lastEdit : false,
+        };
+      }),
+    };
+    evidence.tests = {
+      required: settings.requireTests,
+      hasTestCheck: hasTestCheck(checks),
+      sourceFiles: [...cycle.sourceFiles],
+      testFiles: [...cycle.testFiles],
+      requested: cycle.testsRequested,
+    };
+  }
+
+  /** Saves the report of a task that changed files, as Markdown to read and JSON for tools. */
+  private finishQualityReport(sessionId: string): void {
+    const evidence = this.taskEvidence.get(sessionId);
+    this.taskEvidence.delete(sessionId);
+    if (!evidence || Object.keys(evidence.files).length === 0) return;
+    const settings = this.getResolvedSettings().qualityReport ?? DEFAULT_QUALITY_REPORT;
+    if (!settings.enabled) return;
+    evidence.finishedAt = new Date().toISOString();
+    evidence.request = maskSecrets(evidence.request);
+    const answer = this.getSession(sessionId)?.assistantReply?.trim();
+    if (answer) evidence.answer = maskSecrets(answer.length > 4000 ? `${answer.slice(0, 4000)}…` : answer);
+    const dir = settings.dir
+      ? path.join(this.projectRoot, settings.dir)
+      : path.join(this.getProjectStorage().projectDir, "reports");
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+      const base = path.join(dir, reportFileName(evidence));
+      fs.writeFileSync(`${base}.md`, renderQualityReport(evidence));
+      fs.writeFileSync(`${base}.json`, `${JSON.stringify(evidence, null, 2)}\n`);
+      const notice = this.buildAssistantMessage(sessionId, t("qualityReport.saved", { path: `${base}.md` }), null);
+      notice.meta = { asThinking: true, reportPath: `${base}.md` };
+      this.onAssistantMessage(notice, false);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.showQualityNotice(sessionId, t("qualityReport.saveFailed", { error: message }));
+    }
   }
 
   private showQualityNotice(sessionId: string, text: string, gateWarning = false): void {
@@ -3727,6 +3838,7 @@ ${agentInstructions}
     this.requestUsageAnchors.delete(sessionId);
     this.qualityCycles.delete(sessionId);
     this.verificationCycles.delete(sessionId);
+    this.taskEvidence.delete(sessionId);
     this.sessionPermissionAllows.delete(sessionId);
     clearSessionState(sessionId);
     clearSessionWorkingDir(sessionId);
@@ -4187,6 +4299,7 @@ ${agentInstructions}
       onBeforeFileMutation: (filePath) => {
         this.captureContentBeforeEdit(sessionId, filePath);
         this.recordVerificationEdit(sessionId, filePath);
+        this.recordEvidenceEdit(sessionId, filePath);
         this.prepareFileMutationCheckpoint(sessionId, filePath);
       },
       onAfterFileMutation: (filePath) => this.recordFileMutationCheckpoint(sessionId, filePath),

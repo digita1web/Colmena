@@ -4,6 +4,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { SessionManager, type SessionMessage } from "../session";
+import type { ResolvedDeepcodingSettings } from "../settings";
 import { DEFAULT_QUALITY_GATE } from "../common/quality-gate";
 import { DEFAULT_VERIFICATION_GATE, type ResolvedVerificationGate } from "../common/verification-gate";
 
@@ -14,7 +15,12 @@ type Reply = { write?: { file: string; content: string } } | { bash?: string } |
  * The model is scripted, the tools are real: `write` edits files and `bash` runs commands in the
  * project, so the gate sees exactly what it sees in a real session.
  */
-async function fixture(t: TestContext, gate: Partial<ResolvedVerificationGate>, replies: Reply[]) {
+async function fixture(
+  t: TestContext,
+  gate: Partial<ResolvedVerificationGate>,
+  replies: Reply[],
+  extraSettings: Partial<ResolvedDeepcodingSettings> = {}
+) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-verification-"));
   const project = path.join(root, "project");
   fs.mkdirSync(path.join(project, "src"), { recursive: true });
@@ -32,6 +38,7 @@ async function fixture(t: TestContext, gate: Partial<ResolvedVerificationGate>, 
       history: { persistence: "none", maxBytes: 0 },
       qualityGate: { ...DEFAULT_QUALITY_GATE, enabled: false },
       verificationGate: { ...DEFAULT_VERIFICATION_GATE, commands: ["node check.js"], ...gate },
+      ...extraSettings,
     }),
     renderMarkdown: (text) => text,
     onAssistantMessage: (message) => shown.push(message),
@@ -72,9 +79,11 @@ async function fixture(t: TestContext, gate: Partial<ResolvedVerificationGate>, 
   };
   const feedback = () => manager.listSessionMessages(id).filter((message) => message.meta?.isVerificationFeedback);
   const notices = () =>
-    shown.filter((message) => message.meta?.asThinking && message.content).map((message) => message.content);
+    shown
+      .filter((message) => message.meta?.asThinking && message.content && !message.meta.reportPath)
+      .map((message) => message.content);
   const warnings = () => shown.filter((message) => message.meta?.isGateWarning).map((message) => message.content);
-  return { manager, id, project, requests, feedback, notices, warnings, internal };
+  return { manager, id, project, requests, feedback, notices, warnings, internal, shown };
 }
 
 test("an agent that edits code and stops without running the checks is sent back to run them", async (t) => {
@@ -210,4 +219,47 @@ test("code changed together with its test, or with requireTests off, gets no req
   await off.manager.activateSession(off.id);
   assert.deepEqual(off.feedback(), []);
   assert.deepEqual(off.notices(), []);
+});
+
+test("a task that changed files leaves a quality report with its evidence", async (t) => {
+  const key = "sk_" + "live_" + "51HxQ2bF7kLmN8pQrStUvWx";
+  const f = await fixture(t, {}, [
+    { write: { file: "src/a.js", content: "module.exports = 1;\n" } },
+    { bash: "node check.js" },
+    { content: "done" },
+  ]);
+  // The prompt the fixture sent is "change the code"; a real one may carry a credential.
+  f.internal.taskEvidence.get(f.id).request = `change the code with ${key}`;
+  await f.manager.activateSession(f.id);
+
+  const reportPaths = f.shown.map((message) => message.meta?.reportPath).filter(Boolean) as string[];
+  assert.equal(reportPaths.length, 1);
+  const markdown = fs.readFileSync(reportPaths[0], "utf8");
+  assert.ok(reportPaths[0].startsWith(path.join(path.dirname(f.project), "storage", "reports")));
+  assert.match(markdown, /## Verdict: verified/);
+  assert.match(markdown, /## Agent.s final answer\n\n> done/);
+  assert.match(markdown, /- src\/a\.js \(new\)/);
+  assert.match(markdown, /\| `node check\.js` \| 1 \| passed after the last edit \|/);
+  assert.doesNotMatch(markdown, new RegExp(key), "the request is saved with the credential masked");
+  const json = JSON.parse(fs.readFileSync(reportPaths[0].replace(/\.md$/, ".json"), "utf8"));
+  assert.equal(json.verification.checks[0].command, "node check.js");
+  assert.equal(json.verification.checks[0].lastOk, true);
+  assert.equal(f.internal.taskEvidence.has(f.id), false);
+});
+
+test("an answer without edits leaves no report, and qualityReport.enabled false saves none", async (t) => {
+  const answer = await fixture(t, {}, [{ content: "just an answer" }]);
+  await answer.manager.activateSession(answer.id);
+  assert.equal(answer.shown.filter((message) => message.meta?.reportPath).length, 0);
+
+  const off = await fixture(
+    t,
+    {},
+    [{ write: { file: "src/a.js", content: "1;\n" } }, { bash: "node check.js" }, { content: "done" }],
+    {
+      qualityReport: { enabled: false, dir: null },
+    }
+  );
+  await off.manager.activateSession(off.id);
+  assert.equal(off.shown.filter((message) => message.meta?.reportPath).length, 0);
 });

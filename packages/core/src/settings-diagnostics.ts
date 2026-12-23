@@ -173,6 +173,7 @@ export function inspectSettings(options: {
       "language",
       "qualityGate",
       "verificationGate",
+      "qualityReport",
       "multimodal",
       "filesApiEnabled",
       "filesApiTimeoutMs",
