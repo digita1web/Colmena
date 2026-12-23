@@ -168,6 +168,7 @@ export function inspectSettings(options: {
       "toolOutputPruning",
       "pricing",
       "language",
+      "qualityGate",
       "multimodal",
       "filesApiEnabled",
       "filesApiTimeoutMs",

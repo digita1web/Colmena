@@ -95,6 +95,19 @@ import {
 import { applyPrunedToolOutputs, buildPrunedToolContent, selectToolOutputsToPrune } from "./common/tool-output-pruning";
 import { buildContextReport, type ContextReport } from "./common/context-report";
 import {
+  changedLines,
+  DEFAULT_QUALITY_GATE,
+  formatQualityFeedback,
+  selectIntroducedFindings,
+  type FileChange,
+  type ResolvedQualityGate,
+} from "./common/quality-gate";
+import { runQualityCheck } from "./common/quality-gate-runner";
+import { t } from "./common/i18n";
+
+/** Larger files are not reviewed: diffing them costs more than it is worth. */
+const MAX_QUALITY_FILE_BYTES = 2 * 1024 * 1024;
+import {
   appendUsageRecord,
   readUsageRecords,
   summarizeUsage,
@@ -372,6 +385,8 @@ export type MessageMeta = {
   isAnswers?: boolean;
   isSummary?: boolean;
   isToolFollowUp?: boolean;
+  /** Static-check findings sent back to the model; not a turn typed by the user. */
+  isQualityFeedback?: boolean;
   omittedImages?: string[];
   isModelChange?: boolean;
   skill?: SkillInfo;
@@ -445,6 +460,7 @@ export type SessionManagerOptions = {
     retainTokens?: number;
     toolOutputPruning?: boolean;
     pricing?: Record<string, ModelPrice>;
+    qualityGate?: ResolvedQualityGate;
     webSearchTool?: string;
     mcpServers?: Record<string, McpServerConfig>;
     permissions?: Required<PermissionSettings>;
@@ -501,6 +517,7 @@ export class SessionManager {
     retainTokens?: number;
     toolOutputPruning?: boolean;
     pricing?: Record<string, ModelPrice>;
+    qualityGate?: ResolvedQualityGate;
     webSearchTool?: string;
     mcpServers?: Record<string, McpServerConfig>;
     permissions?: Required<PermissionSettings>;
@@ -599,6 +616,9 @@ export class SessionManager {
   }
 
   private readonly compactingSessions = new Set<string>();
+  /** Per session: content of each file before its first edit since the last quality review. */
+  private readonly qualityCycles = new Map<string, { before: Map<string, string | null>; rounds: number }>();
+  private qualityCheckerUnavailable = false;
   private readonly titleControllers = new Map<string, AbortController>();
   private readonly requestUsageAnchors = new Map<
     string,
@@ -2033,6 +2053,8 @@ ${agentInstructions}
     try {
       const maxIterations = 80000; // about 1K RMB cost
       let toolCalls: unknown[] | null = null;
+      // Set when quality findings were sent back: the model must answer them even without new input.
+      let qualityFollowUp = false;
 
       for (let iteration = 0; iteration < maxIterations; iteration++) {
         if (this.isInterrupted(sessionId)) {
@@ -2093,7 +2115,8 @@ ${agentInstructions}
         const consumed = await this.consumeQueuedMessages(sessionId, sessionController.signal);
         // A queued prompt can be edited or removed while preparation is awaiting I/O.
         // A finished reply needs actual new input before requesting another completion.
-        if (iteration > 0 && !toolCalls && consumed === 0) return;
+        if (iteration > 0 && !toolCalls && consumed === 0 && !qualityFollowUp) return;
+        qualityFollowUp = false;
         this.throwIfAborted(sessionController.signal);
         if (this.getQueuePausedReason(sessionId)) return;
         const model = this.createOpenAIClient().model;
@@ -2189,6 +2212,10 @@ ${agentInstructions}
         }
 
         if (!toolCalls && !this.getRuntime(sessionId).queue.executable().length) {
+          if (await this.runQualityGate(sessionId, sessionController.signal)) {
+            qualityFollowUp = true;
+            continue;
+          }
           return;
         }
       }
@@ -3273,6 +3300,110 @@ ${agentInstructions}
     return this.getFileHistory().recordTrackedFilesCheckpoint(sessionId, "User prompt checkpoint");
   }
 
+  /** Remembers a file's content before its first edit since the last quality review. */
+  private captureContentBeforeEdit(sessionId: string, filePath: string): void {
+    const absolutePath = path.resolve(this.projectRoot, filePath);
+    let cycle = this.qualityCycles.get(sessionId);
+    if (!cycle) {
+      cycle = { before: new Map(), rounds: 0 };
+      this.qualityCycles.set(sessionId, cycle);
+    }
+    if (cycle.before.has(absolutePath)) return;
+    try {
+      if (fs.statSync(absolutePath).size > MAX_QUALITY_FILE_BYTES) return;
+      cycle.before.set(absolutePath, fs.readFileSync(absolutePath, "utf8"));
+    } catch (error) {
+      // A file that does not exist yet is being created; any other read error leaves it unchecked.
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") cycle.before.set(absolutePath, null);
+    }
+  }
+
+  /** Changed lines of each edited file inside the project, keyed by "/"-separated relative path. */
+  private collectQualityChanges(before: ReadonlyMap<string, string | null>): Map<string, FileChange> {
+    const changes = new Map<string, FileChange>();
+    for (const [absolutePath, previous] of before) {
+      const relativePath = path.relative(this.projectRoot, absolutePath);
+      if (!relativePath || relativePath.startsWith("..") || path.isAbsolute(relativePath)) continue;
+      let current: string;
+      try {
+        if (fs.statSync(absolutePath).size > MAX_QUALITY_FILE_BYTES) continue;
+        current = fs.readFileSync(absolutePath, "utf8");
+      } catch {
+        continue; // deleted since the edit
+      }
+      const lines = changedLines(previous, current);
+      if (lines.size > 0) changes.set(relativePath.split(path.sep).join("/"), { created: previous === null, lines });
+    }
+    return changes;
+  }
+
+  /**
+   * Reviews the files the agent edited since the last review. Returns true when findings were sent
+   * back to the model, so the loop must request another completion.
+   */
+  private async runQualityGate(sessionId: string, signal: AbortSignal): Promise<boolean> {
+    const cycle = this.qualityCycles.get(sessionId);
+    if (!cycle || cycle.before.size === 0) return false;
+    const endCycle = () => {
+      this.qualityCycles.delete(sessionId);
+      return false;
+    };
+    const settings = this.getResolvedSettings().qualityGate ?? DEFAULT_QUALITY_GATE;
+    if (!settings.enabled || this.qualityCheckerUnavailable) return endCycle();
+
+    const changes = this.collectQualityChanges(cycle.before);
+    if (changes.size === 0) return endCycle();
+
+    const result = await runQualityCheck({
+      command: settings.command,
+      projectRoot: this.projectRoot,
+      files: [...changes.keys()],
+      timeoutMs: settings.timeoutMs,
+      signal,
+    });
+    if (result.status === "unavailable") {
+      this.qualityCheckerUnavailable = true;
+      return endCycle();
+    }
+    if (result.status === "failed") {
+      if (!signal.aborted) this.showQualityNotice(sessionId, t("qualityGate.failed", { reason: result.reason }));
+      return endCycle();
+    }
+
+    const introduced = selectIntroducedFindings(result.findings, changes);
+    if (introduced.length === 0) return endCycle();
+    if (cycle.rounds >= settings.maxRounds) {
+      this.showQualityNotice(sessionId, t("qualityGate.unresolved", { count: introduced.length }));
+      return endCycle();
+    }
+    cycle.rounds += 1;
+    this.showQualityNotice(
+      sessionId,
+      t("qualityGate.notice", { count: introduced.length, round: cycle.rounds, rounds: settings.maxRounds })
+    );
+    const now = new Date().toISOString();
+    this.appendSessionMessage(sessionId, {
+      id: crypto.randomUUID(),
+      sessionId,
+      role: "user",
+      content: formatQualityFeedback(introduced, cycle.rounds, settings.maxRounds),
+      contentParams: null,
+      messageParams: null,
+      compacted: false,
+      visible: false,
+      createTime: now,
+      updateTime: now,
+      meta: { isQualityFeedback: true },
+    });
+    return true;
+  }
+
+  private showQualityNotice(sessionId: string, text: string): void {
+    const notice = this.buildAssistantMessage(sessionId, text, null);
+    notice.meta = { asThinking: true };
+    this.onAssistantMessage(notice, false);
+  }
+
   private prepareFileMutationCheckpoint(sessionId: string, filePath: string): void {
     const fileHistory = this.getFileHistory();
     const previousHash = fileHistory.ensureSession(sessionId);
@@ -3463,6 +3594,7 @@ ${agentInstructions}
     }
 
     this.requestUsageAnchors.delete(sessionId);
+    this.qualityCycles.delete(sessionId);
     this.sessionPermissionAllows.delete(sessionId);
     clearSessionState(sessionId);
     clearSessionWorkingDir(sessionId);
@@ -3920,7 +4052,10 @@ ${agentInstructions}
       onProcessStdout: (pid, chunk) => this.onProcessStdout?.(Number(pid), chunk),
       onProcessTimeoutControl: (pid, control) => this.setSessionProcessTimeoutControl(sessionId, pid, control),
       onBackgroundProcessComplete: (completion) => this.addBackgroundProcessCompletionMessage(sessionId, completion),
-      onBeforeFileMutation: (filePath) => this.prepareFileMutationCheckpoint(sessionId, filePath),
+      onBeforeFileMutation: (filePath) => {
+        this.captureContentBeforeEdit(sessionId, filePath);
+        this.prepareFileMutationCheckpoint(sessionId, filePath);
+      },
       onAfterFileMutation: (filePath) => this.recordFileMutationCheckpoint(sessionId, filePath),
       onPluginRateLimitExceeded: (tool) => this.recordPluginRateLimitExceeded(sessionId, tool),
       onLoadSkill: (skillName) => this.loadSkillForToolBatch(sessionId, skillName, loadedSkillNames),

@@ -1,3 +1,4 @@
+import { spawnSync } from "child_process";
 import { hasProxyEnv } from "@vegamo/deepcode-core/common/network-dispatcher";
 import os from "node:os";
 import { inspectSettings, type DiagnosticCheck } from "@vegamo/deepcode-core/settings-diagnostics";
@@ -216,6 +217,45 @@ export function formatDoctorReport(sections: DoctorSection[], secrets: Iterable<
   return redactDoctorText(lines.join("\n") + "\n", secrets);
 }
 
+/** Whether the quality gate can run: the checker is called the same way, with telemetry off. */
+export function inspectQualityGate(
+  settings: { qualityGate?: { enabled: boolean; command: string } } | null | undefined,
+  run: typeof spawnSync = spawnSync
+): DiagnosticCheck[] {
+  const gate = settings?.qualityGate ?? { enabled: true, command: "aislop" };
+  if (!gate.enabled) {
+    return [{ status: "SKIP", name: "Quality gate", detail: "Disabled by the qualityGate.enabled setting." }];
+  }
+  const result = run(gate.command, ["--version"], {
+    encoding: "utf8",
+    shell: false,
+    timeout: 15_000,
+    env: { ...process.env, AISLOP_NO_TELEMETRY: "1", DO_NOT_TRACK: "1", NO_COLOR: "1" },
+  });
+  if ((result.error as NodeJS.ErrnoException | undefined)?.code === "ENOENT") {
+    return [
+      {
+        status: "WARN",
+        name: "Quality gate",
+        detail: `${gate.command} is not installed, so the agent's edits are not reviewed. Install it with: npm install -g aislop`,
+      },
+    ];
+  }
+  const version = String(result.stdout ?? "")
+    .trim()
+    .split(/\r?\n/)[0];
+  if (result.error || result.status !== 0 || !version) {
+    return [{ status: "WARN", name: "Quality gate", detail: `${gate.command} --version did not succeed.` }];
+  }
+  return [
+    {
+      status: "PASS",
+      name: "Quality gate",
+      detail: `${gate.command} ${version} reviews the lines the agent changes after each turn (telemetry off).`,
+    },
+  ];
+}
+
 export async function runDoctor(options: DoctorOptions = {}): Promise<number> {
   const projectRoot = options.projectRoot ?? process.cwd();
   const home = options.home ?? os.homedir();
@@ -247,6 +287,7 @@ export async function runDoctor(options: DoctorOptions = {}): Promise<number> {
     { name: "Configuration", checks: inspection.checks },
     { name: "Effective settings", checks: effectiveSettingsChecks(inspection) },
     api,
+    { name: "Code quality", checks: inspectQualityGate(inspection.settings) },
     updates,
   ];
   process.stdout.write(formatDoctorReport(sections, inspection.secrets));

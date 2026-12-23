@@ -90,8 +90,14 @@ function findProtectedTurnsStart(messages: readonly SessionMessage[], turns: num
   let seen = 0;
   for (let index = messages.length - 1; index >= 0; index -= 1) {
     const message = messages[index];
-    // Tool follow-ups (e.g. an image a tool injects as a user message) are not turns typed by the user.
-    if (message.role === "user" && !message.meta?.isSummary && !message.meta?.isToolFollowUp) {
+    // Tool follow-ups (e.g. an image a tool injects as a user message) and quality-check feedback
+    // are not turns typed by the user.
+    if (
+      message.role === "user" &&
+      !message.meta?.isSummary &&
+      !message.meta?.isToolFollowUp &&
+      !message.meta?.isQualityFeedback
+    ) {
       seen += 1;
       if (seen === turns) {
         return index;

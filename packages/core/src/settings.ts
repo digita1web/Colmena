@@ -6,6 +6,7 @@ import * as path from "path";
 import { compactBudget, validateCompactRetention } from "./common/compaction";
 import { parseModelPrices, type ModelPrice } from "./common/usage-pricing";
 import { DEFAULT_LANGUAGE, parseLanguage, type Language } from "./common/i18n";
+import { resolveQualityGate, type QualityGateConfig, type ResolvedQualityGate } from "./common/quality-gate";
 import { normalizePlusApiKey } from "./common/plus-subscription";
 
 export type DeepcodingEnv = Record<string, string | undefined> & {
@@ -122,6 +123,8 @@ export type DeepcodingSettings = {
   pricing?: Record<string, ModelPrice>;
   /** Interface language: "es" (default) or "en". */
   language?: string;
+  /** Static review of the agent's edits after each turn (aislop). */
+  qualityGate?: QualityGateConfig;
   multimodal?: MultimodalMode;
   filesApiEnabled?: boolean;
   filesApiTimeoutMs?: number;
@@ -160,6 +163,8 @@ export type ResolvedDeepcodingSettings = {
   pricing?: Record<string, ModelPrice>;
   /** Optional so hand-built settings keep compiling; undefined means the default language. */
   language?: Language;
+  /** Optional so hand-built settings keep compiling; undefined means the defaults. */
+  qualityGate?: ResolvedQualityGate;
   multimodal: MultimodalMode;
   filesApiEnabled: boolean;
   filesApiTimeoutMs: number;
@@ -1119,6 +1124,7 @@ export function resolveSettingsSources(
     deepseekSearchApiEnabled,
     toolOutputPruning,
     language,
+    qualityGate: resolveQualityGate(userSettings?.qualityGate, projectSettings?.qualityGate),
     ...(pricing ? { pricing } : {}),
     multimodal,
     filesApiEnabled,

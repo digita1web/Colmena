@@ -314,6 +314,11 @@ export const en = {
     installingReadImage: "Colmena: Installing ReadImage dependencies",
     trajectoryTitle: "Colmena: trajectory",
   },
+  qualityGate: {
+    notice: "Quality check: {{count}} problem(s) in the changed lines, fixing (round {{round}} of {{rounds}}).",
+    unresolved: "Quality check: {{count}} problem(s) remain in the changed lines.",
+    failed: "Quality check skipped: {{reason}}.",
+  },
 };
 
 type Shape<T> = { [K in keyof T]: T[K] extends string ? string : Shape<T[K]> };

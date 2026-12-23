@@ -313,4 +313,10 @@ export const es: Messages = {
     installingReadImage: "Colmena: instalando dependencias de ReadImage",
     trajectoryTitle: "Colmena: trayectoria",
   },
+  qualityGate: {
+    notice:
+      "Revisión de calidad: {{count}} problema(s) en las líneas cambiadas, corrigiendo (ronda {{round}} de {{rounds}}).",
+    unresolved: "Revisión de calidad: quedan {{count}} problema(s) en las líneas cambiadas.",
+    failed: "Revisión de calidad omitida: {{reason}}.",
+  },
 };
