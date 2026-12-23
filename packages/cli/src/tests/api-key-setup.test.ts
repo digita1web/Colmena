@@ -16,7 +16,7 @@ function setup(t: TestContext) {
   const projectRoot = path.join(root, "project");
   fs.mkdirSync(projectRoot);
   const env = process.env;
-  process.env = Object.fromEntries(Object.entries(env).filter(([key]) => !key.startsWith("DEEPCODE_")));
+  process.env = Object.fromEntries(Object.entries(env).filter(([key]) => !/^(DEEPCODE|COLMENA)_/.test(key) || key === "COLMENA_LANGUAGE"));
   t.mock.method(os, "homedir", () => root);
   syncBuiltinESMExports();
   t.mock.method(Models.prototype, "list", async () => ({ data: [] }));

@@ -65,7 +65,7 @@ function setup(t: TestContext, checkSubscription?: PlusSetupDependencies["checkS
   const user = path.join(home, ".colmena/settings.json");
   const plus = path.join(home, ".deepcode-plus/settings.json");
   const env = process.env;
-  process.env = Object.fromEntries(Object.entries(env).filter(([key]) => !key.startsWith("DEEPCODE_")));
+  process.env = Object.fromEntries(Object.entries(env).filter(([key]) => !/^(DEEPCODE|COLMENA)_/.test(key) || key === "COLMENA_LANGUAGE"));
   t.mock.method(os, "homedir", () => home);
   syncBuiltinESMExports();
   t.after(() => {

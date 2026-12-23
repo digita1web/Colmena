@@ -267,7 +267,7 @@ MCP（Model Context Protocol）服务器配置。值是键值对，键为服务�
 也可以通过环境变量关闭：
 
 ```bash
-DEEPCODE_TELEMETRY_ENABLED=0 colmena
+COLMENA_TELEMETRY_ENABLED=0 colmena
 ```
 
 ## 环境变量优先级
@@ -279,7 +279,7 @@ DEEPCODE_TELEMETRY_ENABLED=0 colmena
 环境变量优先级遵循“越具体、越局部的配置，优先级越高”和“env文件默认保护现有环境，系统变量高于env文件”的覆盖逻辑。(settings.json的env对象可以认为是一种env文件)
 
 优先级层级 (由低到高)
-1. settings.json 外层的 env：这是针对整个工具及其所有子进程的通用配置（全局变量）。可被外层环境变量覆盖，但环境变量KEY会移除`DEEPCODE_`前缀。
+1. settings.json 外层的 env：这是针对整个工具及其所有子进程的通用配置（全局变量）。可被外层环境变量覆盖，但环境变量KEY会移除`COLMENA_`前缀（旧的`DEEPCODE_`前缀仍然有效；两者同时设置时以`COLMENA_`为准）。
 2. settings.json mcpServers 内定义的 env：这是针对特定 MCP 服务的最具体配置（局部变量）。可被外层环境变量覆盖，但环境变量KEY会移除`MCP_`前缀。
 3. Shell 环境系统变量：操作系统层面的环境变量。
 
@@ -292,7 +292,7 @@ DEEPCODE_TELEMETRY_ENABLED=0 colmena
 1. 硬编码默认值: `""`
 2. 用户级settings.json: `{"env": {"API_KEY": "abc123"}}`
 3. 项目级settings.json: `{"env": {"API_KEY": "abc123"}}`
-4. 系统环境变量: `DEEPCODE_API_KEY=abc123 colmena`
+4. 系统环境变量: `COLMENA_API_KEY=abc123 colmena`
 
 #### 二、设置模型的model, thinkingEnabled, reasoningEffort
 
@@ -303,7 +303,7 @@ DEEPCODE_TELEMETRY_ENABLED=0 colmena
 3. 用户级settings.json: `{"thinkingEnabled": true}`
 4. 项目级settings.json: `{"env": {"THINKING_ENABLED": "true"}}`
 5. 项目级settings.json: `{"thinkingEnabled": true}`
-6. 系统环境变量: `DEEPCODE_THINKING_ENABLED=true colmena`
+6. 系统环境变量: `COLMENA_THINKING_ENABLED=true colmena`
 
 #### 三、设置启动notify, webSearchTool等外挂脚本的环境变量
 
@@ -312,7 +312,7 @@ DEEPCODE_TELEMETRY_ENABLED=0 colmena
 1. 硬编码默认值：`os.environ.get('WEBHOOK', '...')  # notify脚本代码`
 2. 用户级settings.json: `{"env": {"WEBHOOK": "..."}}`
 3. 项目级settings.json: `{"env": {"WEBHOOK": "true"}}`
-4. 系统环境变量: `DEEPCODE_WEBHOOK=... colmena`
+4. 系统环境变量: `COLMENA_WEBHOOK=... colmena`
 
 #### 四、设置MCP Service的环境变量
 
@@ -322,7 +322,7 @@ DEEPCODE_TELEMETRY_ENABLED=0 colmena
 2. 用户级settings.json: `{"env": {"MCP_GITHUB_PERSONAL_ACCESS_TOKEN": "..."}}`
 3. 项目级settings.json: `{"mcpServers":{"github":{"env":{"GITHUB_PERSONAL_ACCESS_TOKEN":"..."}}}}`
 4. 项目级settings.json: `{"env": {"MCP_GITHUB_PERSONAL_ACCESS_TOKEN": "..."}}`
-5. 系统环境变量: `DEEPCODE_MCP_GITHUB_PERSONAL_ACCESS_TOKEN=... colmena`
+5. 系统环境变量: `COLMENA_MCP_GITHUB_PERSONAL_ACCESS_TOKEN=... colmena`
 
 #### 输入历史与搜索
 

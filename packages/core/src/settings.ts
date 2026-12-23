@@ -550,18 +550,33 @@ function normalizeEnv(env: DeepcodingSettings["env"]): Record<string, string> {
   return result;
 }
 
-export function collectDeepcodeEnv(processEnv: SettingsProcessEnv = process.env): Record<string, string> {
+/**
+ * Prefixes of the environment variables that carry settings, most preferred first.
+ * DEEPCODE_ is still read so configurations made before the rename keep working.
+ */
+export const SETTINGS_ENV_PREFIXES = ["COLMENA_", "DEEPCODE_"] as const;
+
+export function collectColmenaEnv(processEnv: SettingsProcessEnv = process.env): Record<string, string> {
   const result: Record<string, string> = {};
-  for (const [key, value] of Object.entries(processEnv)) {
-    if (!key.startsWith("DEEPCODE_") || typeof value !== "string") {
-      continue;
-    }
-    const strippedKey = key.slice("DEEPCODE_".length);
-    if (strippedKey) {
-      result[strippedKey] = value;
+  // Least preferred prefix first, so COLMENA_X wins over DEEPCODE_X when both are set.
+  for (const prefix of [...SETTINGS_ENV_PREFIXES].reverse()) {
+    for (const [key, value] of Object.entries(processEnv)) {
+      if (!key.startsWith(prefix) || typeof value !== "string") {
+        continue;
+      }
+      const strippedKey = key.slice(prefix.length);
+      if (strippedKey) {
+        result[strippedKey] = value;
+      }
     }
   }
   return result;
+}
+
+/** Name of the environment variable that supplies setting `key`: the one set, or the preferred one. */
+export function settingsEnvVarName(key: string, processEnv: SettingsProcessEnv = process.env): string {
+  const names = SETTINGS_ENV_PREFIXES.map((prefix) => `${prefix}${key}`);
+  return names.find((name) => typeof processEnv[name] === "string") ?? names[0];
 }
 
 function extractMcpEnv(env: Record<string, string>): Record<string, string> {
@@ -776,7 +791,7 @@ export function resolveSettingsSources(
   };
   const userEnv = normalizeEnv(userSettings?.env);
   const projectEnv = normalizeEnv(projectSettings?.env);
-  const systemEnv = collectDeepcodeEnv(processEnv);
+  const systemEnv = collectColmenaEnv(processEnv);
   const env = {
     ...userEnv,
     ...projectEnv,

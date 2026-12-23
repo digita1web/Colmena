@@ -1,4 +1,9 @@
-import { writeUserApiKey, type ResolvedDeepcodingSettings, type SettingsTrace } from "./settings";
+import {
+  settingsEnvVarName,
+  writeUserApiKey,
+  type ResolvedDeepcodingSettings,
+  type SettingsTrace,
+} from "./settings";
 import {
   checkPlusSubscription,
   getPlusApiKeyRegion,
@@ -22,7 +27,7 @@ export function resolveApiKeySetup(settings: ResolvedDeepcodingSettings, trace: 
   const source = trace.sources["env.API_KEY"]?.[0];
   const regularKeyOverride =
     source === "environment.API_KEY"
-      ? "DEEPCODE_API_KEY"
+      ? settingsEnvVarName("API_KEY")
       : source === "project.env.API_KEY"
         ? "env.API_KEY in the project settings"
         : undefined;

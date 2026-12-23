@@ -6,6 +6,8 @@ import path from "node:path";
 import { validateCompactRetention } from "./common/compaction";
 import {
   resolveSettingsSources,
+  settingsEnvVarName,
+  SETTINGS_ENV_PREFIXES,
   DEFAULT_MODEL,
   DEFAULT_BASE_URL,
   type DeepcodingSettings,
@@ -238,19 +240,19 @@ export function inspectSettings(options: {
     }
   }
   const environmentNames = Object.keys(processEnv)
-    .filter((key) => key.startsWith("DEEPCODE_"))
+    .filter((key) => SETTINGS_ENV_PREFIXES.some((prefix) => key.startsWith(prefix)))
     .sort();
   checks.push({
     status: environmentNames.length ? "PASS" : "SKIP",
     name: "Environment settings",
-    detail: environmentNames.join(", ") || "No DEEPCODE_* variables set.",
+    detail: environmentNames.join(", ") || "No COLMENA_* variables set.",
   });
   for (const key of ["API_KEY", "PLUS_API_KEY", "MODEL", "BASE_URL"]) {
     if (processEnv[key] !== undefined)
       checks.push({
         status: "WARN",
         name: "Unused environment variable",
-        detail: `${key} is not read from the process environment. Use DEEPCODE_${key} or settings.env.${key}.`,
+        detail: `${key} is not read from the process environment. Use COLMENA_${key} or settings.env.${key}.`,
       });
   }
   const trace: SettingsTrace = { sources: {}, ignored: [] };
@@ -260,7 +262,7 @@ export function inspectSettings(options: {
       : source.startsWith("project.")
         ? `${projectPath} → ${source.slice(8)}`
         : source.startsWith("environment.")
-          ? `DEEPCODE_${source.slice(12)}`
+          ? settingsEnvVarName(source.slice(12), processEnv)
           : source;
   let settings: ResolvedDeepcodingSettings | undefined;
   // An explicit unreadable input stops real startup: do not invent an effective configuration.

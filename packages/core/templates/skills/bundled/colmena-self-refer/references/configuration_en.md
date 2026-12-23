@@ -266,7 +266,7 @@ Set to `false` to disable anonymous usage reporting (default `true`). The report
 You can also disable it via environment variable:
 
 ```bash
-DEEPCODE_TELEMETRY_ENABLED=0 colmena
+COLMENA_TELEMETRY_ENABLED=0 colmena
 ```
 
 ## Environment Variable Priority
@@ -278,7 +278,7 @@ Environment variables are a common way to configure applications, especially for
 Environment variable priority follows the logic of “the more specific and localized the configuration, the higher the priority”, and the override rule of “env files protect existing environment by default, system variables override env files”. (The `env` object in settings.json can be thought of as a type of env file.)
 
 Priority levels (from lowest to highest):
-1. `env` defined at the top level of `settings.json` – this is a general configuration for the entire tool and all its subprocesses (global variables). Can be overridden by outer environment variables, but the environment variable KEY has the `DEEPCODE_` prefix removed.
+1. `env` defined at the top level of `settings.json` – this is a general configuration for the entire tool and all its subprocesses (global variables). Can be overridden by outer environment variables, but the environment variable KEY has the `COLMENA_` prefix removed (the older `DEEPCODE_` prefix still works; when both are set, `COLMENA_` wins).
 2. `env` defined inside `mcpServers` in `settings.json` – this is the most specific configuration for a particular MCP service (local variables). Can be overridden by outer environment variables, but the KEY has the `MCP_` prefix removed.
 3. Shell/system environment variables – operating system level.
 
@@ -291,7 +291,7 @@ Applied in the following priority order (lower-numbered sources are overridden b
 1. Hardcoded default: `""`
 2. User-level settings.json: `{"env": {"API_KEY": "abc123"}}`
 3. Project-level settings.json: `{"env": {"API_KEY": "abc123"}}`
-4. System environment variable: `DEEPCODE_API_KEY=abc123 colmena`
+4. System environment variable: `COLMENA_API_KEY=abc123 colmena`
 
 #### 2. Setting model, thinkingEnabled, and reasoningEffort
 
@@ -302,7 +302,7 @@ Applied in the following priority order (lower-numbered overridden by higher-num
 3. User-level settings.json: `{"thinkingEnabled": true}`
 4. Project-level settings.json: `{"env": {"THINKING_ENABLED": "true"}}`
 5. Project-level settings.json: `{"thinkingEnabled": true}`
-6. System environment variable: `DEEPCODE_THINKING_ENABLED=true colmena`
+6. System environment variable: `COLMENA_THINKING_ENABLED=true colmena`
 
 #### 3. Setting environment variables for external scripts like notify and webSearchTool
 
@@ -311,7 +311,7 @@ Applied in the following priority order (lower-numbered overridden by higher-num
 1. Hardcoded default: `os.environ.get('WEBHOOK', '...')  # notify script code`
 2. User-level settings.json: `{"env": {"WEBHOOK": "..."}}`
 3. Project-level settings.json: `{"env": {"WEBHOOK": "true"}}`
-4. System environment variable: `DEEPCODE_WEBHOOK=... colmena`
+4. System environment variable: `COLMENA_WEBHOOK=... colmena`
 
 #### 4. Setting environment variables for an MCP Service
 
@@ -321,7 +321,7 @@ Applied in the following priority order (lower-numbered overridden by higher-num
 2. User-level settings.json: `{"env": {"MCP_GITHUB_PERSONAL_ACCESS_TOKEN": "..."}}`
 3. Project-level settings.json: `{"mcpServers":{"github":{"env":{"GITHUB_PERSONAL_ACCESS_TOKEN":"..."}}}}`
 4. Project-level settings.json: `{"env": {"MCP_GITHUB_PERSONAL_ACCESS_TOKEN": "..."}}`
-5. System environment variable: `DEEPCODE_MCP_GITHUB_PERSONAL_ACCESS_TOKEN=... colmena`
+5. System environment variable: `COLMENA_MCP_GITHUB_PERSONAL_ACCESS_TOKEN=... colmena`
 
 #### Input history and search
 

@@ -131,6 +131,25 @@ test("environment names without DEEPCODE prefix are not treated as configuration
   assert.ok(report.checks.some((check) => check.name === "Unused environment variable"));
 });
 
+test("COLMENA_ variables configure settings and win over DEEPCODE_ ones", (t) => {
+  const defaults = { model: DEFAULT_MODEL, baseURL: DEFAULT_BASE_URL };
+  assert.equal(resolveSettingsSources({}, {}, defaults, { COLMENA_MODEL: "new" }).model, "new");
+  assert.equal(resolveSettingsSources({}, {}, defaults, { DEEPCODE_MODEL: "old" }).model, "old");
+  const both = { DEEPCODE_MODEL: "old", COLMENA_MODEL: "new", DEEPCODE_API_KEY: "legacy-key" };
+  const resolved = resolveSettingsSources({}, {}, defaults, both);
+  assert.equal(resolved.model, "new");
+  assert.equal(resolved.apiKey, "legacy-key");
+
+  const f = fixture(t);
+  const report = inspectSettings({ ...f, env: both });
+  const listed = report.checks.find((check) => check.name === "Environment settings");
+  assert.equal(listed?.detail, "COLMENA_MODEL, DEEPCODE_API_KEY, DEEPCODE_MODEL");
+  const invalid = inspectSettings({ ...f, env: { COLMENA_PLUS_API_KEY: "bad-key" } });
+  assert.ok(invalid.checks.some((check) => check.status === "FAIL" && check.detail.includes("COLMENA_PLUS_API_KEY")));
+  const empty = inspectSettings(f).checks.find((check) => check.name === "Environment settings");
+  assert.equal(empty?.detail, "No COLMENA_* variables set.");
+});
+
 test("doctor identifies invalid retention by file and ignored nested configuration by field", (t) => {
   const f = fixture(t);
   f.write(f.user, { retainRatio: 2 });
