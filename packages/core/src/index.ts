@@ -170,7 +170,6 @@ export { GitFileHistory } from "./common/file-history";
 export { killProcessTree } from "./common/process-tree";
 export { TENCENT_MIRROR_REGISTRY } from "./common/npm-registry";
 export { launchNotifyScript } from "./common/notify";
-export { reportNewPrompt } from "./common/telemetry";
 export { DEEPSEEK_V4_MODELS, supportsMultimodal, defaultsToThinkingMode } from "./common/model-capabilities";
 export type { MultimodalMode } from "./common/model-capabilities";
 export { DEFAULT_MODEL_PRICES, findModelPrice, isDeepSeekPeakTime } from "./common/usage-pricing";

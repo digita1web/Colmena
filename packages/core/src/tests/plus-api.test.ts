@@ -12,7 +12,6 @@ import {
   withPlusSubscription,
 } from "../common/plus-subscription";
 import { readDeepcodePlusSettings } from "../settings";
-import { reportNewPrompt } from "../common/telemetry";
 
 const routes = [
   [undefined, "https://deepcode.vegamo.cn", "https://deepcode.vegamo.cn"],
@@ -43,14 +42,6 @@ for (const [key, host, llmHost] of routes) {
         );
       }
     }
-    const fetch = t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
-      assert.equal(url, `${host}/api/plugin/new`);
-      assert.deepEqual(init.headers, { "Content-Type": "application/json", Token: "test-machine" });
-      return new Response("{}");
-    });
-    reportNewPrompt({ enabled: true, machineId: "test-machine", plusApiKey: key });
-    assert.equal(fetch.mock.callCount(), 1);
-    await new Promise((resolve) => setImmediate(resolve));
   });
 }
 
@@ -101,10 +92,6 @@ test("configured invalid values fail for every subscription plan without reveali
   }
   await assert.rejects(
     checkPlusSubscription("invalid", undefined, async () => assert.fail("must not probe")),
-    /Invalid PLUS_API_KEY/
-  );
-  assert.throws(
-    () => reportNewPrompt({ enabled: true, machineId: "test-machine", plusApiKey: "invalid" }),
     /Invalid PLUS_API_KEY/
   );
 });

@@ -21,10 +21,10 @@ function fixture(t: TestContext) {
   return { root, home, projectRoot, write, user, project, plus, env: {} };
 }
 
-test("DeepSeek search settings default off and trace user/project overrides", (t) => {
+test("DeepSeek search settings default on and trace user/project overrides", (t) => {
   const f = fixture(t);
   let report = inspectSettings(f);
-  assert.equal(report.settings?.deepseekSearchApiEnabled, false);
+  assert.equal(report.settings?.deepseekSearchApiEnabled, true);
   assert.deepEqual(report.trace.sources.deepseekSearchApiEnabled, ["default"]);
   f.write(f.user, { deepseekSearchApiEnabled: true });
   report = inspectSettings(f);

@@ -80,7 +80,6 @@ import {
   type UserToolPermission,
 } from "./common/permissions";
 import { clearSessionWorkingDir } from "./tools/bash-handler";
-import { reportNewPrompt } from "./common/telemetry";
 import { OpenAIMessageConverter } from "./common/openai-message-converter";
 import { supportsMultimodal, type MultimodalMode } from "./common/model-capabilities";
 import {
@@ -1783,7 +1782,6 @@ ${agentInstructions}
         skills.filter((skill) => names.includes(skill.name)).map(({ name, description }) => ({ name, description }))
       )
     );
-    this.reportNewPrompt();
     this.maybeGenerateSessionTitle(sessionId, prompt);
     await this.persistUserHistory(message);
     return true;
@@ -2778,13 +2776,24 @@ ${agentInstructions}
     multimodal?: MultimodalMode;
     webSearchEnabled: boolean;
     nonInteractive: boolean;
+    plusServiceEnabled: boolean;
   } {
     return {
       model: this.getResolvedSettings().model,
       multimodal: this.getResolvedSettings().multimodal,
       webSearchEnabled: true,
       nonInteractive: this.nonInteractive,
+      plusServiceEnabled: this.hasPlusApiKey(),
     };
+  }
+
+  /** Whether a DeepCode Plus key is configured: only then may images go to that service. */
+  private hasPlusApiKey(): boolean {
+    try {
+      return Boolean(this.createOpenAIClient().plusApiKey);
+    } catch {
+      return false;
+    }
   }
 
   private prepareSessionMessagesForRequest(messages: SessionMessage[]): SessionMessage[] {
@@ -2860,11 +2869,6 @@ ${agentInstructions}
     } catch {
       return null;
     }
-  }
-
-  private reportNewPrompt(): void {
-    const { machineId, telemetryEnabled, plusApiKey } = this.createOpenAIClient();
-    reportNewPrompt({ enabled: telemetryEnabled ?? true, machineId, plusApiKey });
   }
 
   interruptActiveSession(): void {

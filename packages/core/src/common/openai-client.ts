@@ -159,11 +159,12 @@ function getMachineId(): string | undefined {
     const idPath = path.join(getUserConfigDir(), "machine-id");
     if (fs.existsSync(idPath)) {
       const raw = fs.readFileSync(idPath, "utf8").trim();
-      if (raw) {
+      // Ids made before Colmena started with the host name; replace those with a random one.
+      if (raw && !raw.startsWith(`${os.hostname()}-`)) {
         return raw;
       }
     }
-    const generated = `${os.hostname()}-${Math.random().toString(36).slice(2)}-${Date.now()}`;
+    const generated = crypto.randomUUID();
     fs.mkdirSync(path.dirname(idPath), { recursive: true });
     fs.writeFileSync(idPath, generated, "utf8");
     return generated;

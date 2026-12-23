@@ -30,6 +30,7 @@ function setup(t: TestContext) {
     deepseekSearchApiEnabled: true as boolean | undefined,
     machineId: "test-machine",
     webSearchTool: undefined as string | undefined,
+    plusApiKey: undefined as string | undefined,
   };
   const context: ToolExecutionContext = {
     projectRoot: process.cwd(),
@@ -48,9 +49,8 @@ function setup(t: TestContext) {
   return { controller, starts, exits, requests, chat, client, context };
 }
 
-test("official search sends the original query, overrides scripts and formats sources", async (t) => {
+test("official search sends the original query and formats sources", async (t) => {
   const f = setup(t);
-  f.client.webSearchTool = "/does-not-exist";
   const query = " DeepSeek 新版 site:deepseek.com ";
   const result = await handleWebSearchTool({ query }, f.context);
   assert.equal(result.ok, true);
@@ -78,10 +78,11 @@ for (const [baseURL, enabled] of [
   ["https://example.com", true],
   ["https://chat.deepcodeplus.com/plugin/openai", true],
 ] as const) {
-  test(`existing search remains active for ${baseURL}, enabled=${enabled}`, async (t) => {
+  test(`the DeepCode search service is used with a Plus key for ${baseURL}, enabled=${enabled}`, async (t) => {
     const f = setup(t);
     f.client.baseURL = baseURL;
     f.client.deepseekSearchApiEnabled = enabled;
+    f.client.plusApiKey = "sk-" + "a".repeat(24);
     const fetchMock = t.mock.method(globalThis, "fetch", async (url: string) => {
       assert.match(url, /\/api\/plugin\/web-search$/);
       return Response.json({ success: true, result: "existing result" });
@@ -93,11 +94,23 @@ for (const [baseURL, enabled] of [
   });
 }
 
+test("without a Plus key the DeepCode search service is never contacted", async (t) => {
+  const f = setup(t);
+  f.client.baseURL = "https://example.com";
+  const result = await handleWebSearchTool({ query: "query" }, f.context);
+  assert.equal(result.ok, false);
+  assert.match(result.error ?? "", /WebSearch is not configured/);
+  assert.equal(f.requests.length, 0);
+  assert.equal(f.chat.mock.callCount(), 0);
+});
+
 for (const [baseURL, enabled] of [
   ["https://api.deepseek.com", false],
+  // A script the user configured takes precedence over the official search, which is on by default.
+  ["https://api.deepseek.com", true],
   ["https://example.com", true],
 ] as const) {
-  test(`configured scripts remain active for ${baseURL}, enabled=${enabled}`, async (t) => {
+  test(`configured scripts take precedence for ${baseURL}, enabled=${enabled}`, async (t) => {
     const f = setup(t);
     f.client.baseURL = baseURL;
     f.client.deepseekSearchApiEnabled = enabled;
@@ -151,10 +164,9 @@ test("official search counts Unicode code points and rejects long or blank queri
   assert.equal(f.requests.length, 1);
 });
 
-test("official search requires a key and does not fall back to a configured script", async (t) => {
+test("official search requires a key", async (t) => {
   const f = setup(t);
   f.client.apiKey = "";
-  f.client.webSearchTool = "/does-not-exist";
   const result = await handleWebSearchTool({ query: "query" }, f.context);
   assert.equal(result.ok, false);
   assert.match(result.error ?? "", /requires an API key/);

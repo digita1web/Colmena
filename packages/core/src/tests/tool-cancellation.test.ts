@@ -57,6 +57,8 @@ for (const stage of ["diagnosis", "escape", "language", "translation", "search",
       client,
       model: "test",
       machineId: "test-machine",
+      // The default search and image services are reached only with a Plus key.
+      plusApiKey: "sk-" + "a".repeat(24),
       thinkingEnabled: false,
       baseURL: stage === "search-deepseek" ? "https://api.deepseek.com" : "https://example.com",
     });

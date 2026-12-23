@@ -84,6 +84,8 @@ export type PromptToolOptions = {
   multimodal?: MultimodalMode;
   webSearchEnabled?: boolean;
   nonInteractive?: boolean;
+  /** A DeepCode Plus key is configured, so tools backed by that service may be offered. */
+  plusServiceEnabled?: boolean;
 };
 
 const DEFAULT_SKILL_RESOURCE_FILE_LIMIT = 50;
@@ -127,7 +129,10 @@ function readToolDocs(extensionRoot: string, options: PromptToolOptions = {}): s
       try {
         const template = fs.readFileSync(fullPath, "utf8");
         const content = entry.endsWith(".ejs")
-          ? ejs.render(template, { supportsMultimodal: supportsMultimodal(options.model ?? "", options.multimodal) })
+          ? ejs.render(template, {
+              supportsMultimodal: supportsMultimodal(options.model ?? "", options.multimodal),
+              plusServiceEnabled: options.plusServiceEnabled === true,
+            })
           : template;
         return content.trim();
       } catch {
@@ -701,7 +706,7 @@ export function getTools(_options: PromptToolOptions = {}, externalTools: ToolDe
         },
       },
     });
-  } else {
+  } else if (_options.plusServiceEnabled) {
     tools.push({
       type: "function",
       function: {

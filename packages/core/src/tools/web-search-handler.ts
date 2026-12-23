@@ -53,12 +53,21 @@ export async function handleWebSearchTool(
   }
 
   const llmContext = context.createOpenAIClient?.();
-  if (llmContext?.deepseekSearchApiEnabled === true && llmContext.baseURL === DEFAULT_BASE_URL) {
-    return executeDeepSeekWebSearch(query, llmContext, context, formatWebSearchActivityLabel(query));
-  }
   const scriptPath = llmContext?.webSearchTool?.trim();
   if (scriptPath) {
     return executeConfiguredWebSearch(query, scriptPath, context, llmContext?.env ?? {});
+  }
+  if (llmContext?.deepseekSearchApiEnabled === true && llmContext.baseURL === DEFAULT_BASE_URL) {
+    return executeDeepSeekWebSearch(query, llmContext, context, formatWebSearchActivityLabel(query));
+  }
+  // The upstream DeepCode service receives the query: use it only when its Plus key is configured.
+  if (!llmContext?.plusApiKey) {
+    return {
+      ok: false,
+      name: "WebSearch",
+      error:
+        "WebSearch is not configured: it uses DeepSeek's own search when BASE_URL is the DeepSeek API, or a script set in webSearchTool.",
+    };
   }
 
   if (!hasUsableClient(llmContext)) {

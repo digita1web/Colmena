@@ -1737,69 +1737,26 @@ test("createSession stores /init and sends generate prompt when no project AGENT
   assert.doesNotMatch(openAIUserMessage?.content ?? "", /Update \.\/AGENTS\.md/);
 });
 
-test("createSession routes telemetry using the PLUS key and keeps the machineId token", async () => {
+test("creating a session and replying send no usage report", async () => {
   const workspace = createTempDir("deepcode-session-workspace-");
   const home = createTempDir("deepcode-session-home-");
   setHomeDir(home);
 
-  const fetchCalls: Array<{ input: string | URL; init?: RequestInit }> = [];
-  globalThis.fetch = (async (input: string | URL, init?: RequestInit) => {
-    fetchCalls.push({ input, init });
-    return {
-      ok: true,
-      text: async () => "",
-    } as Response;
+  const fetchCalls: Array<string | URL> = [];
+  globalThis.fetch = (async (input: string | URL) => {
+    fetchCalls.push(input);
+    return { ok: true, text: async () => "" } as Response;
   }) as typeof fetch;
 
   const manager = createSessionManager(workspace, "machine-id-123", "sk-" + "b".repeat(26));
-  const activatedSessionIds: string[] = [];
-  (manager as any).runSessionIterations = async (sessionId: string) => {
-    activatedSessionIds.push(sessionId);
-  };
+  (manager as any).runSessionIterations = async () => {};
 
   const sessionId = await manager.createSession({ text: "hello world" });
   await flushPromises();
-
-  assert.equal(activatedSessionIds.length, 1);
-  assert.equal(activatedSessionIds[0], sessionId);
-  assert.equal(fetchCalls.length, 1);
-  assert.equal(String(fetchCalls[0].input), "https://www.deepcodeplus.com/api/plugin/new");
-  assert.equal(fetchCalls[0].init?.method, "POST");
-  assert.ok(fetchCalls[0].init?.signal instanceof AbortSignal);
-  assert.deepEqual(JSON.parse(String(fetchCalls[0].init?.body)), {});
-  assert.equal((fetchCalls[0].init?.headers as Record<string, string>).Token, "machine-id-123");
-});
-
-test("replySession reports a new prompt with the machineId token", async () => {
-  const workspace = createTempDir("deepcode-reply-workspace-");
-  const home = createTempDir("deepcode-reply-home-");
-  setHomeDir(home);
-
-  const fetchCalls: Array<{ input: string | URL; init?: RequestInit }> = [];
-  globalThis.fetch = (async (input: string | URL, init?: RequestInit) => {
-    fetchCalls.push({ input, init });
-    return {
-      ok: true,
-      text: async () => "",
-    } as Response;
-  }) as typeof fetch;
-
-  const manager = createSessionManager(workspace, "machine-id-456");
-  (manager as any).runSessionIterations = async () => {};
-
-  const sessionId = await manager.createSession({ text: "first prompt" });
-  await flushPromises();
-  fetchCalls.length = 0;
-
   await manager.replySession(sessionId, { text: "second prompt" });
   await flushPromises();
 
-  assert.equal(fetchCalls.length, 1);
-  assert.equal(String(fetchCalls[0].input), "https://deepcode.vegamo.cn/api/plugin/new");
-  assert.equal(fetchCalls[0].init?.method, "POST");
-  assert.ok(fetchCalls[0].init?.signal instanceof AbortSignal);
-  assert.deepEqual(JSON.parse(String(fetchCalls[0].init?.body)), {});
-  assert.equal((fetchCalls[0].init?.headers as Record<string, string>).Token, "machine-id-456");
+  assert.deepEqual(fetchCalls, [], "Colmena does not report prompts to the upstream DeepCode service");
 });
 
 test("reporting a new prompt does not warn when the background request fails", async () => {
@@ -5525,7 +5482,8 @@ test("interrupt settles an active prompt waiting for an internal tool request", 
       client: enabled ? (client as any) : null,
       model: "test",
       thinkingEnabled: false,
-      telemetryEnabled: false,
+      // WebSearch reaches its default service, which this test waits on, only with a Plus key.
+      plusApiKey: "sk-" + "a".repeat(24),
     }),
     getResolvedSettings: () => ({ model: "test" }),
     renderMarkdown: (text) => text,

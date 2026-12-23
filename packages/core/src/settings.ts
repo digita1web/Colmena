@@ -988,7 +988,8 @@ export function resolveSettingsSources(
       ["project.deepseekSearchApiEnabled", parseBoolean(projectSettings?.deepseekSearchApiEnabled)],
       ["user.deepseekSearchApiEnabled", parseBoolean(userSettings?.deepseekSearchApiEnabled)],
     ],
-    false
+    // On by default: the alternative default sent queries to the upstream DeepCode service.
+    true
   );
 
   const toolOutputPruning = choose(

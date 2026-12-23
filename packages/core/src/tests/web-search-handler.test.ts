@@ -62,11 +62,10 @@ test(
 
 for (const baseURL of ["https://example.com/v1", "https://api.deepseek.com"]) {
   for (const [key, host] of [
-    [undefined, "https://deepcode.vegamo.cn"],
     ["sk-aaaaaaaaaaaaaaaaaaaaaaaa", "https://deepcode.vegamo.cn"],
     ["sk-bbbbbbbbbbbbbbbbbbbbbbbbbb", "https://www.deepcodeplus.com"],
   ] as const) {
-    test(`WebSearch uses the default API when no script is configured (${baseURL}, ${key?.length ?? "absent"})`, async () => {
+    test(`WebSearch uses the DeepCode service when a Plus key is configured (${baseURL}, ${key.length})`, async () => {
       const workspace = createTempWorkspace();
       const starts: Array<{ id: string | number; command: string }> = [];
       const exits: Array<string | number> = [];
@@ -178,6 +177,7 @@ test("WebSearch reports and records a default API rate limit error", async () =>
       baseURL: "https://example.com/v1",
       client: fakeClient,
       machineId: "machine-id-123",
+      plusApiKey: "sk-aaaaaaaaaaaaaaaaaaaaaaaa",
       onPluginRateLimitExceeded: (tool) => rateLimitedTools.push(tool),
     })
   );
@@ -185,7 +185,7 @@ test("WebSearch reports and records a default API rate limit error", async () =>
   assert.equal(result.ok, false);
   assert.equal(result.error, "WebSearch default mode failed: WebSearch API failed: WebSearch rate limit exceeded.");
   assert.deepEqual(rateLimitedTools, ["WebSearch"]);
-  assert.equal((requestHeaders as Record<string, string>)["PLUS-API-KEY"], undefined);
+  assert.equal((requestHeaders as Record<string, string>)["PLUS-API-KEY"], "sk-aaaaaaaaaaaaaaaaaaaaaaaa");
 });
 
 test("WebSearch matches rate limit errors case-sensitively", async () => {
@@ -218,6 +218,7 @@ test("WebSearch matches rate limit errors case-sensitively", async () => {
       baseURL: "https://example.com/v1",
       client: fakeClient,
       machineId: "machine-id-123",
+      plusApiKey: "sk-aaaaaaaaaaaaaaaaaaaaaaaa",
       onPluginRateLimitExceeded: (tool) => rateLimitedTools.push(tool),
     })
   );
@@ -273,6 +274,7 @@ test("WebSearch translates the query before using the default API with the DeepS
       client: fakeClient,
       model: "configured-model",
       machineId: "machine-id-123",
+      plusApiKey: "sk-aaaaaaaaaaaaaaaaaaaaaaaa",
       baseURL: "https://api.deepseek.com",
       onProcessStart: (id, command) => starts.push({ id, command }),
       onProcessExit: (id) => exits.push(id),
@@ -297,13 +299,33 @@ test("WebSearch translates the query before using the default API with the DeepS
 
 test("WebSearch returns a configuration error when neither a script nor an LLM client is available", async () => {
   const workspace = createTempWorkspace();
-  const result = await handleWebSearchTool({ query: "latest node release" }, createContext(workspace));
+  const result = await handleWebSearchTool(
+    { query: "latest node release" },
+    createContext(workspace, { plusApiKey: "sk-aaaaaaaaaaaaaaaaaaaaaaaa" })
+  );
 
   assert.equal(result.ok, false);
   assert.equal(
     result.error,
     "WebSearch default mode requires a valid LLM configuration in ~/.colmena/settings.json or ./.colmena/settings.json."
   );
+});
+
+test("without a script, DeepSeek search or a Plus key, WebSearch sends the query nowhere", async () => {
+  const workspace = createTempWorkspace();
+  let fetched = false;
+  globalThis.fetch = (async () => {
+    fetched = true;
+    return new Response("{}");
+  }) as typeof fetch;
+  const client = { chat: { completions: { create: async () => assert.fail("no LLM call") } } } as unknown as OpenAI;
+  const result = await handleWebSearchTool(
+    { query: "internal project name" },
+    createContext(workspace, { baseURL: "https://example.com/v1", client, machineId: "machine-id-123" })
+  );
+  assert.equal(result.ok, false);
+  assert.match(result.error ?? "", /WebSearch is not configured/);
+  assert.equal(fetched, false, "the query does not reach the upstream DeepCode service");
 });
 
 function createContext(
