@@ -393,6 +393,9 @@ export const en = {
     saved: "Quality report: {{path}}",
     saveFailed: "The quality report could not be saved: {{error}}",
   },
+  subagent: {
+    undone: "A read-only subagent changed {{count}} file(s) ({{files}}); Colmena undid the changes.",
+  },
   autoReview: {
     notice:
       "Independent review: the change touches {{files}} file(s) and {{lines}} line(s), reviewing it on {{model}}.",

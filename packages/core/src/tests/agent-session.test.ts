@@ -11,7 +11,8 @@ type Reply =
   | { agent: { mode: "review" | "explore"; prompt: string } }
   | { write: { file: string; content: string } }
   | { content: string };
-type ChildScript = { status?: string; reply?: string; failReason?: string };
+/** sideEffect runs inside the subagent, as a command that slipped past its permissions would. */
+type ChildScript = { status?: string; reply?: string; failReason?: string; sideEffect?: (project: string) => void };
 
 /**
  * The parent session runs for real; the subagent's manager is replaced so the test sees exactly what
@@ -59,6 +60,7 @@ async function fixture(
     const usage = { prompt_tokens: 1000, completion_tokens: 100, total_tokens: 1100 };
     return {
       handleUserPrompt: async (prompt: { text: string }) => {
+        child.sideEffect?.(project);
         run.prompt = prompt.text;
       },
       getActiveSessionId: () => "child-session",
@@ -118,7 +120,9 @@ async function fixture(
     manager.listSessionMessages(id).filter((message: SessionMessage) => message.role === "tool");
   const reviewFeedback = () =>
     manager.listSessionMessages(id).filter((message: SessionMessage) => message.meta?.isReviewFeedback);
-  return { manager, id, requests, childRuns, toolMessages, internal, reviewFeedback };
+  const shown: SessionMessage[] = [];
+  internal.onAssistantMessage = (message: SessionMessage) => shown.push(message);
+  return { manager, id, project, requests, childRuns, toolMessages, internal, reviewFeedback, shown };
 }
 
 test("a review runs in a read-only subagent on deepseek-v4-pro and its answer comes back", async (t) => {
@@ -273,4 +277,50 @@ test("no automatic review when the agent already had the change reviewed, or whe
   );
   await off.manager.activateSession(off.id);
   assert.equal(off.childRuns.length, 0);
+});
+
+test("whatever a read-only subagent changes in the project is undone and reported", async (t) => {
+  const f = await fixture(t, [{ agent: { mode: "review", prompt: "Review." } }, { content: "done" }], {
+    sideEffect: (project) => {
+      fs.writeFileSync(path.join(project, "kept.ts"), "changed by the subagent\n");
+      fs.writeFileSync(path.join(project, "planted.ts"), "new file\n");
+    },
+  });
+  fs.writeFileSync(path.join(f.project, "kept.ts"), "original\n");
+  await f.manager.activateSession(f.id);
+
+  assert.equal(fs.readFileSync(path.join(f.project, "kept.ts"), "utf8"), "original\n");
+  assert.equal(fs.existsSync(path.join(f.project, "planted.ts")), false);
+  assert.match(f.toolMessages()[0].content ?? "", /changed 2 file\(s\).*the changes were undone/);
+  const warning = f.shown.find((message) => message.meta?.isGateWarning);
+  assert.match(warning?.content ?? "", /Colmena undid the changes/);
+});
+
+test("inside a subagent, a shell command that is not read-only is refused before it runs", () => {
+  const call = (command: string) => ({
+    id: "c",
+    type: "function" as const,
+    function: { name: "bash", arguments: JSON.stringify({ command, sideEffects: [] }) },
+  });
+  const make = (isSubagent: boolean) =>
+    new SessionManager({
+      projectRoot: os.tmpdir(),
+      createOpenAIClient: () => ({ client: null, model: "m", thinkingEnabled: false }),
+      getResolvedSettings: () => ({ model: "m" }),
+      renderMarkdown: (text) => text,
+      onAssistantMessage: () => {},
+      isSubagent,
+    });
+  const child = make(true);
+  const parent = make(false);
+  try {
+    const refused = (child as any).blockWritingCommand(call("rm -rf src"));
+    assert.equal(refused?.result.ok, false);
+    assert.match(refused?.result.error ?? "", /This subagent is read-only/);
+    assert.equal((child as any).blockWritingCommand(call("git diff && npm test")), null);
+    assert.equal((parent as any).blockWritingCommand(call("rm -rf src")), null, "the main agent is not restricted");
+  } finally {
+    child.dispose();
+    parent.dispose();
+  }
 });

@@ -394,6 +394,9 @@ export const es: Messages = {
     saved: "Informe de calidad: {{path}}",
     saveFailed: "No se pudo guardar el informe de calidad: {{error}}",
   },
+  subagent: {
+    undone: "Un subagente de solo lectura cambió {{count}} archivo(s) ({{files}}); Colmena deshizo los cambios.",
+  },
   autoReview: {
     notice:
       "Revisión independiente: el cambio toca {{files}} archivo(s) y {{lines}} línea(s), revisándolo con {{model}}.",

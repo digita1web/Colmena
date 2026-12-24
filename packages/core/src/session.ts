@@ -69,6 +69,7 @@ import { clearSessionState, getSnippet, rebuildSessionStateFromHistory } from ".
 import {
   appendProjectPermissionAllows,
   buildPermissionToolExecution,
+  buildSyntheticToolExecution,
   computeToolCallPermissions,
   hasUserPermissionReplies,
   normalizeAskPermissions,
@@ -113,6 +114,8 @@ import {
 } from "./common/quality-gate";
 import { runQualityCheck } from "./common/quality-gate-runner";
 import { findSecrets, maskSecrets, mergeFindings } from "./common/secret-scan";
+import { isReadOnlyCommand } from "./common/read-only-commands";
+import { WorkspaceGuard, type GuardChange } from "./common/workspace-guard";
 import {
   buildAutoReviewPrompt,
   changeSize,
@@ -3625,6 +3628,20 @@ ${agentInstructions}
     });
   }
 
+  /**
+   * In a read-only subagent, refuses a shell command Colmena cannot read as read-only, whatever side
+   * effects the model declared for it.
+   */
+  private blockWritingCommand(toolCall: PermissionToolCall) {
+    if (!this.isSubagent || toolCall.function.name !== "bash") return null;
+    const command = readBashCommand(toolCall);
+    if (isReadOnlyCommand(command)) return null;
+    return buildSyntheticToolExecution(
+      toolCall,
+      "This subagent is read-only: it may only inspect the project (git status/diff/log/show, ls, cat, grep, find, sed without -i) and run its checks (npm test, npm run <script>, pytest, cargo test, go test, tsc, eslint). Redirection to files, command substitution and other programs are refused. Report what you found instead."
+    );
+  }
+
   /** A manager for one subagent; tests replace it to script the subagent. */
   protected createSubagentManager(
     options: SessionManagerOptions
@@ -3678,6 +3695,24 @@ ${agentInstructions}
     const signal = this.runtimes.get(sessionId)?.controller?.signal;
     const stop = () => child.interruptActiveSession();
     signal?.addEventListener("abort", stop, { once: true });
+    // Whatever the subagent manages to change is put back afterwards.
+    const guard = this.createWorkspaceGuard();
+    const before = guard.snapshot();
+    let undone: GuardChange[] = [];
+    const putBack = () => {
+      if (!before) return;
+      const after = guard.snapshot();
+      if (!after) return;
+      undone = guard.changes(before, after);
+      if (undone.length > 0) {
+        guard.restore(before, undone);
+        this.showQualityNotice(
+          sessionId,
+          t("subagent.undone", { count: undone.length, files: listFiles(undone.map((change) => change.path)) }),
+          true
+        );
+      }
+    };
     try {
       await child.handleUserPrompt({ text: `${subagentInstructions(request.mode)}\n\n# Task\n\n${request.prompt}` });
       signal?.throwIfAborted();
@@ -3691,10 +3726,20 @@ ${agentInstructions}
           return { ...current, usage: accumulateUsage(current.usage, entry.usage), usagePerModel: perModel };
         });
       }
+      putBack();
       const answer = entry?.assistantReply ?? finalMessage?.content ?? "";
+      const undoneNote =
+        undone.length > 0
+          ? `\n\nNote from Colmena: this read-only subagent changed ${undone.length} file(s) (${listFiles(undone.map((change) => change.path))}); the changes were undone.`
+          : "";
       if (entry?.status !== "completed" || !answer.trim()) {
         const reason = entry?.failReason ?? (entry ? `ended as ${entry.status}` : "did not start");
-        return { ok: false, name: "Agent", error: `The ${request.mode} subagent ${reason}.`, metadata: { model } };
+        return {
+          ok: false,
+          name: "Agent",
+          error: `The ${request.mode} subagent ${reason}.${undoneNote}`,
+          metadata: { model, undone: undone.length },
+        };
       }
       const { text, truncated } = formatSubagentOutput(answer);
       if (request.mode === "review") {
@@ -3706,13 +3751,21 @@ ${agentInstructions}
       return {
         ok: true,
         name: "Agent",
-        output: text,
-        metadata: { mode: request.mode, model, subagentSessionId: childId, truncated },
+        output: `${text}${undoneNote}`,
+        metadata: { mode: request.mode, model, subagentSessionId: childId, truncated, undone: undone.length },
       };
+    } catch (error) {
+      putBack();
+      throw error;
     } finally {
       signal?.removeEventListener("abort", stop);
       child.dispose();
     }
+  }
+
+  /** The guard that undoes a subagent's changes; tests replace it. */
+  protected createWorkspaceGuard(): Pick<WorkspaceGuard, "snapshot" | "changes" | "restore"> {
+    return new WorkspaceGuard(this.projectRoot, path.join(this.getProjectStorage().projectDir, "subagents"));
   }
 
   /**
@@ -4512,7 +4565,7 @@ ${agentInstructions}
     const followUpMessages: SessionMessage[] = [];
     for (const toolCall of parsedToolCalls) {
       if (hooks.shouldStop?.()) break;
-      const blockedResult = buildPermissionToolExecution(toolCall, options);
+      const blockedResult = buildPermissionToolExecution(toolCall, options) ?? this.blockWritingCommand(toolCall);
       const executions = blockedResult
         ? [blockedResult]
         : await this.toolExecutor.executeToolCalls(sessionId, [toolCall], {

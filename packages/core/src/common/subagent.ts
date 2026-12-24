@@ -125,6 +125,7 @@ export function subagentInstructions(mode: SubagentMode): string {
   const common = [
     "You are a subagent started by another Colmena agent. You do not see its conversation: everything you know about the task is below.",
     "You are read-only: do not edit, create or delete files, and do not change Git history. Inspect with read, git diff, git log, grep and the project's own checks (tests, lint, type check), which you may run.",
+    "Shell commands are limited to inspecting the project (git status, diff, log and show, ls, cat, grep, find, sed -n) and running its checks (npm test, npm run <script>, pytest, cargo test, go test, tsc, eslint). Redirection to files and command substitution are refused, and any change to the project is undone when you finish.",
     "Your final answer is the only thing returned to the other agent: make it complete and self-contained, and keep it short.",
   ];
   if (mode === "review") {
