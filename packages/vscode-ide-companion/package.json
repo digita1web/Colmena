@@ -4,7 +4,7 @@
   "publisher": "digita1web",
   "displayName": "Colmena",
   "description": "%colmena.description%",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "type": "commonjs",
   "main": "./out/extension.js",
   "preview": true,
@@ -42,6 +42,7 @@
     "templates/**",
     "README.md",
     "LICENSE",
+    "NOTICE",
     "package.nls.json",
     "package.nls.es.json"
   ],

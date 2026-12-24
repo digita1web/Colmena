@@ -28,4 +28,4 @@ Instalación, comandos y ajustes: [github.com/digita1web/Colmena](https://github
 
 ## Licencia
 
-MIT.
+Apache 2.0. Los avisos de terceros están en el archivo NOTICE.

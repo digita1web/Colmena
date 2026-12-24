@@ -125,4 +125,4 @@ Las pruebas corren en inglés (`COLMENA_LANGUAGE=en`); las de la interfaz en esp
 
 ## Licencia
 
-MIT. Ver [LICENSE](LICENSE). Las skills integradas de terceros conservan su licencia en su propia carpeta.
+Colmena se distribuye bajo la [licencia Apache 2.0](LICENSE). Las versiones publicadas hasta el 24 de diciembre de 2026 (commit `f954efa`) siguen disponibles bajo MIT. El código que viene de Deep Code conserva su aviso MIT, y las skills de terceros, la licencia de su autor; todo está detallado en [NOTICE](NOTICE). El nombre y el logo de Colmena no se licencian con el código.
