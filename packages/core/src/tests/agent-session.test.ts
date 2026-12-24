@@ -1,0 +1,276 @@
+import { test, type TestContext } from "node:test";
+import assert from "node:assert/strict";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import { SessionManager, type SessionManagerOptions, type SessionMessage } from "../session";
+import { DEFAULT_SUBAGENTS, type ResolvedSubagents } from "../common/subagent";
+import { DEFAULT_QUALITY_GATE } from "../common/quality-gate";
+
+type Reply =
+  | { agent: { mode: "review" | "explore"; prompt: string } }
+  | { write: { file: string; content: string } }
+  | { content: string };
+type ChildScript = { status?: string; reply?: string; failReason?: string };
+
+/**
+ * The parent session runs for real; the subagent's manager is replaced so the test sees exactly what
+ * the parent hands it and scripts what it answers.
+ */
+async function fixture(
+  t: TestContext,
+  replies: Reply[],
+  child: ChildScript = {},
+  subagents?: Partial<ResolvedSubagents>
+) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-agent-"));
+  const project = path.join(root, "project");
+  fs.mkdirSync(project, { recursive: true });
+  const requests: string[][] = [];
+  const childRuns: Array<{ options: SessionManagerOptions; prompt: string; disposed: boolean }> = [];
+  const manager = new SessionManager({
+    projectRoot: project,
+    createOpenAIClient: () => ({ client: {} as any, model: "deepseek-flash", thinkingEnabled: false }),
+    getResolvedSettings: () => ({
+      model: "deepseek-flash",
+      history: { persistence: "none", maxBytes: 0 },
+      subagents: { ...DEFAULT_SUBAGENTS, ...subagents },
+      // aislop is not needed here; changed lines are still counted for the automatic review.
+      qualityGate: { ...DEFAULT_QUALITY_GATE, enabled: false },
+    }),
+    renderMarkdown: (text) => text,
+    onAssistantMessage: () => {},
+  });
+  t.after(() => {
+    manager.dispose();
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+  const internal = manager as any;
+  internal.getProjectStorage = () => ({
+    projectCode: "test",
+    projectDir: path.join(root, "storage"),
+    sessionsIndexPath: path.join(root, "storage", "sessions-index.json"),
+  });
+  internal.maybeGenerateSessionTitle = () => {};
+  manager.listSkills = async () => [];
+  internal.createSubagentManager = (options: SessionManagerOptions) => {
+    const run = { options, prompt: "", disposed: false };
+    childRuns.push(run);
+    const usage = { prompt_tokens: 1000, completion_tokens: 100, total_tokens: 1100 };
+    return {
+      handleUserPrompt: async (prompt: { text: string }) => {
+        run.prompt = prompt.text;
+      },
+      getActiveSessionId: () => "child-session",
+      getSession: () => ({
+        status: child.status ?? "completed",
+        assistantReply: child.reply ?? "APPROVE\nNo findings. Ran npm test: 4/4 pass.",
+        failReason: child.failReason ?? null,
+        usage,
+        usagePerModel: { "deepseek-v4-pro": { ...usage, total_reqs: 3 } },
+      }),
+      interruptActiveSession: () => {},
+      dispose: () => {
+        run.disposed = true;
+      },
+    };
+  };
+  const activate = internal.runSessionIterations;
+  internal.runSessionIterations = async () => {};
+  const id = await manager.createSession({ text: "add a feature" });
+  internal.runSessionIterations = activate;
+
+  let index = 0;
+  internal.requestSessionCompletion = async () => {
+    requests.push(manager.listSessionMessages(id).map((message) => message.content ?? ""));
+    const reply = replies[Math.min(index++, replies.length - 1)];
+    const write = (file: string, content: string) => ({
+      content: "",
+      tool_calls: [
+        {
+          id: `call-${index}`,
+          type: "function",
+          function: { name: "write", arguments: JSON.stringify({ file_path: path.join(project, file), content }) },
+        },
+      ],
+    });
+    const message =
+      "write" in reply
+        ? write(reply.write.file, reply.write.content)
+        : "agent" in reply
+          ? {
+              content: "",
+              tool_calls: [
+                {
+                  id: `call-${index}`,
+                  type: "function",
+                  function: {
+                    name: "Agent",
+                    arguments: JSON.stringify({ description: "review the change", ...reply.agent }),
+                  },
+                },
+              ],
+            }
+          : { content: reply.content };
+    return { choices: [{ message }] };
+  };
+  const toolMessages = () =>
+    manager.listSessionMessages(id).filter((message: SessionMessage) => message.role === "tool");
+  const reviewFeedback = () =>
+    manager.listSessionMessages(id).filter((message: SessionMessage) => message.meta?.isReviewFeedback);
+  return { manager, id, requests, childRuns, toolMessages, internal, reviewFeedback };
+}
+
+test("a review runs in a read-only subagent on deepseek-v4-pro and its answer comes back", async (t) => {
+  const f = await fixture(t, [
+    { agent: { mode: "review", prompt: "The user asked for X. Check src/x.ts." } },
+    { content: "done, the reviewer approved" },
+  ]);
+  await f.manager.activateSession(f.id);
+
+  assert.equal(f.childRuns.length, 1);
+  const [run] = f.childRuns;
+  assert.equal(run.options.createOpenAIClient().model, "deepseek-v4-pro");
+  const settings = run.options.getResolvedSettings();
+  assert.equal(settings.model, "deepseek-v4-pro");
+  assert.ok(settings.permissions?.deny.includes("write-in-cwd"), "the subagent cannot write");
+  assert.ok(settings.permissions?.deny.includes("mutate-git-log"));
+  assert.equal(settings.qualityGate?.enabled, false);
+  assert.equal(settings.verificationGate?.enabled, false);
+  assert.equal(settings.qualityReport?.enabled, false);
+  assert.equal(run.options.isSubagent, true, "the subagent gets no Agent tool");
+  assert.equal(run.options.nonInteractive, true);
+  assert.ok(run.options.storageDir?.endsWith(path.join("storage", "subagents")), "kept out of the session list");
+  assert.match(run.prompt, /independent code review/);
+  assert.match(run.prompt, /# Task\n\nThe user asked for X\. Check src\/x\.ts\./);
+  assert.equal(run.disposed, true);
+
+  const [tool] = f.toolMessages();
+  assert.match(tool.content ?? "", /APPROVE/);
+  assert.ok(
+    f.requests[1].some((content) => content.includes("APPROVE")),
+    "the parent model receives the review"
+  );
+
+  const usagePerModel = f.manager.getSession(f.id)?.usagePerModel as Record<string, { total_tokens: number }>;
+  assert.equal(usagePerModel["deepseek-v4-pro"].total_tokens, 1100, "the subagent's tokens count in the session");
+});
+
+test("exploring uses the main model, and a failed subagent is reported as a tool error", async (t) => {
+  const f = await fixture(t, [{ agent: { mode: "explore", prompt: "Where is X defined?" } }, { content: "done" }], {
+    status: "failed",
+    reply: "",
+    failReason: "API error",
+  });
+  await f.manager.activateSession(f.id);
+  assert.equal(f.childRuns[0].options.createOpenAIClient().model, "deepseek-flash");
+  assert.match(f.childRuns[0].prompt, /explore the code/);
+  assert.match(f.toolMessages()[0].content ?? "", /The explore subagent API error/);
+});
+
+test("with subagents disabled the tool is not offered and a call is refused", async (t) => {
+  const f = await fixture(
+    t,
+    [{ agent: { mode: "review", prompt: "Review." } }, { content: "done" }],
+    {},
+    { enabled: false }
+  );
+  assert.equal(f.internal.getPromptToolOptions().subagentsEnabled, false);
+  await f.manager.activateSession(f.id);
+  assert.equal(f.childRuns.length, 0);
+  assert.match(f.toolMessages()[0].content ?? "", /Subagents are disabled/);
+});
+
+test("a subagent's own manager does not offer the Agent tool", () => {
+  const child = new SessionManager({
+    projectRoot: os.tmpdir(),
+    createOpenAIClient: () => ({ client: null, model: "m", thinkingEnabled: false }),
+    getResolvedSettings: () => ({ model: "m" }),
+    renderMarkdown: (text) => text,
+    onAssistantMessage: () => {},
+    isSubagent: true,
+  });
+  try {
+    assert.equal((child as any).getPromptToolOptions().subagentsEnabled, false);
+  } finally {
+    child.dispose();
+  }
+});
+
+const big =
+  "export const v0 = 0;\nexport const v1 = 1;\nexport const v2 = 2;\nexport const v3 = 3;\nexport const v4 = 4;\nexport const v5 = 5;\nexport const v6 = 6;\nexport const v7 = 7;\nexport const v8 = 8;\nexport const v9 = 9;\nexport const v10 = 10;\nexport const v11 = 11;\nexport const v12 = 12;\nexport const v13 = 13;\nexport const v14 = 14;\nexport const v15 = 15;\nexport const v16 = 16;\nexport const v17 = 17;\nexport const v18 = 18;\nexport const v19 = 19;\nexport const v20 = 20;\nexport const v21 = 21;\nexport const v22 = 22;\nexport const v23 = 23;\nexport const v24 = 24;\nexport const v25 = 25;\nexport const v26 = 26;\nexport const v27 = 27;\nexport const v28 = 28;\nexport const v29 = 29;\n";
+
+test("a large change is reviewed automatically and the findings go back to the agent", async (t) => {
+  const f = await fixture(
+    t,
+    [
+      { write: { file: "src/a.ts", content: big } },
+      { write: { file: "src/b.ts", content: big } },
+      { write: { file: "src/c.ts", content: big } },
+      { content: "done" },
+      { content: "fixed the finding" },
+    ],
+    { reply: "CHANGES REQUESTED\n- src/b.ts:3 - major - wrong value - use 4" }
+  );
+  await f.manager.activateSession(f.id);
+
+  assert.equal(f.childRuns.length, 1, "one automatic review");
+  assert.match(f.childRuns[0].prompt, /The user asked for:\n\nadd a feature/);
+  assert.match(f.childRuns[0].prompt, /- src\/a\.ts \(30 changed lines\)/);
+  const [feedback] = f.reviewFeedback();
+  assert.match(feedback?.content ?? "", /src\/b\.ts:3 - major - wrong value/);
+  assert.equal(feedback?.visible, false);
+  assert.ok(f.requests[4].includes(feedback?.content ?? ""), "the agent receives the review");
+  assert.equal(f.requests.length, 5, "the review is not repeated after the fix");
+  assert.deepEqual(f.internal.taskEvidence.get(f.id) ?? null, null, "the task finished");
+});
+
+test("an approval needs no extra turn, and small changes are not reviewed", async (t) => {
+  const approved = await fixture(
+    t,
+    [
+      { write: { file: "src/a.ts", content: big } },
+      { write: { file: "src/b.ts", content: big } },
+      { write: { file: "src/c.ts", content: big } },
+      { content: "done" },
+    ],
+    { reply: "APPROVE\nNo findings." }
+  );
+  await approved.manager.activateSession(approved.id);
+  assert.equal(approved.childRuns.length, 1);
+  assert.equal(approved.requests.length, 4, "no extra completion after an approval");
+  assert.deepEqual(approved.reviewFeedback(), []);
+
+  const small = await fixture(t, [
+    { write: { file: "src/a.ts", content: "export const a = 1;\n" } },
+    { content: "done" },
+  ]);
+  await small.manager.activateSession(small.id);
+  assert.equal(small.childRuns.length, 0);
+});
+
+test("no automatic review when the agent already had the change reviewed, or when it is turned off", async (t) => {
+  const reviewed = await fixture(t, [
+    { write: { file: "src/a.ts", content: big } },
+    { write: { file: "src/b.ts", content: big } },
+    { write: { file: "src/c.ts", content: big } },
+    { agent: { mode: "review", prompt: "Review the three files." } },
+    { content: "done" },
+  ]);
+  await reviewed.manager.activateSession(reviewed.id);
+  assert.equal(reviewed.childRuns.length, 1, "only the review the agent asked for");
+
+  const off = await fixture(
+    t,
+    [
+      { write: { file: "src/a.ts", content: big } },
+      { write: { file: "src/b.ts", content: big } },
+      { write: { file: "src/c.ts", content: big } },
+      { content: "done" },
+    ],
+    {},
+    { autoReview: { enabled: false, minFiles: 3, minLines: 80 } }
+  );
+  await off.manager.activateSession(off.id);
+  assert.equal(off.childRuns.length, 0);
+});

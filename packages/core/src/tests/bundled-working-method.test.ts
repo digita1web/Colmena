@@ -49,7 +49,7 @@ test("each working-method skill keeps the author's MIT license and the Colmena n
   }
 });
 
-const SUPERPOWERS = ["verification-before-completion", "systematic-debugging"];
+const SUPERPOWERS = ["verification-before-completion", "systematic-debugging", "requesting-code-review"];
 
 test("the superpowers skills are bundled with their MIT license, Colmena notes and listed resources", async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-bundled-"));

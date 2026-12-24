@@ -40,6 +40,7 @@ import {
   type ProcessTimeoutInfo,
   type PluginRateLimitedTool,
   type SharpLoader,
+  type SubagentRequest,
   type ToolExecutionHooks,
   type ToolExecutionFollowUpMessage,
   type ToolExecutionResult,
@@ -112,6 +113,21 @@ import {
 } from "./common/quality-gate";
 import { runQualityCheck } from "./common/quality-gate-runner";
 import { findSecrets, maskSecrets, mergeFindings } from "./common/secret-scan";
+import {
+  buildAutoReviewPrompt,
+  changeSize,
+  formatAutoReviewFeedback,
+  isLargeChange,
+  reviewVerdict,
+} from "./common/auto-review";
+import {
+  DEFAULT_SUBAGENTS,
+  formatSubagentOutput,
+  readOnlyPermissions,
+  subagentInstructions,
+  subagentModel,
+  type ResolvedSubagents,
+} from "./common/subagent";
 import {
   DEFAULT_QUALITY_REPORT,
   newTaskEvidence,
@@ -423,6 +439,8 @@ export type MessageMeta = {
   isQualityFeedback?: boolean;
   /** Project checks the model must still pass; not a turn typed by the user. */
   isVerificationFeedback?: boolean;
+  /** An automatic independent review handed to the model; not a turn typed by the user. */
+  isReviewFeedback?: boolean;
   /** A notice that a quality or verification gate gave up with problems left: the work is unverified. */
   isGateWarning?: boolean;
   /** Path of the quality report a notice announces. */
@@ -503,6 +521,7 @@ export type SessionManagerOptions = {
     qualityGate?: ResolvedQualityGate;
     verificationGate?: ResolvedVerificationGate;
     qualityReport?: ResolvedQualityReport;
+    subagents?: ResolvedSubagents;
     webSearchTool?: string;
     mcpServers?: Record<string, McpServerConfig>;
     permissions?: Required<PermissionSettings>;
@@ -520,6 +539,10 @@ export type SessionManagerOptions = {
   onProcessStdout?: (pid: number, chunk: string) => void;
   loadSharp?: SharpLoader;
   nonInteractive?: boolean;
+  /** Where sessions are stored instead of the project's folder; subagents keep theirs apart. */
+  storageDir?: string;
+  /** This manager runs a subagent: it gets no Agent tool of its own. */
+  isSubagent?: boolean;
 };
 
 export type LlmStreamProgress = {
@@ -562,6 +585,7 @@ export class SessionManager {
     qualityGate?: ResolvedQualityGate;
     verificationGate?: ResolvedVerificationGate;
     qualityReport?: ResolvedQualityReport;
+    subagents?: ResolvedSubagents;
     webSearchTool?: string;
     mcpServers?: Record<string, McpServerConfig>;
     permissions?: Required<PermissionSettings>;
@@ -603,6 +627,8 @@ export class SessionManager {
     this.onMcpStatusChanged = options.onMcpStatusChanged;
     this.onProcessStdout = options.onProcessStdout;
     this.nonInteractive = options.nonInteractive === true;
+    this.storageDir = options.storageDir;
+    this.isSubagent = options.isSubagent === true;
     this.loadSharp = options.loadSharp;
     this.toolExecutor = new ToolExecutor(this.projectRoot, this.createOpenAIClient, this.mcpManager, options.loadSharp);
     this.mcpManager.prepare(this.getResolvedSettings().mcpServers);
@@ -664,6 +690,13 @@ export class SessionManager {
   private readonly qualityCycles = new Map<string, { before: Map<string, string | null>; rounds: number }>();
   private readonly verificationCycles = new Map<string, VerificationCycle>();
   private readonly taskEvidence = new Map<string, TaskEvidence>();
+  /** Per task: changed lines per file, edits so far, the edit count at the last review, and outcomes. */
+  private readonly reviewStates = new Map<
+    string,
+    { lines: Map<string, number>; edits: number; reviewedAtEdit: number; autoDone: boolean; checksFailed: boolean }
+  >();
+  private readonly storageDir?: string;
+  private readonly isSubagent: boolean;
   private qualityCheckerUnavailable = false;
   private readonly titleControllers = new Map<string, AbortController>();
   private readonly requestUsageAnchors = new Map<
@@ -1748,6 +1781,13 @@ ${agentInstructions}
     // The agent may change dependencies with a package manager instead of the edit tools.
     if (fs.existsSync(path.join(this.projectRoot, "package.json")))
       this.captureContentBeforeEdit(sessionId, "package.json");
+    this.reviewStates.set(sessionId, {
+      lines: new Map(),
+      edits: 0,
+      reviewedAtEdit: -1,
+      autoDone: false,
+      checksFailed: false,
+    });
     this.taskEvidence.set(
       sessionId,
       newTaskEvidence({
@@ -2272,7 +2312,11 @@ ${agentInstructions}
         }
 
         if (!toolCalls && !this.getRuntime(sessionId).queue.executable().length) {
-          if ((await this.runQualityGate(sessionId, sessionController.signal)) || this.runVerificationGate(sessionId)) {
+          if (
+            (await this.runQualityGate(sessionId, sessionController.signal)) ||
+            this.runVerificationGate(sessionId) ||
+            (await this.runAutoReview(sessionId))
+          ) {
             qualityFollowUp = true;
             continue;
           }
@@ -2777,6 +2821,7 @@ ${agentInstructions}
     webSearchEnabled: boolean;
     nonInteractive: boolean;
     plusServiceEnabled: boolean;
+    subagentsEnabled: boolean;
   } {
     return {
       model: this.getResolvedSettings().model,
@@ -2784,6 +2829,7 @@ ${agentInstructions}
       webSearchEnabled: true,
       nonInteractive: this.nonInteractive,
       plusServiceEnabled: this.hasPlusApiKey(),
+      subagentsEnabled: !this.isSubagent && (this.getResolvedSettings().subagents ?? DEFAULT_SUBAGENTS).enabled,
     };
   }
 
@@ -3341,7 +3387,7 @@ ${agentInstructions}
     sessionsIndexPath: string;
   } {
     const projectCode = getProjectCode(this.projectRoot);
-    const projectDir = path.join(getUserConfigDir(), "projects", projectCode);
+    const projectDir = this.storageDir ?? path.join(getUserConfigDir(), "projects", projectCode);
     const sessionsIndexPath = path.join(projectDir, "sessions-index.json");
     return { projectCode, projectDir, sessionsIndexPath };
   }
@@ -3423,12 +3469,14 @@ ${agentInstructions}
     const settings = this.getResolvedSettings().qualityGate ?? DEFAULT_QUALITY_GATE;
     const evidence = this.taskEvidence.get(sessionId);
     if (evidence) evidence.staticReview.checker = settings.command;
+    const changes = this.collectQualityChanges(cycle.before);
+    const reviewState = this.reviewStates.get(sessionId);
+    for (const [file, change] of changes)
+      reviewState?.lines.set(file, Math.max(reviewState.lines.get(file) ?? 0, change.lines.size));
     if (!settings.enabled) {
       if (evidence) evidence.staticReview.status = "disabled";
       return endCycle();
     }
-
-    const changes = this.collectQualityChanges(cycle.before);
     if (changes.size === 0) return endCycle();
     if (evidence) {
       for (const [file, change] of changes) evidence.files[file] ??= { created: change.created };
@@ -3547,6 +3595,8 @@ ${agentInstructions}
     const commands = pending.map((item) => item.command).join(", ");
     if (cycle.rounds >= settings.maxRounds) {
       this.showQualityNotice(sessionId, t("verificationGate.unresolved", { commands }), true);
+      const reviewState = this.reviewStates.get(sessionId);
+      if (reviewState) reviewState.checksFailed = true;
       return endCycle();
     }
     cycle.rounds += 1;
@@ -3575,6 +3625,146 @@ ${agentInstructions}
     });
   }
 
+  /** A manager for one subagent; tests replace it to script the subagent. */
+  protected createSubagentManager(
+    options: SessionManagerOptions
+  ): Pick<
+    SessionManager,
+    "handleUserPrompt" | "getActiveSessionId" | "getSession" | "interruptActiveSession" | "dispose"
+  > {
+    return new SessionManager(options);
+  }
+
+  /**
+   * Runs a read-only subagent with a clean context and returns its final answer. Its tokens are added
+   * to this session's usage so the cost stays visible.
+   */
+  private async runSubagent(sessionId: string, request: SubagentRequest): Promise<ToolExecutionResult> {
+    const settings = this.getResolvedSettings();
+    const config = settings.subagents ?? DEFAULT_SUBAGENTS;
+    if (!config.enabled || this.isSubagent) {
+      return { ok: false, name: "Agent", error: "Subagents are disabled by the subagents.enabled setting." };
+    }
+    const model = subagentModel(request.mode, settings.model, config);
+    const parentClient = this.createOpenAIClient;
+    const childClient: CreateOpenAIClient = Object.assign(() => ({ ...parentClient(), model }), {
+      prepare: parentClient.prepare,
+    });
+    let finalMessage: SessionMessage | undefined;
+    const child = this.createSubagentManager({
+      projectRoot: this.projectRoot,
+      createOpenAIClient: childClient,
+      getResolvedSettings: () => {
+        const current = this.getResolvedSettings();
+        return {
+          ...current,
+          model,
+          permissions: readOnlyPermissions(current.permissions),
+          // A read-only subagent changes nothing for the gates to check or the report to record.
+          qualityGate: { ...(current.qualityGate ?? DEFAULT_QUALITY_GATE), enabled: false },
+          verificationGate: { ...(current.verificationGate ?? DEFAULT_VERIFICATION_GATE), enabled: false },
+          qualityReport: { ...(current.qualityReport ?? DEFAULT_QUALITY_REPORT), enabled: false },
+        };
+      },
+      renderMarkdown: (text) => text,
+      onAssistantMessage: (message, shouldConnect) => {
+        if (shouldConnect && message.role === "assistant") finalMessage = message;
+      },
+      loadSharp: this.loadSharp,
+      nonInteractive: true,
+      storageDir: path.join(this.getProjectStorage().projectDir, "subagents"),
+      isSubagent: true,
+    });
+    const signal = this.runtimes.get(sessionId)?.controller?.signal;
+    const stop = () => child.interruptActiveSession();
+    signal?.addEventListener("abort", stop, { once: true });
+    try {
+      await child.handleUserPrompt({ text: `${subagentInstructions(request.mode)}\n\n# Task\n\n${request.prompt}` });
+      signal?.throwIfAborted();
+      const childId = child.getActiveSessionId();
+      const entry = childId ? child.getSession(childId) : null;
+      if (entry?.usage) {
+        this.updateSessionEntry(sessionId, (current) => {
+          const perModel = { ...(current.usagePerModel ?? {}) };
+          for (const [name, usage] of Object.entries(entry.usagePerModel ?? { [model]: entry.usage! }))
+            perModel[name] = accumulateUsage(perModel[name] ?? null, usage)!;
+          return { ...current, usage: accumulateUsage(current.usage, entry.usage), usagePerModel: perModel };
+        });
+      }
+      const answer = entry?.assistantReply ?? finalMessage?.content ?? "";
+      if (entry?.status !== "completed" || !answer.trim()) {
+        const reason = entry?.failReason ?? (entry ? `ended as ${entry.status}` : "did not start");
+        return { ok: false, name: "Agent", error: `The ${request.mode} subagent ${reason}.`, metadata: { model } };
+      }
+      const { text, truncated } = formatSubagentOutput(answer);
+      if (request.mode === "review") {
+        const reviewState = this.reviewStates.get(sessionId);
+        if (reviewState) reviewState.reviewedAtEdit = reviewState.edits;
+        const evidence = this.taskEvidence.get(sessionId);
+        if (evidence) evidence.review = { automatic: false, model, verdict: reviewVerdict(answer) };
+      }
+      return {
+        ok: true,
+        name: "Agent",
+        output: text,
+        metadata: { mode: request.mode, model, subagentSessionId: childId, truncated },
+      };
+    } finally {
+      signal?.removeEventListener("abort", stop);
+      child.dispose();
+    }
+  }
+
+  /**
+   * Reviews a large change once the project's checks pass, unless the agent already had it reviewed
+   * after its last edit. Returns true when the review was handed to the model.
+   */
+  private async runAutoReview(sessionId: string): Promise<boolean> {
+    const state = this.reviewStates.get(sessionId);
+    if (!state || state.autoDone || state.checksFailed || this.isSubagent) return false;
+    if (state.edits === 0 || state.reviewedAtEdit >= state.edits) return false;
+    const settings = this.getResolvedSettings();
+    const config = settings.subagents ?? DEFAULT_SUBAGENTS;
+    if (!config.enabled || !config.autoReview.enabled) return false;
+    const size = changeSize(state.lines);
+    if (!isLargeChange(size, config.autoReview)) return false;
+
+    state.autoDone = true;
+    const model = subagentModel("review", settings.model, config);
+    this.showQualityNotice(sessionId, t("autoReview.notice", { files: size.files, lines: size.lines, model }));
+    const request = this.taskEvidence.get(sessionId)?.request ?? "";
+    const result = await this.runSubagent(sessionId, {
+      mode: "review",
+      description: "automatic review",
+      prompt: buildAutoReviewPrompt(request, state.lines),
+    });
+    if (!result.ok || !result.output) {
+      this.showQualityNotice(sessionId, t("autoReview.failed", { reason: result.error ?? "no answer" }));
+      return false;
+    }
+    const verdict = reviewVerdict(result.output);
+    const evidence = this.taskEvidence.get(sessionId);
+    if (evidence) evidence.review = { automatic: true, model, verdict };
+    this.showQualityNotice(sessionId, t(verdict === "approve" ? "autoReview.approved" : "autoReview.changes"));
+    // An approval needs no follow-up; anything else goes back to the agent.
+    if (verdict === "approve") return false;
+    const now = new Date().toISOString();
+    this.appendSessionMessage(sessionId, {
+      id: crypto.randomUUID(),
+      sessionId,
+      role: "user",
+      content: formatAutoReviewFeedback(result.output, size),
+      contentParams: null,
+      messageParams: null,
+      compacted: false,
+      visible: false,
+      createTime: now,
+      updateTime: now,
+      meta: { isReviewFeedback: true },
+    });
+    return true;
+  }
+
   /** Remembers each file the task edits, and whether it was new, for the quality report. */
   private recordEvidenceEdit(sessionId: string, filePath: string): void {
     const evidence = this.taskEvidence.get(sessionId);
@@ -3583,6 +3773,8 @@ ${agentInstructions}
     const relativePath = path.relative(this.projectRoot, absolutePath);
     if (!relativePath || relativePath.startsWith("..") || path.isAbsolute(relativePath)) return;
     evidence.files[relativePath.split(path.sep).join("/")] ??= { created: !fs.existsSync(absolutePath) };
+    const reviewState = this.reviewStates.get(sessionId);
+    if (reviewState) reviewState.edits += 1;
   }
 
   private recordVerificationEvidence(
@@ -3843,6 +4035,7 @@ ${agentInstructions}
     this.qualityCycles.delete(sessionId);
     this.verificationCycles.delete(sessionId);
     this.taskEvidence.delete(sessionId);
+    this.reviewStates.delete(sessionId);
     this.sessionPermissionAllows.delete(sessionId);
     clearSessionState(sessionId);
     clearSessionWorkingDir(sessionId);
@@ -4309,6 +4502,7 @@ ${agentInstructions}
       onAfterFileMutation: (filePath) => this.recordFileMutationCheckpoint(sessionId, filePath),
       onPluginRateLimitExceeded: (tool) => this.recordPluginRateLimitExceeded(sessionId, tool),
       onLoadSkill: (skillName) => this.loadSkillForToolBatch(sessionId, skillName, loadedSkillNames),
+      onRunSubagent: (request) => this.runSubagent(sessionId, request),
       shouldStop: () => this.isInterrupted(sessionId),
     };
     const parsedToolCalls = toolCalls

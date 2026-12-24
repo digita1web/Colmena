@@ -384,8 +384,22 @@ export const es: Messages = {
     disclaimer:
       "Evidencia automática reunida por Colmena a partir de los comandos que ejecutó el agente. No es una certificación ni reemplaza una revisión humana o una auditoría externa.",
     answer: "Respuesta final del agente",
+    reviewTitle: "Revisión independiente",
+    reviewAutomatic:
+      "Colmena lanzó una revisión automática con {{model}} porque el cambio era grande. Veredicto: {{verdict}}.",
+    reviewRequested: "El agente pidió una revisión con {{model}}. Veredicto: {{verdict}}.",
+    reviewApproved: "aprobado",
+    reviewChanges: "pidió cambios",
+    reviewUnclear: "no lo indicó",
     saved: "Informe de calidad: {{path}}",
     saveFailed: "No se pudo guardar el informe de calidad: {{error}}",
+  },
+  autoReview: {
+    notice:
+      "Revisión independiente: el cambio toca {{files}} archivo(s) y {{lines}} línea(s), revisándolo con {{model}}.",
+    approved: "Revisión independiente: aprobado.",
+    changes: "Revisión independiente: pidió cambios, el agente los está atendiendo.",
+    failed: "Revisión independiente omitida: {{reason}}",
   },
   verificationGate: {
     notice:

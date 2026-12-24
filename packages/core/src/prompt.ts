@@ -77,7 +77,15 @@ Write the code a careful maintainer of this project would write:
 - Do not hide failures: no empty catch blocks, no fallback values that turn an error into a plausible-looking result, no casts that silence the type checker.
 - Do not leave dead code, unused variables, placeholder TODOs or code kept "for later".
 - Never invent APIs, options or packages; check the code or the documentation first.
-- Change only what the task requires.`;
+- Change only what the task requires.
+
+# Writing prose
+
+Documentation, READMEs, comments, commit messages and your replies should read as if an experienced engineer wrote them for a colleague, in the reader's language:
+- Lead with the point. Use plain words, concrete facts and sentences of varied length; say what something does and where it falls short.
+- Use prose for explanations. Use a list only for items that really are a list, and a table only to compare.
+- Avoid the habits of generated text: dashes used as connectors, "not just X but Y", lists of three by reflex, rhetorical questions, opening lines like "In today's world", closing summaries that repeat the text, bold scattered through sentences, emoji in headings, and words such as seamless, robust, powerful, comprehensive or cutting-edge.
+- Match the tone and format of the project's existing documents.`;
 
 export type PromptToolOptions = {
   model?: string;
@@ -86,6 +94,8 @@ export type PromptToolOptions = {
   nonInteractive?: boolean;
   /** A DeepCode Plus key is configured, so tools backed by that service may be offered. */
   plusServiceEnabled?: boolean;
+  /** The Agent tool is offered: false inside a subagent, so subagents cannot start their own. */
+  subagentsEnabled?: boolean;
 };
 
 const DEFAULT_SKILL_RESOURCE_FILE_LIMIT = 50;
@@ -132,6 +142,7 @@ function readToolDocs(extensionRoot: string, options: PromptToolOptions = {}): s
           ? ejs.render(template, {
               supportsMultimodal: supportsMultimodal(options.model ?? "", options.multimodal),
               plusServiceEnabled: options.plusServiceEnabled === true,
+              subagentsEnabled: options.subagentsEnabled === true,
             })
           : template;
         return content.trim();
@@ -664,6 +675,39 @@ export function getTools(_options: PromptToolOptions = {}, externalTools: ToolDe
     if (askUserQuestionIndex !== -1) {
       tools.splice(askUserQuestionIndex, 1);
     }
+  }
+
+  if (_options.subagentsEnabled) {
+    tools.push({
+      type: "function",
+      function: {
+        name: "Agent",
+        description:
+          "Start a read-only subagent with a clean context to review a change or explore the code, and get its final answer.",
+        parameters: {
+          type: "object",
+          properties: {
+            description: {
+              type: "string",
+              description: "A short label for the task, 3 to 8 words.",
+            },
+            prompt: {
+              type: "string",
+              description:
+                "The complete, self-contained task. The subagent does not see this conversation: include the goal, the requirements, what changed and where, and what to report.",
+            },
+            mode: {
+              type: "string",
+              enum: ["review", "explore"],
+              description:
+                "review: independent code review of the current change. explore: search and read the code to answer a question.",
+            },
+          },
+          required: ["description", "prompt", "mode"],
+          additionalProperties: false,
+        },
+      },
+    });
   }
 
   tools.push({

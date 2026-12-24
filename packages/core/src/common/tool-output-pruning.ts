@@ -97,7 +97,8 @@ function findProtectedTurnsStart(messages: readonly SessionMessage[], turns: num
       !message.meta?.isSummary &&
       !message.meta?.isToolFollowUp &&
       !message.meta?.isQualityFeedback &&
-      !message.meta?.isVerificationFeedback
+      !message.meta?.isVerificationFeedback &&
+      !message.meta?.isReviewFeedback
     ) {
       seen += 1;
       if (seen === turns) {

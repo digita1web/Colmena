@@ -7,6 +7,7 @@ import { compactBudget, validateCompactRetention } from "./common/compaction";
 import { parseModelPrices, type ModelPrice } from "./common/usage-pricing";
 import { DEFAULT_LANGUAGE, parseLanguage, type Language } from "./common/i18n";
 import { resolveQualityGate, type QualityGateConfig, type ResolvedQualityGate } from "./common/quality-gate";
+import { resolveSubagents, type ResolvedSubagents, type SubagentsConfig } from "./common/subagent";
 import { resolveQualityReport, type QualityReportConfig, type ResolvedQualityReport } from "./common/quality-report";
 import {
   resolveVerificationGate,
@@ -135,6 +136,8 @@ export type DeepcodingSettings = {
   verificationGate?: VerificationGateConfig;
   /** Save a quality report after each task that changed files. */
   qualityReport?: QualityReportConfig;
+  /** Read-only subagents the agent can start to review or explore. */
+  subagents?: SubagentsConfig;
   multimodal?: MultimodalMode;
   filesApiEnabled?: boolean;
   filesApiTimeoutMs?: number;
@@ -177,6 +180,7 @@ export type ResolvedDeepcodingSettings = {
   qualityGate?: ResolvedQualityGate;
   verificationGate?: ResolvedVerificationGate;
   qualityReport?: ResolvedQualityReport;
+  subagents?: ResolvedSubagents;
   multimodal: MultimodalMode;
   filesApiEnabled: boolean;
   filesApiTimeoutMs: number;
@@ -1155,6 +1159,7 @@ export function resolveSettingsSources(
     qualityGate: resolveQualityGate(userSettings?.qualityGate, projectSettings?.qualityGate),
     verificationGate: resolveVerificationGate(userSettings?.verificationGate, projectSettings?.verificationGate),
     qualityReport: resolveQualityReport(userSettings?.qualityReport, projectSettings?.qualityReport),
+    subagents: resolveSubagents(userSettings?.subagents, projectSettings?.subagents),
     ...(pricing ? { pricing } : {}),
     multimodal,
     filesApiEnabled,

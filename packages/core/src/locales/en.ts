@@ -383,8 +383,22 @@ export const en = {
     disclaimer:
       "Automatic evidence gathered by Colmena from the commands the agent ran. It is not a certification and does not replace a human review or an external audit.",
     answer: "Agent's final answer",
+    reviewTitle: "Independent review",
+    reviewAutomatic:
+      "Colmena started an automatic review on {{model}} because the change was large. Verdict: {{verdict}}.",
+    reviewRequested: "The agent asked for a review on {{model}}. Verdict: {{verdict}}.",
+    reviewApproved: "approved",
+    reviewChanges: "changes requested",
+    reviewUnclear: "not stated",
     saved: "Quality report: {{path}}",
     saveFailed: "The quality report could not be saved: {{error}}",
+  },
+  autoReview: {
+    notice:
+      "Independent review: the change touches {{files}} file(s) and {{lines}} line(s), reviewing it on {{model}}.",
+    approved: "Independent review: approved.",
+    changes: "Independent review: changes requested, the agent is addressing them.",
+    failed: "Independent review skipped: {{reason}}",
   },
   verificationGate: {
     notice:

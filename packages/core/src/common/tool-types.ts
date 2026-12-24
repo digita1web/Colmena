@@ -56,6 +56,7 @@ export type ToolExecutionContext = {
   onAfterFileMutation?: (filePath: string) => void;
   onPluginRateLimitExceeded?: (tool: PluginRateLimitedTool) => void;
   onLoadSkill?: (skillName: string) => Promise<ToolExecutionResult>;
+  onRunSubagent?: (request: SubagentRequest) => Promise<ToolExecutionResult>;
   bashTimeoutMs?: number;
   bashMinTimeoutMs?: number;
 };
@@ -71,7 +72,15 @@ export type ToolExecutionHooks = {
   onAfterFileMutation?: (filePath: string) => void;
   onPluginRateLimitExceeded?: (tool: PluginRateLimitedTool) => void;
   onLoadSkill?: (skillName: string) => Promise<ToolExecutionResult>;
+  onRunSubagent?: (request: SubagentRequest) => Promise<ToolExecutionResult>;
   shouldStop?: () => boolean;
+};
+
+/** What the Agent tool asks for: a read-only subagent with a clean context. */
+export type SubagentRequest = {
+  description: string;
+  prompt: string;
+  mode: "review" | "explore";
 };
 
 export type BackgroundProcessCompletion = {

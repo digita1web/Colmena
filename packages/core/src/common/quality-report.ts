@@ -83,6 +83,8 @@ export type TaskEvidence = {
     checks: CheckEvidence[];
     rounds: number;
   };
+  /** The independent review of this task, when one ran. */
+  review?: { automatic: boolean; model: string; verdict: "approve" | "changes" | "unknown" };
   tests: {
     required: boolean;
     hasTestCheck: boolean;
@@ -312,6 +314,23 @@ export function renderQualityReport(evidence: TaskEvidence): string {
   );
   for (const result of assessCharacteristics(evidence)) {
     lines.push(`| ${cell(result.name)} | ${t(MARK[result.assessment])} | ${cell(result.evidence)} |`);
+  }
+  if (evidence.review) {
+    lines.push(
+      "",
+      `## ${t("qualityReport.reviewTitle")}`,
+      "",
+      t(evidence.review.automatic ? "qualityReport.reviewAutomatic" : "qualityReport.reviewRequested", {
+        model: evidence.review.model,
+        verdict: t(
+          evidence.review.verdict === "approve"
+            ? "qualityReport.reviewApproved"
+            : evidence.review.verdict === "changes"
+              ? "qualityReport.reviewChanges"
+              : "qualityReport.reviewUnclear"
+        ),
+      })
+    );
   }
   if (evidence.answer) {
     lines.push("", `## ${t("qualityReport.answer")}`, "", ...evidence.answer.split(/\r?\n/).map((line) => `> ${line}`));

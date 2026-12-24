@@ -174,6 +174,7 @@ export function inspectSettings(options: {
       "qualityGate",
       "verificationGate",
       "qualityReport",
+      "subagents",
       "multimodal",
       "filesApiEnabled",
       "filesApiTimeoutMs",

@@ -346,3 +346,12 @@ test("getSystemPrompt includes the code-writing rules before the tool docs", () 
   assert.match(prompt, /Do not hide failures/);
   assert.match(prompt, /Never invent APIs/);
 });
+
+test("getSystemPrompt asks for prose that reads as written by a person", () => {
+  const prompt = getSystemPrompt("/tmp/project");
+  const prose = prompt.indexOf("# Writing prose");
+  assert.ok(prose > prompt.indexOf("# Writing code"), "after the code rules");
+  assert.ok(prose < prompt.indexOf("# Available Tools"));
+  assert.match(prompt, /experienced engineer wrote them for a colleague/);
+  assert.match(prompt, /habits of generated text/);
+});

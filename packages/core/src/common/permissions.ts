@@ -330,6 +330,12 @@ export function describeToolPermissionRequest(options: {
     };
   }
 
+  if (name === "Agent") {
+    // The subagent checks its own tool calls against read-only permissions; starting it changes nothing.
+    const description = typeof args.description === "string" ? args.description : "Agent";
+    return { toolCallId: options.toolCall.id, name, command: description, scopes: [] };
+  }
+
   if (name === "WebSearch") {
     const query = typeof args.query === "string" ? args.query : "WebSearch";
     return {

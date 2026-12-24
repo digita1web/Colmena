@@ -1,3 +1,4 @@
+import { handleAgentTool } from "./agent-handler";
 import { handleAskUserQuestionTool } from "./ask-user-question-handler";
 import { handleBashTool } from "./bash-handler";
 import { handleEditTool } from "./edit-handler";
@@ -33,6 +34,7 @@ export type {
   BackgroundProcessCompletion,
   ToolExecutionFollowUpMessage,
   PluginRateLimitedTool,
+  SubagentRequest,
 } from "../common/tool-types";
 
 const BUILT_IN_TOOL_NAME_ALIASES = new Map<string, string>([
@@ -100,6 +102,7 @@ export class ToolExecutor {
     this.toolHandlers.set("UpdatePlan", handleUpdatePlanTool);
     this.toolHandlers.set("UnderstandImage", handleUnderstandImageTool);
     this.toolHandlers.set("WebSearch", handleWebSearchTool);
+    this.toolHandlers.set("Agent", handleAgentTool);
   }
 
   private parseToolCall(toolCall: unknown): ToolCall | null {
@@ -186,6 +189,7 @@ export class ToolExecutor {
         onAfterFileMutation: hooks?.onAfterFileMutation,
         onPluginRateLimitExceeded: hooks?.onPluginRateLimitExceeded,
         onLoadSkill: hooks?.onLoadSkill,
+        onRunSubagent: hooks?.onRunSubagent,
       });
       hooks?.signal?.throwIfAborted();
       return result;
