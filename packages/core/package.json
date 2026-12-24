@@ -1,7 +1,7 @@
 {
   "name": "colmena-core",
   "version": "0.7.2",
-  "description": "Deep Code core library — LLM session management, tool execution, and shared utilities",
+  "description": "Núcleo de Colmena: sesiones con el modelo, herramientas, revisiones de calidad y utilidades compartidas",
   "license": "MIT",
   "type": "module",
   "main": "./dist/index.js",

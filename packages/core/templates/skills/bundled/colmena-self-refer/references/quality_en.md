@@ -1,49 +1,62 @@
 # Code quality in Colmena
 
-Colmena reviews the agent's work before calling it done: three gates that act at the end of each turn, and a report kept as evidence. Everything is on by default; each piece can be turned off.
+An AI agent tends to say "done" too early: it skips the tests, leaves a key in the code or fixes something nobody asked for. Colmena works against that with four pieces that act at the end of each turn, plus a report kept as evidence. All of them are on by default and each can be turned off.
 
-None of this certifies code. It gathers evidence and makes the agent check its own work; certifications (ISO 9001, ISO 27001, SOC 2) are granted to an organization by an external auditor, not by a tool.
+None of this certifies code. Certifications such as ISO 9001, ISO 27001 or SOC 2 are granted to an organization by an external auditor. Colmena makes the agent check its own work and records what was checked.
 
-## 1. Quality and security gate (`qualityGate`)
+## Quality and security review (`qualityGate`)
 
-At the end of the turn, [aislop](https://github.com/scanaislop/aislop) reviews **only the lines the agent changed** and sends the problems back for fixing (2 rounds at most). Its telemetry is always off.
+At the end of the turn, [aislop](https://github.com/scanaislop/aislop) reviews only the lines the agent changed and sends the problems back, for two rounds at most, with its telemetry off. Security problems come first: secrets in source, `eval`, SQL injection, XSS. Because aislop only flags a secret assigned to a suspiciously named variable, Colmena also matches real credential formats (Stripe, AWS, GitHub, GitLab, Slack, Google, OpenAI, DeepSeek, Anthropic, private keys, bearer tokens) on new lines. That check works without aislop and never repeats the credential.
 
-- **Security** problems come first: secrets in source, `eval`, SQL injection, XSS.
-- Colmena also matches real credential formats (Stripe, AWS, GitHub, GitLab, Slack, Google, OpenAI/DeepSeek/Anthropic, private keys, bearer tokens) on new lines, **even without aislop installed**, and never repeats the credential in its feedback.
-- `package.json` is snapshotted at each request, so a known-vulnerable dependency the agent adds, even with `npm install`, must be upgraded. Only dependencies the agent added count.
-- Problems left after the last round are reported to the user, with a separate warning for security ones.
-
-Known limits: nothing outside the changed lines, no detection of shell injection such as `execSync("ls " + input)`, and the dependency audit covers npm only.
+`package.json` is snapshotted at each request, so a known-vulnerable dependency the agent adds, even with `npm install`, must be upgraded; ones the project already had are left alone. Whatever remains after the last round is reported to the user. The review does not see problems outside the changed lines, misses shell injection such as `execSync("ls " + input)`, and audits npm dependencies only.
 
 ```json
 { "qualityGate": { "enabled": true, "maxRounds": 2, "timeoutMs": 60000 } }
 ```
 
-`command` (the aislop executable) is read from user settings only, never from a project.
+The aislop executable (`command`) can only be set in user settings, so that cloning a repository cannot make Colmena run an arbitrary program.
 
-## 2. Verification gate (`verificationGate`)
+## Verification (`verificationGate`)
 
-After the agent edits code, its turn cannot end until the project's own checks have passed **after its last edit**.
+After the agent edits code, its turn cannot end until the project's own checks have passed after its last edit. They are detected from the `typecheck`, `lint` and `test` scripts in `package.json` (npm, pnpm, yarn or bun), pytest, ruff, `cargo test` and `go test`; `colmena --doctor` lists them for the current folder.
 
-- Checks are detected: `typecheck`, `lint` and `test` scripts in `package.json` (npm, pnpm, yarn or bun), pytest, ruff, `cargo test` and `go test`.
-- **Colmena never runs them itself**: it watches the agent's commands and their exit status, so bash permissions still apply. A run whose status could be hidden (`npm test | tail`, `npm test || true`, `; echo`) does not count.
-- When checks were not run or failed, the agent is sent back; after 2 rounds the user is told the work is **unverified**.
-- Failures that were already there and are outside the request must not be fixed: the agent shows its change adds no new failure and says so.
-- **Tests first** (`requireTests`): when code changed without any test file, the agent is asked **once** for a test that fails without the change and passes with it, or for a one-sentence reason it needs none; the user is told when no test came.
-- Editing only documentation needs no checks.
+Colmena never runs the checks itself. It watches the agent's commands and their exit status, so bash permissions apply as usual. A run whose status could be hidden, like `npm test | tail` or `npm test || true`, does not count; `npm test 2>&1` and `timeout 120 npm test` do. When the checks were not run or failed, the agent is sent back, and after two rounds the user is told the work is unverified.
+
+A check that fails because of something already broken and unrelated to the request should not be fixed: the agent shows its change adds no new failure and says so. We added this after a real run where DeepSeek implemented an unrequested function to make `npm test` pass. When code changed without any test file, the agent is asked once for a test that fails without the change and passes with it, or for a reason none is needed (`requireTests`). Documentation-only edits need no checks.
 
 ```json
 { "verificationGate": { "enabled": true, "maxRounds": 2, "requireTests": true } }
 ```
 
-`"commands": ["make check"]` replaces detection, from user settings only. `colmena --doctor` lists the checks for the current folder.
+`"commands": ["make check"]` replaces detection, from user settings only.
 
-## 3. Quality report (`qualityReport`)
+## Independent reviewer (`subagents`)
 
-After each task that changed files, Colmena saves a Markdown and a JSON report: the request, changed files and the agent's final answer; each project check with its command, runs and last result; what the review sent back and what was left; whether tests came with the change; a verified/unverified verdict with reasons; and an **ISO/IEC 25010:2023** table where only measured characteristics (functional suitability, security, maintainability) can be met and the rest are **Not assessed**.
+The agent can start a subagent, a fresh session with a clean context. Having not seen the conversation, it does not carry over the reasoning that convinced the first agent everything was fine. In `review` mode it reads `git diff` and the code involved, runs the project's checks and answers with a verdict (APPROVE or CHANGES REQUESTED) and one finding per line, on `deepseek-v4-pro` with DeepSeek. In `explore` mode it searches and reads code to answer a question, on the main model.
 
-Reports go to `~/.colmena/projects/<project>/reports/`, or to a folder inside the project with `{ "qualityReport": { "dir": "docs/quality" } }`. Credentials in the request or answer are masked. With `colmena -x`, the report path and unverified-work warnings go to stderr; the exit code is unchanged.
+Subagents are read-only: no writes, deletes or Git history changes, and no subagents of their own. Bash commands are classified by the scopes the model declares, so this keeps a cooperative model in line but is not a sandbox. Their tokens count in `/consumo` and their sessions are kept in `~/.colmena/projects/<project>/subagents/`, out of the session list.
+
+For a large change Colmena starts the review itself, once per task and only after the checks pass. By default that means three code files or 80 changed lines; documentation does not count. If the reviewer asks for changes, the agent gets the findings, fixes the real ones and explains the rest. No automatic review runs when the agent already had the change reviewed after its last edit. Small changes are reviewed only when the agent asks, because a review costs several times the task: in a real run it found two bugs the agent had missed and the task cost about eight times more.
+
+```json
+{
+  "subagents": {
+    "enabled": true,
+    "reviewModel": "deepseek-v4-pro",
+    "exploreModel": "deepseek-flash",
+    "autoReview": { "enabled": true, "minFiles": 3, "minLines": 80 }
+  }
+}
+```
+
+Subagents that edit and run in parallel are not there yet.
+
+## Quality report (`qualityReport`)
+
+After each task that changed files, Colmena saves a Markdown report and a JSON copy for tools. It covers the request, the changed files, each project check with its command, runs and last result, what the review sent back and what was left, whether tests came with the change, the independent review and its verdict, and the agent's final answer. A verified or unverified verdict with its reasons sits at the top, and an ISO/IEC 25010:2023 table marks what Colmena does not measure as not assessed.
+
+Reports go to `~/.colmena/projects/<project>/reports/`, or to a folder inside the project with `{ "qualityReport": { "dir": "docs/quality" } }`. Credentials in the request or answer are masked. With `colmena -x`, the report path and unverified-work warnings go to stderr and the exit code is unchanged.
 
 ## Measuring the effect
 
-`bench/` holds tasks with hidden tests to compare Colmena with these pieces on and off: `node bench/validate.mjs`, `node bench/run.mjs --reps 3 --work /tmp/colmena-bench`, `node bench/summary.mjs`.
+`bench/` holds tasks with hidden tests the agent never sees, to compare Colmena with these pieces on and off: `node bench/validate.mjs`, then `node bench/run.mjs --reps 3 --work /tmp/colmena-bench` and `node bench/summary.mjs`.

@@ -1,75 +1,90 @@
 # Calidad del código en Colmena
 
-Colmena revisa el trabajo del agente antes de darlo por terminado. Son tres puertas que actúan al final de cada turno y un informe que queda como evidencia. Todo viene encendido; cada pieza se puede apagar.
+Un agente de IA tiende a decir "listo" antes de tiempo: no corre las pruebas, deja una clave en el código o arregla algo que nadie pidió. Colmena intenta evitarlo con cuatro piezas que actúan al final de cada turno y con un informe que queda como evidencia. Todas vienen encendidas y cada una se puede apagar.
 
-Ninguna de estas piezas certifica el código. Reúnen evidencia y obligan al agente a revisar su propio trabajo; las certificaciones (ISO 9001, ISO 27001, SOC 2) las otorga un auditor externo a una organización, no una herramienta.
+Nada de esto certifica el código. Las certificaciones como ISO 9001, ISO 27001 o SOC 2 las da un auditor externo a una organización, no una herramienta. Lo que hace Colmena es obligar al agente a revisar su trabajo y dejar constancia de lo que se comprobó.
 
-## 1. Puerta de calidad y seguridad (`qualityGate`)
+## Revisión de calidad y seguridad (`qualityGate`)
 
-Al terminar el turno, [aislop](https://github.com/scanaislop/aislop) revisa **solo las líneas que el agente cambió** y le devuelve los problemas para que los corrija (como máximo 2 rondas). Su telemetría va siempre apagada.
+Al terminar el turno, [aislop](https://github.com/scanaislop/aislop) revisa solo las líneas que cambió el agente y le devuelve los problemas para que los corrija, con un máximo de dos rondas. Se ejecuta con la telemetría apagada.
 
-- Los problemas de **seguridad** van primero: claves escritas en el código, `eval`, inyección SQL, XSS.
-- Colmena reconoce además los formatos de claves reales (Stripe, AWS, GitHub, GitLab, Slack, Google, OpenAI/DeepSeek/Anthropic, llaves privadas, tokens Bearer) en las líneas nuevas, **aunque aislop no esté instalado**. Al avisar, nunca repite la clave.
-- Al empezar cada pedido, Colmena guarda una copia de `package.json`. Si el agente agrega una dependencia con vulnerabilidades conocidas, aunque sea con `npm install`, debe actualizarla. Solo cuentan las que agregó él.
-- Si quedan problemas tras las rondas, te avisa; si alguno es de seguridad, el aviso lo dice.
+Los problemas de seguridad van primero en la lista: claves escritas en el código, `eval`, inyección SQL o XSS. Como la regla de aislop solo detecta claves asignadas a una variable con nombre sospechoso, Colmena busca además los formatos de claves reales (Stripe, AWS, GitHub, GitLab, Slack, Google, OpenAI, DeepSeek, Anthropic, llaves privadas y tokens Bearer) en las líneas nuevas. Esa búsqueda funciona aunque aislop no esté instalado, y el aviso nunca repite la clave.
 
-Límites conocidos: no ve problemas fuera de las líneas cambiadas, no detecta una inyección de shell como `execSync("ls " + entrada)`, y la auditoría de dependencias es solo de npm.
+Al empezar cada pedido, Colmena guarda una copia de `package.json`. Si el agente agrega una dependencia con vulnerabilidades conocidas, aunque lo haga con `npm install`, tiene que actualizarla. Las dependencias vulnerables que el proyecto ya tenía no se le reclaman.
+
+Lo que quede pendiente después de las rondas se te avisa, y el aviso dice si hay problemas de seguridad. Hay cosas que esta revisión no ve: problemas fuera de las líneas cambiadas, una inyección de shell como `execSync("ls " + entrada)` y dependencias de otros gestores que no sean npm.
 
 ```json
 { "qualityGate": { "enabled": true, "maxRounds": 2, "timeoutMs": 60000 } }
 ```
 
-`command` (el ejecutable de aislop) solo se puede fijar en tu configuración personal, nunca en la de un proyecto.
+El ejecutable de aislop (`command`) solo se puede fijar en tu configuración personal. Si un proyecto pudiera elegirlo, bastaría descargar un repositorio para que Colmena ejecutara cualquier programa.
 
-## 2. Puerta de verificación (`verificationGate`)
+## Verificación (`verificationGate`)
 
-Si el agente editó código, no puede dar el turno por terminado mientras las comprobaciones del propio proyecto no hayan pasado **después de su última edición**.
+Si el agente editó código, no puede cerrar el turno hasta que las comprobaciones del proyecto hayan pasado después de su última edición. Colmena las detecta a partir de los scripts `typecheck`, `lint` y `test` de `package.json` (con npm, pnpm, yarn o bun), de pytest, ruff, `cargo test` y `go test`. Para ver cuáles se exigirán en una carpeta, corre `colmena --doctor`.
 
-- Colmena detecta las comprobaciones: scripts `typecheck`, `lint` y `test` de `package.json` (con npm, pnpm, yarn o bun), pytest, ruff, `cargo test` y `go test`.
-- **Colmena no ejecuta nada por su cuenta**: vigila los comandos que corre el agente y su código de salida, así que los permisos de bash siguen aplicando. No cuenta una ejecución cuyo resultado se pueda esconder (`npm test | tail`, `npm test || true`, `; echo`).
-- Si el agente no las corrió o fallaron, lo manda de vuelta. Tras 2 rondas sin éxito te avisa de que el trabajo quedó **sin verificar**.
-- Si una comprobación falla por problemas que ya existían y que no son parte del pedido, el agente no debe arreglarlos: debe mostrar que su cambio no agrega fallos y decírtelo.
-- **Pruebas primero** (`requireTests`): si el agente cambió código sin tocar ningún archivo de pruebas, le pide **una vez** una prueba que falle sin el cambio y pase con él, o una frase que explique por qué no hace falta. Si aun así no la agrega, te avisa.
-- Editar solo documentación (`.md`, `.txt`, …) no exige comprobaciones.
+Colmena no ejecuta las comprobaciones. Mira los comandos que corre el agente y su código de salida, así que los permisos de bash siguen aplicando igual que siempre. Una ejecución cuyo resultado se puede esconder, como `npm test | tail` o `npm test || true`, no cuenta; `npm test 2>&1` o `timeout 120 npm test` sí. Si el agente no corrió las comprobaciones o fallaron, lo manda de vuelta, y después de dos rondas te avisa de que el trabajo quedó sin verificar.
+
+A veces una comprobación falla por algo que ya estaba roto y que no tiene que ver con el pedido. En ese caso el agente no debe arreglarlo: tiene que mostrar que su cambio no agrega fallos y decírtelo. Lo agregamos después de ver en una prueba real que, sin esa indicación, DeepSeek programaba una función que nadie había pedido para que `npm test` pasara.
+
+Si el agente cambió código sin tocar ningún archivo de pruebas, Colmena le pide una sola vez una prueba que falle sin el cambio y pase con él, o una frase que explique por qué no hace falta (`requireTests`). Editar solo documentación no exige comprobaciones.
 
 ```json
 { "verificationGate": { "enabled": true, "maxRounds": 2, "requireTests": true } }
 ```
 
-Para elegir tú las comprobaciones en vez de detectarlas: `"commands": ["make check"]`. Solo en tu configuración personal: por defecto Colmena deja correr comandos sin preguntar, y un proyecto descargado podría usar esa lista para hacer que el agente ejecute cualquier cosa.
+Si prefieres elegir tú las comprobaciones, usa `"commands": ["make check"]` en tu configuración personal. Tampoco se acepta en la de un proyecto: por defecto Colmena deja correr comandos sin preguntar, y esa lista le diría al agente qué ejecutar.
 
-`colmena --doctor` muestra qué comprobaciones se exigirán en la carpeta actual.
+## Revisor independiente (`subagents`)
 
-## 3. Informe de calidad (`qualityReport`)
+El agente puede lanzar un subagente, que es una sesión nueva con el contexto limpio. Como no vio la conversación, no arrastra las ideas con las que el primer agente se convenció de que todo estaba bien.
 
-Al terminar cada tarea que cambió archivos, Colmena guarda un informe en Markdown (para leer) y JSON (para herramientas) con:
+En modo `review`, el subagente lee `git diff` y el código afectado, corre las comprobaciones del proyecto y responde con un veredicto (APPROVE o CHANGES REQUESTED) y un problema por línea, con archivo, línea, gravedad y un arreglo sugerido. Con DeepSeek usa `deepseek-v4-pro`. En modo `explore` busca y lee código para responder una pregunta, con el modelo principal, sin llenar el contexto del agente.
 
-- lo pedido, los archivos cambiados y la respuesta final del agente;
-- cada comprobación del proyecto: comando, veces que corrió y último resultado;
-- lo que la revisión de calidad y seguridad devolvió al agente y lo que quedó pendiente;
-- si el cambio trae pruebas;
-- el veredicto (**verificado** o **sin verificar**) con sus motivos;
-- una tabla según **ISO/IEC 25010:2023**. Solo se evalúan las características que Colmena mide (adecuación funcional, seguridad, mantenibilidad); el resto aparece como **No evaluado**, nunca como cumplido.
+El subagente es de solo lectura: no puede escribir, borrar ni tocar el historial de Git, y tampoco lanzar otros subagentes. Los comandos de bash se clasifican según lo que declara el modelo, así que esto mantiene en su sitio a un modelo que coopera, pero no es un aislamiento. Sus tokens se suman a `/consumo` y sus sesiones se guardan aparte, en `~/.colmena/projects/<proyecto>/subagents/`, para que no aparezcan en tu lista de sesiones.
 
-Por defecto queda en `~/.colmena/projects/<proyecto>/reports/`. Para guardarlo dentro del proyecto (una carpeta relativa a él):
+Cuando un cambio es grande, Colmena lanza la revisión por su cuenta, una vez por tarea y solo cuando las comprobaciones ya pasaron. Por defecto, grande quiere decir tres archivos de código u 80 líneas cambiadas; la documentación no cuenta. Si el revisor pide cambios, el agente recibe los hallazgos, corrige los que son reales y explica por qué deja de lado los demás. Si el agente ya había pedido una revisión después de su último cambio, Colmena no repite otra. En cambios pequeños la revisión solo ocurre si el agente la pide, porque cuesta varias veces lo que cuesta la tarea: en una prueba real encontró dos errores que el agente no había visto, y la tarea salió unas ocho veces más cara.
+
+```json
+{
+  "subagents": {
+    "enabled": true,
+    "reviewModel": "deepseek-v4-pro",
+    "exploreModel": "deepseek-flash",
+    "autoReview": { "enabled": true, "minFiles": 3, "minLines": 80 }
+  }
+}
+```
+
+Todavía faltan subagentes que puedan editar y que trabajen en paralelo.
+
+## Informe de calidad (`qualityReport`)
+
+Al terminar cada tarea que cambió archivos, Colmena guarda un informe en Markdown, para leer, y en JSON, para herramientas. Cuenta lo que se pidió, qué archivos cambiaron, cada comprobación del proyecto con su comando, cuántas veces corrió y su último resultado, lo que la revisión de calidad devolvió y lo que quedó pendiente, si el cambio trae pruebas, si hubo revisión independiente y qué dijo, y la respuesta final del agente. Arriba va el veredicto, verificado o sin verificar, con los motivos.
+
+El informe incluye una tabla según ISO/IEC 25010:2023. Solo se evalúan las características que Colmena puede medir, que son adecuación funcional, seguridad y mantenibilidad. Las demás aparecen como "No evaluado" y nunca como cumplidas.
+
+Por defecto el informe queda en `~/.colmena/projects/<proyecto>/reports/`. Para guardarlo dentro del proyecto, indica una carpeta relativa a él:
 
 ```json
 { "qualityReport": { "enabled": true, "dir": "docs/calidad" } }
 ```
 
-Las claves que aparezcan en el pedido o en la respuesta se guardan enmascaradas. Con `colmena -x` la ruta del informe y los avisos de trabajo sin verificar salen por stderr, sin cambiar el código de salida.
+Si en el pedido o en la respuesta aparece una clave, se guarda enmascarada. Con `colmena -x`, la ruta del informe y los avisos de trabajo sin verificar salen por stderr, y el código de salida no cambia.
 
 ## Skills incluidas
 
-- `verification-before-completion` y `systematic-debugging`, de [obra/superpowers](https://github.com/obra/superpowers) (MIT).
-- `research-first`, `running-spikes`, `pushback`, `writing-tests` y `simplifying-a-codebase`, de [mtschoen/skills-working-method](https://github.com/mtschoen/skills-working-method) (MIT).
+Colmena trae `verification-before-completion`, `systematic-debugging` y `requesting-code-review`, de [obra/superpowers](https://github.com/obra/superpowers), y `research-first`, `running-spikes`, `pushback`, `writing-tests` y `simplifying-a-codebase`, de [mtschoen/skills-working-method](https://github.com/mtschoen/skills-working-method). Todas son MIT y conservan su licencia en su carpeta.
 
 ## Medir el efecto
 
-`bench/` contiene tareas de prueba con pruebas ocultas para comparar Colmena con estas piezas encendidas y apagadas:
+En `bench/` hay tareas de prueba con pruebas ocultas que el agente nunca ve. Sirven para comparar Colmena con estas piezas encendidas y apagadas:
 
 ```bash
-node bench/validate.mjs            # comprueba que las pruebas ocultas sean justas
+node bench/validate.mjs     # comprueba que las pruebas ocultas sean justas
 node bench/run.mjs --reps 3 --work /tmp/colmena-bench
 node bench/summary.mjs
 ```
+
+La primera medición, del 23 de diciembre de 2026, está en `bench/results/2026-12-23/ANALISIS.md`.

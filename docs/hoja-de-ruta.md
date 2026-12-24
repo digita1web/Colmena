@@ -1,30 +1,33 @@
 # Hoja de ruta de Colmena
 
-Objetivo: que DeepSeek, usado con Colmena, entregue trabajo de la calidad que se espera de los mejores modelos. Ninguna herramienta hace a un modelo más inteligente; lo que sí se puede es que se equivoque menos, revise su trabajo y no deje cosas a medias. Cada paso se mide con el banco de pruebas (`bench/`) antes de darlo por bueno.
+Queremos que DeepSeek, usado con Colmena, entregue trabajo a la altura de los mejores modelos. Ninguna herramienta hace más inteligente a un modelo, pero sí puede lograr que se equivoque menos, revise lo que hizo y no deje cosas a medias. Antes de dar por bueno un paso lo medimos con el banco de pruebas de `bench/`.
 
-Aprobada el 2026-12-23. Se avanza en este orden.
+La aprobamos el 23 de diciembre de 2026 y avanzamos en este orden.
 
 ## Hecho
 
-- Puerta de calidad y seguridad, puerta de verificación con pedido de pruebas, informe de calidad. Ver [calidad.md](calidad.md).
+- Revisión de calidad y seguridad, verificación con pedido de pruebas e informe de calidad (ver [calidad.md](calidad.md)).
 - Variables de entorno `COLMENA_*`.
-- Privacidad: sin reportes de uso; la búsqueda web va a DeepSeek; el servicio de DeepCode original solo con clave Plus.
+- Privacidad: Colmena no envía reportes de uso, la búsqueda web va a DeepSeek y el servicio del Deep Code original solo se usa con una clave Plus.
+- Primera medición con el banco de pruebas (`bench/results/2026-12-23/ANALISIS.md`).
+- Revisor independiente: subagentes de solo lectura para revisar, con `deepseek-v4-pro`, y para explorar el código. Colmena lanza la revisión sola cuando el cambio es grande.
+- Reglas para que la documentación, los comentarios y los commits que escribe Colmena se lean como escritos por una persona.
 
 ## En curso
 
-- **Medir las mejoras** con el banco: 8 tareas, con y sin mejoras, 3 veces cada una.
+- Medir el revisor con el banco y ajustar desde cuándo un cambio cuenta como grande.
 
 ## Siguiente
 
-1. **Revisor independiente.** Un segundo agente, con contexto limpio, revisa el cambio antes de entregarlo. Requiere que Colmena pueda lanzar subagentes; trae las skills de revisión de código y de agentes en paralelo de obra/superpowers.
-2. **El modelo adecuado para cada tarea.** `deepseek-pro` para planear, depurar errores difíciles y revisar; `deepseek-flash` para el trabajo rutinario. Respetando los límites de DeepSeek (2500 peticiones simultáneas con flash, 500 con pro).
-3. **Plan obligatorio en tareas grandes**, ejecutado y verificado paso a paso.
-4. **Herramientas dedicadas para buscar en el código**, en lugar de solo comandos de terminal, para que el modelo no se pierda en proyectos grandes.
-5. **Imágenes más sólidas.** Pegar imágenes ya funciona; falta asegurar la vista previa y que el modelo de verdad la vio, en la terminal y en VS Code.
-6. **Tareas más difíciles en el banco** para medir cada uno de los pasos anteriores.
+1. Usar el modelo adecuado para cada tarea. La revisión ya corre en `deepseek-v4-pro`; falta hacer lo mismo al planear y al depurar errores difíciles, y dejar `deepseek-flash` para el trabajo de rutina. DeepSeek admite 2500 peticiones simultáneas con flash y 500 con pro.
+2. Exigir un plan en las tareas grandes y verificarlo paso a paso.
+3. Dar al modelo herramientas para buscar en el código, en vez de que lo haga todo con comandos de terminal, para que no se pierda en proyectos grandes.
+4. Hacer más sólido el trabajo con imágenes. Pegarlas ya funciona; falta la vista previa y confirmar que el modelo de verdad las vio, en la terminal y en VS Code.
+5. Subagentes que puedan editar y que trabajen en paralelo.
+6. Agregar al banco tareas más difíciles, para medir cada uno de estos pasos.
 
 ## Después
 
-- Medir cobertura de pruebas (opcional).
-- Detectar inyección de shell, que aislop no ve (por ejemplo con semgrep, opcional).
-- `/consumo`, `/contexto` y `/ajustes` en el panel de VS Code; traducir el panel de trayectoria.
+- Medir la cobertura de las pruebas (opcional).
+- Detectar la inyección de shell que aislop no ve, quizá con semgrep (opcional).
+- Llevar `/consumo`, `/contexto` y `/ajustes` al panel de VS Code y traducir el panel de trayectoria.

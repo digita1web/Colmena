@@ -72,7 +72,7 @@ Use the `Read` tool on the documents above; paths are relative to this Skill's r
 
 **Usage and cost:** `/consumo` shows tokens, cache hit rate and estimated cost; `/contexto` shows what fills the context and how far compaction is. Prices can be overridden with the `pricing` setting.
 
-**Quality, verification and report:** read `references/calidad.md`. In short: the quality gate reviews the changed lines (aislop plus Colmena's credential check, security first); the verification gate sends the agent back until the project's checks pass after its last edit, and asks once for a test when code changed without one; a quality report is saved after each task that changed files. `colmena --doctor` lists the active checks. Each piece turns off with `"enabled": false` under `qualityGate`, `verificationGate` or `qualityReport`.
+**Quality, verification and report:** read `references/calidad.md`. In short: the quality gate reviews the changed lines (aislop plus Colmena's credential check, security first); the verification gate sends the agent back until the project's checks pass after its last edit, and asks once for a test when code changed without one; a reviewer subagent checks large changes automatically once the checks pass, and the agent can ask for one or for an explorer; a quality report is saved after each task that changed files. `colmena --doctor` lists the active checks. Each piece turns off with `"enabled": false` under `qualityGate`, `verificationGate` or `qualityReport`.
 
 ## Example: "Configura Playwright MCP para este proyecto"
 
