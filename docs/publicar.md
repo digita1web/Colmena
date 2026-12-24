@@ -27,7 +27,7 @@ npm permite publicar desde GitHub sin ninguna clave ("Trusted Publishing"), pero
 
 ## Cada versión
 
-1. Sube el número de versión en los cuatro `package.json` (el de la raíz, `packages/cli`, `packages/core` y `packages/vscode-ide-companion`), en el lockfile y en el README, y escribe sus cambios en `CHANGELOG.md`.
+1. Sube el número de versión en los cuatro `package.json` (el de la raíz, `packages/cli`, `packages/core` y `packages/vscode-ide-companion`), en el lockfile, en el README y en la página `site/index.html` (los enlaces de descarga y el JSON-LD), y escribe sus cambios en `CHANGELOG.md`.
 2. Haz commit y súbelo, y espera a que el CI quede en verde.
 3. En https://github.com/digita1web/Colmena/releases/new crea la versión: etiqueta `v0.8.0` (con la `v` y el mismo número de los `package.json`), título `Colmena 0.8.0` y, como descripción, la sección de esa versión del `CHANGELOG.md`. Elige **Publish release**.
 4. Sigue el flujo en https://github.com/digita1web/Colmena/actions. Si la etiqueta no coincide con los `package.json`, se detiene antes de publicar nada.
@@ -50,3 +50,7 @@ node scripts/pack-cli.mjs
 ```
 
 El script arma el paquete en `packages/cli/dist` y falla si le falta algo que una instalación necesita. Con `cd packages/cli/dist && npm pack` se obtiene el `.tgz` exacto que se publicaría, que se puede instalar con `npm install -g ./digita1web-colmena-0.8.0.tgz`.
+
+## La página web
+
+La página vive en `site/` y se publica sola en https://digita1web.github.io/Colmena/ cada vez que algo de esa carpeta cambia en `main` (flujo `.github/workflows/pages.yml`). Mientras el paquete no esté en npm, la página instala el comando desde el archivo `.tgz` adjunto al release, que se arma con `node scripts/pack-cli.mjs` y `cd packages/cli/dist && npm pack`, y se sube con `gh release upload vX.Y.Z digita1web-colmena-X.Y.Z.tgz`.
