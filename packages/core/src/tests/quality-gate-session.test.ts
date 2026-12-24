@@ -241,6 +241,25 @@ test("a credential the agent writes is sent back even when the checker is not in
   assert.equal(f.internal.qualityCheckerUnavailable, true);
 });
 
+test("a shell command built from input is sent back even when the checker is not installed", async (t) => {
+  const f = await fixture(t, { command: path.join(os.tmpdir(), "no-such-checker-binary"), maxRounds: 1 }, [
+    {
+      editFile: "src/files.js",
+      editContent:
+        'const { execSync } = require("child_process");\nexports.list = (dir) => execSync(`ls -la ${dir}`).toString();\n',
+    },
+    { content: "done" },
+    { content: "switched to execFileSync" },
+  ]);
+  await f.manager.activateSession(f.id);
+  const feedback = f.manager.listSessionMessages(f.id).find((message) => message.meta?.isQualityFeedback);
+  assert.match(
+    feedback?.content ?? "",
+    /src\/files\.js:2 \[security\/shell-injection\] Possible shell injection: execSync/
+  );
+  assert.match(feedback?.content ?? "", /security problems \(listed first\)/);
+});
+
 test("a disabled gate never runs the checker", async (t) => {
   const f = await fixture(t, { enabled: false }, [
     { editFile: "src/new.ts", editContent: "export const a = 1;\n// Step 1\n" },

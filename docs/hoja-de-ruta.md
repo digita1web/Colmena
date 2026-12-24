@@ -12,6 +12,8 @@ La aprobamos el 23 de diciembre de 2026 y avanzamos en este orden.
 - Primera medición con el banco de pruebas (`bench/results/2026-12-23/ANALISIS.md`).
 - Revisor independiente: subagentes de solo lectura para revisar, con `deepseek-v4-pro`, y para explorar el código. Colmena lanza la revisión sola cuando el cambio es grande.
 - Reglas para que la documentación, los comentarios y los commits que escribe Colmena se lean como escritos por una persona.
+- Subagentes de solo lectura de verdad: solo pueden correr comandos de lectura y Colmena deshace cualquier cambio que hagan.
+- Detector de inyección de shell en JavaScript, TypeScript, Python, Go, PHP y Ruby.
 
 ## En curso
 
@@ -29,5 +31,5 @@ La aprobamos el 23 de diciembre de 2026 y avanzamos en este orden.
 ## Después
 
 - Medir la cobertura de las pruebas (opcional).
-- Detectar la inyección de shell que aislop no ve, quizá con semgrep (opcional).
+- Sumar semgrep como opción para cubrir más casos de seguridad.
 - Llevar `/consumo`, `/contexto` y `/ajustes` al panel de VS Code y traducir el panel de trayectoria.

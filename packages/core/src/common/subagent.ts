@@ -142,6 +142,9 @@ export function subagentInstructions(mode: SubagentMode): string {
   ].join("\n");
 }
 
+/** Model requests a subagent may make: enough to read, run the checks and answer, not to wander. */
+export const SUBAGENT_MAX_ITERATIONS = 40;
+
 /** Largest final answer handed back; a longer one is cut so it does not flood the parent's context. */
 export const MAX_SUBAGENT_OUTPUT_CHARS = 20_000;
 

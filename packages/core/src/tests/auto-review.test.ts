@@ -1,8 +1,15 @@
 import { test } from "node:test";
+import { execFileSync } from "node:child_process";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
 import assert from "node:assert/strict";
 import {
   buildAutoReviewPrompt,
   changeSize,
+  collectChangeDiff,
+  MAX_REVIEW_DIFF_CHARS,
+  reviewDiffSection,
   DEFAULT_AUTO_REVIEW,
   formatAutoReviewFeedback,
   isLargeChange,
@@ -53,4 +60,28 @@ test("the feedback hands over the findings and forbids asking for another review
   assert.match(text, /touches 3 file\(s\) and 90 changed line\(s\)/);
   assert.match(text, /src\/a\.ts:3 - major - off by one/);
   assert.match(text, /Do not ask for another review/);
+});
+
+test("the reviewer gets the diff of tracked files and new files in full", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-diff-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const git = (...args: string[]) =>
+    execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: root });
+  fs.writeFileSync(path.join(root, "a.js"), "const a = 1;\n");
+  git("init", "-q");
+  git("add", "-A");
+  git("commit", "-qm", "init");
+  fs.writeFileSync(path.join(root, "a.js"), "const a = 2;\n");
+  fs.writeFileSync(path.join(root, "b.js"), "const b = 3;\n");
+
+  const diff = collectChangeDiff(root, ["a.js", "b.js"]) ?? "";
+  assert.match(diff, /-const a = 1;\n\+const a = 2;/);
+  assert.match(diff, /\+\+\+ b\/b\.js \(new file\)\n\+const b = 3;/);
+  assert.match(reviewDiffSection(diff), /## The change[\s\S]*```diff\n/);
+
+  fs.writeFileSync(path.join(root, "big.js"), "x".repeat(MAX_REVIEW_DIFF_CHARS + 10));
+  assert.equal(collectChangeDiff(root, ["big.js"]), null, "too large: the reviewer reads the files instead");
+  const plain = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-nogit-"));
+  t.after(() => fs.rmSync(plain, { recursive: true, force: true }));
+  assert.equal(collectChangeDiff(plain, ["a.js"]), null, "outside Git there is no diff");
 });

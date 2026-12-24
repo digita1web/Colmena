@@ -144,6 +144,7 @@ test("a review runs in a read-only subagent on deepseek-v4-pro and its answer co
   assert.equal(settings.qualityReport?.enabled, false);
   assert.equal(run.options.isSubagent, true, "the subagent gets no Agent tool");
   assert.equal(run.options.nonInteractive, true);
+  assert.equal(run.options.maxIterations, 40, "a subagent has a small budget of requests");
   assert.ok(run.options.storageDir?.endsWith(path.join("storage", "subagents")), "kept out of the session list");
   assert.match(run.prompt, /independent code review/);
   assert.match(run.prompt, /# Task\n\nThe user asked for X\. Check src\/x\.ts\./);

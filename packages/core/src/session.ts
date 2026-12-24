@@ -114,17 +114,21 @@ import {
 } from "./common/quality-gate";
 import { runQualityCheck } from "./common/quality-gate-runner";
 import { findSecrets, maskSecrets, mergeFindings } from "./common/secret-scan";
+import { findShellInjection } from "./common/injection-scan";
 import { isReadOnlyCommand } from "./common/read-only-commands";
 import { WorkspaceGuard, type GuardChange } from "./common/workspace-guard";
 import {
   buildAutoReviewPrompt,
   changeSize,
+  collectChangeDiff,
+  reviewDiffSection,
   formatAutoReviewFeedback,
   isLargeChange,
   reviewVerdict,
 } from "./common/auto-review";
 import {
   DEFAULT_SUBAGENTS,
+  SUBAGENT_MAX_ITERATIONS,
   formatSubagentOutput,
   readOnlyPermissions,
   subagentInstructions,
@@ -546,6 +550,8 @@ export type SessionManagerOptions = {
   storageDir?: string;
   /** This manager runs a subagent: it gets no Agent tool of its own. */
   isSubagent?: boolean;
+  /** Most model requests per prompt; subagents get a small budget. */
+  maxIterations?: number;
 };
 
 export type LlmStreamProgress = {
@@ -632,6 +638,7 @@ export class SessionManager {
     this.nonInteractive = options.nonInteractive === true;
     this.storageDir = options.storageDir;
     this.isSubagent = options.isSubagent === true;
+    this.maxIterations = options.maxIterations;
     this.loadSharp = options.loadSharp;
     this.toolExecutor = new ToolExecutor(this.projectRoot, this.createOpenAIClient, this.mcpManager, options.loadSharp);
     this.mcpManager.prepare(this.getResolvedSettings().mcpServers);
@@ -700,6 +707,7 @@ export class SessionManager {
   >();
   private readonly storageDir?: string;
   private readonly isSubagent: boolean;
+  private readonly maxIterations?: number;
   private qualityCheckerUnavailable = false;
   private readonly titleControllers = new Map<string, AbortController>();
   private readonly requestUsageAnchors = new Map<
@@ -2154,7 +2162,7 @@ ${agentInstructions}
     }));
 
     try {
-      const maxIterations = 80000; // about 1K RMB cost
+      const maxIterations = this.maxIterations ?? 80000; // about 1K RMB cost by default
       let toolCalls: unknown[] | null = null;
       // Set when quality findings were sent back: the model must answer them even without new input.
       let qualityFollowUp = false;
@@ -3486,8 +3494,8 @@ ${agentInstructions}
       evidence.staticReview.status = "ran";
     }
 
-    // Colmena's own secret check runs even when the checker is missing or fails.
-    const secrets = findSecrets(changes);
+    // Colmena's own credential and shell-injection checks run even when the checker is missing or fails.
+    const ownFindings = [...findSecrets(changes), ...findShellInjection(changes)];
     let checkerFindings: QualityFinding[] = [];
     if (!this.qualityCheckerUnavailable) {
       const result = await runQualityCheck({
@@ -3506,7 +3514,7 @@ ${agentInstructions}
     }
     if (evidence && this.qualityCheckerUnavailable) evidence.staticReview.status = "unavailable";
 
-    const introduced = selectIntroducedFindings(mergeFindings(checkerFindings, secrets), changes);
+    const introduced = selectIntroducedFindings(mergeFindings(checkerFindings, ownFindings), changes);
     if (evidence) evidence.staticReview.remaining = introduced;
     if (introduced.length === 0) return endCycle();
     if (cycle.rounds >= settings.maxRounds) {
@@ -3691,6 +3699,7 @@ ${agentInstructions}
       nonInteractive: true,
       storageDir: path.join(this.getProjectStorage().projectDir, "subagents"),
       isSubagent: true,
+      maxIterations: SUBAGENT_MAX_ITERATIONS,
     });
     const signal = this.runtimes.get(sessionId)?.controller?.signal;
     const stop = () => child.interruptActiveSession();
@@ -3714,7 +3723,14 @@ ${agentInstructions}
       }
     };
     try {
-      await child.handleUserPrompt({ text: `${subagentInstructions(request.mode)}\n\n# Task\n\n${request.prompt}` });
+      // A reviewer gets the diff up front instead of spending requests to find it.
+      const diff =
+        request.mode === "review"
+          ? collectChangeDiff(this.projectRoot, Object.keys(this.taskEvidence.get(sessionId)?.files ?? {}))
+          : null;
+      await child.handleUserPrompt({
+        text: `${subagentInstructions(request.mode)}\n\n# Task\n\n${request.prompt}${diff ? `\n${reviewDiffSection(diff)}` : ""}`,
+      });
       signal?.throwIfAborted();
       const childId = child.getActiveSessionId();
       const entry = childId ? child.getSession(childId) : null;

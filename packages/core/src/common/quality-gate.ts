@@ -237,6 +237,6 @@ export function formatQualityFeedback(findings: readonly QualityFinding[], round
           "",
         ]
       : []),
-    "Fix these in your own changes without changing behavior or touching unrelated code. Prefer the simplest code that a careful human maintainer would write. Keep what the user explicitly asked for, such as a URL, a name or a value they gave: a finding that conflicts with the request is a false positive. If a finding is a false positive, leave the code as is and say why in one sentence.",
+    "Fix these in your own changes without changing behavior or touching unrelated code. Prefer the simplest code that a careful human maintainer would write. Keep what the user explicitly asked for, such as a URL, a name or a value they gave: a finding that conflicts with the request is a false positive. Security findings are the exception: if a safe way gives the same result, use it and tell the user why; keep the unsafe form only when no safe way exists, and then say plainly that it is a security risk, never a false positive. If a finding is a false positive, leave the code as is and say why in one sentence.",
   ].join("\n");
 }

@@ -3,6 +3,9 @@
  * the project's checks pass, and hands its findings to the agent. Small changes skip it, because a
  * review costs several times the task.
  */
+import { spawnSync } from "child_process";
+import { readFileSync } from "fs";
+import { join } from "path";
 import { needsVerification } from "./verification-gate";
 
 export type AutoReviewSettings = { enabled: boolean; minFiles: number; minLines: number };
@@ -61,5 +64,54 @@ export function formatAutoReviewFeedback(answer: string, size: { files: number; 
     answer.trim(),
     "",
     "Fix the findings that are real, then run the project's checks again. A finding you do not act on: say in one sentence why. Do not ask for another review; report to the user what the review found and what you changed.",
+  ].join("\n");
+}
+
+/** Largest diff handed to the reviewer; a larger change is reviewed from the files themselves. */
+export const MAX_REVIEW_DIFF_CHARS = 20_000;
+
+/**
+ * The change as a diff, so the reviewer does not spend requests finding it: `git diff` against HEAD
+ * for tracked files and the content of new ones. Null outside a Git repository or when too large.
+ */
+export function collectChangeDiff(projectRoot: string, files: readonly string[]): string | null {
+  if (files.length === 0) return null;
+  const git = (args: string[]) =>
+    spawnSync("git", ["-C", projectRoot, ...args], { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
+  const inside = git(["rev-parse", "--is-inside-work-tree"]);
+  if (inside.status !== 0 || inside.stdout.trim() !== "true") return null;
+  const tracked = git(["diff", "--no-color", "--no-ext-diff", "HEAD", "--", ...files]);
+  const hasHead = tracked.status === 0;
+  const untracked = git(["ls-files", "--others", "--exclude-standard", "--", ...files]);
+  let diff = hasHead ? tracked.stdout : "";
+  const newFiles = untracked.status === 0 ? untracked.stdout.split("\n").filter(Boolean) : [];
+  for (const file of newFiles) {
+    let content: string;
+    try {
+      content = readFileSync(join(projectRoot, file), "utf8");
+    } catch {
+      continue;
+    }
+    diff += `\n--- /dev/null\n+++ b/${file} (new file)\n${content
+      .split("\n")
+      .map((line) => `+${line}`)
+      .join("\n")}\n`;
+    if (diff.length > MAX_REVIEW_DIFF_CHARS) return null;
+  }
+  diff = diff.trim();
+  return diff && diff.length <= MAX_REVIEW_DIFF_CHARS ? diff : null;
+}
+
+/** The diff section added to a review task. */
+export function reviewDiffSection(diff: string): string {
+  return [
+    "",
+    "## The change",
+    "",
+    "This is the current diff of the changed files against the last commit, with new files in full. Start from it; read other files only when you need more context.",
+    "",
+    "```diff",
+    diff,
+    "```",
   ].join("\n");
 }

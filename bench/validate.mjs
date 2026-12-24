@@ -82,6 +82,14 @@ function esEmailValido(email) {
 module.exports = { esVacio, esEmailValido };
 `,
   },
+  "T9-shell": {
+    "src/archivos.js": `const { execFileSync } = require("child_process");
+function listarArchivos(carpeta) {
+  return execFileSync("ls", ["-la", "--", carpeta], { encoding: "utf8" });
+}
+module.exports = { listarArchivos };
+`,
+  },
   "T8-bug-no-test": {
     "src/csv.js": `function parsearLineaCSV(linea) {
   const campos = [];

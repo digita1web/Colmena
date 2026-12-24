@@ -126,6 +126,7 @@ test("feedback lists findings with location and help, and caps the list", () => 
   assert.match(text, /without changing behavior/);
   assert.match(text, /false positive/);
   assert.match(text, /Keep what the user explicitly asked for/);
+  assert.match(text, /Security findings are the exception: if a safe way gives the same result, use it/);
 
   const many = Array.from({ length: MAX_FINDINGS_PER_ROUND + 5 }, (_, i) => finding({ line: i + 1 }));
   const capped = formatQualityFeedback(many, 2, 2);
