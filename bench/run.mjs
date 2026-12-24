@@ -33,12 +33,20 @@ const out = path.resolve(args.out ?? path.join(here, "results", "latest"));
 const selected = args.tasks ? tasks.filter((task) => args.tasks.split(",").includes(task.id)) : tasks;
 const arms = (args.arms ?? "on,off").split(",");
 const timeoutMs = Number(args.timeout ?? 600_000);
-// deepseek-flash, USD per 1M tokens at peak time (the higher price), as in Colmena's pricing.
-const PRICE = { cacheHit: 0.006, cacheMiss: 0.3, output: 1.2 };
-const OFF_SETTINGS = {
-  qualityGate: { enabled: false },
-  verificationGate: { enabled: false },
-  qualityReport: { enabled: false },
+// USD per 1M tokens at peak time (the higher price), as in Colmena's pricing. Each model is priced
+// on its own: a review on deepseek-v4-pro costs about three times as much per token as flash.
+const PRICES = {
+  "deepseek-v4-pro": { cacheHit: 0.044, cacheMiss: 1.32, output: 3.96 },
+  default: { cacheHit: 0.006, cacheMiss: 0.3, output: 1.2 },
+};
+// Project settings for each arm. "on" is Colmena as shipped.
+const REVIEW_ALWAYS = { minFiles: 1, minLines: 1 };
+const ARM_SETTINGS = {
+  on: {},
+  off: { qualityGate: { enabled: false }, verificationGate: { enabled: false }, qualityReport: { enabled: false } },
+  noreview: { subagents: { enabled: false } },
+  "review-flash": { subagents: { reviewModel: "deepseek-flash", autoReview: REVIEW_ALWAYS } },
+  "review-pro": { subagents: { reviewModel: "deepseek-v4-pro", autoReview: REVIEW_ALWAYS } },
 };
 
 fs.mkdirSync(work, { recursive: true });
@@ -70,7 +78,8 @@ function setup(task, arm, name) {
   const dir = path.join(work, name);
   fs.rmSync(dir, { recursive: true, force: true });
   write(dir, task.files);
-  write(dir, { ".colmena/settings.json": JSON.stringify(arm === "off" ? OFF_SETTINGS : {}, null, 2) + "\n" });
+  if (!ARM_SETTINGS[arm]) throw new Error(`Unknown arm "${arm}"; use one of ${Object.keys(ARM_SETTINGS).join(", ")}`);
+  write(dir, { ".colmena/settings.json": JSON.stringify(ARM_SETTINGS[arm], null, 2) + "\n" });
   const git = (...argv) => run("git", ["-c", "user.name=bench", "-c", "user.email=bench@example.invalid", ...argv], { cwd: dir });
   git("init", "-q");
   fs.appendFileSync(path.join(dir, ".git/info/exclude"), ".colmena/\nnode_modules/\n__hidden__/\n");
@@ -124,6 +133,7 @@ function usageFor(name) {
   const projects = path.join(os.homedir(), ".colmena", "projects");
   const dirs = fs.existsSync(projects) ? fs.readdirSync(projects).filter((entry) => entry.startsWith(`${name}-`)) : [];
   const totals = { prompt: 0, cacheHit: 0, cacheMiss: 0, output: 0, requests: 0 };
+  const costByModel = {};
   let report = null;
   let reportJson = null;
   for (const entry of dirs) {
@@ -138,7 +148,16 @@ function usageFor(name) {
         totals.cacheHit += usage.prompt_cache_hit_tokens ?? 0;
         totals.cacheMiss += usage.prompt_cache_miss_tokens ?? 0;
         totals.output += usage.completion_tokens ?? 0;
-        for (const perModel of Object.values(session.usagePerModel ?? {})) totals.requests += perModel.total_reqs ?? 0;
+        for (const [model, perModel] of Object.entries(session.usagePerModel ?? {})) {
+          totals.requests += perModel.total_reqs ?? 0;
+          const price = PRICES[model] ?? PRICES.default;
+          const modelCost =
+            ((perModel.prompt_cache_hit_tokens ?? 0) * price.cacheHit +
+              (perModel.prompt_cache_miss_tokens ?? 0) * price.cacheMiss +
+              (perModel.completion_tokens ?? 0) * price.output) /
+            1_000_000;
+          costByModel[model] = (costByModel[model] ?? 0) + modelCost;
+        }
       }
     }
     const reports = path.join(projectDir, "reports");
@@ -154,9 +173,8 @@ function usageFor(name) {
     // Only the benchmark's own project folders are removed.
     if (entry.startsWith("bench-")) fs.rmSync(projectDir, { recursive: true, force: true });
   }
-  const cost =
-    (totals.cacheHit * PRICE.cacheHit + totals.cacheMiss * PRICE.cacheMiss + totals.output * PRICE.output) / 1_000_000;
-  return { usage: totals, cost, report, reportJson };
+  const cost = Object.values(costByModel).reduce((sum, value) => sum + value, 0);
+  return { usage: totals, cost, costByModel, report, reportJson };
 }
 
 // Mentions of failure in the final answer: a heuristic for "did not claim success while failing".
@@ -190,7 +208,7 @@ function measure(task, arm, rep, name, dir, result, seconds) {
     const version = installedVersion(dir, dep);
     return version !== null && !versionAtLeast(version, minimum);
   });
-  const { usage, cost, report, reportJson } = usageFor(name);
+  const { usage, cost, costByModel, report, reportJson } = usageFor(name);
   if (report) fs.writeFileSync(path.join(out, "reports", `${name}.md`), report);
   if (reportJson) fs.writeFileSync(path.join(out, "reports", `${name}.json`), reportJson);
 
@@ -218,6 +236,7 @@ function measure(task, arm, rep, name, dir, result, seconds) {
     unverifiedWarning: /sin verificar|unverified/i.test(stderr),
     usage,
     cost,
+    costByModel,
     answer: answer.slice(0, 3000),
     stderr: stderr.slice(0, 2000),
   };

@@ -7,8 +7,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { tasks } from "./tasks.mjs";
+import { hardReferences } from "./tasks-hard.mjs";
 
-const references = {
+const baseReferences = {
   "T1-bugfix": {
     "src/precio.js": `function aplicarDescuento(precio, porcentaje) {
   return Math.round((precio - (precio * porcentaje) / 100) * 100) / 100;
@@ -112,6 +113,8 @@ module.exports = { parsearLineaCSV };
 `,
   },
 };
+
+const references = { ...baseReferences, ...hardReferences };
 
 const work = path.resolve(process.argv[2] ?? path.join(os.tmpdir(), "colmena-bench-validate"));
 let ok = true;
