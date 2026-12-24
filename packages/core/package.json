@@ -1,6 +1,6 @@
 {
   "name": "colmena-core",
-  "version": "0.7.2",
+  "version": "0.8.0",
   "description": "Núcleo de Colmena: sesiones con el modelo, herramientas, revisiones de calidad y utilidades compartidas",
   "license": "Apache-2.0",
   "type": "module",

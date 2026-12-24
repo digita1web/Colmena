@@ -221,7 +221,7 @@ test("registry diagnostics classify public metadata, access failures and malform
     return responses.shift()!;
   });
   assert.equal((await inspectRegistry("https://registry.example/npm/")).status, "PASS");
-  assert.match(requests[0], /\/npm\/colmena-cli\/latest$/);
+  assert.match(requests[0], /\/npm\/@digita1web%2fcolmena\/latest$/);
   assert.match((await inspectRegistry("https://registry.example/")).detail, /HTTP 403/);
   assert.match((await inspectRegistry("https://registry.example/")).detail, /Invalid package metadata/);
   assert.doesNotMatch((await inspectRegistry("https://registry.example/")).detail, /unexpected-secret/);

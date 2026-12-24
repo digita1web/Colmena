@@ -1,6 +1,6 @@
 {
   "name": "colmena-monorepo",
-  "version": "0.7.2",
+  "version": "0.8.0",
   "private": true,
   "description": "Colmena — CLI, librería core y extensión de VS Code",
   "license": "Apache-2.0",

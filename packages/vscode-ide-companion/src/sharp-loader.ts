@@ -106,6 +106,8 @@ function findCliAnchors(workspaceRoot: string): string[] {
       shell: npm.shell,
     }).trim();
     if (globalRoot) {
+      // The CLI as installed from npm, and as linked from a source checkout.
+      anchors.push(path.join(globalRoot, "@digita1web", "colmena", "package.json"));
       anchors.push(path.join(globalRoot, "colmena-cli", "package.json"));
     }
   } catch {

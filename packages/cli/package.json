@@ -1,6 +1,6 @@
 {
   "name": "colmena-cli",
-  "version": "0.7.2",
+  "version": "0.8.0",
   "description": "Colmena CLI - agente de programación con IA en la terminal, optimizado para DeepSeek",
   "license": "Apache-2.0",
   "type": "module",

@@ -1,4 +1,5 @@
 import { build } from "esbuild";
+import { chmodSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -7,6 +8,10 @@ const root = join(__dirname, "..");
 
 const cliRoot = join(root, "packages", "cli");
 const entry = join(cliRoot, "src", "cli.tsx");
+
+// Chunk names carry a content hash, so chunks from earlier builds would pile up in dist/chunks and
+// end up in the published package. Start from an empty folder.
+rmSync(join(cliRoot, "dist"), { recursive: true, force: true });
 
 await build({
   entryPoints: [entry],
@@ -40,5 +45,9 @@ await build({
   write: true,
   keepNames: true,
 });
+
+// The folder was emptied above, so the entry point is a new file: make it executable again for the
+// linked `colmena` command and for the published bin.
+chmodSync(join(cliRoot, "dist", "cli.js"), 0o755);
 
 console.log(`\n✅  ${join(cliRoot, "dist", "cli.js")}  built successfully\n\n`);

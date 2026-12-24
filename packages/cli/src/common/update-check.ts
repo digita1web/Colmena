@@ -1,3 +1,4 @@
+import { PUBLISHED_PACKAGE_NAME } from "./published-package";
 import { getUserConfigDir } from "colmena-core/common/paths";
 import { spawn, type ChildProcess, type SpawnOptions } from "child_process";
 import React from "react";
@@ -23,11 +24,8 @@ const NPM_VIEW_TIMEOUT_MS = 5000;
 const MAX_NPM_VIEW_OUTPUT_CHARS = 64 * 1024;
 export const UPDATE_SUCCESS_MESSAGE = "🎉 Update ran successfully! Please restart Colmena.";
 
-/**
- * npm names Colmena is actually published under. Only these are checked: offering to install any other
- * package with the same name would install someone else's code. Colmena is not on npm yet.
- */
-const PUBLISHED_PACKAGE_NAMES = new Set<string>();
+/** npm names Colmena is published under; see published-package.ts. */
+const PUBLISHED_PACKAGE_NAMES = new Set<string>([PUBLISHED_PACKAGE_NAME]);
 
 export function isUpdateCheckEnabled(packageInfo: PackageJson): boolean {
   return Boolean(packageInfo.name) && PUBLISHED_PACKAGE_NAMES.has(packageInfo.name!);

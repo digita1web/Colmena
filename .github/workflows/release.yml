@@ -1,0 +1,95 @@
+name: Release
+
+# Publishing a GitHub release tagged vX.Y.Z checks the code and publishes the CLI to npm and the
+# extension to the VS Code Marketplace and Open VSX. Each store is skipped when its secret is missing.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check the release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: The tag matches the package versions
+        run: |
+          for pkg in package.json packages/cli/package.json packages/core/package.json packages/vscode-ide-companion/package.json; do
+            version="v$(node -p "require('./$pkg').version")"
+            if [ "$version" != "$GITHUB_REF_NAME" ]; then
+              echo "::error::$pkg is $version but the release tag is $GITHUB_REF_NAME"
+              exit 1
+            fi
+          done
+      - run: npm ci
+      - run: npm run check
+      - run: npm run generate
+      - run: npm run build
+      - run: npm test
+
+  npm:
+    name: Publish to npm
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      # Trusted publishing and provenance: npm verifies the package was built here.
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+          cache: npm
+      # Trusted publishing needs npm 11.5.1 or later.
+      - run: npm install --global npm@11.6.2
+      - run: npm ci
+      - run: npm run generate
+      - run: npm run build
+      - run: node scripts/pack-cli.mjs
+      - name: Publish @digita1web/colmena
+        working-directory: packages/cli/dist
+        env:
+          # Only for the first release, before trusted publishing is configured on npm; see docs/publicar.md.
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -n "$NPM_TOKEN" ]; then export NODE_AUTH_TOKEN="$NPM_TOKEN"; fi
+          npm publish --provenance --access public
+
+  vscode:
+    name: Publish the VS Code extension
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm run build:vscode
+      - name: VS Code Marketplace
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: |
+          if [ -z "$VSCE_PAT" ]; then echo "::warning::VSCE_PAT is not set: skipping the Marketplace"; exit 0; fi
+          npx --no-install vsce publish --packagePath packages/vscode-ide-companion/colmena-*.vsix
+      - name: Open VSX
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: |
+          if [ -z "$OVSX_PAT" ]; then echo "::warning::OVSX_PAT is not set: skipping Open VSX"; exit 0; fi
+          # The namespace must exist before the first publish; creating it again only reports that it exists.
+          npx --yes ovsx@1.4.0 create-namespace digita1web --pat "$OVSX_PAT" || echo "namespace digita1web already exists"
+          npx --yes ovsx@1.4.0 publish packages/vscode-ide-companion/colmena-*.vsix --pat "$OVSX_PAT"

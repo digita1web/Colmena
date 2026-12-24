@@ -63,7 +63,7 @@ colmena --doctor
 
 ```bash
 npm run build:vscode
-code --install-extension packages/vscode-ide-companion/colmena-0.7.2.vsix
+code --install-extension packages/vscode-ide-companion/colmena-0.8.0.vsix
 ```
 
 Después recarga VS Code y aparece la abeja en la barra lateral.

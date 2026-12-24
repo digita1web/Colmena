@@ -24,9 +24,11 @@ test("UPDATE_SUCCESS_MESSAGE tells the user to restart Colmena", () => {
   assert.equal(UPDATE_SUCCESS_MESSAGE, "🎉 Update ran successfully! Please restart Colmena.");
 });
 
-test("update checks only run for names Colmena is published under, and it is not published yet", () => {
+test("update checks only run for the name Colmena is published under", () => {
   // Updating to a package we do not publish would install someone else's code.
-  assert.equal(isUpdateCheckEnabled({ name: "colmena-cli", version: "0.7.2" }), false);
+  assert.equal(isUpdateCheckEnabled({ name: "@digita1web/colmena", version: "0.8.0" }), true);
+  assert.equal(isUpdateCheckEnabled({ name: "colmena-cli", version: "0.7.2" }), false, "the source checkout");
+  assert.equal(isUpdateCheckEnabled({ name: "colmena", version: "1.0.0" }), false, "another project owns this name");
   assert.equal(isUpdateCheckEnabled({ name: "@vegamo/deepcode-cli", version: "0.7.2" }), false);
   assert.equal(isUpdateCheckEnabled({ version: "1.0.0" }), false);
 });

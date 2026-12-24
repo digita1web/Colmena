@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
-import { readFileSync, writeFileSync, existsSync, copyFileSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { checkCliPackage, prepareCliDist, PUBLISHED_NAME } from "./pack-cli.mjs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -361,56 +362,13 @@ validatePacklist(
   { label: "cd packages/cli && npm pack --dry-run --json --ignore-scripts" }
 );
 
-// Copy README.md and LICENSE into dist/
-for (const file of ["README.md", "LICENSE"]) {
-  const src = join(root, file);
-  const dest = join(distDir, file);
-  if (existsSync(src)) {
-    if (!dryRun) {
-      copyFileSync(src, dest);
-    }
-    log(`  Copied ${file} → dist/`);
-  } else {
-    log(`  Warning: ${file} not found at ${src}`);
-  }
-}
-
-// Native modules stay external so npm can install the correct binary for the host platform.
-const distPackageJson = {
-  name: cliPkg.name,
-  version: version,
-  description: cliPkg.description,
-  license: cliPkg.license,
-  type: "module",
-  main: "cli.js",
-  bin: {
-    deepcode: "cli.js",
-  },
-  files: ["cli.js", "chunks/**", "templates/**", "bundled/**", "README.md", "LICENSE"],
-  engines: cliPkg.engines,
-  dependencies: {
-    sharp: corePkg.dependencies.sharp,
-  },
-};
-
+// The published package (name, bin, sharp dependency, README, LICENSE, NOTICE) is built by the same
+// script the release workflow uses, so a local release cannot drift from it.
 if (!dryRun) {
-  writeJson(join(distDir, "package.json"), distPackageJson);
-}
-log(`  Written dist/package.json with sharp dependency: ${corePkg.dependencies.sharp}`);
-
-if (!dryRun) {
-  validatePacklist(
-    distDir,
-    [
-      { type: "file", value: "cli.js" },
-      { type: "prefix", value: "chunks/", label: "chunks/*.js" },
-      { type: "prefix", value: "templates/", label: "templates/**" },
-      { type: "prefix", value: "bundled/", label: "bundled/**" },
-    ],
-    { label: "cd dist && npm pack --dry-run --json --ignore-scripts" }
-  );
+  prepareCliDist();
+  checkCliPackage();
 } else {
-  log("  (dry-run) skipped dist/package.json tarball validation because dist/package.json was not written");
+  log("  (dry-run) skipped scripts/pack-cli.mjs");
 }
 
 ok("dist/ prepared for publishing");
@@ -450,7 +408,7 @@ if (!dryRun) {
 
 // ── 8. Publish from dist/ ────────────────────────────────────────────────────
 
-step(8, TOTAL_STEPS, "Publishing colmena-cli from dist/...");
+step(8, TOTAL_STEPS, `Publishing ${PUBLISHED_NAME} from dist/...`);
 
 const publishArgs = ["publish", "--access", "public", "--tag", tag, "--registry", "https://registry.npmjs.org"];
 if (dryRun) publishArgs.push("--dry-run");
@@ -460,7 +418,7 @@ run("npm", publishArgs, {
   cwd: distDir,
   label: `cd dist && npm ${publishArgs.join(" ")}`,
 });
-ok(`Published colmena-cli@${version}`);
+ok(`Published ${PUBLISHED_NAME}@${version}`);
 
 // ── Done ─────────────────────────────────────────────────────────────────────
 
@@ -469,11 +427,11 @@ console.log(`  🎉  Published v${version} successfully!`);
 console.log("=========================================");
 console.log(`
   Package published:
-    • colmena-cli@${version}  (core bundled, zero runtime dependencies)
+    • ${PUBLISHED_NAME}@${version}  (core bundled, sharp as the only dependency)
 
   Verify:
-    npm view colmena-cli version
-    npx colmena-cli --version
+    npm view ${PUBLISHED_NAME} version
+    npx ${PUBLISHED_NAME} --version
 
   Push to remote:
     git push && git push --tags

@@ -1,3 +1,4 @@
+import { PUBLISHED_PACKAGE_NAME } from "./common/published-package";
 import { getUserConfigDir } from "colmena-core/common/paths";
 import fs from "node:fs";
 import os from "node:os";
@@ -242,7 +243,7 @@ export async function inspectRegistry(registry: string): Promise<DiagnosticCheck
   try {
     url = new URL(registry);
     if (!["https:", "http:"].includes(url.protocol) || url.username || url.password) throw new Error();
-    url.pathname = `${url.pathname.replace(/\/$/, "")}/colmena-cli/latest`;
+    url.pathname = `${url.pathname.replace(/\/$/, "")}/${PUBLISHED_PACKAGE_NAME.replace("/", "%2f")}/latest`;
   } catch {
     return {
       status: "WARN",
@@ -333,10 +334,10 @@ export async function inspectUpdates(options: {
   const cache = value(3);
   if (prefix) checks.push(checkWritable(prefix, "npm global prefix", false));
   if (root) {
-    checks.push(checkWritable(path.join(root, "colmena-cli"), "npm update destination", false));
+    checks.push(checkWritable(path.join(root, PUBLISHED_PACKAGE_NAME), "npm update destination", false));
     try {
       const current = fs.realpathSync(process.argv[1]);
-      const destination = fs.realpathSync(path.join(root, "colmena-cli"));
+      const destination = fs.realpathSync(path.join(root, PUBLISHED_PACKAGE_NAME));
       if (!current.startsWith(destination + path.sep))
         checks.push({
           status: "WARN",
@@ -347,7 +348,7 @@ export async function inspectUpdates(options: {
       checks.push({
         status: "WARN",
         name: "Global installation",
-        detail: `${path.join(root, "colmena-cli")}: no matching global installation found. This may be a source checkout or a temporary installation.`,
+        detail: `${path.join(root, PUBLISHED_PACKAGE_NAME)}: no matching global installation found. This may be a source checkout or a temporary installation.`,
       });
     }
   }
