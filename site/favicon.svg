@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><title>Colmena</title><defs>
+    <linearGradient id="honey" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFC94D"/>
+      <stop offset="1" stop-color="#F59E0B"/>
+    </linearGradient>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFE27A"/>
+      <stop offset="1" stop-color="#FFC226"/>
+    </linearGradient>
+    <clipPath id="bodyClip">
+      <ellipse cx="282" cy="292" rx="118" ry="84"/>
+    </clipPath>
+  </defs><polygon points="486,256 371,455 141,455 26,256 141,57 371,57"
+           fill="url(#honey)" stroke="url(#honey)" stroke-width="36" stroke-linejoin="round"/>
+  <polygon points="452,256 354,425 158,425 60,256 158,87 354,87"
+           fill="none" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="10" stroke-linejoin="round"/><g transform="translate(256 262) scale(0.66) translate(-262 -268)"><g transform="rotate(-14 256 270)">
+    <!-- Wings -->
+    <ellipse cx="250" cy="196" rx="58" ry="92" transform="rotate(-28 250 196)"
+             fill="#FFFFFF" fill-opacity="0.9" stroke="#1F2937" stroke-width="11"/>
+    <ellipse cx="322" cy="190" rx="52" ry="84" transform="rotate(22 322 190)"
+             fill="#FFFFFF" fill-opacity="0.9" stroke="#1F2937" stroke-width="11"/>
+
+    <!-- Stinger -->
+    <path d="M392 280 L436 296 L392 312 Z" fill="#1F2937" stroke="#1F2937" stroke-width="8" stroke-linejoin="round"/>
+
+    <!-- Body with stripes -->
+    <ellipse cx="282" cy="292" rx="118" ry="84" fill="url(#body)"/>
+    <g clip-path="url(#bodyClip)" fill="#1F2937">
+      <rect x="236" y="190" width="30" height="210"/>
+      <rect x="296" y="190" width="30" height="210"/>
+      <rect x="356" y="190" width="30" height="210"/>
+    </g>
+    <ellipse cx="282" cy="292" rx="118" ry="84" fill="none" stroke="#1F2937" stroke-width="12"/>
+
+    <!-- Head -->
+    <circle cx="160" cy="276" r="54" fill="#1F2937"/>
+    <circle cx="142" cy="262" r="13" fill="#FFFFFF"/>
+    <circle cx="139" cy="260" r="5" fill="#1F2937"/>
+    <path d="M134 300 Q150 312 168 302" fill="none" stroke="#FFC226" stroke-width="7" stroke-linecap="round"/>
+
+    <!-- Antennae -->
+    <path d="M150 226 Q128 170 96 158" fill="none" stroke="#1F2937" stroke-width="10" stroke-linecap="round"/>
+    <path d="M178 224 Q186 164 168 136" fill="none" stroke="#1F2937" stroke-width="10" stroke-linecap="round"/>
+    <circle cx="94" cy="157" r="12" fill="#1F2937"/>
+    <circle cx="167" cy="134" r="12" fill="#1F2937"/>
+  </g>
+</g>
+<path d="M112 196 L62 256 L112 316" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<path d="M400 196 L450 256 L400 316" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</svg>

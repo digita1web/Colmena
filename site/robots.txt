@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://digita1web.github.io/Colmena/sitemap.xml
