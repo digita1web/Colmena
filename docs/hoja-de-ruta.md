@@ -15,9 +15,14 @@ La aprobamos el 23 de diciembre de 2026 y avanzamos en este orden.
 - Subagentes de solo lectura de verdad: solo pueden correr comandos de lectura y Colmena deshace cualquier cambio que hagan.
 - Detector de inyección de shell en JavaScript, TypeScript, Python, Go, PHP y Ruby.
 
+- Medición del revisor: se queda en `deepseek-v4-pro` y solo revisa los cambios grandes (3 archivos u 80 líneas).
+- Versión 0.8.0 publicada en GitHub (24 de diciembre de 2026), con la extensión y el instalador del comando adjuntos.
+- Página web en https://digita1web.github.io/Colmena/.
+
 ## En curso
 
-- Medir el revisor con el banco y ajustar desde cuándo un cambio cuenta como grande.
+- Publicar en las tiendas. Faltan las cuentas del Marketplace de VS Code y de Open VSX y la primera clave de npm; los pasos están en `docs/publicar.md`. Cuando existan, basta con relanzar el flujo del release v0.8.0 en GitHub Actions.
+- Registrar la página en Google Search Console y enviar el sitemap.
 
 ## Siguiente
 
