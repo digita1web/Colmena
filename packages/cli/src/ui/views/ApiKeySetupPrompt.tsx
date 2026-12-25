@@ -100,29 +100,29 @@ export function ApiKeySetupPrompt({
   });
 
   const width = Math.min(columns, 72);
-  const { cn, question } = confirmation;
+  const { question } = confirmation;
   if (step === "confirm") {
     return (
       <DropdownMenu
         width={width}
         title={question}
         items={[
-          { key: "yes", label: cn ? "是" : "Yes" },
-          { key: "no", label: cn ? "否，重新输入" : "No, re-enter API Key" },
+          { key: "yes", label: t("apiKeySetup.yes") },
+          { key: "no", label: t("apiKeySetup.reenter") },
         ]}
         activeIndex={choice}
-        helpText={cn ? "↑/↓ 选择 · Enter 确认 · Esc 返回" : "↑/↓ select · Enter confirm · Esc back"}
+        helpText={t("apiKeySetup.confirmHelp")}
       />
     );
   }
   if (step === "verifying") {
-    return <Text>{cn ? "正在验证 Plus 订阅… · Esc 取消" : "Verifying Plus subscription… · Esc cancel"}</Text>;
+    return <Text>{t("apiKeySetup.verifyingCli")}</Text>;
   }
 
   return (
     <Box flexDirection="column" borderStyle="round" borderColor="yellow" paddingX={1} marginY={1} width={width}>
       <Text color="yellow" bold>
-        DeepSeek API Key
+        {t("apiKeySetup.title")}
       </Text>
       <SingleLineInput
         state={buffer}
@@ -131,7 +131,9 @@ export function ApiKeySetupPrompt({
         width={Math.max(1, width - 4)}
       />
       {baseURL !== DEFAULT_BASE_URL && (
-        <Text color="yellow">Custom API endpoint: {URL.parse(baseURL)?.origin ?? "invalid URL"}</Text>
+        <Text color="yellow">
+          {t("apiKeySetup.customEndpoint", { url: URL.parse(baseURL)?.origin ?? t("apiKeySetup.invalidUrl") })}
+        </Text>
       )}
       {error && <Text color="red">{error}</Text>}
       <Text dimColor>{t("cliUi.apiKeyHelp")}</Text>

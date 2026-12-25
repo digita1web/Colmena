@@ -68,7 +68,7 @@ for (const action of ["save", "skip"] as const) {
     assert.doesNotMatch(contents(), /Type your message/);
     if (action === "skip") {
       await h.send("sk-" + "x".repeat(24) + "\r");
-      assert.match(contents(), /Colmena\s+\(vtest\)[\s\S]*Plus订阅套餐/);
+      assert.match(contents(), /Colmena\s+\(vtest\)[\s\S]*enable a DeepCode Plus/);
       await h.send("\x1b");
       await h.send("\x1b");
     } else {
@@ -167,12 +167,9 @@ for (const length of [24, 26]) {
       })
     );
     await h.send("  " + key + "  \r");
-    assert.match(
-      h.frame(),
-      length === 24 ? /即将启用DeepCode Plus订阅套餐API Key，是否继续？/ : /enable a DeepCode Plus subscription API Key/
-    );
+    assert.match(h.frame(), /enable a DeepCode Plus subscription API Key/);
     assert.doesNotMatch(h.frame(), /sk-xxx/);
-    assert.match(h.frame(), length === 24 ? /否，重新输入/ : /No, re-enter API Key/);
+    assert.match(h.frame(), /No, re-enter API Key/);
     await h.send("\x1b[B");
     await h.send("\r");
     assert.match(h.frame(), /DeepSeek API Key/);

@@ -956,13 +956,17 @@
       }
 
       function formatUsageFieldLabel(label) {
-        if (label === "prompt_tokens_details.cached_tokens") {
-          return "prompt_cached_tokens";
-        }
-        if (label === "completion_tokens_details.reasoning_tokens") {
-          return "completion_reasoning_tokens";
-        }
-        return label;
+        const known = {
+          prompt_tokens: "webview.usagePrompt",
+          completion_tokens: "webview.usageCompletion",
+          total_tokens: "webview.usageTotal",
+          total_reqs: "webview.usageRequests",
+          prompt_cache_hit_tokens: "webview.usageCacheHit",
+          prompt_cache_miss_tokens: "webview.usageCacheMiss",
+          "prompt_tokens_details.cached_tokens": "webview.usageCacheHit",
+          "completion_tokens_details.reasoning_tokens": "webview.usageReasoning",
+        };
+        return known[label] ? T(known[label]) : label;
       }
 
       function addTooltipRow(container, label, value) {
@@ -999,14 +1003,13 @@
         summary.textContent = T("webview.percentUsed", { percent });
         contextMeterTooltip.appendChild(summary);
 
-        addTooltipRow(contextMeterTooltip, "model", telemetry?.model || "unknown");
-        addTooltipRow(contextMeterTooltip, "thinking enabled", telemetry?.thinkingEnabled ? "true" : "false");
-        addTooltipRow(contextMeterTooltip, "reasoning effort", telemetry?.reasoningEffort || "max");
-        addTooltipRow(contextMeterTooltip, "activeTokens", formatTokenCount(telemetry?.activeTokens));
-        addTooltipRow(contextMeterTooltip, "contextWindow", formatTokenCount(telemetry?.contextWindow));
+        addTooltipRow(contextMeterTooltip, T("webview.tooltipModel"), telemetry?.model || "-");
+        addTooltipRow(contextMeterTooltip, T("webview.tooltipThinking"), telemetry ? effortLabel(telemetry) : "-");
+        addTooltipRow(contextMeterTooltip, T("webview.tooltipActiveTokens"), formatTokenCount(telemetry?.activeTokens));
+        addTooltipRow(contextMeterTooltip, T("webview.tooltipContextWindow"), formatTokenCount(telemetry?.contextWindow));
         addTooltipRow(
           contextMeterTooltip,
-          "autoCompactWindow",
+          T("webview.tooltipAutoCompact"),
           formatTokenCount(telemetry?.compactPromptTokenThreshold)
         );
 
@@ -1014,7 +1017,7 @@
         if (usageRows.length > 0) {
           const section = document.createElement("div");
           section.className = "context-tooltip-section";
-          section.textContent = "session.usage";
+          section.textContent = T("webview.tooltipSessionUsage");
           contextMeterTooltip.appendChild(section);
           usageRows.forEach(([key, value]) => {
             addTooltipRow(
@@ -1046,7 +1049,8 @@
         if (!Number.isFinite(started)) return null;
         const minutes = Math.max(0, Math.floor((Date.now() - started) / 60000));
         if (minutes < 60) return T("webview.elapsedMinutes", { minutes });
-        return T("webview.elapsedHours", { hours: Math.floor(minutes / 60), minutes: minutes % 60 });
+        if (minutes < 24 * 60) return T("webview.elapsedHours", { hours: Math.floor(minutes / 60), minutes: minutes % 60 });
+        return T("webview.elapsedDays", { days: Math.floor(minutes / (24 * 60)) });
       }
 
       // Session time and cost, and the model chip, next to the context ring.

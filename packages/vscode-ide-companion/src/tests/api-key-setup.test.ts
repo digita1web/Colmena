@@ -15,6 +15,7 @@ test("standalone setup page preserves paste shortcuts and handles Escape without
   assert.ok(script);
   const posted: unknown[] = [];
   class Element extends EventTarget {
+    dataset: Record<string, string> = {};
     querySelector(selector: string): Element {
       return selector === "input" ? input : new Element();
     }
@@ -123,10 +124,7 @@ for (const size of [24, 26]) {
     const value = "sk-" + "x".repeat(size);
     controller.start();
     await action("submit", " " + value + " ");
-    assert.match(
-      JSON.stringify(sent.at(-1)),
-      size === 24 ? /即将启用DeepCode Plus订阅套餐API Key，是否继续？/ : /enable a DeepCode Plus subscription API Key/
-    );
+    assert.match(JSON.stringify(sent.at(-1)), /enable a DeepCode Plus subscription API Key/);
     await action("back");
     await action("confirm");
     assert.equal(calls.length, 0);

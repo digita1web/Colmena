@@ -1,9 +1,11 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{t:apiKeySetup.htmlLang}}">
   <head>
     <meta charset="UTF-8" />
-    <meta http-equiv="Content-Security-Policy"
-      content="default-src 'none'; img-src {{cspSource}}; style-src {{cspSource}}; script-src 'nonce-{{nonce}}'; form-action 'none';" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src {{cspSource}}; style-src {{cspSource}}; script-src 'nonce-{{nonce}}'; form-action 'none';"
+    />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Colmena: clave API</title>
     <link rel="stylesheet" href="{{cssUri}}" />
@@ -11,20 +13,39 @@
   <body>
     <main class="api-key-page">
       <header><img src="{{iconUri}}" width="36" height="36" alt="" />Colmena</header>
-      <form class="ask-user-question-form" autocomplete="off">
-        <h1 id="title" aria-live="polite">DeepSeek API Key</h1>
+      <form
+        class="ask-user-question-form"
+        autocomplete="off"
+        data-title="{{t:apiKeySetup.title}}"
+        data-save="{{t:apiKeySetup.save}}"
+        data-skip="{{t:apiKeySetup.skip}}"
+        data-cancel="{{t:apiKeySetup.cancel}}"
+        data-yes="{{t:apiKeySetup.yes}}"
+        data-reenter="{{t:apiKeySetup.reenter}}"
+        data-verifying="{{t:apiKeySetup.verifying}}"
+        data-endpoint="{{t:apiKeySetup.customEndpoint}}"
+        data-multiline="{{t:apiKeySetup.errMultiline}}"
+      >
+        <h1 id="title" aria-live="polite">{{t:apiKeySetup.title}}</h1>
         <div id="field">
           <div class="ask-user-question-other">
-            <input type="text" aria-labelledby="title" aria-describedby="hint endpoint error"
-              placeholder="Paste your API Key here" autocomplete="off" spellcheck="false" disabled />
+            <input
+              type="text"
+              aria-labelledby="title"
+              aria-describedby="hint endpoint error"
+              placeholder="{{t:apiKeySetup.placeholder}}"
+              autocomplete="off"
+              spellcheck="false"
+              disabled
+            />
           </div>
           <div id="hint" class="ask-user-question-intro">Esta clave se comparte con la terminal de Colmena.</div>
           <div id="endpoint" class="ask-user-question-intro" hidden></div>
         </div>
         <div id="error" class="ask-user-question-error" role="alert"></div>
         <div class="api-key-actions">
-          <button class="ask-user-question-submit" type="submit" disabled>Save</button>
-          <button class="ask-user-question-submit" type="button">Skip</button>
+          <button class="ask-user-question-submit" type="submit" disabled>{{t:apiKeySetup.save}}</button>
+          <button class="ask-user-question-submit" type="button">{{t:apiKeySetup.skip}}</button>
         </div>
       </form>
     </main>
@@ -38,7 +59,8 @@
       const endpoint = document.getElementById("endpoint");
       const error = document.getElementById("error");
       let step = "input";
-      let chinese = false;
+      // Labels in the interface language, filled in by the extension.
+      const L = form.dataset;
 
       function send(action, fields = {}) {
         vscode.postMessage({ type: "apiKeySetup", action, ...fields });
@@ -47,10 +69,9 @@
       window.addEventListener("message", ({ data }) => {
         if (data?.type !== "apiKeySetup") return;
         step = data.step;
-        if (step === "confirm") chinese = data.cn;
         if (Object.hasOwn(data, "endpoint")) {
           endpoint.hidden = !data.endpoint;
-          endpoint.textContent = data.endpoint ? "Custom API endpoint: " + data.endpoint : "";
+          endpoint.textContent = data.endpoint ? L.endpoint.replace("{{url}}", data.endpoint) : "";
         }
         const editing = step === "input";
         const verifying = step === "verifying";
@@ -61,19 +82,19 @@
         submit.hidden = verifying;
         submit.disabled = verifying;
         if (editing) {
-          title.textContent = "DeepSeek API Key";
-          submit.textContent = "Save";
-          cancel.textContent = "Skip";
+          title.textContent = L.title;
+          submit.textContent = L.save;
+          cancel.textContent = L.skip;
           input.focus();
           input.select();
         } else if (verifying) {
-          title.textContent = chinese ? "正在验证 Plus 订阅…" : "Verifying Plus subscription…";
-          cancel.textContent = chinese ? "取消" : "Cancel";
+          title.textContent = L.verifying;
+          cancel.textContent = L.cancel;
           cancel.focus();
         } else {
           title.textContent = data.question;
-          submit.textContent = chinese ? "是" : "Yes";
-          cancel.textContent = chinese ? "否，重新输入" : "No, re-enter API Key";
+          submit.textContent = L.yes;
+          cancel.textContent = L.reenter;
           submit.focus();
         }
       });
@@ -86,12 +107,14 @@
         if (step === "input") send("submit", { key: input.value });
         else send("confirm");
       });
-      input.addEventListener("input", () => { error.textContent = ""; });
+      input.addEventListener("input", () => {
+        error.textContent = "";
+      });
       input.addEventListener("paste", (event) => {
         const text = event.clipboardData?.getData("text/plain")?.trim();
         if (text && /[\p{Cc}\u2028\u2029]/u.test(text)) {
           event.preventDefault();
-          error.textContent = "Paste a single API Key.";
+          error.textContent = L.multiline;
         }
       });
       cancel.addEventListener("click", () => {

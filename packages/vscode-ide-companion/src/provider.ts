@@ -596,7 +596,7 @@ async function handlePrompt(
     else
       postMessage({
         type: "assistant",
-        html: renderMarkdown(`Request failed: ${message}`),
+        html: renderMarkdown(t("webview.requestFailed", { error: message })),
       });
   } finally {
     if (direct) directSubmissions.delete(sessionManager);
@@ -737,7 +737,7 @@ async function handlePlanImplementationChoice(msg: Record<string, unknown>, deps
   } catch (error) {
     postMessage({
       type: "commandNotice",
-      text: `Request failed: ${error instanceof Error ? error.message : String(error)}`,
+      text: t("webview.requestFailed", { error: error instanceof Error ? error.message : String(error) }),
     });
     postMessage({
       type: "loading",

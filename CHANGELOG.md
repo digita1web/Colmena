@@ -10,6 +10,12 @@ La caja donde escribes en el panel de VS Code tiene ahora todo a mano: `+` adjun
 
 En el historial de conversaciones del panel, cada conversación tiene un ícono de papelera. VS Code pide confirmar antes de borrarla, y no deja borrar una conversación que está trabajando. Si borras la que tienes abierta, empiezas una nueva. Los grupos del historial ("Hoy", "Ayer", "Esta semana", "Antes") salen en español, y los títulos se muestran como texto: un título con etiquetas HTML ya no se interpreta como HTML.
 
+### Más en español
+
+La pantalla para poner la clave de API, lo primero que ve alguien nuevo, ya está en español en la terminal y en VS Code, con sus mensajes de error. Antes solo mostraba inglés, o chino con una clave china de DeepCode Plus. El globo del anillo de contexto usa palabras claras ("Tokens en uso", "Ventana de contexto", "Uso de la sesión") en vez de nombres internos, y los errores dicen "La solicitud falló".
+
+Al cambiar de modelo desde VS Code, la conversación guarda la misma nota que deja `/model` en la terminal, para que el modelo sepa del cambio. Se guarda en el mismo lugar que `/model`: la configuración del proyecto si existe, si no la tuya. Las conversaciones de más de un día muestran el tiempo en días, y el costo no aparece cuando el modelo no tiene precio conocido.
+
 Las descripciones de las skills que trae Colmena y los textos que quedaban en chino ahora salen en español.
 
 ## 0.9.1 (25 de diciembre de 2026)

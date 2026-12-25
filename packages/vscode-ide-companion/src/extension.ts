@@ -29,6 +29,7 @@ import {
   t,
   type MessageKey,
   writeModelConfigSelection,
+  getDefaultSettingsTarget,
 } from "colmena-core";
 import { getNonce, isAllowedExternalUrl } from "./utils.js";
 import { ApiKeySetupController } from "./api-key-setup.js";
@@ -516,7 +517,7 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
       const message = error instanceof Error ? error.message : String(error);
       webview.postMessage({
         type: "assistant",
-        html: this.md.render(`Request failed: ${message}`),
+        html: this.md.render(t("webview.requestFailed", { error: message })),
       });
     } finally {
       webview.postMessage({ type: "loading", value: false });
@@ -635,7 +636,7 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
     if (session) {
       try {
         const report = this.sessionManager.getSessionUsageReport(session.id);
-        costUsd = report.requests > 0 ? report.costUsd : null;
+        costUsd = report.requests > report.unpricedRequests ? report.costUsd : null;
         startedAt = report.firstTime ?? session.createTime ?? null;
       } catch {
         startedAt = session.createTime ?? null;
@@ -691,27 +692,45 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
     if (!pickedEffort) {
       return;
     }
+    const next = {
+      model: pickedModel.label,
+      thinkingEnabled: pickedEffort.thinkingEnabled,
+      reasoningEffort: pickedEffort.reasoningEffort,
+    };
+    let changed = false;
     try {
-      writeModelConfigSelection(
-        {
-          model: pickedModel.label,
-          thinkingEnabled: pickedEffort.thinkingEnabled,
-          reasoningEffort: pickedEffort.reasoningEffort,
-        },
+      changed = writeModelConfigSelection(
+        next,
         {
           model: settings.model,
           thinkingEnabled: settings.thinkingEnabled,
           reasoningEffort: settings.reasoningEffort,
         },
         this.getWorkspaceRoot(),
-        "user"
-      );
+        getDefaultSettingsTarget(this.getWorkspaceRoot())
+      ).changed;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       void vscode.window.showErrorMessage(message);
       return;
     }
     const activeSessionId = this.sessionManager.getActiveSessionId();
+    const resolved = this.resolveCurrentSettings();
+    if (
+      changed &&
+      activeSessionId &&
+      (resolved.model !== settings.model ||
+        resolved.thinkingEnabled !== settings.thinkingEnabled ||
+        resolved.reasoningEffort !== settings.reasoningEffort)
+    ) {
+      // Same note the CLI's /model leaves, so the model knows it was switched.
+      this.sessionManager.addSessionSystemMessage(
+        activeSessionId,
+        `/model\n└ Set model to ${resolved.model} (${resolved.thinkingEnabled ? resolved.reasoningEffort : "no thinking"})`,
+        true,
+        { isModelChange: true }
+      );
+    }
     const activeSession = activeSessionId ? this.sessionManager.getSession(activeSessionId) : null;
     this.sendMessage({ type: "tokenTelemetry", tokenTelemetry: this.buildTokenTelemetry(activeSession) });
   }
