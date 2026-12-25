@@ -14,6 +14,32 @@ Con MCP configurado, Colmena puede:
 
 Dentro de Colmena, una herramienta MCP se llama `mcp__<servicio>__<herramienta>`, por ejemplo `mcp__github__search_code`.
 
+## La forma rápida: `/conectores`
+
+Escribe `/conectores` dentro de Colmena para ver una lista de conectores oficiales, agrupados por tema, y agregarlos con Enter. Cada dirección se comprobó contra el [registro oficial de MCP](https://registry.modelcontextprotocol.io) y contra el servidor de cada empresa.
+
+| Conector | Para qué | Cómo entra |
+| -------- | -------- | ---------- |
+| GitHub | Repos, issues, pull requests y Actions | Token personal en `GITHUB_TOKEN` |
+| GitLab | Repos y merge requests | Inicias sesión en el navegador |
+| Supabase | Base de datos, migraciones y logs | Inicias sesión en el navegador |
+| Cloudflare Docs | Documentación de Cloudflare | Sin cuenta |
+| Cloudflare Workers | Workers, KV, R2 y D1 | Inicias sesión en el navegador |
+| Cloudflare Observability | Logs y métricas de tus Workers | Inicias sesión en el navegador |
+| Vercel | Despliegues y logs | Inicias sesión en el navegador |
+| Sentry | Errores en producción | Inicias sesión en el navegador |
+| Linear | Tareas e issues | Inicias sesión en el navegador |
+| Notion | Páginas y bases de datos | Inicias sesión en el navegador |
+| Stripe | Pagos | Clave restringida en `STRIPE_SECRET_KEY` |
+| Context7 | Documentación actual de librerías | Sin cuenta |
+| DeepWiki | Preguntas sobre repos públicos | Sin cuenta |
+| Hugging Face | Modelos y datasets | Sin cuenta |
+| Playwright | Manejar un navegador (local) | Sin cuenta |
+
+Al elegir uno, Colmena lo agrega a tu configuración personal (`~/.colmena/settings.json`, nunca a la del proyecto, que puede terminar en un repositorio) y lo conecta. Si pide iniciar sesión, se abre el navegador. GitHub y Stripe no permiten que un programa se registre solo para iniciar sesión, así que piden un token: Colmena te dice dónde crearlo y en qué variable ponerlo, y el token nunca queda escrito en el archivo.
+
+La última opción, "Buscar en el registro oficial de MCP", encuentra cualquier otro servidor remoto del registro. Esos resultados aparecen marcados como no verificados: el registro es público y cualquiera puede publicar en él, así que agrega solo servidores de empresas en las que confíes.
+
 ## Configurar un servidor MCP
 
 Agrega el campo `mcpServers` a `~/.colmena/settings.json`:

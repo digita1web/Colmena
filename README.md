@@ -73,7 +73,9 @@ Las mediciones que respaldan estas decisiones, con su costo, están en [`bench/r
 
 ## Conectores (MCP)
 
-Colmena se conecta a herramientas externas con el estándar MCP: servidores locales que se lanzan con un comando y servidores remotos con solo su dirección. Los que piden iniciar sesión se autorizan con el navegador desde `/mcp`, y el token queda guardado de forma privada.
+Colmena se conecta a herramientas externas con el estándar MCP. Escribe `/conectores` para agregar con Enter conectores oficiales verificados: GitHub, Supabase, Cloudflare, Vercel, Sentry, Linear, Notion, Stripe, Context7 y otros, o para buscar cualquier servidor en el registro oficial. Los que piden iniciar sesión se autorizan con el navegador, y el token queda guardado de forma privada.
+
+También se configuran a mano, locales con un comando o remotos con su dirección:
 
 ```json
 {
@@ -92,6 +94,7 @@ La guía completa está en [docs/mcp.md](docs/mcp.md).
 | `/plan` | Modo plan: el agente planea contigo antes de tocar código |
 | `/consumo`, `/contexto` | Tokens, caché y costo de la sesión; qué ocupa el contexto |
 | `/ajustes`, `/model` | Modelo, pensamiento, compactación y poda |
+| `/conectores` | Agrega conectores: GitHub, Supabase, Cloudflare y más |
 | `/mcp` | Servidores MCP: estado, herramientas e inicio de sesión |
 | `/new`, `/resume`, `/fork` | Conversación nueva, retomar una anterior o copiar la actual |
 | `/undo` | Devuelve el código, la conversación o los dos a un punto anterior |

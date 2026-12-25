@@ -20,6 +20,7 @@ export type SlashCommandKind =
   | "copy"
   | "undo"
   | "mcp"
+  | "connectors"
   | "raw"
   | "exit";
 
@@ -65,6 +66,7 @@ export const BUILTIN_SLASH_COMMANDS: SlashCommandItem[] = [
   command("copy", "copy", "/copy"),
   command("undo", "undo", "/undo"),
   command("mcp", "mcp", "/mcp"),
+  command("connectors", "conectores", "/conectores"),
   command("raw", "raw", "/raw", ["lite", "normal", "raw-scrollback"]),
   command("exit", "exit", "/exit"),
 ];

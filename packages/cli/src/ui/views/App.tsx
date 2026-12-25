@@ -3,7 +3,13 @@ import { getCompletedProposedPlan } from "colmena-core/common/plan-implementatio
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Box, Text, useApp, useStdout, useWindowSize } from "ink";
 import chalk from "chalk";
-import { createOpenAIClientFactory } from "colmena-core";
+import {
+  addConnectorToUserSettings,
+  connectorIdFromRegistryName,
+  createOpenAIClientFactory,
+  getUserSettingsPath,
+  searchMcpRegistry,
+} from "colmena-core";
 import type { PermissionSettingsEdit, PermissionSettingsChanges } from "colmena-core";
 import { type ReasoningSummaryMode, type ModelConfigSelection, type SettingsTarget } from "colmena-core";
 import { type PromptDraft, PromptInput, type PromptSubmission } from "./PromptInput";
@@ -17,6 +23,7 @@ import { findExpandedThinkingId } from "../core/thinking-state";
 import { WelcomeScreen } from "./WelcomeScreen";
 import { AskUserQuestionPrompt } from "./AskUserQuestionPrompt";
 import { McpStatusList } from "./McpStatusList";
+import { ConnectorsView } from "./ConnectorsView";
 import { InfoPanel } from "./InfoPanel";
 import { buildContextSections, buildUsageSections, formatUsageStatus, type PanelSection } from "../core/usage-format";
 import { buildProcessOutputItems } from "../core/process-output";
@@ -77,7 +84,7 @@ import { writeRawMode } from "../../common/cli-config";
 import { StaticMessageHistory } from "../components/StaticMessageHistory";
 import { isSshSession } from "../../utils/ssh";
 
-type View = "chat" | "session-list" | "undo" | "mcp-status" | "info";
+type View = "chat" | "session-list" | "undo" | "mcp-status" | "connectors" | "info";
 
 type InfoPanelContent = {
   title: string;
@@ -688,6 +695,11 @@ function App({
         setPromptDraft(submission.savedDraft ?? null);
         setMcpStatuses(sessionManager.getMcpStatus());
         navigateToSubView("mcp-status");
+        return;
+      }
+      if (submission.command === "connectors") {
+        setPromptDraft(submission.savedDraft ?? null);
+        navigateToSubView("connectors");
         return;
       }
       if (submission.command === "usage" || submission.command === "context") {
@@ -1546,6 +1558,33 @@ function App({
           onReconnect={(name) => {
             const latest = resolveCurrentSettings(projectRoot, settingsFile);
             void sessionManager.reconnectMcpServer(name, latest.mcpServers?.[name]);
+          }}
+        />
+      ) : view === "connectors" ? (
+        <ConnectorsView
+          configured={new Set(Object.keys(resolveCurrentSettings(projectRoot, settingsFile).mcpServers ?? {}))}
+          onCancel={() => setView("chat")}
+          onSearch={(query) => searchMcpRegistry(query)}
+          onAdd={async (choice) => {
+            const id =
+              "connector" in choice ? choice.connector.id : connectorIdFromRegistryName(choice.registry.registryName);
+            const config = "connector" in choice ? choice.connector.config : { url: choice.registry.url };
+            addConnectorToUserSettings(id, config);
+            const name = "connector" in choice ? choice.connector.name : choice.registry.title;
+            const saved = t("connectors.savedIn", { path: getUserSettingsPath() });
+            const resolved = resolveCurrentSettings(projectRoot, settingsFile).mcpServers?.[id] ?? config;
+            const auth = "connector" in choice ? choice.connector.auth : undefined;
+            if (auth?.kind === "token") {
+              const env = { ...process.env, ...resolved.env };
+              if (!env[auth.env])
+                return t("connectors.addedToken", { name, url: auth.createUrl, env: auth.env }) + saved;
+              void sessionManager.reconnectMcpServer(id, resolved);
+              return t("connectors.addedTokenReady", { name, env: auth.env }) + saved;
+            }
+            // A reconnect is interactive: a server that needs a sign-in opens the browser now.
+            void sessionManager.reconnectMcpServer(id, resolved);
+            if (!auth) return t("connectors.addedUnverified", { name }) + saved;
+            return t(auth.kind === "oauth" ? "connectors.addedOauth" : "connectors.addedNone", { name }) + saved;
           }}
         />
       ) : view === "info" && infoPanel ? (

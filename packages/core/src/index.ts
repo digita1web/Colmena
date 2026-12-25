@@ -154,6 +154,14 @@ export { handleAskUserQuestionTool } from "./tools/ask-user-question-handler";
 // MCP
 export { McpManager } from "./mcp/mcp-manager";
 export { McpClient } from "./mcp/mcp-client";
+export {
+  CONNECTORS,
+  addConnectorToUserSettings,
+  connectorIdFromRegistryName,
+  searchMcpRegistry,
+  type Connector,
+  type RegistryConnector,
+} from "./mcp/connector-catalog";
 export type { McpServerStatus } from "./mcp/mcp-manager";
 
 // Common utilities

@@ -133,7 +133,8 @@ Escribe `/` en el cuadro de texto para abrir el menú de comandos.
 | `/permissions` | Configura los permisos de las herramientas |
 | `/init` | Crea un archivo `AGENTS.md` con las instrucciones del proyecto |
 | `/skills` | Muestra las skills disponibles |
-| `/mcp` | Muestra los servidores MCP y sus herramientas |
+| `/mcp` | Muestra los servidores MCP y sus herramientas, y permite iniciar sesión |
+| `/conectores` | Agrega conectores oficiales: GitHub, Supabase, Cloudflare y más |
 | `/copy` | Copia la última respuesta al portapapeles |
 | `/undo` | Devuelve el código, la conversación o los dos a un punto anterior |
 | `/raw` | Cambia el modo de visualización |

@@ -14,6 +14,10 @@ Once MCP is configured, Colmena can:
 
 MCP tools are named in Colmena using the format `mcp__<service_name>__<tool_name>`, for example `mcp__github__search_code`.
 
+## The quick way: `/conectores`
+
+Type `/conectores` in Colmena for a list of official connectors grouped by topic, and add one with Enter: GitHub (token in `GITHUB_TOKEN`), GitLab, Supabase, Cloudflare Docs, Cloudflare Workers, Cloudflare Observability, Vercel, Sentry, Linear, Notion, Stripe (restricted key in `STRIPE_SECRET_KEY`), Context7, DeepWiki, Hugging Face and Playwright. Each address was checked against the [official MCP Registry](https://registry.modelcontextprotocol.io) and the company's own server. A connector is saved to your personal settings (`~/.colmena/settings.json`, never the project's) and connected; one that needs a sign-in opens the browser. GitHub and Stripe do not let a program register itself to sign in, so they take a token, which never goes into the file. "Search the official MCP Registry" finds any other remote server there; those results are marked unverified, since anyone can publish to the registry.
+
 ## Configuring MCP Servers
 
 Edit `~/.colmena/settings.json` and add the `mcpServers` field:

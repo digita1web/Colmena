@@ -94,7 +94,19 @@ export type PromptSubmission = PermissionReply & {
   planMode?: boolean;
   isAnswers?: boolean;
   savedDraft?: PromptDraft;
-  command?: "new" | "resume" | "fork" | "continue" | "compact" | "copy" | "undo" | "mcp" | "usage" | "context" | "exit";
+  command?:
+    | "new"
+    | "resume"
+    | "fork"
+    | "continue"
+    | "compact"
+    | "copy"
+    | "undo"
+    | "mcp"
+    | "connectors"
+    | "usage"
+    | "context"
+    | "exit";
 };
 
 export type PromptDraft = {
@@ -1025,7 +1037,7 @@ export const PromptInput = React.memo(function PromptInput({
       resetPromptInput();
       return;
     }
-    if (item.kind === "mcp" || item.kind === "usage" || item.kind === "context") {
+    if (item.kind === "mcp" || item.kind === "connectors" || item.kind === "usage" || item.kind === "context") {
       onSubmit({ text: item.label, imageUrls: [], command: item.kind, savedDraft: snapshotDraft() });
       resetPromptInput();
       return;
