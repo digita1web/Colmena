@@ -28,6 +28,7 @@ import {
   getLanguage,
   t,
   type MessageKey,
+  writeModelConfigSelection,
 } from "colmena-core";
 import { getNonce, isAllowedExternalUrl } from "./utils.js";
 import { ApiKeySetupController } from "./api-key-setup.js";
@@ -249,6 +250,11 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
         if (filePath) {
           await this.openFileInEditor(filePath, line);
         }
+        return;
+      }
+
+      if (msg?.type === "chooseModel") {
+        await this.chooseModel();
         return;
       }
 
@@ -609,8 +615,22 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
     contextWindow: number;
     compactPromptTokenThreshold: number;
     usage: unknown | null;
+    costUsd: number | null;
+    startedAt: string | null;
   } {
     const settings = this.resolveCurrentSettings();
+    // Session cost and start time for the composer; missing usage data is not an error.
+    let costUsd: number | null = null;
+    let startedAt: string | null = null;
+    if (session) {
+      try {
+        const report = this.sessionManager.getSessionUsageReport(session.id);
+        costUsd = report.requests > 0 ? report.costUsd : null;
+        startedAt = report.firstTime ?? session.createTime ?? null;
+      } catch {
+        startedAt = session.createTime ?? null;
+      }
+    }
     return {
       model: settings.model,
       thinkingEnabled: settings.thinkingEnabled,
@@ -619,7 +639,71 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
       contextWindow: settings.contextWindow,
       compactPromptTokenThreshold: settings.autoCompactWindow,
       usage: session?.usage ?? null,
+      costUsd,
+      startedAt,
     };
+  }
+
+  /** The composer's model chip: pick the model, then the thinking mode, and save them like /model does. */
+  private async chooseModel(): Promise<void> {
+    const settings = this.resolveCurrentSettings();
+    const models = ["deepseek-flash", "deepseek-v4-pro", "deepseek-v4-flash"];
+    if (!models.includes(settings.model)) {
+      models.unshift(settings.model);
+    }
+    const pickedModel = await vscode.window.showQuickPick(
+      models.map((model) => ({
+        label: model,
+        description: model === settings.model ? t("modelMenu.currentModel") : undefined,
+      })),
+      { title: t("modelMenu.selectModel"), placeHolder: settings.model }
+    );
+    if (!pickedModel) {
+      return;
+    }
+    const efforts: Array<{ label: string; thinkingEnabled: boolean; reasoningEffort: ReasoningEffort }> = [
+      { label: t("modelMenu.thinkingMax"), thinkingEnabled: true, reasoningEffort: "max" },
+      { label: t("modelMenu.thinkingHigh"), thinkingEnabled: true, reasoningEffort: "high" },
+      { label: t("modelMenu.thinkingLow"), thinkingEnabled: true, reasoningEffort: "low" },
+      { label: t("modelMenu.noThinking"), thinkingEnabled: false, reasoningEffort: settings.reasoningEffort },
+    ];
+    const pickedEffort = await vscode.window.showQuickPick(
+      efforts.map((option) => ({
+        ...option,
+        description:
+          option.thinkingEnabled === settings.thinkingEnabled &&
+          (!option.thinkingEnabled || option.reasoningEffort === settings.reasoningEffort)
+            ? t("modelMenu.currentModel")
+            : undefined,
+      })),
+      { title: t("modelMenu.selectThinking") }
+    );
+    if (!pickedEffort) {
+      return;
+    }
+    try {
+      writeModelConfigSelection(
+        {
+          model: pickedModel.label,
+          thinkingEnabled: pickedEffort.thinkingEnabled,
+          reasoningEffort: pickedEffort.reasoningEffort,
+        },
+        {
+          model: settings.model,
+          thinkingEnabled: settings.thinkingEnabled,
+          reasoningEffort: settings.reasoningEffort,
+        },
+        this.getWorkspaceRoot(),
+        "user"
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      void vscode.window.showErrorMessage(message);
+      return;
+    }
+    const activeSessionId = this.sessionManager.getActiveSessionId();
+    const activeSession = activeSessionId ? this.sessionManager.getSession(activeSessionId) : null;
+    this.sendMessage({ type: "tokenTelemetry", tokenTelemetry: this.buildTokenTelemetry(activeSession) });
   }
 
   private async initializeMcpServers(): Promise<void> {

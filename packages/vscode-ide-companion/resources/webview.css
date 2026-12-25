@@ -112,9 +112,19 @@ body {
 }
 
 /* Header New Button */
-.header-actions { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
-.header-trajectory-btn { color: var(--vscode-descriptionForeground); }
-.header-new-btn:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.header-trajectory-btn {
+  color: var(--vscode-descriptionForeground);
+}
+.header-new-btn:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
+}
 .header-new-btn {
   border: none;
   border-radius: 4px;
@@ -948,17 +958,35 @@ body {
   margin-top: 8px;
 }
 
-.api-key-page .ask-user-question-error { margin: 0; }
-.api-key-page .ask-user-question-error:empty { display: none; }
-.api-key-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.api-key-actions button { flex: 1 1 auto; font-size: inherit; }
-.api-key-actions button:hover { background: var(--vscode-button-hoverBackground); }
-.api-key-actions button[type=button] {
+.api-key-page .ask-user-question-error {
+  margin: 0;
+}
+.api-key-page .ask-user-question-error:empty {
+  display: none;
+}
+.api-key-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.api-key-actions button {
+  flex: 1 1 auto;
+  font-size: inherit;
+}
+.api-key-actions button:hover {
+  background: var(--vscode-button-hoverBackground);
+}
+.api-key-actions button[type="button"] {
   background: var(--vscode-button-secondaryBackground);
   color: var(--vscode-button-secondaryForeground);
 }
-.api-key-actions button[type=button]:hover { background: var(--vscode-button-secondaryHoverBackground); }
-.api-key-page :focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
+.api-key-actions button[type="button"]:hover {
+  background: var(--vscode-button-secondaryHoverBackground);
+}
+.api-key-page :focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
+}
 
 .ask-user-question-empty {
   color: var(--vscode-descriptionForeground);
@@ -1830,26 +1858,257 @@ textarea::placeholder {
   max-height: 75vh;
   padding: 14px;
 }
-#undoDialog::backdrop { background: #0006; }
-.undo-heading, .queue-message, .queue-edit-bar { display: flex; align-items: center; gap: 8px; }
-.undo-heading { justify-content: space-between; margin-bottom: 12px; }
-#undoBody { overflow-y: auto; max-height: 60vh; }
-#undoBody button { display: block; width: 100%; text-align: left; margin: 6px 0; padding: 8px; }
-#undoBody small { display: block; opacity: .7; margin-top: 4px; }
-#undoDialog button, .queue-list button, .queue-edit-bar button {
+#undoDialog::backdrop {
+  background: #0006;
+}
+.undo-heading,
+.queue-message,
+.queue-edit-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.undo-heading {
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+#undoBody {
+  overflow-y: auto;
+  max-height: 60vh;
+}
+#undoBody button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin: 6px 0;
+  padding: 8px;
+}
+#undoBody small {
+  display: block;
+  opacity: 0.7;
+  margin-top: 4px;
+}
+#undoDialog button,
+.queue-list button,
+.queue-edit-bar button {
   color: var(--vscode-foreground);
   background: var(--vscode-button-secondaryBackground);
   border: 1px solid transparent;
   border-radius: 3px;
   cursor: pointer;
 }
-#undoDialog button:focus-visible, .queue-list button:focus-visible, .queue-edit-bar button:focus-visible {
+#undoDialog button:focus-visible,
+.queue-list button:focus-visible,
+.queue-edit-bar button:focus-visible {
   outline: 1px solid var(--vscode-focusBorder);
 }
-#undoDialog button:disabled, .queue-list button:disabled { opacity: .5; cursor: default; }
-.queue-list { max-height: 140px; overflow-y: auto; padding: 8px 0; }
-.queue-message { margin-top: 6px; }
-.queue-message span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.queue-edit-bar { padding: 6px 0; }
-.queue-edit-bar[hidden] { display: none; }
-.message-image { display: block; max-width: 100%; max-height: 160px; margin-top: 6px; }
+#undoDialog button:disabled,
+.queue-list button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.queue-list {
+  max-height: 140px;
+  overflow-y: auto;
+  padding: 8px 0;
+}
+.queue-message {
+  margin-top: 6px;
+}
+.queue-message span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.queue-edit-bar {
+  padding: 6px 0;
+}
+.queue-edit-bar[hidden] {
+  display: none;
+}
+.message-image {
+  display: block;
+  max-width: 100%;
+  max-height: 160px;
+  margin-top: 6px;
+}
+
+/* Composer footer: attach, commands, skills and mode on the left; session info, context, model and send on the right. */
+.composer-footer {
+  height: auto;
+  min-height: 42px;
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+
+.skills-bar {
+  width: auto;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 4px;
+}
+
+.composer-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.composer-icon-button {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  border: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: transparent;
+  color: var(--vscode-descriptionForeground);
+  cursor: pointer;
+  flex-shrink: 0;
+  font: inherit;
+}
+
+.composer-icon-button:hover,
+.composer-icon-button:focus-visible {
+  background: var(--vscode-toolbar-hoverBackground, rgba(127, 127, 127, 0.15));
+  color: var(--vscode-foreground);
+  opacity: 1;
+}
+
+.composer-icon-button svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.skills-button.composer-icon-button svg {
+  fill: currentColor;
+  stroke: none;
+}
+
+.composer-slash-button {
+  font-family: var(--vscode-editor-font-family);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.mode-toggle {
+  display: inline-flex;
+  flex-shrink: 0;
+  margin-left: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--vscode-editorWidget-background, rgba(127, 127, 127, 0.12));
+  border: 1px solid var(--vscode-editorWidget-border, var(--vscode-panel-border, transparent));
+}
+
+.mode-toggle button {
+  border: none;
+  border-radius: 6px;
+  padding: 2px 8px;
+  font: inherit;
+  font-size: 11px;
+  line-height: 16px;
+  background: transparent;
+  color: var(--vscode-descriptionForeground);
+  cursor: pointer;
+}
+
+.mode-toggle button[aria-pressed="true"] {
+  background: var(--vscode-input-background);
+  color: var(--vscode-foreground);
+  box-shadow: 0 0 0 1px var(--vscode-editorWidget-border, transparent);
+}
+
+#modePlan[aria-pressed="true"] {
+  background: rgba(245, 163, 11, 0.18);
+  color: var(--vscode-foreground);
+  box-shadow: 0 0 0 1px rgba(245, 163, 11, 0.55);
+}
+
+.session-info {
+  font-size: 11px;
+  color: var(--vscode-descriptionForeground);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.context-meter,
+.context-meter-ring {
+  width: 18px;
+  height: 18px;
+}
+
+.context-meter-ring {
+  background:
+    radial-gradient(circle at center, var(--vscode-input-background) 50%, transparent 52%),
+    conic-gradient(
+      #f5a30b 0 var(--context-percent),
+      var(--vscode-editorWidget-border, var(--vscode-panel-border)) var(--context-percent) 100%
+    );
+}
+
+.model-chip {
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 2px 6px;
+  font: inherit;
+  font-size: 11px;
+  background: transparent;
+  color: var(--vscode-descriptionForeground);
+  cursor: pointer;
+}
+
+.model-chip:hover,
+.model-chip:focus-visible {
+  border-color: var(--vscode-editorWidget-border, var(--vscode-panel-border));
+  color: var(--vscode-foreground);
+}
+
+.send-button {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: #f5a30b;
+  flex-shrink: 0;
+}
+
+.send-button:hover {
+  background: #ffc94d;
+}
+
+.send-icon,
+#sendIcon,
+#stopIcon {
+  width: 16px;
+  height: 16px;
+  color: #1b1f27;
+}
+
+#sendIcon {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#stopIcon {
+  fill: currentColor;
+}
+
+.send-icon.empty {
+  opacity: 0.55;
+}

@@ -1,5 +1,13 @@
 # Cambios
 
+## Sin publicar
+
+### Nueva barra de escritura en VS Code
+
+La caja donde escribes en el panel de VS Code tiene ahora todo a mano: `+` adjunta imágenes desde el disco, `/` abre los comandos y las skills, y un interruptor Normal/Plan queda siempre visible. A la derecha se ven el tiempo y el costo aproximado de la sesión, el anillo de contexto en color miel y el modelo con su modo de pensamiento (por ejemplo, `deepseek-flash · alto`); al tocarlo eliges otro modelo y otro modo, y queda guardado como con `/model`. El botón de enviar es color miel.
+
+Las descripciones de las skills que trae Colmena y los textos que quedaban en chino ahora salen en español.
+
 ## 0.9.1 (25 de diciembre de 2026)
 
 ### Conectores bajo tu control

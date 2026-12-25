@@ -292,6 +292,18 @@
         clear();
         for (const url of urls || []) addAttachmentData({ dataUrl: url });
       },
+      /** Attaches image files picked from disk; other files are skipped. */
+      async addFiles(files) {
+        let added = 0;
+        for (const file of files || []) {
+          try {
+            if (await addAttachmentFromFile(file)) added += 1;
+          } catch (error) {
+            console.error("Failed to attach file.", error);
+          }
+        }
+        return added;
+      },
       hasAttachments() {
         return attachments.length > 0;
       },
