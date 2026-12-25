@@ -1,76 +1,41 @@
 <p align="center">
-  <img src="packages/vscode-ide-companion/resources/colmena_icon.svg" width="140" alt="Logo de Colmena: una abeja entre corchetes de código sobre una celda de panal"/>
+  <img src="packages/vscode-ide-companion/resources/colmena_icon.svg" width="120" alt="Logo de Colmena: una abeja entre corchetes de código sobre una celda de panal"/>
 </p>
 
-# Colmena
+<h1 align="center">Colmena</h1>
 
-Agente de programación con IA para la terminal y VS Code, pensado para los modelos de DeepSeek. Escribe código con el estilo de tu proyecto, revisa lo que cambia y te muestra cuánto cuesta cada sesión.
+<p align="center">
+  <strong>El agente de programación con IA para DeepSeek que no entrega código sin probarlo.</strong><br/>
+  En la terminal y en VS Code. En español. Gratis y de código abierto.
+</p>
 
-> Estado: en desarrollo. Por ahora se instala desde el código fuente; todavía no está en npm ni en el Marketplace de VS Code.
+<p align="center">
+  <a href="https://github.com/digita1web/Colmena/actions/workflows/ci.yml"><img src="https://github.com/digita1web/Colmena/actions/workflows/ci.yml/badge.svg" alt="CI"/></a>
+  <a href="https://github.com/digita1web/Colmena/releases/latest"><img src="https://img.shields.io/github/v/release/digita1web/Colmena?label=versi%C3%B3n" alt="Última versión"/></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-Apache%202.0-blue" alt="Licencia Apache 2.0"/></a>
+  <img src="https://img.shields.io/badge/node-%E2%89%A5%2022-339933" alt="Node.js 22 o superior"/>
+</p>
 
-## Qué hace
+<p align="center">
+  <a href="https://digita1web.github.io/Colmena/">Sitio web</a> ·
+  <a href="docs/quickstart.md">Inicio rápido</a> ·
+  <a href="docs/calidad.md">Cómo comprueba su trabajo</a> ·
+  <a href="CHANGELOG.md">Cambios</a>
+</p>
 
-Colmena es un fork de Deep Code al que le fuimos agregando lo que echábamos de menos al trabajar con DeepSeek: que el agente compruebe su trabajo antes de decir que terminó, que no deje claves ni dependencias vulnerables en el código y que se sepa cuánto cuesta cada sesión.
+---
 
-### Antes de dar el trabajo por terminado
+Un modelo de IA puede escribir código que parece correcto y no funciona, y decir con toda seguridad que terminó. Colmena no se fía de esa declaración: antes de cerrar una tarea comprueba que pasen las pruebas, el lint y los tipos de tu proyecto, revisa la seguridad de cada cambio y deja un informe de lo que verificó. Está hecha para los modelos de DeepSeek, así que usa el modelo rápido y barato para el trabajo de todos los días y el más fuerte solo donde un error cuesta caro.
 
-Cuando el agente edita código, no puede cerrar el turno hasta que las comprobaciones del propio proyecto (tipos, lint, pruebas) pasen después de su último cambio. Colmena las detecta solas en `package.json`, pytest, ruff, cargo y go. No ejecuta nada por su cuenta: mira los comandos que corre el agente y su código de salida. Si después de dos intentos siguen fallando, te avisa de que el trabajo quedó sin verificar. Si el agente cambió código sin tocar ninguna prueba, le pide una vez que agregue una que falle sin el cambio y pase con él, o que explique por qué no hace falta.
+## Instalación
 
-Al terminar cada turno, [aislop](https://github.com/scanaislop/aislop) revisa solo las líneas que cambió el agente y le devuelve lo que encuentre, con un máximo de dos rondas y la telemetría apagada. Los problemas de seguridad van primero: claves escritas en el código, `eval`, inyección SQL o XSS. Colmena además reconoce por su cuenta los formatos de claves reales (Stripe, AWS, GitHub, Slack, Google, OpenAI, DeepSeek, llaves privadas), aunque aislop no esté instalado, y obliga a actualizar una dependencia vulnerable si la agregó el agente, también cuando la instaló con `npm install`. También busca comandos de terminal armados con texto variable, como `` execSync(`ls ${carpeta}`) `` en JavaScript u `os.system("ls " + carpeta)` en Python, que aislop no ve, y le pide al agente pasar los argumentos por separado. No lo detecta todo: por ejemplo, un comando partido en varias líneas se le escapa.
-
-Cuando el cambio es grande (tres archivos de código u 80 líneas, por defecto), Colmena le pide a un segundo agente que lo revise. Ese revisor no ha visto la conversación, corre en `deepseek-v4-pro`, no puede modificar nada y devuelve los problemas con archivo y línea. El agente principal también puede pedir una revisión por su cuenta, o mandar a un subagente a explorar el código. Revisar cuesta varias veces lo que cuesta la tarea, por eso no se hace en cambios pequeños.
-
-Al final de cada tarea que cambió archivos queda un informe, en Markdown y JSON, con lo que se pidió, los archivos tocados, cada comprobación con su comando y resultado, lo que encontraron las revisiones y un veredicto: verificado o sin verificar. Incluye una tabla según ISO/IEC 25010:2023 en la que lo que Colmena no mide aparece como "No evaluado". Es evidencia reunida de forma automática, no una certificación. El detalle de todo esto está en [docs/calidad.md](docs/calidad.md).
-
-El agente también trae reglas de escritura: imitar el estilo del proyecto, reutilizar lo que ya existe, no esconder errores, no inventar APIs y escribir documentación que suene a una persona. Y algunas skills de método de trabajo, como investigar antes de decidir, escribir buenas pruebas o depurar buscando la causa.
-
-### Gastar menos
-
-La salida larga de un comando se recorta dejando el principio y el final, que es donde suelen estar los errores, y la copia completa queda en un archivo privado. Las salidas viejas de herramientas dejan de reenviarse al modelo sin romper la caché de DeepSeek, y la conversación se compacta a un tamaño razonable aunque el modelo acepte un millón de tokens.
-
-`/consumo` muestra los tokens, el acierto de caché y el costo estimado de la sesión, con los precios de DeepSeek y su descuento fuera de horas pico. `/contexto` muestra qué ocupa la ventana de contexto, y la barra de estado lleva la cuenta mientras trabajas.
-
-### Lo demás
-
-La interfaz está en español, con inglés disponible. `/ajustes` reúne en un solo menú el modelo, el pensamiento, la compactación y la poda. Colmena respeta `HTTPS_PROXY`, `HTTP_PROXY` y `NO_PROXY`.
-
-No envía reportes de uso a nadie. La búsqueda web usa la búsqueda oficial de DeepSeek (unos 0,75 USD por cada mil búsquedas) o un script tuyo (`webSearchTool`). El servicio del Deep Code original solo se usa si configuras a propósito una clave DeepCode Plus.
-
-## Requisitos
-
-- Node.js 22 o superior.
-- Una clave de la API de DeepSeek.
-- Opcional, para la revisión de calidad: `npm install -g aislop`.
-
-## Instalación desde el código
+Necesitas Node.js 22 o superior y una [clave de la API de DeepSeek](https://platform.deepseek.com/api_keys).
 
 ```bash
-git clone https://github.com/digita1web/Colmena.git
-cd Colmena
-npm ci
-npm run generate
-npm run build
-cd packages/cli && npm link
+npm install -g https://github.com/digita1web/Colmena/releases/download/v0.8.0/digita1web-colmena-0.8.0.tgz
 ```
 
-Desde ese momento el comando `colmena` funciona en cualquier carpeta. Para comprobar la configuración, la conexión con la API y si la revisión de calidad está activa:
-
-```bash
-colmena --doctor
-```
-
-### Extensión de VS Code
-
-```bash
-npm run build:vscode
-code --install-extension packages/vscode-ide-companion/colmena-0.8.0.vsix
-```
-
-Después recarga VS Code y aparece la abeja en la barra lateral.
-
-## Configuración
-
-Crea `~/.colmena/settings.json`. Si ya usabas `~/.deepcode`, Colmena copia esa carpeta la primera vez que arranca, así que no hace falta hacer nada.
+Crea `~/.colmena/settings.json` con tu clave:
 
 ```json
 {
@@ -78,51 +43,98 @@ Crea `~/.colmena/settings.json`. Si ya usabas `~/.deepcode`, Colmena copia esa c
     "MODEL": "deepseek-flash",
     "BASE_URL": "https://api.deepseek.com",
     "API_KEY": "sk-..."
-  },
-  "thinkingEnabled": true,
-  "reasoningEffort": "high"
+  }
 }
 ```
 
-No subas este archivo a ningún repositorio, porque contiene tu clave. Un proyecto puede tener su propia configuración en `.colmena/settings.json`, que tiene prioridad sobre la tuya.
+Entra a la carpeta de tu proyecto y escribe `colmena`. Para revisar que todo quedó bien configurado: `colmena --doctor`.
 
-Ajustes propios de Colmena (todos opcionales):
+**VS Code:** descarga [`colmena-0.8.0.vsix`](https://github.com/digita1web/Colmena/releases/latest) y, en VS Code, abre Extensiones, el menú `···` y "Instalar desde VSIX". El chat aparece con el ícono de la abeja y usa la misma configuración.
 
-| Ajuste | Para qué |
-|---|---|
-| `"language": "en"` | Interfaz en inglés. También se puede forzar con la variable `COLMENA_LANGUAGE`. |
-| `"toolOutputPruning": false` | Desactiva la poda de salidas viejas. |
-| `"autoCompactWindow": 150000` | Umbral de compactación automática. Es más cómodo cambiarlo desde `/ajustes`. |
-| `"qualityGate": { "enabled": false }` | Desactiva la revisión de calidad con aislop. También acepta `maxRounds` (0 a 5) y `timeoutMs`. El comando del revisor (`command`) solo se puede fijar en tu configuración personal, nunca en la de un proyecto. |
-| `"verificationGate": { "enabled": false }` | Desactiva la verificación obligatoria. También acepta `maxRounds` (0 a 5) y `"requireTests": false` para no pedir pruebas. Para elegir tú las comprobaciones en vez de detectarlas: `"commands": ["make check"]`, solo en tu configuración personal, nunca en la de un proyecto. `colmena --doctor` muestra cuáles se exigirán en la carpeta actual. |
-| `"qualityReport": { "dir": "docs/calidad" }` | Guarda los informes de calidad dentro del proyecto (una carpeta relativa a él) en vez del almacenamiento de Colmena. `"enabled": false` los desactiva. |
-| `"subagents": { "enabled": false }` | Desactiva los subagentes (revisor y explorador). `reviewModel` y `exploreModel` eligen sus modelos; por defecto la revisión usa `deepseek-v4-pro` con DeepSeek y la exploración, el modelo principal. `"autoReview": { "enabled": false }` deja solo las revisiones que pida el agente; `minFiles` y `minLines` cambian desde cuándo un cambio cuenta como grande. |
-| `"pricing": { "modelo": { "cacheHit": 0.006, "cacheMiss": 0.3, "output": 1.2, "offPeakMultiplier": 0.5 } }` | Precios por millón de tokens si cambian los de DeepSeek o usas otro modelo. |
+Para compilar desde el código, ver [Desarrollo](#desarrollo).
+
+## Qué la hace distinta
+
+**No da por terminado lo que no comprobó.** Cuando el agente edita código, no puede cerrar el turno hasta que las comprobaciones del proyecto pasen después de su último cambio; Colmena las detecta solas en `package.json`, pytest, ruff, cargo y go. Si el código cambió sin ninguna prueba, le pide una.
+
+**Revisa la seguridad de cada cambio.** Busca claves escritas en el código, comandos de terminal armados con texto variable en seis lenguajes y dependencias con vulnerabilidades conocidas, y obliga al agente a corregirlos.
+
+**Un segundo par de ojos con un modelo más fuerte.** Los cambios grandes los revisa otro agente que no vio la conversación, con `deepseek-v4-pro`. El mismo modelo planea las tareas grandes cuando el agente lo pide y busca la causa de una prueba que sigue fallando. Esos subagentes son de solo lectura, y Colmena deshace lo que intenten cambiar.
+
+**Evidencia, no promesas.** Cada tarea deja un informe en Markdown y JSON con lo que se comprobó, lo que encontraron las revisiones y un veredicto, ordenado según la norma ISO/IEC 25010:2023. Es evidencia automática, no una certificación.
+
+**Gasta menos.** Recorta las salidas largas, deja de reenviar las viejas sin romper la caché de DeepSeek y compacta la conversación a tiempo. `/consumo` y `/contexto` muestran los tokens, la caché y el costo de la sesión.
+
+**En español, de principio a fin.** La interfaz, la ayuda, los mensajes y la documentación están en español, con inglés disponible (`COLMENA_LANGUAGE=en`).
+
+**Privada.** No envía reportes de uso. Tu código solo sale de tu equipo en las peticiones al modelo que configuras.
+
+Las mediciones que respaldan estas decisiones, con su costo, están en [`bench/results/`](bench/results/).
+
+## Conectores (MCP)
+
+Colmena se conecta a herramientas externas con el estándar MCP: servidores locales que se lanzan con un comando y servidores remotos con solo su dirección. Los que piden iniciar sesión se autorizan con el navegador desde `/mcp`, y el token queda guardado de forma privada.
+
+```json
+{
+  "mcpServers": {
+    "deepwiki": { "url": "https://mcp.deepwiki.com/mcp" }
+  }
+}
+```
+
+La guía completa está en [docs/mcp.md](docs/mcp.md).
 
 ## Comandos principales
 
 | Comando | Qué hace |
 |---|---|
-| `/ajustes` | Modelo, pensamiento, compactación y poda. |
-| `/model` | Cambia de modelo y nivel de pensamiento. |
-| `/consumo` | Tokens, caché y costo de la sesión. |
-| `/contexto` | Qué ocupa el contexto. |
-| `/compact` | Compacta la conversación ahora. |
-| `/new`, `/resume`, `/fork` | Conversación nueva, retomar una anterior o copiar la actual. |
-| `/undo` | Restaura archivos o conversación a un punto anterior. |
-| `/plan` | Modo plan: el agente piensa y propone antes de tocar código. |
+| `/plan` | Modo plan: el agente planea contigo antes de tocar código |
+| `/consumo`, `/contexto` | Tokens, caché y costo de la sesión; qué ocupa el contexto |
+| `/ajustes`, `/model` | Modelo, pensamiento, compactación y poda |
+| `/mcp` | Servidores MCP: estado, herramientas e inicio de sesión |
+| `/new`, `/resume`, `/fork` | Conversación nueva, retomar una anterior o copiar la actual |
+| `/undo` | Devuelve el código, la conversación o los dos a un punto anterior |
 
-Escribe `/` en Colmena para ver la lista completa.
+Escribe `/` dentro de Colmena para ver todos.
+
+## Documentación
+
+| Tema | Documento |
+|---|---|
+| Primeros pasos | [Inicio rápido](docs/quickstart.md) |
+| Calidad y seguridad | [Cómo comprueba Colmena su trabajo](docs/calidad.md) |
+| Configuración | [Todas las opciones](docs/configuration.md) |
+| Permisos | [Qué puede hacer el agente sin preguntar](docs/permission.md) |
+| Conectores | [MCP](docs/mcp.md) |
+| Modo plan | [Planear antes de implementar](docs/plan-mode.md) |
+| Skills | [Flujos de trabajo reutilizables](docs/agent-skills.md) |
+| Instrucciones del proyecto | [AGENTS.md](docs/agents-md.md) |
+| Avisos | [Notificaciones al terminar](docs/notify.md) |
+| Arquitectura | [Cómo está hecha](docs/architecture.md) |
+| Hoja de ruta | [Lo que viene](docs/hoja-de-ruta.md) |
+
+La documentación también está en inglés: cada archivo tiene su versión `_en.md`.
 
 ## Desarrollo
 
 ```bash
-npm run check   # tipos, lint y formato
-npm test        # pruebas de los tres paquetes
+git clone https://github.com/digita1web/Colmena.git
+cd Colmena
+npm ci && npm run generate && npm run build
+cd packages/cli && npm link     # deja el comando colmena disponible
 ```
 
-Las pruebas corren en inglés (`COLMENA_LANGUAGE=en`); las de la interfaz en español fijan su idioma. La prueba de punta a punta con aislop real es opcional: `COLMENA_TEST_AISLOP=$(which aislop) npm test`.
+```bash
+npm run check          # tipos, lint y formato
+npm test               # pruebas de los tres paquetes
+npm run build:vscode   # empaqueta la extensión de VS Code
+```
+
+El código está en tres paquetes: `packages/core` (el agente), `packages/cli` (la terminal) y `packages/vscode-ide-companion` (la extensión). Las pruebas corren en inglés (`COLMENA_LANGUAGE=en`). Cómo se publica una versión está en [docs/publicar.md](docs/publicar.md).
+
+Los reportes de errores y las propuestas son bienvenidos en [Issues](https://github.com/digita1web/Colmena/issues).
 
 ## Licencia
 
-Colmena se distribuye bajo la [licencia Apache 2.0](LICENSE). Las versiones publicadas hasta el 24 de diciembre de 2026 (commit `f954efa`) siguen disponibles bajo MIT. El código que viene de Deep Code conserva su aviso MIT, y las skills de terceros, la licencia de su autor; todo está detallado en [NOTICE](NOTICE). El nombre y el logo de Colmena no se licencian con el código.
+Colmena se distribuye bajo la [licencia Apache 2.0](LICENSE). Las versiones publicadas hasta el 24 de diciembre de 2026 (commit `f954efa`) siguen disponibles bajo MIT. Parte del código viene de [Deep Code](https://github.com/lessweb/deepcode-cli) y conserva su aviso MIT; ese aviso, las licencias de las skills de terceros y las de las librerías incluidas están en [NOTICE](NOTICE). El nombre y el logo de Colmena no se licencian con el código.
