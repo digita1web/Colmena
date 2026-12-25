@@ -1,5 +1,9 @@
 import { createHash } from "crypto";
 import { McpClient, type McpToolDefinition, type McpPromptDefinition, type McpResourceDefinition } from "./mcp-client";
+import { McpRemoteClient } from "./mcp-remote-client";
+
+/** A connected MCP server, local (stdio) or remote (Streamable HTTP); both expose the same methods. */
+type McpConnection = McpClient | McpRemoteClient;
 import type { McpServerConfig } from "../settings";
 import type { ToolDefinition } from "../prompt";
 import { prepareMcpInputSchema, type PreparedMcpInputSchema } from "./mcp-schema";
@@ -15,7 +19,7 @@ type McpToolEntry = {
   originalName: string;
   namespacedName: string;
   definition: McpToolDefinition;
-  client: McpClient;
+  client: McpConnection;
 };
 
 export type McpServerStatus = {
@@ -58,20 +62,20 @@ function buildMcpNamespacedName(
 }
 
 export class McpManager {
-  private clients: McpClient[] = [];
+  private clients: McpConnection[] = [];
   private tools: McpToolEntry[] = [];
   private toolSchemas = new WeakMap<McpToolDefinition, PreparedMcpInputSchema>();
   private prompts: Array<{
     serverName: string;
     namespacedName: string;
     definition: McpPromptDefinition;
-    client: McpClient;
+    client: McpConnection;
   }> = [];
   private resources: Array<{
     serverName: string;
     namespacedName: string;
     definition: McpResourceDefinition;
-    client: McpClient;
+    client: McpConnection;
   }> = [];
   private initialized = false;
   private disposed = false;
@@ -154,24 +158,32 @@ export class McpManager {
     this.prompts = this.prompts.filter((p) => p.serverName !== name);
     this.resources = this.resources.filter((r) => r.serverName !== name);
 
-    let client: McpClient | null = null;
+    let client: McpConnection | null = null;
     try {
-      client = new McpClient(
-        name,
-        config.command,
-        config.args ?? [],
-        config.env,
-        (method) => {
-          if (method === "notifications/tools/list_changed") {
-            this.refreshServerTools(name, client!).catch(() => {});
-          }
-        },
-        (reason) => {
-          if (!this.disposed && this.serverConfigs[name]) {
-            this.onServerCrash(name, reason);
-          }
+      const onNotification = (method: string) => {
+        if (method === "notifications/tools/list_changed") {
+          this.refreshServerTools(name, client!).catch(() => {});
         }
-      );
+      };
+      const onDisconnect = (reason: string) => {
+        if (!this.disposed && this.serverConfigs[name]) {
+          this.onServerCrash(name, reason);
+        }
+      };
+      if (config.url) {
+        client = new McpRemoteClient(
+          name,
+          config.url,
+          config.headers,
+          { ...process.env, ...config.env },
+          onNotification,
+          onDisconnect
+        );
+      } else if (config.command) {
+        client = new McpClient(name, config.command, config.args ?? [], config.env, onNotification, onDisconnect);
+      } else {
+        throw new Error(`MCP server "${name}" needs a "command" or a "url".`);
+      }
       await client.connect(MCP_STARTUP_TIMEOUT_MS);
       if (this.disposed) {
         client.disconnect();
@@ -438,7 +450,7 @@ export class McpManager {
     this.initialized = false;
   }
 
-  private async refreshServerTools(serverName: string, client: McpClient): Promise<void> {
+  private async refreshServerTools(serverName: string, client: McpConnection): Promise<void> {
     const serverTools = await client.listTools(MCP_STARTUP_TIMEOUT_MS);
     this.tools = this.tools.filter((t) => t.serverName !== serverName);
     const toolNamespacedNames: string[] = [];

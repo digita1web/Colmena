@@ -240,7 +240,11 @@ export function inspectSettings(options: {
           (server.command !== undefined && typeof server.command !== "string") ||
           (server.args !== undefined &&
             (!Array.isArray(server.args) || server.args.some((arg) => typeof arg !== "string"))) ||
-          (server.env !== undefined && !isObject(server.env))
+          (server.env !== undefined && !isObject(server.env)) ||
+          (server.url !== undefined && typeof server.url !== "string") ||
+          (server.headers !== undefined &&
+            (!isObject(server.headers) || Object.values(server.headers).some((value) => typeof value !== "string"))) ||
+          (typeof server.command !== "string" && typeof server.url !== "string")
         )
           checks.push({
             status: "WARN",

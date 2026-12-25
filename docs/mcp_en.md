@@ -43,9 +43,42 @@ Edit `~/.colmena/settings.json` and add the `mcpServers` field:
 
 | Field     | Type     | Required | Description                                                                                                                                                        |
 | --------- | -------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `command` | string   | Yes      | Path or command of the MCP server executable (e.g., `npx`, `node`, `python`). When the command is `npx`, Colmena automatically prepends `-y` to the arguments. |
+| `command` | string   | For local servers | Path or command of the MCP server executable (e.g., `npx`, `node`, `python`). When the command is `npx`, Colmena automatically prepends `-y` to the arguments. |
 | `args`    | string[] | No       | List of arguments to pass to the command                                                                                                                           |
 | `env`     | object   | No       | Environment variables (e.g., API keys) to pass to the MCP server process                                                                                           |
+| `url`     | string   | For remote servers | Address of a remote MCP server (Streamable HTTP), e.g. `https://mcp.example.com/mcp` |
+| `headers` | object   | No       | Headers for a remote server, such as `Authorization`. Values may use `${VARIABLE}` |
+
+Each server has either `command` (local) or `url` (remote). When the project and user settings name the same server, the project entry decides its kind.
+
+## Remote Servers
+
+Many services run their MCP server on the internet: nothing to install, only the address. Colmena connects over Streamable HTTP, the standard's remote transport.
+
+```json
+{
+  "mcpServers": {
+    "deepwiki": { "url": "https://mcp.deepwiki.com/mcp" }
+  }
+}
+```
+
+A key goes in `headers`. To keep it out of `settings.json`, write `${VARIABLE}` and set the key in an environment variable:
+
+```json
+{
+  "mcpServers": {
+    "my-service": {
+      "url": "https://mcp.example.com/mcp",
+      "headers": { "Authorization": "Bearer ${MY_SERVICE_TOKEN}" }
+    }
+  }
+}
+```
+
+Safety rules: the address must be `https://` (`http://` only for `localhost` and `127.0.0.1`); credentials inside the address are refused; a missing header variable stops the connection with its name instead of sending an empty header; only same-origin redirects are followed; connections honor `HTTPS_PROXY`.
+
+For now remote servers connect with a key in `headers` or with none. Browser sign-in (OAuth), which some services require, comes in a later version.
 
 ## Common MCP Examples
 

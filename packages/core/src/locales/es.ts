@@ -697,7 +697,8 @@ export const es: Messages = {
     summaryOnOff: '{{path}}: experimental.reasoningSummary tiene que ser "on" u "off".',
     summaryModel: "{{path}}: experimental.reasoningSummaryModel tiene que ser un texto no vacío.",
     mcp: "Configuración de MCP",
-    mcpInvalid: "{{path}}: mcpServers.{{name}} tiene command, args o env inválidos. Revisa sus tipos.",
+    mcpInvalid:
+      "{{path}}: mcpServers.{{name}} necesita un command o una url, y sus command, args, env, url y headers tienen que tener el tipo correcto.",
     mustBeObject: "{{path}}: {{key}} tiene que ser un objeto.",
     environment: "Variables de entorno",
     noEnv: "No hay variables COLMENA_* configuradas.",

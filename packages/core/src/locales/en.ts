@@ -692,7 +692,8 @@ export const en = {
     summaryOnOff: '{{path}}: experimental.reasoningSummary must be "on" or "off".',
     summaryModel: "{{path}}: experimental.reasoningSummaryModel must be a non-empty string.",
     mcp: "MCP configuration",
-    mcpInvalid: "{{path}}: mcpServers.{{name}} has an invalid command, args, or env. Check its field types.",
+    mcpInvalid:
+      "{{path}}: mcpServers.{{name}} needs a command or a url, and its command, args, env, url and headers must have the right types.",
     mustBeObject: "{{path}}: {{key}} must be an object.",
     environment: "Environment settings",
     noEnv: "No COLMENA_* variables set.",

@@ -31,10 +31,16 @@ export type DeepcodingEnv = Record<string, string | undefined> & {
 
 export type ReasoningEffort = "low" | "high" | "max";
 
+/**
+ * An MCP server: a local program started with `command`, or a remote server at `url` (Streamable
+ * HTTP). `headers` apply to remote servers; their values may use ${NAME} from the server's env.
+ */
 export type McpServerConfig = {
-  command: string;
+  command?: string;
   args?: string[];
   env?: Record<string, string>;
+  url?: string;
+  headers?: Record<string, string>;
 };
 
 export type PermissionScope =
@@ -631,8 +637,11 @@ function mergeMcpServers(
   for (const name of serverNames) {
     const userConfig = userServers[name];
     const projectConfig = projectServers[name];
-    const command = projectConfig?.command ?? userConfig?.command;
-    if (!command) {
+    // The higher-priority entry that names a server decides whether it is local or remote.
+    const chosen = projectConfig?.command || projectConfig?.url ? projectConfig : userConfig;
+    const command = chosen?.command;
+    const url = command ? undefined : chosen?.url;
+    if (!command && !url) {
       continue;
     }
 
@@ -646,10 +655,9 @@ function mergeMcpServers(
       ...systemEnv,
       ...systemMcpEnv,
     };
-    const config: McpServerConfig = {
-      command,
-      args: projectConfig?.args ?? userConfig?.args,
-    };
+    const config: McpServerConfig = command
+      ? { command, args: projectConfig?.args ?? userConfig?.args }
+      : { url, headers: chosen?.headers };
     if (Object.keys(env).length > 0) {
       config.env = env;
     }

@@ -47,7 +47,7 @@ The following are all the top-level fields supported in `settings.json`, along w
 | `notify`           | string  | Full path to a task-status notification script (e.g., Slack notification script) |
 | `webSearchTool`    | string  | Full path to a custom web search script                                     |
 | `deepseekSearchApiEnabled` | boolean | Use DeepSeek official web search (default `true`) |
-| `mcpServers`       | object  | MCP server configurations (keys are service names, values are McpServerConfig objects) |
+| `mcpServers`       | object  | MCP servers, local (`command`) or remote (`url` and `headers`); keys are service names (see [mcp_en.md](mcp_en.md)) |
 | `temperature`      | number  | Sampling temperature for LLM, from `0` to `2`                 |
 | `permissions`      | object  | Permission policy and additional `addWorkingDirs` workspace roots (see [permission_en.md](./permission_en.md)) |
 | `enabledSkills`    | object  | Per-skill enable/disable map, keyed by skill name                           |

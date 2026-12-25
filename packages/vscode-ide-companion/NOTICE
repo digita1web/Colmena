@@ -48,3 +48,11 @@ authors' licenses, in the LICENSE file of each folder:
 - research-first, running-spikes, pushback, writing-tests and
   simplifying-a-codebase: MIT License, Copyright (c) 2026 Matt Schoen
   (https://github.com/mtschoen/skills-working-method).
+
+-------------------------------------------------------------------------------
+
+The command-line package and the VS Code extension bundle the Model Context
+Protocol TypeScript client (@modelcontextprotocol/client and
+@modelcontextprotocol/core, https://github.com/modelcontextprotocol/typescript-sdk),
+licensed under the Apache License, Version 2.0, with parts contributed under the
+MIT License as described in that project's LICENSE file.

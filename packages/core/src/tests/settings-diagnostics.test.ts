@@ -193,3 +193,16 @@ test("doctor recognizes history settings, traces overrides, and reports invalid 
   f.write(f.project, { history: { maxBytes: -1 } });
   assert.ok(inspectSettings(f).checks.some((check) => check.name === "History settings" && check.status === "FAIL"));
 });
+
+test("a remote MCP server with only a url is valid, and a server without command or url is reported", (t) => {
+  const f = fixture(t);
+  const mcpWarnings = () => inspectSettings(f).checks.filter((check) => check.name === "MCP configuration");
+  f.write(f.user, {
+    mcpServers: { docs: { url: "https://mcp.example.com/mcp", headers: { Authorization: "Bearer ${DOCS_TOKEN}" } } },
+  });
+  assert.deepEqual(mcpWarnings(), []);
+  f.write(f.user, { mcpServers: { empty: { args: ["x"] } } });
+  assert.match(mcpWarnings()[0]?.detail ?? "", /mcpServers\.empty needs a command or a url/);
+  f.write(f.user, { mcpServers: { bad: { url: "https://mcp.example.com/mcp", headers: { Authorization: 1 } } } });
+  assert.equal(mcpWarnings().length, 1, "header values must be strings");
+});

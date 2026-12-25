@@ -41,9 +41,53 @@ Agrega el campo `mcpServers` a `~/.colmena/settings.json`:
 
 | Campo | Tipo | Obligatorio | Qué es |
 | ----- | ---- | ----------- | ------ |
-| `command` | texto | Sí | El programa del servidor MCP, por ejemplo `npx`, `node` o `python`. Con `npx`, Colmena agrega `-y` a los argumentos |
+| `command` | texto | Para servidores locales | El programa del servidor MCP, por ejemplo `npx`, `node` o `python`. Con `npx`, Colmena agrega `-y` a los argumentos |
 | `args` | lista de textos | No | Los argumentos del programa |
 | `env` | objeto | No | Variables de entorno para el servidor, como sus claves de API |
+| `url` | texto | Para servidores remotos | La dirección de un servidor MCP remoto (Streamable HTTP), por ejemplo `https://mcp.example.com/mcp` |
+| `headers` | objeto | No | Encabezados para un servidor remoto, como `Authorization`. Los valores pueden usar `${VARIABLE}` |
+
+Cada servidor lleva `command` (local) o `url` (remoto). Si la configuración del proyecto y la del usuario nombran el mismo servidor, la del proyecto decide de qué tipo es.
+
+## Servidores remotos
+
+Muchos servicios ofrecen su servidor MCP en internet: no hay que instalar nada, solo poner su dirección. Colmena se conecta por Streamable HTTP, el transporte remoto del estándar.
+
+```json
+{
+  "mcpServers": {
+    "deepwiki": { "url": "https://mcp.deepwiki.com/mcp" }
+  }
+}
+```
+
+Si el servicio pide una clave, va en `headers`. Para no dejarla escrita en `settings.json`, usa `${VARIABLE}` y pon la clave en una variable de entorno:
+
+```json
+{
+  "mcpServers": {
+    "mi-servicio": {
+      "url": "https://mcp.example.com/mcp",
+      "headers": { "Authorization": "Bearer ${MI_SERVICIO_TOKEN}" }
+    }
+  }
+}
+```
+
+```bash
+export MI_SERVICIO_TOKEN=...
+colmena
+```
+
+Reglas de seguridad:
+
+- La dirección tiene que ser `https://`. `http://` solo se acepta para `localhost` y `127.0.0.1`, que sirve para probar un servidor en tu computadora.
+- Las credenciales no se aceptan dentro de la dirección (`https://usuario:clave@...`); van en `headers`.
+- Si falta una variable usada en `headers`, Colmena no se conecta y te dice cuál falta, en lugar de mandar el encabezado vacío.
+- Colmena solo sigue redirecciones al mismo servidor, para que los encabezados no viajen a otro sitio.
+- Las conexiones pasan por `HTTPS_PROXY` si lo configuraste.
+
+Por ahora los servidores remotos se conectan con una clave en `headers` o sin clave. El inicio de sesión con el navegador (OAuth), que piden algunos servicios, viene en una próxima versión.
 
 ## Ejemplos
 
