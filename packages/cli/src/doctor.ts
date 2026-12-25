@@ -1,3 +1,4 @@
+import { t } from "colmena-core";
 import type { spawnSync } from "child_process";
 import { spawnCheckerSync } from "colmena-core/common/quality-gate-runner";
 import { hasProxyEnv } from "colmena-core/common/network-dispatcher";
@@ -49,7 +50,7 @@ export function redactDoctorText(text: string, secrets: Iterable<string> = []): 
 const visibleEnv =
   /^(MODEL|BASE_URL|TEMPERATURE|THINKING_ENABLED|REASONING_EFFORT|DEBUG_LOG_ENABLED|TELEMETRY_ENABLED|MULTIMODAL|CONTEXT_WINDOW|AUTO_COMPACT_WINDOW)$/;
 function displayValue(field: string, value: unknown): string {
-  if (value === undefined) return "not configured";
+  if (value === undefined) return t("doctor.notConfigured");
   if (
     field === "apiKey" ||
     field === "notify" ||
@@ -58,8 +59,9 @@ function displayValue(field: string, value: unknown): string {
     field.startsWith("mcpServers.") ||
     (field.startsWith("env.") && !visibleEnv.test(field.slice(4)))
   )
-    return "configured (value hidden)";
-  if (typeof value === "object") return Array.isArray(value) ? `${value.length} entries` : "configured";
+    return t("doctor.hidden");
+  if (typeof value === "object")
+    return Array.isArray(value) ? t("doctor.entries", { count: value.length }) : t("doctor.configured");
   return String(value);
 }
 
@@ -68,8 +70,8 @@ function effectiveSettingsChecks(inspection: SettingsInspection): DiagnosticChec
     return [
       {
         status: "SKIP",
-        name: "Effective values",
-        detail: "Configuration could not be resolved; dependent checks are skipped.",
+        name: t("doctor.effectiveValues"),
+        detail: t("doctor.unresolved"),
       },
     ];
   const values: Record<string, unknown> = {};
@@ -82,7 +84,10 @@ function effectiveSettingsChecks(inspection: SettingsInspection): DiagnosticChec
   return Object.entries(inspection.trace.sources).map(([field, sources]) => ({
     status: "PASS",
     name: field,
-    detail: `${displayValue(field, values[field])}; source: ${sources.map(inspection.sourceName).join(", ")}`,
+    detail: t("doctor.valueSource", {
+      value: displayValue(field, values[field]),
+      sources: sources.map(inspection.sourceName).join(", "),
+    }),
   }));
 }
 
@@ -91,8 +96,7 @@ export async function inspectApi(
   probe: typeof probeModels = probeModels
 ): Promise<DiagnosticCheck[]> {
   const { settings, plusSettings } = inspection;
-  if (!settings)
-    return [{ status: "SKIP", name: "API checks", detail: "Fix configuration errors before API checks can run." }];
+  if (!settings) return [{ status: "SKIP", name: t("doctor.apiChecks"), detail: t("doctor.fixConfigFirst") }];
   const checks: DiagnosticCheck[] = [];
   const proxyVariables = ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"].filter(
     (key) => process.env[key]
@@ -102,10 +106,10 @@ export async function inspectApi(
     const used = hasProxyEnv();
     checks.push({
       status: used ? "PASS" : "WARN",
-      name: "API proxy configuration",
+      name: t("doctor.proxyName"),
       detail: used
-        ? `${proxyVariables.join(", ")} set. API requests go through the proxy; hosts in NO_PROXY connect directly. npm uses separate proxy settings.`
-        : `${proxyVariables.join(", ")} set, but only HTTP_PROXY and HTTPS_PROXY are used. The API client connects directly.`,
+        ? t("doctor.proxyUsed", { vars: proxyVariables.join(", ") })
+        : t("doctor.proxyIgnored", { vars: proxyVariables.join(", ") }),
     });
   }
   const regularURL = settings.baseURL;
@@ -125,7 +129,7 @@ export async function inspectApi(
     } catch {
       return {
         outcome: "unavailable",
-        detail: "The API check could not complete. Check endpoint and credential configuration.",
+        detail: t("doctor.apiCheckIncomplete"),
       };
     }
   };
@@ -146,14 +150,25 @@ export async function inspectApi(
   if (connection) {
     checks.push({
       status: connection.apiKey && !connection.configurationError ? "PASS" : "FAIL",
-      name: "Selected API",
-      detail: `${connection.usingPlus || plusSettings!.subscriptionPlan === "on" ? "DeepCode Plus" : "Regular API"}: ${connection.baseURL}; subscriptionPlan=${plusSettings!.subscriptionPlan}, Plus access=${subscriptionStatus}.${connection.configurationError ? ` ${connection.configurationError}` : !connection.apiKey ? " No usable credential is selected. Configure the key for this service." : ""}`,
+      name: t("doctor.selectedApi"),
+      detail: t("doctor.selectedDetail", {
+        service:
+          connection.usingPlus || plusSettings!.subscriptionPlan === "on" ? "DeepCode Plus" : t("doctor.regularApi"),
+        url: connection.baseURL,
+        plan: plusSettings!.subscriptionPlan,
+        access: subscriptionStatus,
+        extra: connection.configurationError
+          ? ` ${connection.configurationError}`
+          : !connection.apiKey
+            ? t("doctor.noCredential")
+            : "",
+      }),
     });
   } else
     checks.push({
       status: "FAIL",
-      name: "Selected API",
-      detail: "Invalid Plus settings prevent service selection. Fix the Plus configuration.",
+      name: t("doctor.selectedApi"),
+      detail: t("doctor.invalidPlus"),
     });
   const add = (
     name: string,
@@ -167,12 +182,12 @@ export async function inspectApi(
       checks.push({
         status: selected ? "FAIL" : "WARN",
         name,
-        detail: "Invalid base URL. Use an http(s) URL without embedded credentials.",
+        detail: t("doctor.invalidBaseUrl"),
       });
       return;
     }
     if (!apiKey) {
-      checks.push({ status: "SKIP", name, detail: "No key configured for this service." });
+      checks.push({ status: "SKIP", name, detail: t("doctor.noKey") });
       return;
     }
     if (!result) return;
@@ -180,25 +195,25 @@ export async function inspectApi(
     checks.push({
       status: result.outcome === "available" ? "PASS" : selected && rejected ? "FAIL" : "WARN",
       name,
-      detail: `${baseURL}: ${result.detail}${isPlus && rejected ? " This response does not establish whether the key works for other Plus services." : ""}`,
+      detail: `${baseURL}: ${result.detail}${isPlus && rejected ? t("doctor.plusNotConclusive") : ""}`,
     });
     if (result.modelListed !== undefined)
       checks.push({
         status: result.modelListed ? "PASS" : "WARN",
-        name: `${name} model`,
+        name: t("doctor.modelName", { name }),
         detail: result.modelListed
-          ? `${settings.model} is listed by the service.`
-          : `${settings.model} is not listed. Model support could not be confirmed; check the model name or provider documentation.`,
+          ? t("doctor.modelListed", { model: settings.model })
+          : t("doctor.modelNotListed", { model: settings.model }),
       });
     else
       checks.push({
         status: "SKIP",
-        name: `${name} model`,
-        detail: "Model support could not be verified because a usable model list was not returned.",
+        name: t("doctor.modelName", { name }),
+        detail: t("doctor.modelUnverified"),
       });
   };
   add(
-    "Regular API",
+    t("doctor.regularApi"),
     settings.apiKey,
     regularURL,
     regularResult,
@@ -206,12 +221,12 @@ export async function inspectApi(
     false
   );
   if (plusURL) add("Plus API", plusSettings?.apiKey, plusURL, plusResult, connection?.usingPlus === true, true);
-  else checks.push({ status: "SKIP", name: "Plus API", detail: "No valid Plus key configured." });
+  else checks.push({ status: "SKIP", name: "Plus API", detail: t("doctor.noPlusKey") });
   return checks;
 }
 
 export function formatDoctorReport(sections: DoctorSection[], secrets: Iterable<string>): string {
-  const lines = ["Colmena doctor", ""];
+  const lines = [t("doctor.title"), ""];
   for (const section of sections) {
     lines.push(section.name);
     for (const check of section.checks)
@@ -220,7 +235,10 @@ export function formatDoctorReport(sections: DoctorSection[], secrets: Iterable<
   }
   const checks = sections.flatMap((section) => section.checks);
   lines.push(
-    `${checks.filter((check) => check.status === "FAIL").length} failed, ${checks.filter((check) => check.status === "WARN").length} warnings.`
+    t("doctor.totals", {
+      failed: checks.filter((check) => check.status === "FAIL").length,
+      warnings: checks.filter((check) => check.status === "WARN").length,
+    })
   );
   return redactDoctorText(lines.join("\n") + "\n", secrets);
 }
@@ -232,7 +250,7 @@ export function inspectQualityGate(
 ): DiagnosticCheck[] {
   const gate = settings?.qualityGate ?? { enabled: true, command: "aislop" };
   if (!gate.enabled) {
-    return [{ status: "SKIP", name: "Quality gate", detail: "Disabled by the qualityGate.enabled setting." }];
+    return [{ status: "SKIP", name: t("doctor.qualityGate"), detail: t("doctor.qualityOff") }];
   }
   const result = run(gate.command, ["--version"], {
     encoding: "utf8",
@@ -244,8 +262,8 @@ export function inspectQualityGate(
     return [
       {
         status: "WARN",
-        name: "Quality gate",
-        detail: `${gate.command} is not installed, so the agent's edits are not reviewed. Install it with: npm install -g aislop`,
+        name: t("doctor.qualityGate"),
+        detail: t("doctor.qualityMissing", { command: gate.command }),
       },
     ];
   }
@@ -253,13 +271,19 @@ export function inspectQualityGate(
     .trim()
     .split(/\r?\n/)[0];
   if (result.error || result.status !== 0 || !version) {
-    return [{ status: "WARN", name: "Quality gate", detail: `${gate.command} --version did not succeed.` }];
+    return [
+      {
+        status: "WARN",
+        name: t("doctor.qualityGate"),
+        detail: t("doctor.qualityVersionFailed", { command: gate.command }),
+      },
+    ];
   }
   return [
     {
       status: "PASS",
-      name: "Quality gate",
-      detail: `${gate.command} ${version} reviews the lines the agent changes after each turn (telemetry off).`,
+      name: t("doctor.qualityGate"),
+      detail: t("doctor.qualityOk", { command: gate.command, version }),
     },
   ];
 }
@@ -271,25 +295,24 @@ export function inspectVerificationGate(
 ): DiagnosticCheck[] {
   const gate = settings?.verificationGate ?? DEFAULT_VERIFICATION_GATE;
   if (!gate.enabled) {
-    return [{ status: "SKIP", name: "Verification gate", detail: "Disabled by the verificationGate.enabled setting." }];
+    return [{ status: "SKIP", name: t("doctor.verificationGate"), detail: t("doctor.verificationOff") }];
   }
   const checks = detectVerificationChecks(projectRoot, gate.commands);
   if (checks.length === 0) {
     return [
       {
         status: "WARN",
-        name: "Verification gate",
-        detail:
-          "No checks found for this project (package.json scripts typecheck/lint/test, pytest, ruff, cargo or go). Edits are not verified; set verificationGate.commands in your user settings to choose them.",
+        name: t("doctor.verificationGate"),
+        detail: t("doctor.verificationNone"),
       },
     ];
   }
-  const source = gate.commands ? "from verificationGate.commands" : "detected in the project";
+  const source = gate.commands ? t("doctor.fromCommands") : t("doctor.detected");
   return [
     {
       status: "PASS",
-      name: "Verification gate",
-      detail: `After editing code the agent must pass: ${checks.map((check) => check.command).join(", ")} (${source}).`,
+      name: t("doctor.verificationGate"),
+      detail: t("doctor.verificationOk", { checks: checks.map((check) => check.command).join(", "), source }),
     },
   ];
 }
@@ -308,36 +331,35 @@ export async function runDoctor(options: DoctorOptions = {}): Promise<number> {
         checks: [
           {
             status: "WARN",
-            name: "Check incomplete",
-            detail: "This diagnostic could not complete. Other checks are still reported.",
+            name: t("doctor.incomplete"),
+            detail: t("doctor.incompleteDetail"),
           },
         ],
       };
     }
   };
   const [runtime, api, updates] = await Promise.all([
-    safe("Runtime", () => inspectRuntime({ projectRoot, home, version })),
-    safe("API access", () => inspectApi(inspection)),
-    safe("Updates", async () =>
+    safe(t("doctor.runtime"), () => inspectRuntime({ projectRoot, home, version })),
+    safe(t("doctor.apiAccess"), () => inspectApi(inspection)),
+    safe(t("doctor.updates"), async () =>
       isUpdateCheckEnabled(await getPackageJson())
         ? inspectUpdates({ home })
         : [
             {
               status: "SKIP",
-              name: "Updates",
-              detail:
-                "Colmena is not published to npm yet. Update the source checkout with git pull, then npm run build.",
+              name: t("doctor.updates"),
+              detail: t("doctor.notPublished"),
             },
           ]
     ),
   ]);
   const sections = [
     runtime,
-    { name: "Configuration", checks: inspection.checks },
-    { name: "Effective settings", checks: effectiveSettingsChecks(inspection) },
+    { name: t("doctor.configuration"), checks: inspection.checks },
+    { name: t("doctor.effectiveSettings"), checks: effectiveSettingsChecks(inspection) },
     api,
     {
-      name: "Code quality",
+      name: t("doctor.codeQuality"),
       checks: [
         ...inspectQualityGate(inspection.settings),
         ...inspectVerificationGate(inspection.settings, projectRoot),

@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import OpenAI from "openai";
 import { fetch as undiciFetch } from "undici";
 import { createDispatcher } from "./network-dispatcher";
@@ -17,16 +18,12 @@ export function describeNetworkError(error: unknown): string {
     codes.push(record.code ?? "", record.name ?? "");
     current = record.cause;
   }
-  if (codes.some((code) => /Timeout|TIMEOUT|ETIMEDOUT|AbortError/i.test(code)))
-    return "Request timed out. Check network connectivity and the service address.";
-  if (codes.some((code) => /ENOTFOUND|EAI_AGAIN/.test(code)))
-    return "DNS lookup failed. Check the hostname and DNS configuration.";
-  if (codes.some((code) => /CERT|TLS|SSL|SELF_SIGNED/.test(code)))
-    return "TLS verification failed. Check certificates and any HTTPS proxy.";
-  if (codes.some((code) => /ECONNREFUSED/.test(code))) return "Connection refused. Check the service address and port.";
-  if (codes.some((code) => /ECONNRESET|EPIPE|UND_ERR_SOCKET/.test(code)))
-    return "Connection closed unexpectedly. Check the service and network path.";
-  return "Unable to connect. Check the service address, network, and proxy configuration.";
+  if (codes.some((code) => /Timeout|TIMEOUT|ETIMEDOUT|AbortError/i.test(code))) return t("settingsDoctor.timeout");
+  if (codes.some((code) => /ENOTFOUND|EAI_AGAIN/.test(code))) return t("settingsDoctor.dns");
+  if (codes.some((code) => /CERT|TLS|SSL|SELF_SIGNED/.test(code))) return t("settingsDoctor.tls");
+  if (codes.some((code) => /ECONNREFUSED/.test(code))) return t("settingsDoctor.refused");
+  if (codes.some((code) => /ECONNRESET|EPIPE|UND_ERR_SOCKET/.test(code))) return t("settingsDoctor.reset");
+  return t("settingsDoctor.cannotConnect");
 }
 
 /** Isolated from the normal client's warmup, cache, and machine-id creation. */
@@ -63,38 +60,37 @@ export async function probeModels(options: {
       return {
         outcome: "unavailable",
         httpStatus: response.status,
-        detail:
-          "The models endpoint returned an unexpected response. API access and model support could not be verified.",
+        detail: t("settingsDoctor.unexpected"),
       };
     return {
       outcome: "available",
       httpStatus: response.status,
       modelListed: models.some((item) => item.id === options.model),
-      detail: "Models endpoint accessible. This does not verify generation requests.",
+      detail: t("settingsDoctor.available"),
     };
   } catch (error) {
     if (signal.aborted || error instanceof OpenAI.APIConnectionTimeoutError)
       return {
         outcome: "unavailable",
         httpStatus: responseStatus,
-        detail: "Request timed out. Check network connectivity and the service address.",
+        detail: t("settingsDoctor.timeout"),
       };
     if (error instanceof OpenAI.APIError && error.status) {
       const status = error.status;
       const detail =
         status === 401
-          ? "Authentication was rejected by the models endpoint. Check the key and service address."
+          ? t("settingsDoctor.auth")
           : status === 403
-            ? "Access to the models endpoint was denied. Check account permissions or subscription access."
+            ? t("settingsDoctor.forbidden")
             : status === 404 || status === 405
-              ? "Models listing is unavailable at this address. Check BASE_URL; this service may not support /models."
+              ? t("settingsDoctor.noModels")
               : status === 429
-                ? "The service rate limit or quota was reached. Try again later or check the account quota."
+                ? t("settingsDoctor.rateLimit")
                 : status >= 500
-                  ? "The service reported a server error. Try again later."
+                  ? t("settingsDoctor.serverError")
                   : status >= 300 && status < 400
-                    ? "The endpoint redirected the request. Configure the final service address."
-                    : "The models request failed. Check service compatibility and the configured address.";
+                    ? t("settingsDoctor.redirected")
+                    : t("settingsDoctor.failed");
       return {
         outcome: status === 401 ? "authentication" : status === 403 ? "forbidden" : "unavailable",
         httpStatus: status,
@@ -104,10 +100,7 @@ export async function probeModels(options: {
     return {
       outcome: "unavailable",
       httpStatus: responseStatus,
-      detail:
-        error instanceof SyntaxError
-          ? "The models endpoint did not return valid JSON. Check BASE_URL and service compatibility."
-          : describeNetworkError(error),
+      detail: error instanceof SyntaxError ? t("settingsDoctor.badJson") : describeNetworkError(error),
     };
   } finally {
     await agent.destroy();

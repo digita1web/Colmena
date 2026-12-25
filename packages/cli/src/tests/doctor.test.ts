@@ -196,7 +196,8 @@ test("doctor bootstrap runs with broken settings, no TTY, no npm, and no normal 
     cwd: f.home,
     encoding: "utf8",
     timeout: 15000,
-    env: { HOME: f.home, USERPROFILE: f.home, PATH: "", TSX_TSCONFIG_PATH: config },
+    // The report is read in English; Spanish is the default language.
+    env: { HOME: f.home, USERPROFILE: f.home, PATH: "", TSX_TSCONFIG_PATH: config, COLMENA_LANGUAGE: "en" },
   });
   assert.equal(result.status, 1, result.stderr);
   assert.match(result.stdout, /Invalid JSON/);

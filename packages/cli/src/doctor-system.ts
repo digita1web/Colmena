@@ -1,3 +1,4 @@
+import { t } from "colmena-core";
 import { PUBLISHED_PACKAGE_NAME } from "./common/published-package";
 import { getUserConfigDir } from "colmena-core/common/paths";
 import fs from "node:fs";
@@ -64,7 +65,7 @@ export const runDoctorCommand: CommandRunner = (command, args) =>
     const timer = setTimeout(() => {
       if (child.pid) killProcessTree(child.pid);
       else child.kill("SIGKILL");
-      finish({ code: null, stdout, stderr, error: "Command timed out after 5 seconds." });
+      finish({ code: null, stdout, stderr, error: t("doctorSystem.timedOut") });
     }, 5000);
     child.stdout.on("data", (chunk) => {
       stdout += String(chunk).slice(0, Math.max(0, 65536 - stdout.length));
@@ -73,7 +74,12 @@ export const runDoctorCommand: CommandRunner = (command, args) =>
       stderr += String(chunk).slice(0, Math.max(0, 65536 - stderr.length));
     });
     child.on("error", (error) =>
-      finish({ code: null, stdout, stderr, error: (error as NodeJS.ErrnoException).code ?? "Unable to start command" })
+      finish({
+        code: null,
+        stdout,
+        stderr,
+        error: (error as NodeJS.ErrnoException).code ?? t("doctorSystem.cannotStart"),
+      })
     );
     child.on("close", (code) => finish({ code, stdout: stdout.trim(), stderr }));
   });
@@ -83,7 +89,7 @@ function commandFailure(result: CommandResult): string {
   const code = result.stderr.match(
     /\b(EACCES|EPERM|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|CERT_HAS_EXPIRED|SELF_SIGNED_CERT_IN_CHAIN|E401|E403|E404)\b/
   )?.[1];
-  return `Exited with code ${result.code ?? "unknown"}${code ? ` (${code})` : ""}.`;
+  return t("doctorSystem.exited", { code: String(result.code ?? "unknown"), detail: code ? ` (${code})` : "" });
 }
 
 export function checkWritable(target: string, name: string, required = true): DiagnosticCheck {
@@ -98,20 +104,22 @@ export function checkWritable(target: string, name: string, required = true): Di
       return {
         status: required ? "FAIL" : "WARN",
         name,
-        detail: `${existing} is not a directory. Choose a directory or remove the conflicting file.`,
+        detail: t("doctorSystem.notDirectory", { path: existing }),
       };
     fs.accessSync(existing, fs.constants.R_OK | fs.constants.W_OK | fs.constants.X_OK);
     return {
       status: "PASS",
       name,
       detail:
-        existing === target ? `${target}: accessible.` : `${target}: not created; parent ${existing} is accessible.`,
+        existing === target
+          ? t("doctorSystem.accessible", { path: target })
+          : t("doctorSystem.parentAccessible", { path: target, parent: existing }),
     };
   } catch {
     return {
       status: required ? "FAIL" : "WARN",
       name,
-      detail: `${existing}: insufficient access. Correct directory ownership or permissions.`,
+      detail: t("doctorSystem.noAccess", { path: existing }),
     };
   }
 }
@@ -157,10 +165,7 @@ export async function inspectShell(
     return {
       status: "FAIL",
       name: "Shell",
-      detail:
-        platform === "win32"
-          ? "Git Bash was not found. Install Git for Windows and make bash.exe available in PATH."
-          : "The configured shell is unavailable. Check SHELL or install /bin/bash.",
+      detail: platform === "win32" ? t("doctorSystem.noGitBash") : t("doctorSystem.noShell"),
     };
   }
 }
@@ -173,30 +178,35 @@ export async function inspectRuntime(options: {
 }): Promise<DiagnosticCheck[]> {
   const run = options.run ?? runDoctorCommand;
   const checks: DiagnosticCheck[] = [
-    { status: "PASS", name: "Colmena", detail: `${options.version}; ${process.argv[1] ?? "unknown entry point"}` },
+    {
+      status: "PASS",
+      name: "Colmena",
+      detail: `${options.version}; ${process.argv[1] ?? t("doctorSystem.unknownEntry")}`,
+    },
     {
       status: Number(process.versions.node.split(".")[0]) >= 22 ? "PASS" : "FAIL",
       name: "Node.js",
-      detail: `${process.version}; ${process.execPath}. Requires Node.js 22 or later.`,
+      detail: t("doctorSystem.nodeDetail", { version: process.version, path: process.execPath }),
     },
-    { status: "PASS", name: "Platform", detail: `${process.platform}/${process.arch}; ${os.release()}` },
+    {
+      status: "PASS",
+      name: t("doctorSystem.platform"),
+      detail: `${process.platform}/${process.arch}; ${os.release()}`,
+    },
     {
       status: process.stdin.isTTY && process.stdout.isTTY ? "PASS" : "WARN",
-      name: "Terminal",
-      detail:
-        process.stdin.isTTY && process.stdout.isTTY
-          ? "Interactive terminal available."
-          : "Not an interactive terminal. Interactive startup requires a TTY; --doctor and --exec work without one.",
+      name: t("doctorSystem.terminal"),
+      detail: process.stdin.isTTY && process.stdout.isTTY ? t("doctorSystem.tty") : t("doctorSystem.noTty"),
     },
-    checkWritable(getUserConfigDir(options.home), "Colmena state directory"),
-    checkWritable(path.join(options.home, ".deepcode-plus"), "Plus settings directory", false),
+    checkWritable(getUserConfigDir(options.home), t("doctorSystem.stateDir")),
+    checkWritable(path.join(options.home, ".deepcode-plus"), t("doctorSystem.plusDir"), false),
   ];
   checks.push(await inspectShell(run));
   const git = await run("git", ["--version"]);
   checks.push({
     status: git.code === 0 ? "PASS" : "WARN",
     name: "Git",
-    detail: git.code === 0 ? git.stdout : `${commandFailure(git)} Git-dependent features will be unavailable.`,
+    detail: git.code === 0 ? git.stdout : t("doctorSystem.gitMissing", { failure: commandFailure(git) }),
   });
   const installs = executablePaths("colmena");
   const real = (file: string) => {
@@ -211,17 +221,17 @@ export async function inspectRuntime(options: {
   checks.push({
     status:
       distinct.length > 1 || (distinct.length && current !== distinct[0]) ? "WARN" : installs.length ? "PASS" : "SKIP",
-    name: "Colmena on PATH",
+    name: t("doctorSystem.onPath"),
     detail: installs.length
-      ? `${installs.join(", ")}${distinct.length > 1 || current !== distinct[0] ? ". PATH may select a different installation. Compare these paths with the running entry point before updating." : ""}`
-      : "No colmena executable on PATH; this may be a source checkout or a direct invocation.",
+      ? `${installs.join(", ")}${distinct.length > 1 || current !== distinct[0] ? t("doctorSystem.pathMismatch") : ""}`
+      : t("doctorSystem.notOnPath"),
   });
   for (const fileName of ["cli.json", "update-check.json"]) {
     const file = inspectJsonFile(path.join(getUserConfigDir(options.home), fileName));
     checks.push({
       status: file.status === "loaded" ? "PASS" : file.status === "missing" ? "SKIP" : "WARN",
       name: fileName,
-      detail: `${file.path}: ${file.detail}${file.status === "invalid" || file.status === "unreadable" ? ". Normal startup ignores this file's read error." : ""}`,
+      detail: `${file.path}: ${file.detail}${file.status === "invalid" || file.status === "unreadable" ? t("doctorSystem.readErrorIgnored") : ""}`,
     });
     if (
       fileName === "cli.json" &&
@@ -230,8 +240,8 @@ export async function inspectRuntime(options: {
     )
       checks.push({
         status: "WARN",
-        name: "CLI display setting",
-        detail: `${file.path}: invalid rawMode; lite applies.`,
+        name: t("doctorSystem.displaySetting"),
+        detail: t("doctorSystem.invalidRawMode", { path: file.path }),
       });
   }
   return checks;
@@ -247,8 +257,8 @@ export async function inspectRegistry(registry: string): Promise<DiagnosticCheck
   } catch {
     return {
       status: "WARN",
-      name: "Update source",
-      detail: `${registry}: invalid registry URL or embedded credentials. Check npm registry configuration.`,
+      name: t("doctorSystem.updateSource"),
+      detail: t("doctorSystem.invalidRegistry", { registry }),
     };
   }
   try {
@@ -257,8 +267,12 @@ export async function inspectRegistry(registry: string): Promise<DiagnosticCheck
       await response.body?.cancel();
       return {
         status: "WARN",
-        name: "Update source",
-        detail: `${registry}: HTTP ${response.status}. Check registry access${response.status === 401 || response.status === 403 ? " and npm authentication" : ""}.`,
+        name: t("doctorSystem.updateSource"),
+        detail: t("doctorSystem.httpError", {
+          registry,
+          status: String(response.status),
+          auth: response.status === 401 || response.status === 403 ? t("doctorSystem.andAuth") : "",
+        }),
       };
     }
     // Public package metadata only; never read or forward npm authentication tokens.
@@ -274,8 +288,8 @@ export async function inspectRegistry(registry: string): Promise<DiagnosticCheck
           if (body.length > 65536)
             return {
               status: "WARN",
-              name: "Update source",
-              detail: `${registry}: unexpected oversized package metadata.`,
+              name: t("doctorSystem.updateSource"),
+              detail: t("doctorSystem.oversized", { registry }),
             };
         }
       } finally {
@@ -284,13 +298,21 @@ export async function inspectRegistry(registry: string): Promise<DiagnosticCheck
     }
     const version: unknown = (JSON.parse(body) as { version?: unknown }).version;
     if (typeof version !== "string" || !/^\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/.test(version))
-      return { status: "WARN", name: "Update source", detail: `${registry}: invalid package version response.` };
-    return { status: "PASS", name: "Update source", detail: `${registry}: latest version ${version}.` };
+      return {
+        status: "WARN",
+        name: t("doctorSystem.updateSource"),
+        detail: t("doctorSystem.invalidVersion", { registry }),
+      };
+    return {
+      status: "PASS",
+      name: t("doctorSystem.updateSource"),
+      detail: t("doctorSystem.latest", { registry, version }),
+    };
   } catch (error) {
     return {
       status: "WARN",
-      name: "Update source",
-      detail: `${registry}: ${error instanceof SyntaxError ? "Invalid package metadata." : describeNetworkError(error)}`,
+      name: t("doctorSystem.updateSource"),
+      detail: `${registry}: ${error instanceof SyntaxError ? t("doctorSystem.invalidMetadata") : describeNetworkError(error)}`,
     };
   }
 }
@@ -307,7 +329,7 @@ export async function inspectUpdates(options: {
       {
         status: "WARN",
         name: "npm",
-        detail: `${commandFailure(npm)} npm is required for automatic updates. Install npm or repair PATH.`,
+        detail: t("doctorSystem.npmRequired", { failure: commandFailure(npm) }),
       },
     ];
   const checks: DiagnosticCheck[] = [{ status: "PASS", name: "npm", detail: npm.stdout }];
@@ -332,34 +354,37 @@ export async function inspectUpdates(options: {
   const prefix = value(1);
   const root = value(2);
   const cache = value(3);
-  if (prefix) checks.push(checkWritable(prefix, "npm global prefix", false));
+  if (prefix) checks.push(checkWritable(prefix, t("doctorSystem.npmPrefix"), false));
   if (root) {
-    checks.push(checkWritable(path.join(root, PUBLISHED_PACKAGE_NAME), "npm update destination", false));
+    checks.push(checkWritable(path.join(root, PUBLISHED_PACKAGE_NAME), t("doctorSystem.npmDestination"), false));
     try {
       const current = fs.realpathSync(process.argv[1]);
       const destination = fs.realpathSync(path.join(root, PUBLISHED_PACKAGE_NAME));
       if (!current.startsWith(destination + path.sep))
         checks.push({
           status: "WARN",
-          name: "Update destination mismatch",
-          detail: `npm install -g targets ${destination}, but this process runs ${current}. Updating npm's global installation may not update this copy.`,
+          name: t("doctorSystem.destinationMismatch"),
+          detail: t("doctorSystem.destinationMismatchDetail", { destination, current }),
         });
     } catch {
       checks.push({
         status: "WARN",
-        name: "Global installation",
-        detail: `${path.join(root, PUBLISHED_PACKAGE_NAME)}: no matching global installation found. This may be a source checkout or a temporary installation.`,
+        name: t("doctorSystem.globalInstall"),
+        detail: t("doctorSystem.noGlobalInstall", { path: path.join(root, PUBLISHED_PACKAGE_NAME) }),
       });
     }
   }
-  if (cache) checks.push(checkWritable(cache, "npm cache directory", false));
+  if (cache) checks.push(checkWritable(cache, t("doctorSystem.npmCache"), false));
   const registryProbe = options.registryProbe ?? inspectRegistry;
   const registries = [...new Set([TENCENT_MIRROR_REGISTRY, ...(registry ? [registry] : [])])];
   checks.push(...(await Promise.all(registries.map(registryProbe))));
   checks.push({
     status: "PASS",
-    name: "Update routing",
-    detail: `Version checks try ${TENCENT_MIRROR_REGISTRY} first, then npm's configured registry. Installation uses ${registry ?? "the npm registry (could not determine its address)"}. Registry probes check public metadata without npm authentication.`,
+    name: t("doctorSystem.routing"),
+    detail: t("doctorSystem.routingDetail", {
+      mirror: TENCENT_MIRROR_REGISTRY,
+      registry: registry ?? t("doctorSystem.unknownRegistry"),
+    }),
   });
   const state = inspectJsonFile(path.join(getUserConfigDir(options.home), "update-check.json"));
   if (state.value) {
@@ -373,31 +398,33 @@ export async function inspectUpdates(options: {
       const version = (pending as Record<string, unknown>).latestVersion;
       checks.push({
         status: /^\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/.test(String(version)) ? "PASS" : "WARN",
-        name: "Pending update",
+        name: t("doctorSystem.pending"),
         detail: /^\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/.test(String(version))
-          ? `Version ${version}.`
-          : "Invalid cached version; check update-check.json.",
+          ? t("doctorSystem.pendingVersion", { version: String(version) })
+          : t("doctorSystem.invalidCached"),
       });
     } else if (pending != null)
-      checks.push({ status: "WARN", name: "Update state", detail: "Invalid pending update in update-check.json." });
+      checks.push({ status: "WARN", name: t("doctorSystem.updateState"), detail: t("doctorSystem.invalidPending") });
     const ignored = state.value.ignoredVersions;
     if (Array.isArray(ignored) && ignored.length)
       checks.push({
         status: "WARN",
-        name: "Ignored updates",
-        detail: `Updates have been ignored in ${state.path}. Review ignoredVersions if update prompts are missing.`,
+        name: t("doctorSystem.ignored"),
+        detail: t("doctorSystem.ignoredDetail", { path: state.path }),
       });
     else if (ignored !== undefined && !Array.isArray(ignored))
       checks.push({
         status: "WARN",
-        name: "Update state",
-        detail: "ignoredVersions must be an array in update-check.json.",
+        name: t("doctorSystem.updateState"),
+        detail: t("doctorSystem.ignoredNotArray"),
       });
   }
   checks.push({
     status: "SKIP",
-    name: "Previous update failure",
-    detail: `Past install failures are not recorded by Colmena. These checks describe current conditions.${cache ? ` If the failure persists, inspect the npm log in ${path.join(cache, "_logs")}.` : ""}`,
+    name: t("doctorSystem.previousFailure"),
+    detail: t("doctorSystem.previousFailureDetail", {
+      log: cache ? t("doctorSystem.npmLog", { path: path.join(cache, "_logs") }) : "",
+    }),
   });
   return checks;
 }

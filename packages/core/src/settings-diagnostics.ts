@@ -1,3 +1,4 @@
+import { t } from "./common/i18n";
 import { getProjectConfigDir, getUserConfigDir } from "./common/paths";
 import { resolveHistorySettings, type HistorySettings } from "./common/message-history";
 import fs from "node:fs";
@@ -37,16 +38,20 @@ export function inspectJsonFile(filePath: string): InspectedFile {
     raw = fs.readFileSync(filePath, "utf8");
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
-    return { path: filePath, status: code === "ENOENT" ? "missing" : "unreadable", detail: code ?? "Read failed" };
+    return {
+      path: filePath,
+      status: code === "ENOENT" ? "missing" : "unreadable",
+      detail: code ?? t("settingsDoctor.readFailed"),
+    };
   }
   let value: unknown;
   try {
     value = JSON.parse(raw);
   } catch {
-    return { path: filePath, status: "invalid", detail: "Invalid JSON. Correct the file syntax." };
+    return { path: filePath, status: "invalid", detail: t("settingsDoctor.invalidJson") };
   }
-  if (!isObject(value)) return { path: filePath, status: "invalid", detail: "Expected a JSON object." };
-  return { path: filePath, status: "loaded", value, detail: "Loaded" };
+  if (!isObject(value)) return { path: filePath, status: "invalid", detail: t("settingsDoctor.expectedObject") };
+  return { path: filePath, status: "loaded", value, detail: t("settingsDoctor.loaded") };
 }
 
 export function collectSecrets(value: unknown, secrets: Set<string>, parent = ""): void {
@@ -94,44 +99,54 @@ export function inspectSettings(options: {
       checks.push({
         status: file.status === "loaded" ? "PASS" : file.status === "missing" && !explicit ? "SKIP" : "FAIL",
         name,
-        detail: `${filePath}: ${file.detail}${!explicit && (file.status === "invalid" || file.status === "unreadable") ? ". Normal loading may ignore this file; correct it to apply its settings." : ""}`,
+        detail: `${filePath}: ${file.detail}${!explicit && (file.status === "invalid" || file.status === "unreadable") ? t("settingsDoctor.mayIgnore") : ""}`,
       });
     }
     return file;
   };
-  const user = inspect(userPath, "User settings", options.settingsFile !== undefined && userPath === projectPath);
+  const user = inspect(
+    userPath,
+    t("settingsDoctor.userSettings"),
+    options.settingsFile !== undefined && userPath === projectPath
+  );
   const project =
     userPath === projectPath
       ? undefined
       : inspect(
           projectPath,
-          options.settingsFile === undefined ? "Project settings" : "Explicit settings",
+          options.settingsFile === undefined
+            ? t("settingsDoctor.projectSettings")
+            : t("settingsDoctor.explicitSettings"),
           options.settingsFile !== undefined
         );
   if (userPath === projectPath)
     checks.push({
       status: "SKIP",
-      name: "Project settings",
-      detail: `${projectPath}: same file as user settings; loaded once.`,
+      name: t("settingsDoctor.projectSettings"),
+      detail: t("settingsDoctor.sameFile", { path: projectPath }),
     });
   if (options.settingsFile !== undefined && projectPath !== defaultProjectPath)
     checks.push({
       status: "SKIP",
-      name: "Default project settings",
-      detail: `${defaultProjectPath}: replaced by --settings.`,
+      name: t("settingsDoctor.defaultProject"),
+      detail: t("settingsDoctor.replacedBySettings", { path: defaultProjectPath }),
     });
-  const plus = inspect(plusPath, "DeepCode Plus settings");
+  const plus = inspect(plusPath, t("settingsDoctor.plusSettings"));
   for (const file of [user, project, plus]) {
     if (!file?.value) continue;
     if (file.value.env !== undefined && !isObject(file.value.env))
-      checks.push({ status: "FAIL", name: "Configuration structure", detail: `${file.path}: env must be an object.` });
+      checks.push({
+        status: "FAIL",
+        name: t("settingsDoctor.structure"),
+        detail: t("settingsDoctor.envObject", { path: file.path }),
+      });
     if (isObject(file.value.env))
       for (const [key, value] of Object.entries(file.value.env)) {
         if (typeof value !== "string")
           checks.push({
             status: key === "PLUS_API_KEY" ? "FAIL" : "WARN",
-            name: "Configuration value",
-            detail: `${file.path}: env.${key} must be a string; non-string environment values are ignored.`,
+            name: t("settingsDoctor.value"),
+            detail: t("settingsDoctor.envString", { path: file.path, key }),
           });
       }
     if (file === plus) continue;
@@ -140,8 +155,8 @@ export function inspectSettings(options: {
     } catch (error) {
       checks.push({
         status: "FAIL",
-        name: "Compaction settings",
-        detail: `${file.path}: ${error instanceof Error ? error.message : "Invalid retention settings."}`,
+        name: t("settingsDoctor.compaction"),
+        detail: `${file.path}: ${error instanceof Error ? error.message : t("settingsDoctor.invalidRetention")}`,
       });
     }
     try {
@@ -149,8 +164,8 @@ export function inspectSettings(options: {
     } catch (error) {
       checks.push({
         status: "FAIL",
-        name: "History settings",
-        detail: `${file.path}: ${error instanceof Error ? error.message : "Invalid history settings."}`,
+        name: t("settingsDoctor.history"),
+        detail: `${file.path}: ${error instanceof Error ? error.message : t("settingsDoctor.invalidHistory")}`,
       });
     }
     const knownFields = new Set([
@@ -193,8 +208,8 @@ export function inspectSettings(options: {
       if (!knownFields.has(key))
         checks.push({
           status: "WARN",
-          name: "Unknown configuration field",
-          detail: `${file.path}: ${key} is not a recognized top-level setting and is ignored.`,
+          name: t("settingsDoctor.unknownField"),
+          detail: t("settingsDoctor.unknownFieldDetail", { path: file.path, key }),
         });
     if (isObject(file.value.experimental)) {
       const experimental = file.value.experimental;
@@ -205,8 +220,8 @@ export function inspectSettings(options: {
       )
         checks.push({
           status: "WARN",
-          name: "Experimental configuration",
-          detail: `${file.path}: experimental.reasoningSummary must be "on" or "off".`,
+          name: t("settingsDoctor.experimental"),
+          detail: t("settingsDoctor.summaryOnOff", { path: file.path }),
         });
       if (
         experimental.reasoningSummaryModel !== undefined &&
@@ -214,8 +229,8 @@ export function inspectSettings(options: {
       )
         checks.push({
           status: "WARN",
-          name: "Experimental configuration",
-          detail: `${file.path}: experimental.reasoningSummaryModel must be a non-empty string.`,
+          name: t("settingsDoctor.experimental"),
+          detail: t("settingsDoctor.summaryModel", { path: file.path }),
         });
     }
     if (isObject(file.value.mcpServers))
@@ -229,16 +244,16 @@ export function inspectSettings(options: {
         )
           checks.push({
             status: "WARN",
-            name: "MCP configuration",
-            detail: `${file.path}: mcpServers.${name} has an invalid command, args, or env. Check its field types.`,
+            name: t("settingsDoctor.mcp"),
+            detail: t("settingsDoctor.mcpInvalid", { path: file.path, name }),
           });
       }
     for (const key of ["permissions", "enabledSkills", "mcpServers", "statusline", "experimental"]) {
       if (file.value[key] !== undefined && !isObject(file.value[key]))
         checks.push({
           status: "WARN",
-          name: "Configuration structure",
-          detail: `${file.path}: ${key} must be an object.`,
+          name: t("settingsDoctor.structure"),
+          detail: t("settingsDoctor.mustBeObject", { path: file.path, key }),
         });
     }
   }
@@ -247,15 +262,15 @@ export function inspectSettings(options: {
     .sort();
   checks.push({
     status: environmentNames.length ? "PASS" : "SKIP",
-    name: "Environment settings",
-    detail: environmentNames.join(", ") || "No COLMENA_* variables set.",
+    name: t("settingsDoctor.environment"),
+    detail: environmentNames.join(", ") || t("settingsDoctor.noEnv"),
   });
   for (const key of ["API_KEY", "PLUS_API_KEY", "MODEL", "BASE_URL"]) {
     if (processEnv[key] !== undefined)
       checks.push({
         status: "WARN",
-        name: "Unused environment variable",
-        detail: `${key} is not read from the process environment. Use COLMENA_${key} or settings.env.${key}.`,
+        name: t("settingsDoctor.unusedEnv"),
+        detail: t("settingsDoctor.unusedEnvDetail", { key }),
       });
   }
   const trace: SettingsTrace = { sources: {}, ignored: [] };
@@ -280,23 +295,25 @@ export function inspectSettings(options: {
         trace
       );
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Configuration resolution failed.";
+      const message = error instanceof Error ? error.message : t("settingsDoctor.resolutionFailed");
       checks.push({
         status: "FAIL",
-        name: "Effective settings",
+        name: t("settingsDoctor.effective"),
         detail: message.includes("PLUS_API_KEY")
-          ? `Invalid PLUS_API_KEY at ${(trace.sources["env.PLUS_API_KEY"] ?? []).map(sourceName).join(", ")}.`
+          ? t("settingsDoctor.invalidPlusKeyAt", {
+              sources: (trace.sources["env.PLUS_API_KEY"] ?? []).map(sourceName).join(", "),
+            })
           : /retain|retention|context window|compaction/i.test(message)
             ? message
-            : "Unable to resolve settings. Check field types in the files above.",
+            : t("settingsDoctor.cannotResolve"),
       });
     }
   }
   for (const ignored of trace.ignored)
     checks.push({
       status: "WARN",
-      name: "Ignored configuration value",
-      detail: `${sourceName(ignored.source)}: invalid or empty ${ignored.field}; a lower-priority value or default applies.`,
+      name: t("settingsDoctor.ignoredValue"),
+      detail: t("settingsDoctor.ignoredValueDetail", { source: sourceName(ignored.source), field: ignored.field }),
     });
   let plusSettings: DeepcodePlusSettings | undefined;
   const override = settings?.env.PLUS_API_KEY;
@@ -313,19 +330,32 @@ export function inspectSettings(options: {
     if (plan !== undefined && !["default", "on", "off"].includes(String(plan)))
       checks.push({
         status: "WARN",
-        name: "Plus subscriptionPlan",
-        detail: `${plusPath}: expected default, on, or off; default applies.`,
+        name: t("settingsDoctor.plusPlan"),
+        detail: t("settingsDoctor.plusPlanDetail", { path: plusPath }),
       });
     checks.push({
       status: "PASS",
-      name: "Plus configuration",
-      detail: `PLUS_API_KEY: ${apiKey ? "configured" : "not configured"}; source: ${override !== undefined ? (trace.sources["env.PLUS_API_KEY"] ?? []).map(sourceName).join(", ") : plusPath + " → env.PLUS_API_KEY"}. subscriptionPlan: ${plusSettings.subscriptionPlan}${override !== undefined ? "; independent Plus settings are bypassed by the effective PLUS_API_KEY override" : `; source: ${plan === undefined ? "default" : plusPath + " → subscriptionPlan"}`}.`,
+      name: t("settingsDoctor.plusConfig"),
+      detail: t("settingsDoctor.plusConfigDetail", {
+        key: apiKey ? t("settingsDoctor.configured") : t("settingsDoctor.notConfigured"),
+        source:
+          override !== undefined
+            ? (trace.sources["env.PLUS_API_KEY"] ?? []).map(sourceName).join(", ")
+            : plusPath + " → env.PLUS_API_KEY",
+        plan: plusSettings.subscriptionPlan,
+        planSource:
+          override !== undefined
+            ? t("settingsDoctor.plusBypassed")
+            : t("settingsDoctor.planSource", {
+                source: plan === undefined ? t("settingsDoctor.defaultSource") : plusPath + " → subscriptionPlan",
+              }),
+      }),
     });
   } catch {
     checks.push({
       status: "FAIL",
-      name: "Plus configuration",
-      detail: `${plusPath}: invalid PLUS_API_KEY.`,
+      name: t("settingsDoctor.plusConfig"),
+      detail: t("settingsDoctor.invalidPlusKey", { path: plusPath }),
     });
   }
   // The independent Plus file may be unused, but still diagnose malformed keys in it.
@@ -335,8 +365,8 @@ export function inspectSettings(options: {
     } catch {
       checks.push({
         status: "WARN",
-        name: "Unused Plus key",
-        detail: `${plusPath}: invalid PLUS_API_KEY; currently overridden.`,
+        name: t("settingsDoctor.unusedPlusKey"),
+        detail: t("settingsDoctor.unusedPlusKeyDetail", { path: plusPath }),
       });
     }
   }
