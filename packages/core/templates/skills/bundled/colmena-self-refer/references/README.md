@@ -32,7 +32,7 @@ Un modelo de IA puede escribir código que parece correcto y no funciona, y deci
 Necesitas Node.js 22 o superior y una [clave de la API de DeepSeek](https://platform.deepseek.com/api_keys).
 
 ```bash
-npm install -g https://github.com/digita1web/Colmena/releases/download/v0.8.0/digita1web-colmena-0.8.0.tgz
+npm install -g @digita1web/colmena
 ```
 
 Crea `~/.colmena/settings.json` con tu clave:
@@ -49,7 +49,7 @@ Crea `~/.colmena/settings.json` con tu clave:
 
 Entra a la carpeta de tu proyecto y escribe `colmena`. Para revisar que todo quedó bien configurado: `colmena --doctor`.
 
-**VS Code:** descarga [`colmena-0.8.0.vsix`](https://github.com/digita1web/Colmena/releases/latest) y, en VS Code, abre Extensiones, el menú `···` y "Instalar desde VSIX". El chat aparece con el ícono de la abeja y usa la misma configuración.
+**VS Code:** descarga [`colmena-0.9.0.vsix`](https://github.com/digita1web/Colmena/releases/latest) y, en VS Code, abre Extensiones, el menú `···` y "Instalar desde VSIX". El chat aparece con el ícono de la abeja y usa la misma configuración.
 
 Para compilar desde el código, ver [Desarrollo](#desarrollo).
 

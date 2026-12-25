@@ -9,10 +9,10 @@ Colmena es un agente de programación con IA para los modelos de DeepSeek. Traba
 
 ## Instalar
 
-Mientras el paquete llega a npm, se instala desde el archivo de la última versión:
+Se instala desde npm:
 
 ```bash
-npm install -g https://github.com/digita1web/Colmena/releases/download/v0.8.0/digita1web-colmena-0.8.0.tgz
+npm install -g @digita1web/colmena
 ```
 
 Si prefieres compilarlo desde el código:

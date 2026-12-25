@@ -1,5 +1,28 @@
 # Cambios
 
+## 0.9.0 (25 de diciembre de 2026)
+
+Primera versión en npm: se instala con `npm install -g @digita1web/colmena`. Trae conectores, un modelo más fuerte donde un error cuesta caro y todo en español.
+
+### Conectores
+
+`/conectores` agrega con Enter conectores oficiales: GitHub, GitLab, Supabase, Cloudflare (documentación, Workers y observabilidad), Vercel, Sentry, Linear, Notion, Stripe, Context7, DeepWiki, Hugging Face y Playwright. Cada dirección se comprobó contra el registro oficial de MCP, y una búsqueda en ese registro encuentra cualquier otro servidor, marcado como no verificado.
+
+Colmena ahora se conecta a servidores MCP remotos con solo su dirección, usando la librería oficial de MCP. Los que piden iniciar sesión se autorizan con el navegador desde `/mcp`; el token se guarda en el llavero del sistema o en un archivo que solo tu usuario puede leer, y nunca se abre el navegador sin que lo pidas. Una clave se puede pasar en `headers` como `${VARIABLE}`, para que no quede escrita en la configuración.
+
+### Un modelo más fuerte donde hace falta
+
+La herramienta Agent suma los modos `plan` y `debug`, que con DeepSeek corren en `deepseek-v4-pro`, igual que la revisión. Si una prueba falla tres veces seguidas después de intentos de arreglo, o sigue fallando después de que la puerta de verificación devolvió al agente, Colmena le pide la causa a un subagente de depuración y le pasa el diagnóstico. La medición del 25 de diciembre está en `bench/results/2026-12-25-debug/ANALISIS.md`: en esas tareas flash no se atascó y la depuración no llegó a activarse, y flash no pidió un plan por su cuenta en ninguna tarea difícil.
+
+### En español
+
+La interfaz de la terminal, `colmena --help`, los mensajes de error y del modo `--exec`, el informe de `colmena --doctor` y la descripción de la extensión de VS Code están en español; el inglés sigue con `COLMENA_LANGUAGE=en`. Los once documentos que venían en chino del proyecto original están ahora en español y al día.
+
+### Otros cambios
+
+- Página web en https://digita1web.github.io/Colmena/ y un README nuevo.
+- El CI ya no prueba macOS con Node 22: GitHub casi nunca tenía máquinas para esa combinación y el resultado salía en rojo sin que fallara nada.
+
 ## 0.8.0 (24 de diciembre de 2026)
 
 Primera versión publicada de Colmena. Parte de Deep Code 0.7.2 y le suma, sobre todo, controles para que el agente no dé por terminado un trabajo sin comprobarlo.
