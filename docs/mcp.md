@@ -87,7 +87,30 @@ Reglas de seguridad:
 - Colmena solo sigue redirecciones al mismo servidor, para que los encabezados no viajen a otro sitio.
 - Las conexiones pasan por `HTTPS_PROXY` si lo configuraste.
 
-Por ahora los servidores remotos se conectan con una clave en `headers` o sin clave. El inicio de sesión con el navegador (OAuth), que piden algunos servicios, viene en una próxima versión.
+### Iniciar sesión con el navegador
+
+Algunos servicios no usan una clave fija: piden que inicies sesión con tu cuenta (OAuth). Para esos basta con la dirección, sin `headers`:
+
+```json
+{
+  "mcpServers": {
+    "mi-servicio": { "url": "https://mcp.example.com/mcp" }
+  }
+}
+```
+
+Al abrir Colmena, el servidor aparece en `/mcp` como "Requiere iniciar sesión". Colmena nunca abre el navegador por su cuenta: entra a `/mcp`, elige el servidor y pulsa Enter en "Iniciar sesión". Se abre el navegador en la página del servicio; cuando autorizas el acceso, vuelves a la terminal y el servidor queda listo. Si el navegador no se abre (por ejemplo, si trabajas por SSH), `/mcp` muestra la dirección para que la abras tú.
+
+Cómo funciona por dentro:
+
+- Colmena usa la librería oficial de MCP, que se encarga de descubrir el servidor de autorización, registrar a Colmena como cliente, el intercambio con PKCE y la renovación del token cuando vence.
+- El navegador vuelve a una dirección local (`http://127.0.0.1:33418/callback`, u otro puerto si ese está ocupado). Colmena solo acepta la respuesta del inicio de sesión que pidió (comprueba el parámetro `state`) y nunca muestra el texto de error que mande el servicio.
+- El token se guarda en el llavero del sistema cuando hay `secret-tool` (Linux con libsecret). Si no, se guarda en `~/.colmena/mcp-auth/`, en un archivo que solo tu usuario puede leer (permisos 0600). Las sesiones siguientes lo reutilizan sin abrir el navegador.
+- Si el servidor tiene una clave en `headers`, se usa esa y no se inicia sesión.
+- En el modo `colmena -x` no hay navegador: un servidor que pide iniciar sesión queda sin conectar hasta que lo hagas desde `/mcp`.
+- La extensión de VS Code usa el mismo inicio de sesión: hazlo una vez desde la terminal con `colmena` y `/mcp`.
+
+Para cerrar la sesión de un servidor, borra su archivo de `~/.colmena/mcp-auth/` (o su entrada `colmena-mcp` del llavero) y vuelve a conectarlo.
 
 ## Ejemplos
 

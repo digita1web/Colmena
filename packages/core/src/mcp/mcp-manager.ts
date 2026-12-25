@@ -1,6 +1,9 @@
 import { createHash } from "crypto";
 import { McpClient, type McpToolDefinition, type McpPromptDefinition, type McpResourceDefinition } from "./mcp-client";
 import { McpRemoteClient } from "./mcp-remote-client";
+import { getDefaultMcpAuthStore, type McpAuthStore } from "./mcp-auth-store";
+import { McpAuthRequiredError, openInBrowser } from "./mcp-oauth";
+import { t } from "../common/i18n";
 
 /** A connected MCP server, local (stdio) or remote (Streamable HTTP); both expose the same methods. */
 type McpConnection = McpClient | McpRemoteClient;
@@ -24,7 +27,8 @@ type McpToolEntry = {
 
 export type McpServerStatus = {
   name: string;
-  status: "starting" | "ready" | "failed" | "reconnecting";
+  /** auth_required: a remote server needs the user to sign in, from /mcp. */
+  status: "starting" | "ready" | "failed" | "reconnecting" | "auth_required";
   connected: boolean;
   error?: string;
   toolCount: number;
@@ -61,7 +65,16 @@ function buildMcpNamespacedName(
   }
 }
 
+export type McpManagerOptions = {
+  /** Where remote servers' sign-ins are kept; tests pass their own. */
+  authStore?: McpAuthStore;
+  /** Opens a sign-in page; tests replace the browser. */
+  openAuthorizationUrl?: (url: URL) => void;
+};
+
 export class McpManager {
+  constructor(private readonly options: McpManagerOptions = {}) {}
+
   private clients: McpConnection[] = [];
   private tools: McpToolEntry[] = [];
   private toolSchemas = new WeakMap<McpToolDefinition, PreparedMcpInputSchema>();
@@ -125,6 +138,10 @@ export class McpManager {
     }
   }
 
+  /**
+   * Reconnects a server the user picked. For a remote server that needs a sign-in, this is the
+   * moment the browser opens: a reconnect is always something the user asked for.
+   */
   async reconnect(name: string, config?: McpServerConfig): Promise<void> {
     if (this.disposed) return;
     const effectiveConfig = config ?? this.serverConfigs[name];
@@ -146,10 +163,23 @@ export class McpManager {
       resources: [],
     });
 
-    await this.connectServer(name, effectiveConfig);
+    await this.connectServer(name, effectiveConfig, { interactive: true });
   }
 
-  private async connectServer(name: string, config: McpServerConfig): Promise<void> {
+  /** Forgets the saved sign-in of a remote server; the next reconnect asks for it again. */
+  signOut(name: string): void {
+    const config = this.serverConfigs[name];
+    if (!config?.url) return;
+    new McpRemoteClient(name, config.url, config.headers, process.env, undefined, undefined, {
+      store: this.options.authStore ?? getDefaultMcpAuthStore(),
+    }).signOut();
+  }
+
+  private async connectServer(
+    name: string,
+    config: McpServerConfig,
+    { interactive = false }: { interactive?: boolean } = {}
+  ): Promise<void> {
     if (this.disposed) return;
 
     // Clean up stale entries from previous connection attempts
@@ -177,14 +207,34 @@ export class McpManager {
           config.headers,
           { ...process.env, ...config.env },
           onNotification,
-          onDisconnect
+          onDisconnect,
+          {
+            store: this.options.authStore ?? getDefaultMcpAuthStore(),
+            openAuthorizationUrl: (url) => {
+              // The address is shown too, for a terminal without a browser (SSH, containers).
+              this.setStatus({
+                name,
+                status: "reconnecting",
+                connected: false,
+                error: t("mcpAuth.openUrl", { url: url.toString() }),
+                toolCount: 0,
+                tools: [],
+                promptCount: 0,
+                prompts: [],
+                resourceCount: 0,
+                resources: [],
+              });
+              (this.options.openAuthorizationUrl ?? openInBrowser)(url);
+            },
+          }
         );
       } else if (config.command) {
         client = new McpClient(name, config.command, config.args ?? [], config.env, onNotification, onDisconnect);
       } else {
         throw new Error(`MCP server "${name}" needs a "command" or a "url".`);
       }
-      await client.connect(MCP_STARTUP_TIMEOUT_MS);
+      if (client instanceof McpRemoteClient) await client.connect(MCP_STARTUP_TIMEOUT_MS, { interactive });
+      else await client.connect(MCP_STARTUP_TIMEOUT_MS);
       if (this.disposed) {
         client.disconnect();
         return;
@@ -259,10 +309,11 @@ export class McpManager {
       });
     } catch (err) {
       client?.disconnect();
-      const message = err instanceof Error ? err.message : String(err);
+      const needsSignIn = err instanceof McpAuthRequiredError;
+      const message = needsSignIn ? t("mcpAuth.required") : err instanceof Error ? err.message : String(err);
       this.setStatus({
         name,
-        status: "failed",
+        status: needsSignIn ? "auth_required" : "failed",
         connected: false,
         error: message,
         toolCount: 0,

@@ -78,7 +78,11 @@ A key goes in `headers`. To keep it out of `settings.json`, write `${VARIABLE}` 
 
 Safety rules: the address must be `https://` (`http://` only for `localhost` and `127.0.0.1`); credentials inside the address are refused; a missing header variable stops the connection with its name instead of sending an empty header; only same-origin redirects are followed; connections honor `HTTPS_PROXY`.
 
-For now remote servers connect with a key in `headers` or with none. Browser sign-in (OAuth), which some services require, comes in a later version.
+### Browser sign-in
+
+Some services ask you to sign in with your account (OAuth) instead of a fixed key. For those, the address alone is enough, with no `headers`. At startup the server shows in `/mcp` as "Needs sign-in"; Colmena never opens a browser on its own. Pick the server in `/mcp` and press Enter on "Sign in": the browser opens the service's page, and once you allow access the server is ready. If no browser opens (over SSH, say), `/mcp` shows the address to open by hand.
+
+The official MCP library handles discovery, client registration, PKCE and token refresh. The browser returns to `http://127.0.0.1:33418/callback` (another port if that one is busy); Colmena accepts only the response to the sign-in it started (it checks `state`) and never shows the service's error text. The token goes to the system keyring when `secret-tool` is available (Linux with libsecret), otherwise to a file in `~/.colmena/mcp-auth/` readable only by your user (0600), and later sessions reuse it. A key in `headers` takes precedence over signing in. In `colmena -x` there is no browser, so such a server stays disconnected until you sign in from `/mcp`. The VS Code extension uses the same sign-in: do it once from the terminal. To sign out, delete the server's file in `~/.colmena/mcp-auth/` (or its `colmena-mcp` keyring entry).
 
 ## Common MCP Examples
 

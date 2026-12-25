@@ -12,6 +12,8 @@ import type {
   McpResourceDefinition,
   McpToolDefinition,
 } from "./mcp-client";
+import type { McpAuthStore } from "./mcp-auth-store";
+import { ColmenaOAuthProvider, McpAuthRequiredError, startOAuthCallbackListener } from "./mcp-oauth";
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
 
@@ -56,6 +58,17 @@ export function expandHeaders(
 
 type Page<K extends string, T> = { [key in K]?: T[] } & { nextCursor?: string };
 
+/** Browser sign-in for servers that ask for one; without it a 401 is just an error. */
+export type McpRemoteAuthOptions = {
+  store: McpAuthStore;
+  /** Opens the sign-in page and shows its address; called only on a connection the user started. */
+  openAuthorizationUrl?: (url: URL) => void;
+  /** How long to wait for the browser to come back. */
+  signInTimeoutMs?: number;
+};
+
+const SIGN_IN_TIMEOUT_MS = 5 * 60_000;
+
 export class McpRemoteClient {
   private client: Client | null = null;
   private connected = false;
@@ -68,17 +81,85 @@ export class McpRemoteClient {
     private readonly headers: Record<string, string> | undefined,
     private readonly env: Record<string, string | undefined> = process.env,
     private readonly onNotification?: McpNotificationHandler,
-    private readonly onDisconnect?: (reason: string) => void
+    private readonly onDisconnect?: (reason: string) => void,
+    private readonly auth?: McpRemoteAuthOptions
   ) {}
 
-  async connect(timeoutMs: number): Promise<void> {
+  /**
+   * Connects to the server. With `interactive`, a server that needs a sign-in opens it in the browser
+   * and the connection continues once the user is back; otherwise it fails with McpAuthRequiredError.
+   */
+  async connect(timeoutMs: number, options: { interactive?: boolean } = {}): Promise<void> {
     const url = parseRemoteMcpUrl(this.serverName, this.url);
     const headers = expandHeaders(this.serverName, this.headers, this.env);
     this.intentionallyDisconnected = false;
+    // A key in the headers is the server's authentication; OAuth is only for servers without one.
+    const hasAuthorization = Object.keys(headers).some((name) => name.toLowerCase() === "authorization");
+    const interactive = options.interactive === true;
+    const provider =
+      this.auth && !hasAuthorization
+        ? new ColmenaOAuthProvider(this.serverName, url.href, this.auth.store, {
+            interactive,
+            openAuthorizationUrl: this.auth.openAuthorizationUrl,
+          })
+        : undefined;
+    const listener =
+      provider && interactive
+        ? await startOAuthCallbackListener(
+            provider.callbackPort,
+            provider,
+            this.auth?.signInTimeoutMs ?? SIGN_IN_TIMEOUT_MS
+          )
+        : undefined;
+    if (provider && listener) provider.useCallbackPort(listener.port);
+    try {
+      const first = this.createConnection(url, headers, provider);
+      try {
+        await this.open(first, timeoutMs);
+        this.adopt(first);
+        return;
+      } catch (error) {
+        if (!provider?.authorizationRequested || !listener) {
+          await first.close();
+          if (!provider?.authorizationRequested) throw this.failure(url, error);
+          throw new McpAuthRequiredError(this.serverName);
+        }
+        // The browser is at the sign-in page; finish once it comes back with the code. The code
+        // exchange goes through this first transport, so it is closed only afterwards.
+        try {
+          const params = await listener.result;
+          await first.transport.finishAuth(params);
+        } catch (reason) {
+          throw this.failure(url, reason);
+        } finally {
+          await first.close();
+        }
+      }
+      const second = this.createConnection(url, headers, provider);
+      try {
+        await this.open(second, timeoutMs);
+      } catch (error) {
+        await second.close();
+        throw this.failure(url, error);
+      }
+      this.adopt(second);
+    } finally {
+      listener?.close();
+    }
+  }
+
+  private failure(url: URL, error: unknown): Error {
+    if (error instanceof McpAuthRequiredError) return error;
+    return new Error(
+      `Failed to connect to MCP server "${this.serverName}" (${url.origin}): ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+
+  private createConnection(url: URL, headers: Record<string, string>, provider: ColmenaOAuthProvider | undefined) {
     const dispatcher = createDispatcher();
-    this.dispatcher = dispatcher;
     const transport = new StreamableHTTPClientTransport(url, {
       requestInit: { headers },
+      ...(provider ? { authProvider: provider } : {}),
       // A redirect to another host could carry the headers elsewhere; only same-origin ones are followed.
       redirectPolicy: "same-origin",
       fetch: ((input: string | URL | Request, init?: RequestInit) =>
@@ -92,15 +173,24 @@ export class McpRemoteClient {
       this.onNotification?.("notifications/tools/list_changed");
     });
     client.onclose = () => {
+      if (this.client !== client) return;
       const wasConnected = this.connected;
       this.connected = false;
       if (wasConnected && !this.intentionallyDisconnected)
         this.onDisconnect?.(`MCP server "${this.serverName}" closed the connection`);
     };
+    const close = async () => {
+      await client.close().catch(() => {});
+      await dispatcher.destroy().catch(() => {});
+    };
+    return { client, transport, dispatcher, close };
+  }
+
+  private async open(connection: { client: Client; transport: StreamableHTTPClientTransport }, timeoutMs: number) {
     let timer: NodeJS.Timeout | undefined;
     try {
       await Promise.race([
-        client.connect(transport),
+        connection.client.connect(connection.transport),
         new Promise<never>((_resolve, reject) => {
           timer = setTimeout(
             () => reject(new Error(`MCP server "${this.serverName}" did not answer within ${timeoutMs} ms.`)),
@@ -108,18 +198,23 @@ export class McpRemoteClient {
           );
         }),
       ]);
-    } catch (error) {
-      await client.close().catch(() => {});
-      await dispatcher.destroy().catch(() => {});
-      this.dispatcher = null;
-      throw new Error(
-        `Failed to connect to MCP server "${this.serverName}" (${url.origin}): ${error instanceof Error ? error.message : String(error)}`
-      );
     } finally {
       clearTimeout(timer);
     }
-    this.client = client;
+  }
+
+  private adopt(connection: { client: Client; dispatcher: ReturnType<typeof createDispatcher> }): void {
+    this.client = connection.client;
+    this.dispatcher = connection.dispatcher;
     this.connected = true;
+  }
+
+  /** Forgets the saved sign-in for this server, so the next connection asks for one again. */
+  signOut(): void {
+    if (!this.auth) return;
+    new ColmenaOAuthProvider(this.serverName, parseRemoteMcpUrl(this.serverName, this.url).href, this.auth.store, {
+      interactive: false,
+    }).signOut();
   }
 
   private requireClient(): Client {

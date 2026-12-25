@@ -25,7 +25,7 @@ export function McpStatusList({ statuses, onCancel, onReconnect }: Props): React
   // 进入服务器详情（允许 ready、failed、reconnecting 状态）
   const enterDetail = useCallback(() => {
     const server = statuses[selectedServerIndex];
-    if (server && (server.status === "ready" || server.status === "failed" || server.status === "reconnecting")) {
+    if (server && server.status !== "starting") {
       setViewMode("server-detail");
     }
   }, [statuses, selectedServerIndex]);
@@ -42,9 +42,9 @@ export function McpStatusList({ statuses, onCancel, onReconnect }: Props): React
       <Box flexDirection="column" marginLeft={1} paddingX={1} gap={1} borderStyle="round" borderDimColor>
         <Box flexDirection="column">
           <Text color="#229ac3" bold>
-            Manage MCP servers
+            {t("mcpList.title")}
           </Text>
-          <Text dimColor>0 servers</Text>
+          <Text dimColor>{t("mcpList.zeroServers")}</Text>
         </Box>
         <Box flexDirection="column">
           <Text dimColor>{t("cliUi.noMcpServers")}</Text>
@@ -178,6 +178,7 @@ function ServerListView({
   const startingCount = statuses.filter((s) => s.status === "starting").length;
   const reconnectingCount = statuses.filter((s) => s.status === "reconnecting").length;
   const failedCount = statuses.filter((s) => s.status === "failed").length;
+  const signInCount = statuses.filter((s) => s.status === "auth_required").length;
 
   return (
     <Box
@@ -192,14 +193,17 @@ function ServerListView({
         {/* Header row */}
         <Box paddingX={1} gap={1}>
           <Text bold color="#229ac3">
-            Manage MCP servers
+            {t("mcpList.title")}
           </Text>
           <Box gap={1}>
             <Text dimColor>(</Text>
-            <Text color="green">{readyCount} ready,</Text>
-            <Text color="yellow">{startingCount} starting,</Text>
-            {reconnectingCount > 0 && <Text color="#ff9900">{reconnectingCount} reconnecting,</Text>}
-            <Text color="red">{failedCount} failed</Text>
+            <Text color="green">{t("mcpList.countReady", { count: readyCount })}</Text>
+            <Text color="yellow">{t("mcpList.countStarting", { count: startingCount })}</Text>
+            {reconnectingCount > 0 && (
+              <Text color="#ff9900">{t("mcpList.countReconnecting", { count: reconnectingCount })}</Text>
+            )}
+            {signInCount > 0 && <Text color="#ff9900">{t("mcpList.countSignIn", { count: signInCount })}</Text>}
+            <Text color="red">{t("mcpList.countFailed", { count: failedCount })}</Text>
             <Text dimColor>)</Text>
           </Box>
         </Box>
@@ -240,7 +244,7 @@ function ServerListView({
         </Box>
         {/* Footer */}
         <Box paddingX={1}>
-          <Text dimColor>↑/↓ navigate · Enter view details · Esc close</Text>
+          <Text dimColor>{t("mcpList.listHelp")}</Text>
         </Box>
       </Box>
     </Box>
@@ -257,13 +261,21 @@ function ServerRow({
   labelColumnWidth: number;
 }): React.ReactElement {
   const icon =
-    status.status === "ready" ? "✓" : status.status === "failed" ? "✗" : status.status === "reconnecting" ? "↻" : "●";
+    status.status === "ready"
+      ? "✓"
+      : status.status === "failed"
+        ? "✗"
+        : status.status === "reconnecting"
+          ? "↻"
+          : status.status === "auth_required"
+            ? "!"
+            : "●";
   const color =
     status.status === "ready"
       ? "green"
       : status.status === "failed"
         ? "red"
-        : status.status === "reconnecting"
+        : status.status === "reconnecting" || status.status === "auth_required"
           ? "#ff9900"
           : "yellow";
 
@@ -279,12 +291,14 @@ function ServerRow({
 
   const detail =
     status.status === "ready"
-      ? `Ready (${status.toolCount} tools, ${status.promptCount} prompts, ${status.resourceCount} resources)`
+      ? t("mcpList.ready", { tools: status.toolCount, prompts: status.promptCount, resources: status.resourceCount })
       : status.status === "failed"
-        ? `Failed`
-        : status.status === "reconnecting"
-          ? `Reconnecting${dots > 0 ? ".".repeat(dots) : "   "}`
-          : "Starting" + (dots > 0 ? ".".repeat(dots) : "   ");
+        ? t("mcpList.failed")
+        : status.status === "auth_required"
+          ? t("mcpList.needsSignIn")
+          : status.status === "reconnecting"
+            ? t("mcpList.reconnecting") + (dots > 0 ? ".".repeat(dots) : "   ")
+            : t("mcpList.starting") + (dots > 0 ? ".".repeat(dots) : "   ");
 
   return (
     <Box flexDirection="column" marginBottom={1}>
@@ -303,7 +317,7 @@ function ServerRow({
       </Box>
 
       {/* Error message for failed or reconnecting servers */}
-      {(status.status === "failed" || status.status === "reconnecting") && status.error ? (
+      {status.status !== "ready" && status.status !== "starting" && status.error ? (
         <ErrorRow error={status.error} />
       ) : null}
     </Box>
@@ -327,14 +341,17 @@ function ServerDetailView({
   columns: number;
 }): React.ReactElement {
   const [activeIndex, setActiveIndex] = React.useState(0);
-  const hasReconnect = server.status === "failed";
+  const hasReconnect = server.status === "failed" || server.status === "auth_required";
   const canScroll = server.status === "ready";
 
   // 合并所有 items（tools, prompts, resources）+ Reconnect 选项
   const allItems = useMemo(() => {
     const items: { type: string; name: string }[] = [];
     if (hasReconnect) {
-      items.push({ type: "action", name: "Reconnect" });
+      items.push({
+        type: "action",
+        name: server.status === "auth_required" ? t("mcpList.signIn") : t("mcpList.reconnect"),
+      });
     }
     server.tools.forEach((tool) => items.push({ type: "tool", name: tool }));
     server.prompts.forEach((prompt) => items.push({ type: "prompt", name: prompt }));
@@ -413,13 +430,21 @@ function ServerDetailView({
   });
 
   const statusIcon =
-    server.status === "ready" ? "✓" : server.status === "failed" ? "✗" : server.status === "reconnecting" ? "↻" : "●";
+    server.status === "ready"
+      ? "✓"
+      : server.status === "failed"
+        ? "✗"
+        : server.status === "reconnecting"
+          ? "↻"
+          : server.status === "auth_required"
+            ? "!"
+            : "●";
   const statusColor =
     server.status === "ready"
       ? "green"
       : server.status === "failed"
         ? "red"
-        : server.status === "reconnecting"
+        : server.status === "reconnecting" || server.status === "auth_required"
           ? "#ff9900"
           : "yellow";
 
@@ -439,18 +464,31 @@ function ServerDetailView({
           <Text bold color="#229ac3" wrap="truncate-end">
             {server.name}
           </Text>
-          <Text dimColor>— {server.status === "ready" ? "Details" : "Status"}</Text>
+          <Text dimColor>— {server.status === "ready" ? t("mcpList.details") : t("mcpList.status")}</Text>
         </Box>
         {/* Server info */}
         <Box paddingX={1} marginLeft={3}>
           <Text wrap="truncate-end">
             {server.status === "ready"
-              ? `${server.toolCount} tools, ${server.promptCount} prompts, ${server.resourceCount} resources`
-              : `Status: ${server.status}`}
+              ? t("mcpList.counts", {
+                  tools: server.toolCount,
+                  prompts: server.promptCount,
+                  resources: server.resourceCount,
+                })
+              : t("mcpList.statusLine", {
+                  status:
+                    server.status === "failed"
+                      ? t("mcpList.failed")
+                      : server.status === "auth_required"
+                        ? t("mcpList.needsSignIn")
+                        : server.status === "reconnecting"
+                          ? t("mcpList.reconnecting")
+                          : t("mcpList.starting"),
+                })}
           </Text>
         </Box>
         {/* Error for failed/reconnecting */}
-        {server.error && (server.status === "failed" || server.status === "reconnecting") ? (
+        {server.error && server.status !== "ready" && server.status !== "starting" ? (
           <Box paddingX={1} marginLeft={3}>
             <ErrorRow error={server.error} />
           </Box>
@@ -501,11 +539,7 @@ function ServerDetailView({
         {/* Footer */}
         <Box paddingX={1}>
           <Text dimColor>
-            {hasReconnect
-              ? t("cliUi.mcpReconnectHelp")
-              : canScroll
-                ? "↑/↓ scroll · Space/Enter back · Esc back · Ctrl+C close"
-                : "Space/Enter back · Esc back · Ctrl+C close"}
+            {hasReconnect ? t("cliUi.mcpReconnectHelp") : canScroll ? t("mcpList.scrollHelp") : t("mcpList.backHelp")}
           </Text>
         </Box>
       </Box>
