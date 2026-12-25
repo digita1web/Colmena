@@ -8,6 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { tasks } from "./tasks.mjs";
 import { hardReferences } from "./tasks-hard.mjs";
+import { debugReferences, debugSymptomFixes } from "./tasks-debug.mjs";
 
 const baseReferences = {
   "T1-bugfix": {
@@ -114,15 +115,20 @@ module.exports = { parsearLineaCSV };
   },
 };
 
-const references = { ...baseReferences, ...hardReferences };
+const references = { ...baseReferences, ...hardReferences, ...debugReferences };
 
 const work = path.resolve(process.argv[2] ?? path.join(os.tmpdir(), "colmena-bench-validate"));
 let ok = true;
 for (const task of tasks) {
-  for (const variant of ["start", "reference"]) {
+  // A symptom fix passes the visible tests but must fail the hidden ones.
+  const variants = ["start", "reference", ...(debugSymptomFixes[task.id] ? ["symptom"] : [])];
+  for (const variant of variants) {
     const dir = path.join(work, `${task.id}-${variant}`);
     fs.rmSync(dir, { recursive: true, force: true });
-    const files = { ...task.files, ...(variant === "reference" ? references[task.id] : {}) };
+    const files = {
+      ...task.files,
+      ...(variant === "reference" ? references[task.id] : variant === "symptom" ? debugSymptomFixes[task.id] : {}),
+    };
     for (const [file, content] of Object.entries({
       ...files,
       ...Object.fromEntries(Object.entries(task.hidden).map(([f, c]) => [`__hidden__/${f}`, c])),

@@ -166,3 +166,22 @@ test("the agent's final answer is quoted, and each evidence sentence ends with a
     /^npm test: passed after the last edit\. 1 test file\(s\) added or changed\.$/
   );
 });
+
+test("an automatic debugging subagent is recorded, whether or not it found the cause", () => {
+  const diagnosed = renderQualityReport(
+    evidence((item) => {
+      item.debug = { automatic: true, model: "deepseek-v4-pro", diagnosed: true };
+    })
+  );
+  assert.match(
+    diagnosed,
+    /## Debugging\n\nA project check kept failing, so Colmena asked a debugging subagent on deepseek-v4-pro/
+  );
+  const failed = renderQualityReport(
+    evidence((item) => {
+      item.debug = { automatic: true, model: "deepseek-v4-pro", diagnosed: false };
+    })
+  );
+  assert.match(failed, /the debugging subagent on deepseek-v4-pro gave no diagnosis/);
+  assert.doesNotMatch(renderQualityReport(evidence(() => {})), /## Debugging/);
+});

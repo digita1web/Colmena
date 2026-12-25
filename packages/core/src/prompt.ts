@@ -683,7 +683,7 @@ export function getTools(_options: PromptToolOptions = {}, externalTools: ToolDe
       function: {
         name: "Agent",
         description:
-          "Start a read-only subagent with a clean context to review a change or explore the code, and get its final answer.",
+          "Start a read-only subagent with a clean context to review a change, plan a task, find why something fails or explore the code, and get its final answer.",
         parameters: {
           type: "object",
           properties: {
@@ -698,9 +698,9 @@ export function getTools(_options: PromptToolOptions = {}, externalTools: ToolDe
             },
             mode: {
               type: "string",
-              enum: ["review", "explore"],
+              enum: ["review", "plan", "debug", "explore"],
               description:
-                "review: independent code review of the current change. explore: search and read the code to answer a question.",
+                "review: independent code review of the current change. plan: an implementation plan before a large or unclear task. debug: the root cause of a failure you could not fix. explore: search and read the code to answer a question.",
             },
           },
           required: ["description", "prompt", "mode"],

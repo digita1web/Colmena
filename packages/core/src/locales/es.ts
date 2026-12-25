@@ -391,6 +391,11 @@ export const es: Messages = {
     reviewApproved: "aprobado",
     reviewChanges: "pidió cambios",
     reviewUnclear: "no lo indicó",
+    debugTitle: "Depuración",
+    debugDiagnosed:
+      "Una comprobación del proyecto seguía fallando, así que Colmena le pidió la causa a un subagente de depuración con {{model}} y le pasó su diagnóstico al agente.",
+    debugFailed:
+      "Una comprobación del proyecto seguía fallando; el subagente de depuración con {{model}} no dio un diagnóstico.",
     saved: "Informe de calidad: {{path}}",
     saveFailed: "No se pudo guardar el informe de calidad: {{error}}",
   },
@@ -411,5 +416,7 @@ export const es: Messages = {
       "Verificación: {{commands}} no pasó después de la última edición. Considera este trabajo sin verificar.",
     testsNotice: "Pruebas: el código cambió sin ninguna prueba ({{files}}), pidiéndole una al agente.",
     untested: "Pruebas: este cambio no trae pruebas nuevas ni actualizadas ({{files}}).",
+    debugNotice: "Depuración: {{commands}} sigue fallando, pidiéndole la causa a {{model}}.",
+    debugFailed: "Depuración omitida: {{reason}}",
   },
 };

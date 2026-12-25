@@ -278,8 +278,12 @@ export type VerificationCycle = {
   sourceFiles: Set<string>;
   testFiles: Set<string>;
   testsRequested: boolean;
+  /** A debugging subagent was already asked about a failing check in this cycle. */
+  debugRequested: boolean;
   /** Times each check ran, for the quality report. */
   runs: Map<string, number>;
+  /** Failed runs of each check in a row, counting only runs that followed a new edit. */
+  failStreaks: Map<string, number>;
 };
 
 export function newVerificationCycle(): VerificationCycle {
@@ -291,7 +295,9 @@ export function newVerificationCycle(): VerificationCycle {
     sourceFiles: new Set(),
     testFiles: new Set(),
     testsRequested: false,
+    debugRequested: false,
     runs: new Map(),
+    failStreaks: new Map(),
   };
 }
 
@@ -340,11 +346,27 @@ export function recordCommand(
     const match = matchCheck(command, check);
     if (match) cycle.runs.set(check.command, (cycle.runs.get(check.command) ?? 0) + 1);
     if (!match || (ok && match === "masked")) continue;
+    const previous = cycle.results.get(check.command);
+    if (ok) cycle.failStreaks.delete(check.command);
+    else if (!previous || previous.ok || previous.order < cycle.lastEdit) {
+      // A failure counts once per attempt: running the check again without an edit adds nothing.
+      cycle.failStreaks.set(check.command, (cycle.failStreaks.get(check.command) ?? 0) + 1);
+    }
     cycle.results.set(check.command, { order: cycle.counter, ok });
   }
 }
 
 export type PendingCheck = { command: string; reason: "not-run" | "failed" };
+
+/** Failed attempts in a row after which a check counts as stuck. */
+export const STUCK_FAILURES = 3;
+
+/** Checks that failed STUCK_FAILURES times in a row, each time after the agent edited something. */
+export function stuckChecks(cycle: VerificationCycle): PendingCheck[] {
+  return [...cycle.failStreaks]
+    .filter(([, failures]) => failures >= STUCK_FAILURES)
+    .map(([command]) => ({ command, reason: "failed" as const }));
+}
 
 /** Checks that have not passed since the last edit. */
 export function pendingChecks(cycle: VerificationCycle, checks: readonly VerificationCheck[]): PendingCheck[] {

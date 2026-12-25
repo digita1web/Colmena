@@ -85,6 +85,8 @@ export type TaskEvidence = {
   };
   /** The independent review of this task, when one ran. */
   review?: { automatic: boolean; model: string; verdict: "approve" | "changes" | "unknown" };
+  /** The debugging subagent Colmena started for a check that kept failing, when one ran. */
+  debug?: { automatic: boolean; model: string; diagnosed: boolean };
   tests: {
     required: boolean;
     hasTestCheck: boolean;
@@ -329,6 +331,16 @@ export function renderQualityReport(evidence: TaskEvidence): string {
               ? "qualityReport.reviewChanges"
               : "qualityReport.reviewUnclear"
         ),
+      })
+    );
+  }
+  if (evidence.debug) {
+    lines.push(
+      "",
+      `## ${t("qualityReport.debugTitle")}`,
+      "",
+      t(evidence.debug.diagnosed ? "qualityReport.debugDiagnosed" : "qualityReport.debugFailed", {
+        model: evidence.debug.model,
       })
     );
   }

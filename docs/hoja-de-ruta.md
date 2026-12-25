@@ -21,17 +21,17 @@ La aprobamos el 23 de diciembre de 2026 y avanzamos en este orden.
 
 ## En curso
 
+- Modelo para cada tarea: planear, depurar y revisar corren en `deepseek-v4-pro` y el resto en el modelo principal. Si una comprobación falla tres veces seguidas, o sigue fallando después de que la puerta devolvió al agente, Colmena le pide la causa a un subagente de depuración. Falta medirlo con el banco.
 - Publicar en las tiendas. Faltan las cuentas del Marketplace de VS Code y de Open VSX y la primera clave de npm; los pasos están en `docs/publicar.md`. Cuando existan, basta con relanzar el flujo del release v0.8.0 en GitHub Actions.
 - Registrar la página en Google Search Console y enviar el sitemap.
 
 ## Siguiente
 
-1. Usar el modelo adecuado para cada tarea. La revisión ya corre en `deepseek-v4-pro`; falta hacer lo mismo al planear y al depurar errores difíciles, y dejar `deepseek-flash` para el trabajo de rutina. DeepSeek admite 2500 peticiones simultáneas con flash y 500 con pro.
-2. Exigir un plan en las tareas grandes y verificarlo paso a paso.
-3. Dar al modelo herramientas para buscar en el código, en vez de que lo haga todo con comandos de terminal, para que no se pierda en proyectos grandes.
-4. Hacer más sólido el trabajo con imágenes. Pegarlas ya funciona; falta la vista previa y confirmar que el modelo de verdad las vio, en la terminal y en VS Code.
-5. Subagentes que puedan editar y que trabajen en paralelo.
-6. Agregar al banco tareas más difíciles, para medir cada uno de estos pasos.
+1. Exigir un plan en las tareas grandes y verificarlo paso a paso.
+2. Dar al modelo herramientas para buscar en el código, en vez de que lo haga todo con comandos de terminal, para que no se pierda en proyectos grandes.
+3. Hacer más sólido el trabajo con imágenes. Pegarlas ya funciona; falta la vista previa y confirmar que el modelo de verdad las vio, en la terminal y en VS Code.
+4. Subagentes que puedan editar y que trabajen en paralelo.
+5. Agregar al banco tareas más difíciles, para medir cada uno de estos pasos.
 
 ## Después
 

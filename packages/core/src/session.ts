@@ -127,6 +127,12 @@ import {
   reviewVerdict,
 } from "./common/auto-review";
 import {
+  buildAutoDebugPrompt,
+  formatAutoDebugSection,
+  formatStuckDebugFeedback,
+  shouldAutoDebug,
+} from "./common/auto-debug";
+import {
   DEFAULT_SUBAGENTS,
   SUBAGENT_MAX_ITERATIONS,
   formatSubagentOutput,
@@ -154,8 +160,10 @@ import {
   pendingChecks,
   recordCommand,
   recordEdit,
+  stuckChecks,
   type ResolvedVerificationGate,
   type VerificationCheck,
+  type PendingCheck,
   type VerificationCycle,
   hasTestCheck,
   untestedFiles,
@@ -2223,6 +2231,8 @@ ${agentInstructions}
 
         if (this.getQueuePausedReason(sessionId)) return;
         this.flushDeferredSystemMessages(sessionId);
+        await this.debugStuckCheck(sessionId);
+        this.throwIfAborted(sessionController.signal);
         const consumed = await this.consumeQueuedMessages(sessionId, sessionController.signal);
         // A queued prompt can be edited or removed while preparation is awaiting I/O.
         // A finished reply needs actual new input before requesting another completion.
@@ -2325,7 +2335,7 @@ ${agentInstructions}
         if (!toolCalls && !this.getRuntime(sessionId).queue.executable().length) {
           if (
             (await this.runQualityGate(sessionId, sessionController.signal)) ||
-            this.runVerificationGate(sessionId) ||
+            (await this.runVerificationGate(sessionId)) ||
             (await this.runAutoReview(sessionId))
           ) {
             qualityFollowUp = true;
@@ -3578,7 +3588,7 @@ ${agentInstructions}
    * Sends the agent back when the project's checks have not passed since its last edit. Returns
    * true when it did, so the loop must request another completion.
    */
-  private runVerificationGate(sessionId: string): boolean {
+  private async runVerificationGate(sessionId: string): Promise<boolean> {
     const cycle = this.verificationCycles.get(sessionId);
     if (!cycle) return false;
     const endCycle = () => {
@@ -3610,13 +3620,74 @@ ${agentInstructions}
       if (reviewState) reviewState.checksFailed = true;
       return endCycle();
     }
+    const diagnosis = shouldAutoDebug(pending, cycle.rounds, cycle.debugRequested)
+      ? await this.runAutoDebug(sessionId, cycle, pending)
+      : null;
     cycle.rounds += 1;
     this.showQualityNotice(
       sessionId,
       t("verificationGate.notice", { commands, round: cycle.rounds, rounds: settings.maxRounds })
     );
-    this.appendVerificationFeedback(sessionId, formatVerificationFeedback(pending, cycle.rounds, settings.maxRounds));
+    this.appendVerificationFeedback(
+      sessionId,
+      formatVerificationFeedback(pending, cycle.rounds, settings.maxRounds) +
+        (diagnosis ? `\n${formatAutoDebugSection(diagnosis.answer, diagnosis.model)}` : "")
+    );
     return true;
+  }
+
+  /**
+   * In the middle of a turn, hands a check the agent keeps failing to a debugging subagent: three
+   * failed runs in a row, each after a new edit. Once per cycle, shared with the gate's own trigger.
+   */
+  private async debugStuckCheck(sessionId: string): Promise<void> {
+    const cycle = this.verificationCycles.get(sessionId);
+    if (!cycle || cycle.debugRequested) return;
+    const stuck = stuckChecks(cycle);
+    if (stuck.length === 0) return;
+    const diagnosis = await this.runAutoDebug(sessionId, cycle, stuck);
+    if (!diagnosis) return;
+    this.appendVerificationFeedback(
+      sessionId,
+      formatStuckDebugFeedback(
+        diagnosis.answer,
+        diagnosis.model,
+        stuck.map((item) => item.command)
+      )
+    );
+  }
+
+  /**
+   * Asks a debugging subagent why the failing checks in `pending` fail, once per cycle. Returns its
+   * diagnosis, or null when none ran or it gave none.
+   */
+  private async runAutoDebug(
+    sessionId: string,
+    cycle: VerificationCycle,
+    pending: PendingCheck[]
+  ): Promise<{ answer: string; model: string } | null> {
+    if (this.isSubagent || cycle.debugRequested) return null;
+    const settings = this.getResolvedSettings();
+    const config = settings.subagents ?? DEFAULT_SUBAGENTS;
+    if (!config.enabled || !config.autoDebug) return null;
+    if (!(settings.verificationGate ?? DEFAULT_VERIFICATION_GATE).enabled) return null;
+    cycle.debugRequested = true;
+    const model = subagentModel("debug", settings.model, config);
+    const failing = pending.filter((item) => item.reason === "failed").map((item) => item.command);
+    this.showQualityNotice(sessionId, t("verificationGate.debugNotice", { commands: failing.join(", "), model }));
+    const evidence = this.taskEvidence.get(sessionId);
+    const result = await this.runSubagent(sessionId, {
+      mode: "debug",
+      description: "automatic debugging",
+      prompt: buildAutoDebugPrompt(evidence?.request ?? "", pending, Object.keys(evidence?.files ?? {})),
+    });
+    const diagnosed = result.ok && Boolean(result.output?.trim());
+    if (evidence) evidence.debug = { automatic: true, model, diagnosed };
+    if (!diagnosed) {
+      this.showQualityNotice(sessionId, t("verificationGate.debugFailed", { reason: result.error ?? "no answer" }));
+      return null;
+    }
+    return { answer: result.output ?? "", model };
   }
 
   private appendVerificationFeedback(sessionId: string, content: string): void {
@@ -3723,9 +3794,9 @@ ${agentInstructions}
       }
     };
     try {
-      // A reviewer gets the diff up front instead of spending requests to find it.
+      // A reviewer or a debugger gets the diff up front instead of spending requests to find it.
       const diff =
-        request.mode === "review"
+        request.mode === "review" || request.mode === "debug"
           ? collectChangeDiff(this.projectRoot, Object.keys(this.taskEvidence.get(sessionId)?.files ?? {}))
           : null;
       await child.handleUserPrompt({

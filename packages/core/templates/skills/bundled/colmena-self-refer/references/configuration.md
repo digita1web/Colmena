@@ -59,7 +59,7 @@ Colmena 使用 `settings.json` 设置文件进行持久化配置，支持两个�
 | `qualityGate` | object | 每轮结束后审查 Agent 修改过的行（静态检查与安全检查，见 [calidad.md](./calidad.md)） |
 | `verificationGate` | object | Agent 修改代码后，要求项目自身的检查通过（见 [calidad.md](./calidad.md)） |
 | `qualityReport` | object | 每个修改了文件的任务结束后保存质量报告（见 [calidad.md](./calidad.md)） |
-| `subagents` | object | Agent 可启动的只读子代理，用于审查或探索代码：`enabled`、`reviewModel`、`exploreModel`，以及用于自动审查大改动的 `autoReview`（`enabled`、`minFiles`、`minLines`）（见 [calidad.md](./calidad.md)） |
+| `subagents` | object | Agent 可启动的只读子代理，用于审查、规划、调试或探索代码：`enabled`、`reviewModel`、`planModel`、`debugModel`、`exploreModel`，用于自动审查大改动的 `autoReview`（`enabled`、`minFiles`、`minLines`），以及检查反复失败时自动调试的 `autoDebug`（见 [calidad.md](./calidad.md)） |
 
 #### `env` 子字段
 

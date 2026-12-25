@@ -30,13 +30,15 @@ A check that fails because of something already broken and unrelated to the requ
 
 `"commands": ["make check"]` replaces detection, from user settings only.
 
-## Independent reviewer (`subagents`)
+## Independent reviewer and a model for each task (`subagents`)
 
-The agent can start a subagent, a fresh session with a clean context. Having not seen the conversation, it does not carry over the reasoning that convinced the first agent everything was fine. In `review` mode it reads `git diff` and the code involved, runs the project's checks and answers with a verdict (APPROVE or CHANGES REQUESTED) and one finding per line, on `deepseek-v4-pro` with DeepSeek. In `explore` mode it searches and reads code to answer a question, on the main model. To keep reviews cheaper, the reviewer gets the `git diff` of the changed files up front, with new files in full, up to about 20,000 characters; a larger change is reviewed from the files. Each subagent may make at most 40 model requests. We measured it on December 24 (`bench/results/2026-12-24-t13/ANALISIS.md`): when the request spells out the edge cases, DeepSeek gets them right alone and a review only adds cost; when it leaves out something a person would expect, the agent sometimes slips, and a reviewer on flash once approved that bug. Hence the reviewer runs on `deepseek-v4-pro` and the automatic review is limited to large changes.
+The agent can start a subagent, a fresh session with a clean context. Having not seen the conversation, it does not carry over the reasoning that convinced the first agent everything was fine. In `review` mode it reads `git diff` and the code involved, runs the project's checks and answers with a verdict (APPROVE or CHANGES REQUESTED) and one finding per line, on `deepseek-v4-pro` with DeepSeek. In `plan` mode it reads the code a task touches and answers, before anything is written, with the steps, how to verify each one and the edge cases a hurried implementation would miss; the agent asks for one before a large task or one whose approach is not obvious. In `debug` mode it runs the failing check, follows the error back to the line that causes it and proposes the smallest fix. Reviewing, planning and debugging are where a mistake costs the most, so on DeepSeek all three run on `deepseek-v4-pro` while the rest of the work stays on the main model, which can be `deepseek-flash`. In `explore` mode it searches and reads code to answer a question, on the main model. To keep reviews cheaper, the reviewer gets the `git diff` of the changed files up front, with new files in full, up to about 20,000 characters; a larger change is reviewed from the files. Each subagent may make at most 40 model requests. We measured it on December 24 (`bench/results/2026-12-24-t13/ANALISIS.md`): when the request spells out the edge cases, DeepSeek gets them right alone and a review only adds cost; when it leaves out something a person would expect, the agent sometimes slips, and a reviewer on flash once approved that bug. Hence the reviewer runs on `deepseek-v4-pro` and the automatic review is limited to large changes.
 
 Subagents are read-only, and that does not rest on what the model declares. Their edit tools are blocked, and in the shell they may only run commands Colmena reads as inspection (`git status`, `diff`, `log`, `show`, `ls`, `cat`, `grep`, `find`, `sed -n`) or as the project's checks (`npm test`, `npm run <script>`, pytest, `cargo test`, `go test`, `tsc`, `eslint`); anything else, redirection to a file or `$(...)` is refused before it runs. In case something slips through, such as a test script that writes files, Colmena snapshots the project before the subagent starts and undoes whatever changed when it finishes, with a warning. The snapshot lives in a separate Git repository in Colmena's storage, respects the project's `.gitignore` and skips generated folders such as `node_modules`, `dist` and `coverage`. Subagents cannot start subagents of their own. Their tokens count in `/consumo` and their sessions are kept in `~/.colmena/projects/<project>/subagents/`, out of the session list.
 
 For a large change Colmena starts the review itself, once per task and only after the checks pass. By default that means three code files or 80 changed lines; documentation does not count. If the reviewer asks for changes, the agent gets the findings, fixes the real ones and explains the rest. No automatic review runs when the agent already had the change reviewed after its last edit. Small changes are reviewed only when the agent asks, because a review costs several times the task: in a real run it found two bugs the agent had missed and the task cost about eight times more.
+
+Debugging can start by itself too, in two cases: when a check fails three times in a row within one turn, each time after an attempted fix, and when the verification gate already sent the agent back once and the check still fails. Either way Colmena asks a `debug` subagent for the cause and hands the diagnosis to the agent before its next step. A stuck model tends to try variations of the same wrong idea; a fresh look on a stronger model breaks that loop. It happens once per task, only when the check actually failed (not when the agent did not run it), and the quality report records it. Turn it off with `"autoDebug": false`.
 
 ```json
 {
@@ -44,7 +46,10 @@ For a large change Colmena starts the review itself, once per task and only afte
     "enabled": true,
     "reviewModel": "deepseek-v4-pro",
     "exploreModel": "deepseek-flash",
-    "autoReview": { "enabled": true, "minFiles": 3, "minLines": 80 }
+    "planModel": "deepseek-v4-pro",
+    "debugModel": "deepseek-v4-pro",
+    "autoReview": { "enabled": true, "minFiles": 3, "minLines": 80 },
+    "autoDebug": true
   }
 }
 ```

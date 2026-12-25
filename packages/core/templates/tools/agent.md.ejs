@@ -6,7 +6,9 @@ Starts a subagent: a fresh session with a clean context that cannot edit files o
 Modes:
 
 - `review`: an independent code review of the current change, on a stronger model. Use it before you report a non-trivial change as done (several files, new behavior, a bug fix, anything security-related): the reviewer has not seen your reasoning, so it catches what you talked yourself into. Fix the findings that are real, then say which ones you did not act on and why.
+- `plan`: an implementation plan on a stronger model, before you start a task that will touch several files, change behavior that other code depends on, or where the approach is not obvious. The planner reads the code and answers with steps, how to verify each one, and the edge cases a hurried implementation misses. Follow the plan, and track it with UpdatePlan when the tool is available.
+- `debug`: the root cause of a failure, on a stronger model, when the same check still fails after two attempts to fix it. Describe the failing command, what you tried, and what you expected. Colmena also starts one by itself when a check keeps failing after the verification gate sent you back.
 - `explore`: search and read the code to answer a question, when the answer needs many searches or files and would otherwise fill your context.
 
-The subagent knows only what you write in `prompt`. For a review, state the user's request in their words, the requirements, which files changed, and anything you are unsure about; the reviewer reads `git diff` itself. Do not use it for small edits, questions about a file you already read, or work you can check with one command.
+The subagent knows only what you write in `prompt`. For a review or a plan, state the user's request in their words and the requirements; for a review add which files changed and anything you are unsure about (the reviewer reads `git diff` itself). Do not use it for small edits, questions about a file you already read, or work you can check with one command.
 <% } -%>

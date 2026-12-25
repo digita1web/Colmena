@@ -3,15 +3,16 @@
  * explore the code, and returns its final answer. A second pair of eyes that has not seen the
  * conversation catches what the first agent talked itself into.
  *
- * Version 1 is read-only: a subagent cannot edit files or start subagents of its own, so the parent
- * stays the only author of the change and the gates keep checking it.
+ * Subagents are read-only: a subagent cannot edit files or start subagents of its own, so the parent
+ * stays the only author of the change and the gates keep checking it. Reviewing, planning and
+ * debugging run on a stronger model than the main one; exploring stays on the main model.
  */
 import type { PermissionScope, PermissionSettings } from "../settings";
 import { DEFAULT_AUTO_REVIEW, type AutoReviewSettings } from "./auto-review";
 
-export type SubagentMode = "review" | "explore";
+export type SubagentMode = "review" | "explore" | "plan" | "debug";
 
-export const SUBAGENT_MODES: readonly SubagentMode[] = ["review", "explore"];
+export const SUBAGENT_MODES: readonly SubagentMode[] = ["review", "explore", "plan", "debug"];
 
 export type SubagentsConfig = {
   enabled?: boolean;
@@ -19,22 +20,34 @@ export type SubagentsConfig = {
   reviewModel?: string;
   /** Model for exploring; by default the main model. */
   exploreModel?: string;
+  /** Model for planning; by default deepseek-v4-pro when the main model is a DeepSeek model. */
+  planModel?: string;
+  /** Model for debugging; by default deepseek-v4-pro when the main model is a DeepSeek model. */
+  debugModel?: string;
   /** Review large changes automatically once the project's checks pass. */
   autoReview?: { enabled?: boolean; minFiles?: number; minLines?: number };
+  /** Hand a check that keeps failing to a debugging subagent. */
+  autoDebug?: boolean;
 };
 
 export type ResolvedSubagents = {
   enabled: boolean;
   reviewModel: string | null;
   exploreModel: string | null;
+  planModel: string | null;
+  debugModel: string | null;
   autoReview: AutoReviewSettings;
+  autoDebug: boolean;
 };
 
 export const DEFAULT_SUBAGENTS: ResolvedSubagents = {
   enabled: true,
   reviewModel: null,
   exploreModel: null,
+  planModel: null,
+  debugModel: null,
   autoReview: DEFAULT_AUTO_REVIEW,
+  autoDebug: true,
 };
 
 function positiveInteger(value: unknown, max: number): number | undefined {
@@ -52,6 +65,9 @@ function pick(config: unknown): SubagentsConfig {
     enabled: typeof record.enabled === "boolean" ? record.enabled : undefined,
     reviewModel: modelName(record.reviewModel),
     exploreModel: modelName(record.exploreModel),
+    planModel: modelName(record.planModel),
+    debugModel: modelName(record.debugModel),
+    autoDebug: typeof record.autoDebug === "boolean" ? record.autoDebug : undefined,
     autoReview:
       record.autoReview && typeof record.autoReview === "object" && !Array.isArray(record.autoReview)
         ? {
@@ -73,6 +89,9 @@ export function resolveSubagents(userConfig: unknown, projectConfig: unknown): R
     enabled: project.enabled ?? user.enabled ?? DEFAULT_SUBAGENTS.enabled,
     reviewModel: project.reviewModel ?? user.reviewModel ?? DEFAULT_SUBAGENTS.reviewModel,
     exploreModel: project.exploreModel ?? user.exploreModel ?? DEFAULT_SUBAGENTS.exploreModel,
+    planModel: project.planModel ?? user.planModel ?? DEFAULT_SUBAGENTS.planModel,
+    debugModel: project.debugModel ?? user.debugModel ?? DEFAULT_SUBAGENTS.debugModel,
+    autoDebug: project.autoDebug ?? user.autoDebug ?? DEFAULT_SUBAGENTS.autoDebug,
     autoReview: {
       enabled: project.autoReview?.enabled ?? user.autoReview?.enabled ?? DEFAULT_AUTO_REVIEW.enabled,
       minFiles: project.autoReview?.minFiles ?? user.autoReview?.minFiles ?? DEFAULT_AUTO_REVIEW.minFiles,
@@ -81,13 +100,16 @@ export function resolveSubagents(userConfig: unknown, projectConfig: unknown): R
   };
 }
 
-const DEEPSEEK_REVIEW_MODEL = "deepseek-v4-pro";
+const DEEPSEEK_STRONG_MODEL = "deepseek-v4-pro";
 
-/** The model a subagent runs on. Reviews default to DeepSeek's stronger model on DeepSeek. */
+/**
+ * The model a subagent runs on. Reviewing, planning and debugging are where a wrong call costs the
+ * most, so on DeepSeek they default to its stronger model; exploring stays on the main model.
+ */
 export function subagentModel(mode: SubagentMode, mainModel: string, config: ResolvedSubagents): string {
-  if (mode === "review")
-    return config.reviewModel ?? (/^deepseek/i.test(mainModel) ? DEEPSEEK_REVIEW_MODEL : mainModel);
-  return config.exploreModel ?? mainModel;
+  if (mode === "explore") return config.exploreModel ?? mainModel;
+  const configured = { review: config.reviewModel, plan: config.planModel, debug: config.debugModel }[mode];
+  return configured ?? (/^deepseek/i.test(mainModel) ? DEEPSEEK_STRONG_MODEL : mainModel);
 }
 
 /**
@@ -134,6 +156,20 @@ export function subagentInstructions(mode: SubagentMode): string {
       "Your job: an independent code review of the change described below. Start from `git status` and `git diff` (and `git diff --staged`), read the changed code and what it touches, and run the project's checks when they exist.",
       "Look for: bugs and wrong behavior, requirements in the task that the change does not meet, missing or weak tests, security problems, and edits outside what was asked. Do not report style preferences or things a formatter fixes.",
       "Answer with: a verdict on the first line (APPROVE or CHANGES REQUESTED), then one line per finding, most severe first: `path:line - severity (critical, major, minor) - problem - suggested fix`. Say which checks you ran and their result. If you found nothing, say so plainly.",
+    ].join("\n");
+  }
+  if (mode === "plan") {
+    return [
+      ...common,
+      "Your job: plan how to implement the task below, before any code is written. Read the code the task touches first: its structure, the conventions it follows, its tests and how they run.",
+      "Answer with: the approach in two to four sentences; then numbered steps, each naming the files and functions to change, what to change, and how to verify that step (the test to add or the check to run); then the edge cases and implicit requirements a hurried implementation would miss (empty input, limits, errors, concurrency, compatibility); then risks and open questions. Do not write the full implementation.",
+    ].join("\n");
+  }
+  if (mode === "debug") {
+    return [
+      ...common,
+      "Your job: find the root cause of the failure described below. Run the failing command first and read its whole output, then read the code involved. Do not stop at the symptom: follow the failure back to the line that causes it.",
+      "Answer with: the root cause with `path:line`; the evidence (the failing assertion or error and why it happens); the smallest fix that removes the cause, described or as a short snippet; and whether the failure comes from the current change or was already there (compare with `git diff` and `git show HEAD:<path>`). If you cannot find the cause, say what you ruled out.",
     ].join("\n");
   }
   return [

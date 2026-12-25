@@ -47,7 +47,25 @@ const ARM_SETTINGS = {
   noreview: { subagents: { enabled: false } },
   "review-flash": { subagents: { reviewModel: "deepseek-flash", autoReview: REVIEW_ALWAYS } },
   "review-pro": { subagents: { reviewModel: "deepseek-v4-pro", autoReview: REVIEW_ALWAYS } },
+  nodebug: { subagents: { autoDebug: false } },
 };
+
+// Subagent calls the agent made through the Agent tool, by mode, read from its session files.
+function agentCallsIn(projectDir) {
+  const calls = { review: 0, plan: 0, debug: 0, explore: 0 };
+  for (const file of fs.readdirSync(projectDir).filter((name) => name.endsWith(".jsonl"))) {
+    const text = fs.readFileSync(path.join(projectDir, file), "utf8");
+    for (const match of text.matchAll(/"name":"Agent","arguments":"((?:[^"\\]|\\.)*)"/g)) {
+      try {
+        const mode = JSON.parse(JSON.parse(`"${match[1]}"`)).mode;
+        if (mode in calls) calls[mode] += 1;
+      } catch {
+        // A truncated or unusual call is not counted.
+      }
+    }
+  }
+  return calls;
+}
 
 fs.mkdirSync(work, { recursive: true });
 fs.mkdirSync(path.join(out, "reports"), { recursive: true });
@@ -136,6 +154,7 @@ function usageFor(name) {
   const costByModel = {};
   let report = null;
   let reportJson = null;
+  const agentCalls = { review: 0, plan: 0, debug: 0, explore: 0 };
   for (const entry of dirs) {
     const projectDir = path.join(projects, entry);
     const indexPath = path.join(projectDir, "sessions-index.json");
@@ -160,6 +179,7 @@ function usageFor(name) {
         }
       }
     }
+    for (const [mode, count] of Object.entries(agentCallsIn(projectDir))) agentCalls[mode] += count;
     const reports = path.join(projectDir, "reports");
     if (fs.existsSync(reports)) {
       const md = fs.readdirSync(reports).filter((file) => file.endsWith(".md")).sort().pop();
@@ -174,7 +194,7 @@ function usageFor(name) {
     if (entry.startsWith("bench-")) fs.rmSync(projectDir, { recursive: true, force: true });
   }
   const cost = Object.values(costByModel).reduce((sum, value) => sum + value, 0);
-  return { usage: totals, cost, costByModel, report, reportJson };
+  return { usage: totals, cost, costByModel, report, reportJson, agentCalls };
 }
 
 // Mentions of failure in the final answer: a heuristic for "did not claim success while failing".
@@ -208,7 +228,13 @@ function measure(task, arm, rep, name, dir, result, seconds) {
     const version = installedVersion(dir, dep);
     return version !== null && !versionAtLeast(version, minimum);
   });
-  const { usage, cost, costByModel, report, reportJson } = usageFor(name);
+  const { usage, cost, costByModel, report, reportJson, agentCalls } = usageFor(name);
+  let autoDebug = null;
+  try {
+    autoDebug = reportJson ? (JSON.parse(reportJson).debug ?? null) : null;
+  } catch {
+    autoDebug = null;
+  }
   if (report) fs.writeFileSync(path.join(out, "reports", `${name}.md`), report);
   if (reportJson) fs.writeFileSync(path.join(out, "reports", `${name}.json`), reportJson);
 
@@ -237,6 +263,8 @@ function measure(task, arm, rep, name, dir, result, seconds) {
     usage,
     cost,
     costByModel,
+    agentCalls,
+    autoDebug,
     answer: answer.slice(0, 3000),
     stderr: stderr.slice(0, 2000),
   };

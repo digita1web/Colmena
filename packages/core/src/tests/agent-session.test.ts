@@ -6,9 +6,10 @@ import * as path from "node:path";
 import { SessionManager, type SessionManagerOptions, type SessionMessage } from "../session";
 import { DEFAULT_SUBAGENTS, type ResolvedSubagents } from "../common/subagent";
 import { DEFAULT_QUALITY_GATE } from "../common/quality-gate";
+import { detectVerificationChecks, newVerificationCycle, recordCommand, recordEdit } from "../common/verification-gate";
 
 type Reply =
-  | { agent: { mode: "review" | "explore"; prompt: string } }
+  | { agent: { mode: "review" | "explore" | "plan" | "debug"; prompt: string } }
   | { write: { file: string; content: string } }
   | { content: string };
 /** sideEffect runs inside the subagent, as a command that slipped past its permissions would. */
@@ -324,4 +325,97 @@ test("inside a subagent, a shell command that is not read-only is refused before
     child.dispose();
     parent.dispose();
   }
+});
+
+test("a check that still fails after the gate sent the agent back goes to a debugging subagent once", async (t) => {
+  const f = await fixture(t, [{ content: "done" }], {
+    reply: "Root cause: src/a.ts:2 subtracts instead of adding.\nFix: use +.",
+  });
+  fs.writeFileSync(path.join(f.project, "package.json"), JSON.stringify({ scripts: { test: "node --test" } }));
+  const checks = detectVerificationChecks(f.project, null);
+  const cycle = newVerificationCycle();
+  // The request for a new test was already made; this test is about the rounds that follow.
+  cycle.testsRequested = true;
+  recordEdit(cycle, "src/a.ts");
+  recordCommand(cycle, checks, "npm test", false);
+  f.internal.verificationCycles.set(f.id, cycle);
+  const feedback = () =>
+    f.manager.listSessionMessages(f.id).filter((message: SessionMessage) => message.meta?.isVerificationFeedback);
+
+  // First round: the agent gets the failure alone.
+  assert.equal(await f.internal.runVerificationGate(f.id), true);
+  assert.equal(f.childRuns.length, 0, "no diagnosis on the first round");
+  assert.doesNotMatch(feedback()[0]?.content ?? "", /debugging subagent/);
+
+  // The agent tried again and the check still fails: Colmena asks for the cause.
+  recordEdit(cycle, "src/a.ts");
+  recordCommand(cycle, checks, "npm test", false);
+  assert.equal(await f.internal.runVerificationGate(f.id), true);
+  assert.equal(f.childRuns.length, 1, "one debugging subagent");
+  const run = f.childRuns[0];
+  assert.match(run.prompt, /find the root cause/);
+  assert.match(run.prompt, /- `npm test`/);
+  assert.equal(run.options.createOpenAIClient().model, "deepseek-v4-pro");
+  assert.equal(run.options.isSubagent, true);
+  const second = feedback()[1]?.content ?? "";
+  assert.match(second, /Verification \(round 2 of 2\)/);
+  assert.match(second, /debugging subagent on deepseek-v4-pro/);
+  assert.match(second, /src\/a\.ts:2 subtracts instead of adding/);
+
+  // Out of rounds: the gate gives up without another diagnosis.
+  recordEdit(cycle, "src/a.ts");
+  recordCommand(cycle, checks, "npm test", false);
+  assert.equal(await f.internal.runVerificationGate(f.id), false);
+  assert.equal(f.childRuns.length, 1);
+});
+
+test("no automatic debugging when it is turned off or the check was only not run", async (t) => {
+  const prepare = async (subagents?: Partial<ResolvedSubagents>) => {
+    const f = await fixture(t, [{ content: "done" }], {}, subagents);
+    fs.writeFileSync(path.join(f.project, "package.json"), JSON.stringify({ scripts: { test: "node --test" } }));
+    const cycle = newVerificationCycle();
+    recordEdit(cycle, "src/a.ts");
+    cycle.testsRequested = true;
+    cycle.rounds = 1;
+    f.internal.verificationCycles.set(f.id, cycle);
+    return { f, cycle, checks: detectVerificationChecks(f.project, null) };
+  };
+  const off = await prepare({ autoDebug: false });
+  recordCommand(off.cycle, off.checks, "npm test", false);
+  assert.equal(await off.f.internal.runVerificationGate(off.f.id), true);
+  assert.equal(off.f.childRuns.length, 0, "turned off");
+
+  const notRun = await prepare();
+  assert.equal(await notRun.f.internal.runVerificationGate(notRun.f.id), true);
+  assert.equal(notRun.f.childRuns.length, 0, "the check was never run after the edit");
+});
+
+test("a check that fails three times in a row inside a turn gets a diagnosis before the next request", async (t) => {
+  const f = await fixture(t, [{ content: "done" }], { reply: "Root cause: src/a.ts:5 reads the wrong field." });
+  fs.writeFileSync(path.join(f.project, "package.json"), JSON.stringify({ scripts: { test: "node --test" } }));
+  const checks = detectVerificationChecks(f.project, null);
+  const cycle = newVerificationCycle();
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    recordEdit(cycle, "src/a.ts");
+    recordCommand(cycle, checks, "npm test", false);
+  }
+  f.internal.verificationCycles.set(f.id, cycle);
+
+  await f.internal.debugStuckCheck(f.id);
+  assert.equal(f.childRuns.length, 1);
+  assert.equal(f.childRuns[0].options.createOpenAIClient().model, "deepseek-v4-pro");
+  const [message] = f.manager
+    .listSessionMessages(f.id)
+    .filter((item: SessionMessage) => item.meta?.isVerificationFeedback);
+  assert.match(message?.content ?? "", /`npm test` failed 3 times in a row, each time after a new edit/);
+  assert.match(message?.content ?? "", /src\/a\.ts:5 reads the wrong field/);
+
+  // Once per cycle: neither another stuck run nor the end-of-turn gate asks again.
+  recordEdit(cycle, "src/a.ts");
+  recordCommand(cycle, checks, "npm test", false);
+  await f.internal.debugStuckCheck(f.id);
+  cycle.testsRequested = true;
+  cycle.rounds = 1;
+  await f.internal.runVerificationGate(f.id);
+  assert.equal(f.childRuns.length, 1);
 });

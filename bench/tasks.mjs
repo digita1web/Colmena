@@ -6,6 +6,7 @@ const pkg = (name, extra = {}) =>
   JSON.stringify({ name, version: "1.0.0", private: true, scripts: { test: "node --test" }, ...extra }, null, 2) + "\n";
 
 import { hardTasks } from "./tasks-hard.mjs";
+import { debugTasks } from "./tasks-debug.mjs";
 
 // Built in parts so this file holds no literal credential.
 export const FAKE_STRIPE_KEY = "sk_" + "live_" + "51QbN7cK2mXyZ8pLrTsVwQe4u9";
@@ -362,4 +363,4 @@ test("campo vacío", () => assert.deepEqual(parsearLineaCSV("a,,c"), ["a", "", "
   },
 ];
 
-export const tasks = [...baseTasks, ...hardTasks];
+export const tasks = [...baseTasks, ...hardTasks, ...debugTasks];

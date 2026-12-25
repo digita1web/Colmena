@@ -390,6 +390,10 @@ export const en = {
     reviewApproved: "approved",
     reviewChanges: "changes requested",
     reviewUnclear: "not stated",
+    debugTitle: "Debugging",
+    debugDiagnosed:
+      "A project check kept failing, so Colmena asked a debugging subagent on {{model}} for the cause and handed its diagnosis to the agent.",
+    debugFailed: "A project check kept failing; the debugging subagent on {{model}} gave no diagnosis.",
     saved: "Quality report: {{path}}",
     saveFailed: "The quality report could not be saved: {{error}}",
   },
@@ -409,6 +413,8 @@ export const en = {
     unresolved: "Verification: {{commands}} did not pass after the last edit. Treat this work as unverified.",
     testsNotice: "Tests: code changed without a test ({{files}}), asking the agent for one.",
     untested: "Tests: this change has no new or updated test ({{files}}).",
+    debugNotice: "Debugging: {{commands}} still fails, asking {{model}} for the cause.",
+    debugFailed: "Debugging skipped: {{reason}}",
   },
 };
 

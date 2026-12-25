@@ -80,7 +80,7 @@ export type ToolExecutionHooks = {
 export type SubagentRequest = {
   description: string;
   prompt: string;
-  mode: "review" | "explore";
+  mode: "review" | "explore" | "plan" | "debug";
 };
 
 export type BackgroundProcessCompletion = {

@@ -17,8 +17,16 @@ test("subagent settings resolve with project values first and reject odd model n
     enabled: false,
     reviewModel: "deepseek-v4-pro",
     exploreModel: null,
+    planModel: null,
+    debugModel: null,
     autoReview: { enabled: true, minFiles: 3, minLines: 80 },
+    autoDebug: true,
   });
+  assert.deepEqual(
+    resolveSubagents({ planModel: "my-planner", autoDebug: true }, { debugModel: "my-debugger", autoDebug: false }),
+    { ...DEFAULT_SUBAGENTS, planModel: "my-planner", debugModel: "my-debugger", autoDebug: false }
+  );
+  assert.equal(resolveSubagents({ autoDebug: "yes" }, null).autoDebug, true, "a non-boolean keeps the default");
   assert.equal(resolveSubagents({ reviewModel: "bad model; rm -rf" }, null).reviewModel, null);
   assert.deepEqual(
     resolveSubagents({ autoReview: { minLines: 200 } }, { autoReview: { enabled: false, minFiles: 0 } }).autoReview,
@@ -27,7 +35,15 @@ test("subagent settings resolve with project values first and reject odd model n
   );
 });
 
-test("reviews run on deepseek-v4-pro on DeepSeek, exploring on the main model", () => {
+test("reviewing, planning and debugging run on deepseek-v4-pro on DeepSeek, exploring on the main model", () => {
+  for (const mode of ["review", "plan", "debug"] as const) {
+    assert.equal(subagentModel(mode, "deepseek-flash", DEFAULT_SUBAGENTS), "deepseek-v4-pro", mode);
+    assert.equal(subagentModel(mode, "gpt-4o", DEFAULT_SUBAGENTS), "gpt-4o", `${mode} off DeepSeek`);
+  }
+  const routed = { ...DEFAULT_SUBAGENTS, planModel: "my-planner", debugModel: "my-debugger" };
+  assert.equal(subagentModel("plan", "deepseek-flash", routed), "my-planner");
+  assert.equal(subagentModel("debug", "deepseek-flash", routed), "my-debugger");
+  assert.equal(subagentModel("review", "deepseek-flash", routed), "deepseek-v4-pro", "each mode has its own setting");
   assert.equal(subagentModel("review", "deepseek-flash", DEFAULT_SUBAGENTS), "deepseek-v4-pro");
   assert.equal(subagentModel("review", "gpt-4o", DEFAULT_SUBAGENTS), "gpt-4o");
   assert.equal(subagentModel("explore", "deepseek-flash", DEFAULT_SUBAGENTS), "deepseek-flash");
@@ -69,6 +85,15 @@ test("instructions tell the subagent it is read-only and how to answer", () => {
   const explore = subagentInstructions("explore");
   assert.match(explore, /explore the code/);
   assert.doesNotMatch(explore, /APPROVE/);
+  const plan = subagentInstructions("plan");
+  assert.match(plan, /read-only/);
+  assert.match(plan, /numbered steps/);
+  assert.match(plan, /edge cases/);
+  assert.match(plan, /Do not write the full implementation/);
+  const debug = subagentInstructions("debug");
+  assert.match(debug, /root cause/);
+  assert.match(debug, /Run the failing command first/);
+  assert.match(debug, /git show HEAD:<path>/);
 });
 
 test("long answers are cut before they reach the parent", () => {

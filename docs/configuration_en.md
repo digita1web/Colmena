@@ -59,7 +59,7 @@ The following are all the top-level fields supported in `settings.json`, along w
 | `qualityGate` | object | Static and security review of the lines the agent changed, after each turn (see [quality_en.md](./quality_en.md)) |
 | `verificationGate` | object | Require the project's own checks to pass after the agent edits code (see [quality_en.md](./quality_en.md)) |
 | `qualityReport` | object | Save a quality report after each task that changed files (see [quality_en.md](./quality_en.md)) |
-| `subagents` | object | Read-only subagents to review or explore: `enabled`, `reviewModel`, `exploreModel`, and `autoReview` (`enabled`, `minFiles`, `minLines`) for the automatic review of large changes (see [quality_en.md](./quality_en.md)) |
+| `subagents` | object | Read-only subagents to review, plan, debug or explore: `enabled`, `reviewModel`, `planModel`, `debugModel`, `exploreModel`, `autoReview` (`enabled`, `minFiles`, `minLines`) for the automatic review of large changes, and `autoDebug` for a check that keeps failing (see [quality_en.md](./quality_en.md)) |
 
 #### `env` Sub-fields
 

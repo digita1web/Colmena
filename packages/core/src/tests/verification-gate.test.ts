@@ -20,6 +20,7 @@ import {
   recordCommand,
   recordEdit,
   resolveVerificationGate,
+  stuckChecks,
 } from "../common/verification-gate";
 
 function project(t: TestContext, files: Record<string, string>): string {
@@ -238,4 +239,22 @@ test("redirections and wrappers that keep the exit status still count as running
   for (const command of ["npm test 2>&1 | tail -20", "npm test & sleep 1"])
     assert.equal(matchCheck(command, check), "masked", command);
   assert.equal(matchCheck("timeoutx 5 npm test", check), null);
+});
+
+test("a check is stuck after three failed attempts in a row, each after a new edit", (t) => {
+  const root = project(t, { "package.json": JSON.stringify({ scripts: { test: "node --test" } }) });
+  const checks = detectVerificationChecks(root, null);
+  const cycle = newVerificationCycle();
+  recordEdit(cycle, "src/a.ts");
+  recordCommand(cycle, checks, "npm test", false);
+  recordCommand(cycle, checks, "npm test", false);
+  assert.equal(cycle.failStreaks.get("npm test"), 1, "running it again without an edit is the same attempt");
+  recordEdit(cycle, "src/a.ts");
+  recordCommand(cycle, checks, "npm test", false);
+  assert.deepEqual(stuckChecks(cycle), []);
+  recordEdit(cycle, "src/a.ts");
+  recordCommand(cycle, checks, "npm test 2>&1", false);
+  assert.deepEqual(stuckChecks(cycle), [{ command: "npm test", reason: "failed" }]);
+  recordCommand(cycle, checks, "npm test", true);
+  assert.deepEqual(stuckChecks(cycle), [], "a pass resets the count");
 });
