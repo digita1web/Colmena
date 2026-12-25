@@ -445,7 +445,7 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
 
     const webview = this.webviewView.webview;
     const normalizedImages = Array.isArray(imageUrls) ? imageUrls.filter(Boolean) : [];
-    const displayPrompt = prompt || (normalizedImages.length > 0 ? "粘贴的图像" : "");
+    const displayPrompt = prompt || (normalizedImages.length > 0 ? t("webview.pastedImage") : "");
     const isPermissionContinue =
       prompt === "/continue" &&
       normalizedImages.length === 0 &&

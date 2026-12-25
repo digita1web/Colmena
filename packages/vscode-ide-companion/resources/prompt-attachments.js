@@ -1,5 +1,12 @@
 (function () {
-  const ATTACHMENT_LABEL = "粘贴的图像";
+  // Labels in the interface language, from the translations the extension injects into the page.
+  function translate(key, fallback) {
+    const text = key
+      .split(".")
+      .reduce((node, part) => (node && typeof node === "object" ? node[part] : undefined), window.COLMENA_I18N || {});
+    return typeof text === "string" ? text : fallback;
+  }
+  const ATTACHMENT_LABEL = translate("webview.pastedImage", "Pasted image");
   const PREVIEW_OFFSET = 10;
 
   function createElement(tagName, className) {
@@ -146,14 +153,14 @@
       const wrapper = createElement("div", "chat-attached-context-attachment show-file-icons");
       wrapper.tabIndex = 0;
       wrapper.setAttribute("role", "button");
-      wrapper.setAttribute("aria-label", ATTACHMENT_LABEL + " (删除)");
+      wrapper.setAttribute("aria-label", translate("webview.removableAttachment", "Pasted image (remove)"));
       wrapper.dataset.attachmentId = String(attachment.id);
       wrapper.draggable = true;
 
       const removeButton = createElement("a", "monaco-button codicon codicon-close");
       removeButton.tabIndex = -1;
       removeButton.setAttribute("role", "button");
-      removeButton.setAttribute("aria-label", "从上下文中移除");
+      removeButton.setAttribute("aria-label", translate("webview.removeFromContext", "Remove from context"));
       removeButton.href = "#";
       removeButton.textContent = "×";
       removeButton.addEventListener("click", (event) => {

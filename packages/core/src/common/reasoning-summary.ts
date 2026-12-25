@@ -30,7 +30,7 @@ export async function summarizeReasoning(
         messages: [
           {
             role: "user",
-            content: `压缩为一两句且说人话，用与文本「${title}」相同的语言回复，不要解释：\n\`\`\`\n${reasoning}\n\`\`\``,
+            content: `Condense this into one or two plain sentences, written in the same language as the text "${title}", with no explanation:\n\`\`\`\n${reasoning}\n\`\`\``,
           },
         ],
         ...buildThinkingRequestOptions(false),

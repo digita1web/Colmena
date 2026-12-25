@@ -43,7 +43,7 @@ test("summary uses exact prompt and configured model with thinking explicitly di
       messages: [
         {
           role: "user",
-          content: `压缩为一两句且说人话，用与文本「标题」相同的语言回复，不要解释：\n\`\`\`\n${text}\n\`\`\``,
+          content: `Condense this into one or two plain sentences, written in the same language as the text "标题", with no explanation:\n\`\`\`\n${text}\n\`\`\``,
         },
       ],
     });

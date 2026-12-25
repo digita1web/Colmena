@@ -1,6 +1,6 @@
 ---
 name: video-generator
-description: 使用AI大模型根据文字、首尾帧图片或图片/视频/音频参考素材生成带对白和环境音的视频。适用于文生视频、图生视频、首尾帧过渡和多模态参考视频生成，通过 Deep Code Plus 试算积分、确认后上传素材并生成视频。
+description: Generate videos with dialogue and ambient sound from text, first and last frame images, or image, video and audio references. Use for text-to-video, image-to-video, first-to-last frame transitions and multimodal reference videos; estimates the credits with Deep Code Plus, then uploads the material and generates the video after confirmation.
 ---
 
 # Video Generator

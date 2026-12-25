@@ -2721,7 +2721,7 @@
         saveComposerState();
         historyCursor = -1;
         draftBeforeHistory = null;
-        pendingUserPrompt = options.skipHistory ? null : trimmed || (normalizedImages.length > 0 ? "粘贴的图像" : "");
+        pendingUserPrompt = options.skipHistory ? null : trimmed || (normalizedImages.length > 0 ? T("webview.pastedImage") : "");
 
         commandNotice.hidden = true;
         closeSlashMenu();

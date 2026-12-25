@@ -1,5 +1,5 @@
 import type { SkillInfo } from "../session";
-import { t } from "./i18n";
+import { t, type MessageKey } from "./i18n";
 
 export type SlashCommandKind =
   | "skill"
@@ -71,12 +71,26 @@ export const BUILTIN_SLASH_COMMANDS: SlashCommandItem[] = [
   command("exit", "exit", "/exit"),
 ];
 
+/**
+ * What a menu shows for a skill. The skills Colmena bundles get a short description in the interface
+ * language; their SKILL.md description stays in English, since the model reads it to pick a skill.
+ * Other skills show the description their authors wrote.
+ */
+export function skillDisplayDescription(skill: Pick<SkillInfo, "name" | "path" | "description">): string {
+  if (typeof skill.path === "string" && skill.path.startsWith("bundled:")) {
+    const key = `bundledSkills.${skill.name.replace(/-/g, "_")}` as MessageKey;
+    const translated = t(key);
+    if (translated !== key) return translated;
+  }
+  return skill.description;
+}
+
 export function buildSlashCommands(skills: SkillInfo[]): SlashCommandItem[] {
   const skillItems: SlashCommandItem[] = skills.map((skill) => ({
     kind: "skill",
     name: skill.name,
     label: `/${skill.name}`,
-    description: skill.description || t("commands.noDescription"),
+    description: skillDisplayDescription(skill) || t("commands.noDescription"),
     skill,
   }));
   return [...skillItems, ...BUILTIN_SLASH_COMMANDS];

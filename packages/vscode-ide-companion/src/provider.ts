@@ -9,6 +9,7 @@ import {
   getClearContextImplementationPrompt,
   PLAN_IMPLEMENTATION_CHOICES,
 } from "colmena-core/common/plan-implementation";
+import { skillDisplayDescription, t } from "colmena-core";
 import type { SessionManager } from "colmena-core";
 import type {
   PermissionScope,
@@ -444,7 +445,14 @@ async function sendSkillsList(
   sessionId?: string
 ): Promise<void> {
   const skills = await sessionManager.listSkills(sessionId ?? sessionManager.getActiveSessionId() ?? undefined);
-  postMessage({ type: "skillsList", skills });
+  // The menu shows bundled skills with a description in the interface language.
+  postMessage({
+    type: "skillsList",
+    skills: skills.map((skill) => {
+      const description = skillDisplayDescription(skill);
+      return description === skill.description ? skill : { ...skill, description };
+    }),
+  });
 }
 
 async function handlePrompt(
@@ -462,7 +470,7 @@ async function handlePrompt(
   } = {}
 ): Promise<void> {
   const normalizedImages = imageUrls.filter(Boolean);
-  const displayPrompt = prompt || (normalizedImages.length > 0 ? "粘贴的图像" : "");
+  const displayPrompt = prompt || (normalizedImages.length > 0 ? t("webview.pastedImage") : "");
   const isPermissionContinue =
     prompt === "/continue" &&
     normalizedImages.length === 0 &&

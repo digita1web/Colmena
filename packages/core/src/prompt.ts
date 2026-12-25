@@ -285,8 +285,9 @@ function escapeXml(value: string): string {
 
 function getCurrentDateAndModelPrompt(model?: string): string {
   const date = new Date();
-  let prompt = `今天是${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日。随着对话的进行，时间在流逝。`;
-  prompt += model ? `\n当前LLM模型为${model}，对话中可通过/model命令切换模型。` : "";
+  const day = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  let prompt = `Today is ${day}. Time passes as the conversation goes on.`;
+  prompt += model ? `\nThe current model is ${model}; the user can switch models with the /model command.` : "";
   return prompt;
 }
 

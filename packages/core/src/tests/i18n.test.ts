@@ -100,3 +100,36 @@ test("welcome screen labels fit their 20-column column in every language", () =>
     }
   }
 });
+
+test("bundled skills show a description in the interface language; other skills keep their own", async () => {
+  const { skillDisplayDescription } = await import("../common/slash-commands");
+  const { getLanguage, setLanguage } = await import("../common/i18n");
+  const before = getLanguage();
+  const env = process.env.COLMENA_LANGUAGE;
+  try {
+    process.env.COLMENA_LANGUAGE = "es";
+    setLanguage("es");
+    assert.match(
+      skillDisplayDescription({
+        name: "systematic-debugging",
+        path: "bundled:systematic-debugging/SKILL.md",
+        description: "Use when...",
+      }),
+      /^Encuentra la causa/
+    );
+    assert.equal(
+      skillDisplayDescription({ name: "mine", path: "/home/u/.colmena/skills/mine/SKILL.md", description: "Mi skill" }),
+      "Mi skill",
+      "a user's skill keeps its description"
+    );
+    assert.equal(
+      skillDisplayDescription({ name: "unknown", path: "bundled:unknown/SKILL.md", description: "Original" }),
+      "Original",
+      "a bundled skill without a translation keeps its own"
+    );
+  } finally {
+    if (env === undefined) delete process.env.COLMENA_LANGUAGE;
+    else process.env.COLMENA_LANGUAGE = env;
+    setLanguage(before);
+  }
+});

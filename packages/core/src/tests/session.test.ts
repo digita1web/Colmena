@@ -1590,9 +1590,9 @@ test("createSession appends default system prompts in prefix-cache-friendly orde
   assert.equal(systemContents.length >= 3, true);
   assert.match(systemContents[0] ?? "", /# Available Tools/);
   assert.doesNotMatch(systemContents[0] ?? "", /# Local Workspace Environment/);
-  assert.doesNotMatch(systemContents[0] ?? "", /当前LLM模型为test-model/);
+  assert.doesNotMatch(systemContents[0] ?? "", /The current model is test-model/);
   assert.match(systemContents[1] ?? "", /# Local Workspace Environment/);
-  assert.match(systemContents[1] ?? "", /当前LLM模型为test-model/);
+  assert.match(systemContents[1] ?? "", /The current model is test-model/);
   const environmentJsonMatch = (systemContents[1] ?? "").match(/```json\n([\s\S]+?)\n```/);
   assert.ok(environmentJsonMatch);
   const environmentInfo = JSON.parse(environmentJsonMatch[1] ?? "{}") as { "root path"?: string };
