@@ -270,6 +270,16 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
         postMessage: (m) => this.sendMessage(m),
         renderMarkdown: (text) => this.md.render(text),
         copyToClipboard: (text) => void vscode.env.clipboard.writeText(text),
+        confirmDelete: async (title) => {
+          const confirm = t("extension.deleteConfirmButton");
+          const choice = await vscode.window.showWarningMessage(
+            t("extension.deleteConfirm", { title }),
+            { modal: true, detail: t("extension.deleteConfirmDetail") },
+            confirm
+          );
+          return choice === confirm;
+        },
+        notify: (text) => void vscode.window.showInformationMessage(text),
       });
 
       if (!handled) {
@@ -287,7 +297,7 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
       type: "showSessionsList",
       sessions: sessions.map((s) => ({
         id: s.id,
-        summary: s.summary || "Untitled",
+        summary: s.summary || t("sessionList.untitled"),
         createTime: s.createTime,
         updateTime: s.updateTime,
         status: s.status,
@@ -303,7 +313,7 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
     const sessions = this.sessionManager.listSessions();
     const sessionsList = sessions.map((s) => ({
       id: s.id,
-      summary: s.summary || "Untitled",
+      summary: s.summary || t("sessionList.untitled"),
       createTime: s.createTime,
       updateTime: s.updateTime,
       status: s.status,
@@ -493,7 +503,7 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
       const sessions = this.sessionManager.listSessions();
       const sessionsList = sessions.map((s) => ({
         id: s.id,
-        summary: s.summary || "Untitled",
+        summary: s.summary || t("sessionList.untitled"),
         createTime: s.createTime,
         updateTime: s.updateTime,
         status: s.status,

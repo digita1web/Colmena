@@ -247,6 +247,12 @@ export const en = {
     rateLimitEnd: " for more details.",
   },
   webview: {
+    deleteConversation: "Delete conversation",
+    deleteConversationNamed: "Delete conversation {{title}}",
+    groupToday: "Today",
+    groupYesterday: "Yesterday",
+    groupPastWeek: "Past week",
+    groupEarlier: "Earlier",
     pastedImage: "Pasted image",
     attach: "Attach images",
     commandsButton: "Commands and skills",
@@ -330,6 +336,10 @@ export const en = {
     attachedImage: "Attached image",
   },
   extension: {
+    deleteConfirm: 'Delete the conversation "{{title}}"?',
+    deleteConfirmDetail: "Its messages are removed from this computer. This cannot be undone.",
+    deleteConfirmButton: "Delete",
+    deleteBusy: "Wait for the conversation to finish before deleting it.",
     mcpInitFailed: "Failed to initialize MCP servers: {{error}}",
     settingsReadFailed: "Failed to read {{path}}: {{error}}",
     installingReadImage: "Colmena: Installing ReadImage dependencies",

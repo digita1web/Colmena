@@ -2672,7 +2672,7 @@
 
         // 过滤会话
         const filteredSessions = allSessions.filter((session) => {
-          const summary = (session.summary || "Untitled").toLowerCase();
+          const summary = (session.summary || T("sessionList.untitled")).toLowerCase();
           return summary.includes(query);
         });
 
@@ -2737,16 +2737,39 @@
               item.classList.add("active");
             }
 
-            // 高亮搜索关键字
-            const summary = session.summary || "Untitled";
-            const highlightedSummary = query
-              ? summary.replace(new RegExp(`(${escapeRegExp(query)})`, 'gi'), '<mark>$1</mark>')
-              : summary;
-
-            item.innerHTML = `
-              <div class="session-dropdown-summary">${highlightedSummary}</div>
-              <div class="session-dropdown-time">${formatSessionTime(session.updateTime)}</div>
-            `;
+            // Titles come from conversations, so they are added as text, never as HTML.
+            const summary = session.summary || T("sessionList.untitled");
+            const summaryDiv = document.createElement("div");
+            summaryDiv.className = "session-dropdown-summary";
+            if (query) {
+              summary.split(new RegExp(`(${escapeRegExp(query)})`, "gi")).forEach((part, index) => {
+                if (index % 2 === 1) {
+                  const mark = document.createElement("mark");
+                  mark.textContent = part;
+                  summaryDiv.appendChild(mark);
+                } else if (part) {
+                  summaryDiv.appendChild(document.createTextNode(part));
+                }
+              });
+            } else {
+              summaryDiv.textContent = summary;
+            }
+            const timeDiv = document.createElement("div");
+            timeDiv.className = "session-dropdown-time";
+            timeDiv.textContent = formatSessionTime(session.updateTime);
+            const deleteButton = document.createElement("button");
+            deleteButton.type = "button";
+            deleteButton.className = "session-dropdown-delete";
+            deleteButton.title = T("webview.deleteConversation");
+            deleteButton.setAttribute("aria-label", T("webview.deleteConversationNamed", { title: summary }));
+            deleteButton.innerHTML =
+              '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5M7 7v4M9 7v4" /></svg>';
+            deleteButton.addEventListener("click", (event) => {
+              event.stopPropagation();
+              // The extension asks for confirmation in a VS Code dialog before deleting.
+              vscode.postMessage({ type: "deleteSession", sessionId: session.id });
+            });
+            item.append(summaryDiv, timeDiv, deleteButton);
             item.addEventListener("click", () => {
               if (isProcessing()) return;
               sessionDropdown.classList.remove("show");
@@ -2760,10 +2783,10 @@
         };
 
         // 按顺序渲染分组
-        const todayGroup = renderGroup("Today", groups.today);
-        const yesterdayGroup = renderGroup("Yesterday", groups.yesterday);
-        const pastWeekGroup = renderGroup("Past Week", groups.pastWeek);
-        const earlierGroup = renderGroup("Earlier", groups.earlier);
+        const todayGroup = renderGroup(T("webview.groupToday"), groups.today);
+        const yesterdayGroup = renderGroup(T("webview.groupYesterday"), groups.yesterday);
+        const pastWeekGroup = renderGroup(T("webview.groupPastWeek"), groups.pastWeek);
+        const earlierGroup = renderGroup(T("webview.groupEarlier"), groups.earlier);
 
         if (todayGroup) sessionDropdownList.appendChild(todayGroup);
         if (yesterdayGroup) sessionDropdownList.appendChild(yesterdayGroup);

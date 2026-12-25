@@ -67,6 +67,12 @@ function createMockSessionManager(options?: { sessions?: any[]; messages?: any[]
       return "forked-session";
     },
     compactSession: () => Promise.resolve(true),
+    deleteSession: (id: string) => {
+      const index = sessions.findIndex((s: any) => s.id === id);
+      if (index < 0) return false;
+      sessions.splice(index, 1);
+      return true;
+    },
   };
 }
 
@@ -188,6 +194,84 @@ test("interrupt calls interruptActiveSession", async () => {
   const handled = await handleWebviewMessage({ type: "interrupt" }, deps);
   assert.equal(handled, true);
   assert.ok(interrupted, "interruptActiveSession should be called");
+});
+
+const twoSessions = () => [
+  {
+    id: "session-1",
+    summary: "Primera",
+    status: "idle",
+    createTime: "2025-01-01T00:00:00Z",
+    updateTime: "2025-01-01T00:00:00Z",
+  },
+  {
+    id: "session-2",
+    summary: "Segunda",
+    status: "idle",
+    createTime: "2025-01-02T00:00:00Z",
+    updateTime: "2025-01-02T00:00:00Z",
+  },
+];
+
+test("deleteSession deletes nothing when the user cancels the confirmation", async () => {
+  const deps = createDeps({ sessions: twoSessions() });
+  let asked = "";
+  deps.confirmDelete = async (title) => {
+    asked = title;
+    return false;
+  };
+  await handleWebviewMessage({ type: "deleteSession", sessionId: "session-2" }, deps);
+  assert.equal(asked, "Segunda");
+  assert.equal(deps.sessionManager.listSessions().length, 2);
+  assert.deepEqual(deps.messages, []);
+});
+
+test("deleteSession deletes nothing without a way to confirm", async () => {
+  const deps = createDeps({ sessions: twoSessions() });
+  await handleWebviewMessage({ type: "deleteSession", sessionId: "session-2" }, deps);
+  assert.equal(deps.sessionManager.listSessions().length, 2);
+});
+
+test("deleteSession removes another conversation and refreshes the list", async () => {
+  const deps = createDeps({ sessions: twoSessions() });
+  deps.confirmDelete = async () => true;
+  await handleWebviewMessage({ type: "deleteSession", sessionId: "session-2" }, deps);
+  assert.deepEqual(
+    deps.sessionManager.listSessions().map((s: any) => s.id),
+    ["session-1"]
+  );
+  assert.equal(deps.sessionManager.getActiveSessionId(), "session-1");
+  const list = deps.messages.find((m: any) => m.type === "showSessionsList") as any;
+  assert.deepEqual(
+    list.sessions.map((s: any) => s.id),
+    ["session-1"]
+  );
+});
+
+test("deleteSession of the open conversation starts a new one", async () => {
+  const deps = createDeps({ sessions: twoSessions() });
+  deps.confirmDelete = async () => true;
+  await handleWebviewMessage({ type: "deleteSession", sessionId: "session-1" }, deps);
+  assert.equal(deps.sessionManager.getActiveSessionId(), null);
+  assert.deepEqual(
+    deps.sessionManager.listSessions().map((s: any) => s.id),
+    ["session-2"]
+  );
+  assert.ok(deps.messages.some((m: any) => m.type === "initializeEmpty"));
+});
+
+test("deleteSession refuses a conversation that is running", async () => {
+  const sessions = twoSessions();
+  sessions[1].status = "processing";
+  const deps = createDeps({ sessions });
+  let asked = false;
+  const notices: string[] = [];
+  deps.confirmDelete = async () => (asked = true);
+  deps.notify = (text) => notices.push(text);
+  await handleWebviewMessage({ type: "deleteSession", sessionId: "session-2" }, deps);
+  assert.equal(asked, false);
+  assert.equal(notices.length, 1);
+  assert.equal(deps.sessionManager.listSessions().length, 2);
 });
 
 test("createNewSession clears active session and sends initializeEmpty", async () => {

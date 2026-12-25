@@ -246,6 +246,48 @@ body {
   background: var(--vscode-list-hoverBackground);
 }
 
+.session-dropdown-delete {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--vscode-descriptionForeground);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.session-dropdown-delete svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.session-dropdown-item:hover .session-dropdown-delete,
+.session-dropdown-item.active .session-dropdown-delete,
+.session-dropdown-delete:focus-visible {
+  opacity: 1;
+}
+
+.session-dropdown-delete:hover {
+  background: var(--vscode-toolbar-hoverBackground, rgba(127, 127, 127, 0.2));
+  color: var(--vscode-errorForeground, #f48771);
+}
+
+@media (hover: none) {
+  .session-dropdown-delete {
+    opacity: 1;
+  }
+}
+
 .session-dropdown-item.active {
   background: var(--vscode-list-activeSelectionBackground);
 }

@@ -246,6 +246,12 @@ export const es: Messages = {
     rateLimitEnd: " para más detalles.",
   },
   webview: {
+    deleteConversation: "Borrar conversación",
+    deleteConversationNamed: "Borrar la conversación {{title}}",
+    groupToday: "Hoy",
+    groupYesterday: "Ayer",
+    groupPastWeek: "Esta semana",
+    groupEarlier: "Antes",
     pastedImage: "Imagen pegada",
     attach: "Adjuntar imágenes",
     commandsButton: "Comandos y skills",
@@ -329,6 +335,10 @@ export const es: Messages = {
     attachedImage: "Imagen adjunta",
   },
   extension: {
+    deleteConfirm: '¿Borrar la conversación "{{title}}"?',
+    deleteConfirmDetail: "Sus mensajes se eliminan de este computador. No se puede deshacer.",
+    deleteConfirmButton: "Borrar",
+    deleteBusy: "Espera a que la conversación termine antes de borrarla.",
     mcpInitFailed: "No se pudieron iniciar los servidores MCP: {{error}}",
     settingsReadFailed: "No se pudo leer {{path}}: {{error}}",
     installingReadImage: "Colmena: instalando dependencias de ReadImage",

@@ -6,6 +6,10 @@
 
 La caja donde escribes en el panel de VS Code tiene ahora todo a mano: `+` adjunta imágenes desde el disco, `/` abre los comandos y las skills, y un interruptor Normal/Plan queda siempre visible. A la derecha se ven el tiempo y el costo aproximado de la sesión, el anillo de contexto en color miel y el modelo con su modo de pensamiento (por ejemplo, `deepseek-flash · alto`); al tocarlo eliges otro modelo y otro modo, y queda guardado como con `/model`. El botón de enviar es color miel.
 
+### Borrar conversaciones
+
+En el historial de conversaciones del panel, cada conversación tiene un ícono de papelera. VS Code pide confirmar antes de borrarla, y no deja borrar una conversación que está trabajando. Si borras la que tienes abierta, empiezas una nueva. Los grupos del historial ("Hoy", "Ayer", "Esta semana", "Antes") salen en español, y los títulos se muestran como texto: un título con etiquetas HTML ya no se interpreta como HTML.
+
 Las descripciones de las skills que trae Colmena y los textos que quedaban en chino ahora salen en español.
 
 ## 0.9.1 (25 de diciembre de 2026)

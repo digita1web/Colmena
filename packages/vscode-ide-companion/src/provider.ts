@@ -51,10 +51,14 @@ export interface ProviderDeps {
     | "finishQueuedMessageEdit"
     | "removeQueuedMessage"
     | "isSessionRunning"
+    | "deleteSession"
   >;
   postMessage: PostMessageFn;
   renderMarkdown: (text: string) => string;
   copyToClipboard: (text: string) => void;
+  /** Asks the user to confirm deleting a conversation; without it nothing is deleted. */
+  confirmDelete?: (title: string) => Promise<boolean>;
+  notify?: (text: string) => void;
 }
 
 const compactions = new WeakMap<ProviderDeps["sessionManager"], AbortController>();
@@ -100,7 +104,7 @@ function toSessionList(
 ): SessionSummary[] {
   return sessions.map((s) => ({
     id: s.id,
-    summary: s.summary || "Untitled",
+    summary: s.summary || t("sessionList.untitled"),
     createTime: s.createTime,
     updateTime: s.updateTime,
     status: s.status,
@@ -242,6 +246,39 @@ export async function handleWebviewMessage(message: unknown, deps: ProviderDeps)
     return true;
   }
 
+  if (msg.type === "deleteSession") {
+    const sessionId = String(msg.sessionId || "").trim();
+    const session = sessionId ? sessionManager.getSession(sessionId) : null;
+    if (!session || !deps.confirmDelete) return true;
+    const running = (id: string) => {
+      const entry = sessionManager.getSession(id);
+      return sessionManager.isSessionRunning(id) || entry?.status === "processing" || entry?.status === "pending";
+    };
+    if (running(sessionId)) {
+      deps.notify?.(t("extension.deleteBusy"));
+      return true;
+    }
+    if (!(await deps.confirmDelete(session.summary || t("sessionList.untitled")))) return true;
+    // The conversation may have started while the dialog was open.
+    if (running(sessionId)) {
+      deps.notify?.(t("extension.deleteBusy"));
+      return true;
+    }
+    const wasActive = sessionManager.getActiveSessionId() === sessionId;
+    if (wasActive) {
+      pendingPlans.delete(sessionManager);
+      releaseQueueEdit(sessionManager);
+      sessionManager.setActiveSessionId(null);
+    }
+    sessionManager.deleteSession(sessionId);
+    if (wasActive) {
+      await createNewSession(sessionManager, postMessage);
+    } else {
+      showSessionsList(sessionManager, postMessage);
+    }
+    return true;
+  }
+
   if (msg.type === "selectSession") {
     if (isBusy(sessionManager)) return true;
     const sessionId = String(msg.sessionId || "").trim();
@@ -342,7 +379,7 @@ export function loadSession(
   postMessage({
     type: "loadSession",
     sessionId,
-    summary: session.summary || "Untitled",
+    summary: session.summary || t("sessionList.untitled"),
     status: session.status,
     planMode: session.planMode === true,
     pluginRateLimitedTool: session.pluginRateLimitedTool ?? null,
@@ -401,7 +438,7 @@ export function refreshSessionHistory(
   postMessage({
     type: "refreshSessionHistory",
     sessionId,
-    summary: session.summary || "Untitled",
+    summary: session.summary || t("sessionList.untitled"),
     status: session.status,
     askPermissions: session.askPermissions,
     pluginRateLimitedTool: session.pluginRateLimitedTool ?? null,
