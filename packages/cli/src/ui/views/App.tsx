@@ -301,7 +301,7 @@ function App({
             content:
               queued.content.text ||
               (queued.content.skills?.length
-                ? `Use skills: ${queued.content.skills.map((skill) => skill.name).join(", ")}`
+                ? t("cliUi.useSkills", { skills: queued.content.skills.map((skill) => skill.name).join(", ") })
                 : "") ||
               (queued.content.imageUrls?.length ? "[Image]" : ""),
             contentParams: queued.content.imageUrls?.map((url) => ({ type: "image_url", image_url: { url } })) ?? null,
@@ -566,16 +566,16 @@ function App({
           ? [...sessionManager.listSessionMessages(sessionId)].reverse().find((message) => message.role === "assistant")
           : undefined;
         if (!lastAssistant) {
-          return "No assistant messages to copy yet.";
+          return t("cliUi.noAssistantToCopy");
         }
         if (lastAssistant.meta?.asThinking || !lastAssistant.content?.trim()) {
-          return "No text to copy from the last assistant message.";
+          return t("cliUi.noTextToCopy");
         }
         try {
           const success = await writeClipboardTextAsync(lastAssistant.content);
-          return success ? "Copied to clipboard" : "Failed to copy";
+          return success ? t("cliUi.copied") : t("cliUi.copyFailed");
         } catch {
-          return "Failed to copy";
+          return t("cliUi.copyFailed");
         }
       }
       if (submission.command === "compact") {
@@ -583,7 +583,7 @@ function App({
         setErrorLine(null);
         const sessionId = sessionManager.getActiveSessionId();
         if (!sessionId || !sessionManager.getSession(sessionId)) {
-          setCommandNotice("No active conversation to compact.");
+          setCommandNotice(t("cliUi.noConversationToCompact"));
           return;
         }
         const controller = new AbortController();
@@ -602,11 +602,11 @@ function App({
               : ""
           );
           refreshSessionsList();
-          if (!changed) setCommandNotice("Conversation was not compacted.");
+          if (!changed) setCommandNotice(t("cliUi.notCompacted"));
         } catch (error) {
           if (compactionControllerRef.current !== controller) return;
           if (controller.signal.aborted) {
-            setCommandNotice("Compaction cancelled.");
+            setCommandNotice(t("cliUi.compactionCancelled"));
           } else {
             setErrorLine(error instanceof Error ? error.message : String(error));
           }
@@ -638,7 +638,7 @@ function App({
       if (submission.command === "fork") {
         const sourceSessionId = sessionManager.getActiveSessionId();
         if (!sourceSessionId) {
-          setErrorLine("No active session to fork.");
+          setErrorLine(t("cliUi.noSessionToFork"));
           return;
         }
         try {
@@ -673,7 +673,7 @@ function App({
       if (submission.command === "undo") {
         const activeSessionId = sessionManager.getActiveSessionId();
         if (!activeSessionId) {
-          setErrorLine("No active session to undo.");
+          setErrorLine(t("cliUi.noSessionToUndo"));
           return;
         }
         if (editingQueue) {
@@ -734,7 +734,7 @@ function App({
         setPromptDraft(savedQueueDraft.current ? { ...savedQueueDraft.current, nonce: Date.now() } : null);
         if (savedQueueDraft.current?.planMode !== undefined) setPlanMode(savedQueueDraft.current.planMode);
         savedQueueDraft.current = null;
-        if (!changed) setErrorLine("This message is no longer pending.");
+        if (!changed) setErrorLine(t("cliUi.noLongerPending"));
         return;
       }
       if (
@@ -753,7 +753,7 @@ function App({
       const selectedSkillNames = submission.selectedSkills?.map((skill) => skill.name).filter(Boolean) ?? [];
       const userDisplayContent =
         trimmedText ||
-        (selectedSkillNames.length > 0 ? `Use skills: ${selectedSkillNames.join(", ")}` : "") ||
+        (selectedSkillNames.length > 0 ? t("cliUi.useSkills", { skills: selectedSkillNames.join(", ") }) : "") ||
         (submission.imageUrls.length > 0 ? "[Image]" : "");
 
       if (userDisplayContent && submission.command !== "continue" && (submission.isAnswers || permissionReply)) {
@@ -849,8 +849,10 @@ function App({
       const { changed } = writePermissionSettingsChanges(target, changes, projectRoot);
       setResolvedSettings(resolveCurrentSettings(projectRoot, settingsFile));
       return changed
-        ? `Permissions saved (${target === "project" ? "This Project" : "All Projects"})`
-        : "Permissions unchanged";
+        ? t("cliUi.permissionsSaved", {
+            scope: target === "project" ? t("saveScope.thisProject") : t("saveScope.allProjects"),
+          })
+        : t("cliUi.permissionsUnchanged");
     },
     [projectRoot, settingsFile]
   );
@@ -860,8 +862,10 @@ function App({
       const { changed } = writeReasoningSummarySelection(selection, projectRoot, target);
       setResolvedSettings(resolveCurrentSettings(projectRoot, settingsFile));
       return changed
-        ? `Experimental settings saved (${target === "project" ? "This Project" : "All Projects"})`
-        : "Experimental settings unchanged";
+        ? t("cliUi.experimentalSaved", {
+            scope: target === "project" ? t("saveScope.thisProject") : t("saveScope.allProjects"),
+          })
+        : t("cliUi.experimentalUnchanged");
     },
     [projectRoot, settingsFile]
   );
@@ -885,10 +889,12 @@ function App({
       setResolvedSettings(next);
 
       if (!changed) {
-        return "Model settings unchanged";
+        return t("cliUi.modelUnchanged");
       }
       if (formatModelConfig(current) === formatModelConfig(next)) {
-        return `Model settings saved (${target === "project" ? "This Project" : "All Projects"})`;
+        return t("cliUi.modelSaved", {
+          scope: target === "project" ? t("saveScope.thisProject") : t("saveScope.allProjects"),
+        });
       }
 
       const activeSessionId = sessionManager.getActiveSessionId();
@@ -921,7 +927,7 @@ function App({
         ]);
       }
 
-      return `Model settings updated: ${formatModelConfig(current)} → ${formatModelConfig(next)}`;
+      return t("cliUi.modelUpdated", { from: formatModelConfig(current), to: formatModelConfig(next) });
     },
     [projectRoot, settingsFile, sessionManager]
   );
@@ -1087,7 +1093,7 @@ function App({
     async (target: QueueUndoTarget, restoreMode: UndoRestoreMode): Promise<void> => {
       const sessionId = sessionManager.getActiveSessionId();
       if (!sessionId) {
-        setErrorLine("No active session to undo.");
+        setErrorLine(t("cliUi.noSessionToUndo"));
         setView("chat");
         setShowWelcome(true);
         return;
@@ -1110,7 +1116,7 @@ function App({
               planMode: queued.content.planMode,
             });
             setPlanMode(Boolean(queued.content.planMode));
-          } else setErrorLine("This message is no longer pending.");
+          } else setErrorLine(t("cliUi.noLongerPending"));
         }
         setView("chat");
         return;
@@ -1121,7 +1127,7 @@ function App({
         try {
           sessionManager.restoreSessionCode(sessionId, target.message.id);
         } catch (error) {
-          errors.push(`Code restore failed: ${error instanceof Error ? error.message : String(error)}`);
+          errors.push(t("cliUi.codeRestoreFailed", { error: error instanceof Error ? error.message : String(error) }));
         }
       }
 
@@ -1130,7 +1136,9 @@ function App({
         sessionManager.restoreSessionConversation(sessionId, target.message.id);
         conversationRestored = true;
       } catch (error) {
-        errors.push(`Conversation restore failed: ${error instanceof Error ? error.message : String(error)}`);
+        errors.push(
+          t("cliUi.conversationRestoreFailed", { error: error instanceof Error ? error.message : String(error) })
+        );
       }
 
       refreshSessionsList();
@@ -1154,7 +1162,7 @@ function App({
         try {
           writeRawMode(nextMode === RawMode.Lite ? "lite" : "normal");
         } catch {
-          setErrorLine("Could not save display mode.");
+          setErrorLine(t("cliUi.displayModeSaveFailed"));
         }
       }
       // Reset chat view state synchronously so the transition frame does not
@@ -1308,7 +1316,7 @@ function App({
   const loadingText = useMemo(
     () =>
       compacting
-        ? "Compacting conversation..."
+        ? t("cliUi.compacting")
         : busy
           ? buildLoadingText({
               progress: streamProgress,
@@ -1412,7 +1420,7 @@ function App({
       setPromptDraft(externalEditorDraftRef.current);
       if (result.permissions.some(({ permission }) => permission === "deny")) {
         setPendingPermissionReply({ sessionId, result });
-        setStatusLine("Permission denied. Add a reply, then press Enter to continue.");
+        setStatusLine(t("cliUi.deniedReply"));
         sessionManager.denySessionPermission(sessionId);
         return;
       }
@@ -1514,9 +1522,9 @@ function App({
           onRename={(id, newName) => {
             if (sessionManager.renameSession(id, newName)) {
               refreshSessionsList();
-              setStatusLine(`Session renamed to "${newName}".`);
+              setStatusLine(t("cliUi.sessionRenamed", { name: newName }));
             } else {
-              setErrorLine("Failed to rename session.");
+              setErrorLine(t("cliUi.renameFailed"));
             }
           }}
         />
@@ -1615,7 +1623,7 @@ function App({
           onInterrupt={handleInterrupt}
           onToggleProcessStdout={handleToggleProcessStdout}
           onExitShortcut={handleExitShortcut}
-          placeholder="Type your message..."
+          placeholder={t("cliUi.typeMessage")}
           statusLineSegments={statusLineSegments}
           statusLineSeparator={resolvedSettings.statusline.separator}
           planMode={planMode}

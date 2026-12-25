@@ -1,3 +1,4 @@
+import { t } from "colmena-core";
 import DropdownMenu from "../DropdownMenu";
 import React, { useEffect, useState } from "react";
 import type { SkillInfo } from "colmena-core";
@@ -55,8 +56,8 @@ const SkillsDropdown: React.FC<{
     <DropdownMenu
       width={width}
       title="Select Skills"
-      helpText="Space toggle · Enter toggle · Esc to close"
-      emptyText="No skills found"
+      helpText={t("cliUi.skillsHelp")}
+      emptyText={t("cliUi.noSkills")}
       items={skills.map((skill) => ({
         key: skill.path || skill.name,
         label: skill.name,

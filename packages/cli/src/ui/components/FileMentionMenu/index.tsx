@@ -1,3 +1,4 @@
+import { t } from "colmena-core";
 import React, { useEffect, useState } from "react";
 import { Box, Text } from "ink";
 import { useInput } from "ink";
@@ -86,7 +87,7 @@ const FileMentionMenu: React.FC<Props> = ({ open, width, token, items, onClose, 
       width={width}
       title="Mention File"
       helpText="Enter/Tab insert · Esc close"
-      emptyText={token?.query ? "No matching files" : "Type after @ to search files"}
+      emptyText={token?.query ? t("cliUi.noMatchingFiles") : t("cliUi.typeAfterAt")}
       items={items.map((item) => ({
         key: item.path,
         label: item.path,

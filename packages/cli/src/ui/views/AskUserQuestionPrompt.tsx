@@ -1,3 +1,4 @@
+import { t } from "colmena-core";
 import React, { useEffect, useMemo, useState } from "react";
 import { Box, Text } from "ink";
 import type { AskUserQuestionAnswers, AskUserQuestionItem } from "../core/ask-user-question";
@@ -150,11 +151,7 @@ export function AskUserQuestionPrompt({ questions, onSubmit, onCancel }: Props):
   function commitCurrentQuestion(): void {
     const answer = buildAnswerForQuestion(question, options[cursorIndex], selectedForQuestion, otherText);
     if (!answer) {
-      setStatusMessage(
-        question.multiSelect
-          ? "Select at least one option with Space, or type an Other answer."
-          : "Select an option, or type an Other answer."
-      );
+      setStatusMessage(question.multiSelect ? t("cliUi.selectAtLeastOne") : t("cliUi.selectOne"));
       return;
     }
 
@@ -203,7 +200,7 @@ export function AskUserQuestionPrompt({ questions, onSubmit, onCancel }: Props):
                   <SingleLineInput
                     state={otherState}
                     focused={isCursor}
-                    placeholder={isCursor ? "type your answer here" : "type a custom answer"}
+                    placeholder={isCursor ? t("cliUi.typeAnswerHere") : t("cliUi.typeCustomAnswer")}
                   />
                 </Box>
               ) : null}
@@ -220,7 +217,7 @@ export function AskUserQuestionPrompt({ questions, onSubmit, onCancel }: Props):
         <Text dimColor>
           {statusMessage ??
             (isCurrentOther
-              ? "Type your answer · ←/→ move · Alt+←/→ word · Home/End · Enter submit/next · ↑ choose presets · Esc cancel"
+              ? t("cliUi.answerHelp")
               : question.multiSelect
                 ? "↑/↓ move · Space toggle · Enter submit/next · Esc cancel"
                 : "↑/↓ move · Enter select/next · Esc cancel")}

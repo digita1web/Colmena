@@ -6,7 +6,7 @@ import * as fs from "fs";
 import * as path from "path";
 import { render, type Instance } from "ink";
 import { UpdatePrompt, type UpdatePromptChoice } from "../ui";
-import { killProcessTree, TENCENT_MIRROR_REGISTRY } from "colmena-core";
+import { killProcessTree, TENCENT_MIRROR_REGISTRY, t } from "colmena-core";
 import type { PackageJson } from "../utils/package";
 
 type UpdateState = {
@@ -170,7 +170,7 @@ async function runNpmInstallGlobal(installSpec: string): Promise<boolean> {
       stdio: "inherit",
     });
     child.on("error", (error) => {
-      process.stderr.write(`Failed to start npm install: ${error.message}\n`);
+      process.stderr.write(`${t("cliMessages.npmStartFailed", { error: error.message })}\n`);
       resolve(false);
     });
     child.on("close", (code) => {
@@ -178,7 +178,7 @@ async function runNpmInstallGlobal(installSpec: string): Promise<boolean> {
         resolve(true);
         return;
       }
-      process.stderr.write(`npm install exited with code ${code ?? "unknown"}.\n`);
+      process.stderr.write(`${t("cliMessages.npmExited", { code: String(code ?? "unknown") })}\n`);
       resolve(false);
     });
   });

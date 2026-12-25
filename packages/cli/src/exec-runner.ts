@@ -7,6 +7,7 @@ import {
   type PermissionSettings,
   type SessionManagerOptions,
   type SessionMessage,
+  t,
 } from "colmena-core";
 import { buildExecPrompt, type ExecInputStream } from "./exec-input";
 import { writeStderrLine, writeStdoutLine } from "./utils/stdio-helpers";
@@ -99,13 +100,13 @@ export async function runExecMode(
 
     if (options.resumeSessionId) {
       if (!manager.getSession(options.resumeSessionId)) {
-        deps.writeStderrLine(`No saved session found with ID "${options.resumeSessionId}".`);
+        deps.writeStderrLine(t("cliMessages.sessionNotFound", { id: options.resumeSessionId }));
         return 1;
       }
     }
     if (options.forkSessionId) {
       if (!manager.getSession(options.forkSessionId)) {
-        deps.writeStderrLine(`No saved session found with ID "${options.forkSessionId}".`);
+        deps.writeStderrLine(t("cliMessages.sessionNotFound", { id: options.forkSessionId }));
         return 1;
       }
     }
@@ -127,12 +128,12 @@ export async function runExecMode(
 
     if (interrupted || session?.status === "interrupted") {
       if (!interrupted) {
-        deps.writeStderrLine("Execution was interrupted.");
+        deps.writeStderrLine(t("cliMessages.execInterrupted"));
       }
       return interrupted ? 130 : 1;
     }
     if (!session) {
-      deps.writeStderrLine("Execution failed before a session was created.");
+      deps.writeStderrLine(t("cliMessages.execFailedEarly"));
       return 1;
     }
     if (session.status === "ask_permission") {
@@ -140,12 +141,14 @@ export async function runExecMode(
       return 1;
     }
     if (session.status === "waiting_for_user") {
-      deps.writeStderrLine("Execution requires user input, which is unavailable in --exec mode.");
+      deps.writeStderrLine(t("cliMessages.execNeedsInput"));
       return 1;
     }
     if (session.status !== "completed") {
       deps.writeStderrLine(
-        session.failReason ? `Execution failed: ${session.failReason}` : `Execution failed (${session.status}).`
+        session.failReason
+          ? t("cliMessages.execFailedReason", { reason: session.failReason })
+          : t("cliMessages.execFailedStatus", { status: session.status })
       );
       return 1;
     }
@@ -154,7 +157,7 @@ export async function runExecMode(
     for (const warning of gateWarnings) deps.writeStderrLine(warning);
     if (options.json) {
       if (!result.message || result.message.sessionId !== sessionId) {
-        deps.writeStderrLine("Execution completed without a final assistant message.");
+        deps.writeStderrLine(t("cliMessages.execNoAnswer"));
         return 1;
       }
       deps.writeStdoutLine(formatSessionMessageJson(result.message));
@@ -179,11 +182,11 @@ export function formatPermissionConfirmationError(
   requests: AskPermissionRequest[] | undefined,
   settings: Required<PermissionSettings>
 ): string {
-  const lines = ["Execution requires permission confirmation, which is unavailable in --exec mode."];
+  const lines = [t("cliMessages.execNeedsPermission")];
   if (!requests?.length) {
-    lines.push("No permission request details were provided.");
+    lines.push(t("cliMessages.noPermissionDetails"));
   } else {
-    lines.push(requests.length === 1 ? "Permission request:" : "Permission requests:");
+    lines.push(requests.length === 1 ? t("cliMessages.permissionRequest") : t("cliMessages.permissionRequests"));
     for (const request of requests) {
       lines.push(`- Tool: ${sanitizeDiagnosticValue(request.name) || "unknown"}`);
       const action = sanitizeDiagnosticValue(request.command);
@@ -202,40 +205,38 @@ export function formatPermissionConfirmationError(
       }
     }
   }
-  lines.push(
-    "Run interactively to approve the request. To allow it in --exec mode, remove the required scopes from permissions.ask and add them to permissions.allow as appropriate."
-  );
+  lines.push(t("cliMessages.permissionHint"));
   return lines.join("\n");
 }
 
 function describePermissionScope(scope: AskPermissionScope): string {
   switch (scope) {
     case "read-in-cwd":
-      return "read files inside the workspace";
+      return t("cliMessages.scopeReadInCwd");
     case "read-in-tmp":
-      return "read files inside system temporary directories";
+      return t("cliMessages.scopeReadInTmp");
     case "read-out-cwd":
-      return "read files outside the workspace";
+      return t("cliMessages.scopeReadOutCwd");
     case "write-in-cwd":
-      return "write files inside the workspace";
+      return t("cliMessages.scopeWriteInCwd");
     case "write-in-tmp":
-      return "write files inside system temporary directories";
+      return t("cliMessages.scopeWriteInTmp");
     case "write-out-cwd":
-      return "write files outside the workspace";
+      return t("cliMessages.scopeWriteOutCwd");
     case "delete-in-cwd":
-      return "delete files inside the workspace";
+      return t("cliMessages.scopeDeleteInCwd");
     case "delete-out-cwd":
-      return "delete files outside the workspace";
+      return t("cliMessages.scopeDeleteOutCwd");
     case "query-git-log":
-      return "query Git history";
+      return t("cliMessages.scopeQueryGit");
     case "mutate-git-log":
-      return "change Git history";
+      return t("cliMessages.scopeMutateGit");
     case "network":
-      return "network access";
+      return t("cliMessages.scopeNetwork");
     case "mcp":
-      return "MCP tool access";
+      return t("cliMessages.scopeMcp");
     case "unknown":
-      return "unclassified side effects";
+      return t("cliMessages.scopeUnknown");
   }
 }
 

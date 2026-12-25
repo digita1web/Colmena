@@ -1,4 +1,4 @@
-import { getDiffDetails, getDiffFilePath, parseLegacyDiffPreview } from "colmena-core";
+import { getDiffDetails, getDiffFilePath, parseLegacyDiffPreview, t } from "colmena-core";
 import { formatDisplayPath } from "../../core/display-path";
 import type { DiffPreviewLine, ToolSummary } from "./types";
 import type { SessionMessage } from "colmena-core";
@@ -234,7 +234,7 @@ export function renderMessageToStdout(message: SessionMessage, mode: RawMode): s
   }
 
   if (message.role === "user") {
-    const content = message.content || "(no content)";
+    const content = message.content || t("cliUi.noContent");
     const text = message.meta?.isAnswers ? renderMarkdown(content) : content;
     return mode === RawMode.Raw ? chalk.hex("#229ac3")(`> ${text}`) : chalk(`> ${text}`);
   }
@@ -277,7 +277,7 @@ export function renderMessageToStdout(message: SessionMessage, mode: RawMode): s
       return chalk(`> ${message.content}`);
     }
     if (message.meta?.isSummary) {
-      return chalk.dim.italic("(conversation summary inserted)");
+      return chalk.dim.italic(t("cliUi.summaryInserted"));
     }
     return "";
   }

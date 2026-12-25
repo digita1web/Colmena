@@ -1,3 +1,4 @@
+import { t } from "colmena-core";
 import React, { useState } from "react";
 import { Box, Text, useApp, useInput } from "ink";
 
@@ -21,15 +22,15 @@ export function UpdatePrompt({ currentVersion, latestVersion, installCommand, on
   const options: UpdatePromptOption[] = [
     {
       value: "install",
-      label: `Install the latest version with \`${installCommand}\``,
+      label: t("cliUi.installLatest", { command: installCommand }),
     },
     {
       value: "ignore-once",
-      label: "Ignore once",
+      label: t("cliUi.ignoreOnce"),
     },
     {
       value: "ignore-version",
-      label: `Ignore this version (${latestVersion})`,
+      label: t("cliUi.ignoreVersion", { version: latestVersion }),
     },
   ];
 

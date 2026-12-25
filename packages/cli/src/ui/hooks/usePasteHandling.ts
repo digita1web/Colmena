@@ -1,3 +1,4 @@
+import { t } from "colmena-core";
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
 import type { PromptBufferState } from "../core/prompt-buffer";
@@ -107,12 +108,12 @@ export function usePasteHandling(
     // Expand a paste marker.
     const marker = findPasteMarkerContaining(buffer);
     if (!marker) {
-      if (!silent) setStatusMessage("No paste marker at cursor");
+      if (!silent) setStatusMessage(t("cliUi.noPasteMarker"));
       return false;
     }
     const content = pastesRef.current.get(marker.id);
     if (!content) {
-      if (!silent) setStatusMessage("Paste content not found");
+      if (!silent) setStatusMessage(t("cliUi.pasteNotFound"));
       return false;
     }
 

@@ -1,3 +1,4 @@
+import { t } from "colmena-core";
 import React, { useEffect, useState } from "react";
 import { Box, Text } from "ink";
 import { useTerminalInput } from "../hooks";
@@ -58,7 +59,7 @@ export function PlanImplementationPrompt({ onSelect }: Props): React.ReactElemen
       <Text color="yellow" bold>
         Plan ready
       </Text>
-      <Text dimColor>Choose what to do next:</Text>
+      <Text dimColor>{t("cliUi.chooseNext")}</Text>
       <Box flexDirection="column" marginTop={1}>
         {CHOICES.map((choice, index) => (
           <Text key={choice.value} color={index === cursor ? "cyanBright" : undefined}>

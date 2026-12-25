@@ -1,3 +1,4 @@
+import { t } from "colmena-core";
 import React, { useMemo } from "react";
 import { Box, Text } from "ink";
 import stringWidth from "string-width";
@@ -71,7 +72,7 @@ const DropdownMenu = React.memo(function DropdownMenu({
   activeColor = "cyanBright",
   helpText,
   footer,
-  emptyText = "No items found",
+  emptyText = t("cliUi.noItems"),
   renderItem,
 }: DropdownMenuProps): React.ReactElement | null {
   // Calculate visible window

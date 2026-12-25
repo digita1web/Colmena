@@ -1,3 +1,4 @@
+import { t } from "colmena-core";
 import React, { useState, useMemo, useCallback } from "react";
 import { Box, Text, useInput, useWindowSize } from "ink";
 import type { McpServerStatus } from "colmena-core";
@@ -46,10 +47,10 @@ export function McpStatusList({ statuses, onCancel, onReconnect }: Props): React
           <Text dimColor>0 servers</Text>
         </Box>
         <Box flexDirection="column">
-          <Text dimColor>No MCP servers configured.</Text>
-          <Text dimColor>Add MCP servers to your settings to get started.</Text>
+          <Text dimColor>{t("cliUi.noMcpServers")}</Text>
+          <Text dimColor>{t("cliUi.addMcpServers")}</Text>
         </Box>
-        <Text dimColor>Esc to close</Text>
+        <Text dimColor>{t("cliUi.escToClose")}</Text>
       </Box>
     );
   }
@@ -477,7 +478,7 @@ function ServerDetailView({
           <Box paddingX={1} flexDirection="column">
             {visibleItems.length === 0 ? (
               <Box paddingY={1}>
-                <Text dimColor>No items available</Text>
+                <Text dimColor>{t("cliUi.noItemsAvailable")}</Text>
               </Box>
             ) : (
               visibleItems.map((item, idx) => {
@@ -501,7 +502,7 @@ function ServerDetailView({
         <Box paddingX={1}>
           <Text dimColor>
             {hasReconnect
-              ? "Enter to reconnect · Esc back · Ctrl+C close"
+              ? t("cliUi.mcpReconnectHelp")
               : canScroll
                 ? "↑/↓ scroll · Space/Enter back · Esc back · Ctrl+C close"
                 : "Space/Enter back · Esc back · Ctrl+C close"}

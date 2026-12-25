@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useInput } from "ink";
-import { getDefaultSettingsTarget, type ReasoningSummaryMode, type SettingsTarget } from "colmena-core";
+import { getDefaultSettingsTarget, type ReasoningSummaryMode, type SettingsTarget, t } from "colmena-core";
 import DropdownMenu from "../DropdownMenu";
 import SaveScopeSelector from "../SaveScopeSelector";
 
@@ -61,7 +61,7 @@ export default function ExperimentalDropdown({
           })
           .catch((error) => {
             onStatusMessage?.(
-              `Failed to update experimental settings: ${error instanceof Error ? error.message : String(error)}`
+              t("cliUi.experimentalFailed", { error: error instanceof Error ? error.message : String(error) })
             );
           });
         return;
@@ -75,14 +75,14 @@ export default function ExperimentalDropdown({
   return (
     <DropdownMenu
       width={width}
-      title={step === "feature" ? "Experimental Features" : "Reasoning summary"}
+      title={step === "feature" ? t("cliUi.experimentalTitle") : t("cliUi.reasoningSummary")}
       items={
         step === "feature"
           ? [
               {
                 key: "reasoningSummary",
-                label: "Reasoning summary",
-                description: "Summarize the lengthy reasoning_content returned by the LLM.",
+                label: t("cliUi.reasoningSummary"),
+                description: t("cliUi.reasoningSummaryDesc"),
               },
             ]
           : OPTIONS.map((value) => ({ key: value, label: value, selected: value === reasoningSummary }))

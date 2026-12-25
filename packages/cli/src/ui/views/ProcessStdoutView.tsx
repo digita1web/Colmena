@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Box, Text } from "ink";
-import { BASH_TIMEOUT_DECREMENT_MS, BASH_TIMEOUT_INCREMENT_MS } from "colmena-core";
+import { BASH_TIMEOUT_DECREMENT_MS, BASH_TIMEOUT_INCREMENT_MS, t } from "colmena-core";
 import type { BashTimeoutAdjustment } from "colmena-core";
 import { useTerminalInput } from "../hooks";
 import { writeClipboardTextAsync } from "../core/clipboard";
@@ -37,8 +37,8 @@ export const ProcessStdoutView = React.memo(function ProcessStdoutView({
   const selected = items.find((item) => item.id === selectedId) ?? items.at(-1);
   const [liveOutput, setLiveOutput] = useState({ id: "", text: "" });
   const stdoutText = selected?.running
-    ? (liveOutput.id === selected.id ? liveOutput.text : "") || "(no output yet)"
-    : selected?.output || "(no output)";
+    ? (liveOutput.id === selected.id ? liveOutput.text : "") || t("cliUi.noOutputYet")
+    : selected?.output || t("cliUi.noOutput");
   const [scrollOffset, setScrollOffset] = useState(0);
   const [statusMessage, setStatusMessage] = useState("");
   const statusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -46,7 +46,7 @@ export const ProcessStdoutView = React.memo(function ProcessStdoutView({
 
   const panelHeight = Math.max(MIN_PANEL_HEIGHT, Math.min(screenHeight - 1, MAX_PANEL_HEIGHT));
   const titleLines = useMemo(
-    () => (selected ? wrapProcessOutputTitle(selected, screenWidth - 2) : ["(no process output)"]),
+    () => (selected ? wrapProcessOutputTitle(selected, screenWidth - 2) : [t("cliUi.noProcessOutput")]),
     [selected, screenWidth]
   );
   const contentRows = Math.max(1, panelHeight - (statusMessage ? 3 : 2));
@@ -124,7 +124,7 @@ export const ProcessStdoutView = React.memo(function ProcessStdoutView({
         const request = ++copyRequestRef.current;
         const reportCopy = (success: boolean) => {
           if (request === copyRequestRef.current) {
-            setTemporaryStatus(success ? "Copied to clipboard" : "Failed to copy");
+            setTemporaryStatus(success ? t("cliUi.copied") : t("cliUi.copyFailed"));
           }
         };
         void writeClipboardTextAsync(selected.command)
@@ -199,9 +199,9 @@ export const ProcessStdoutView = React.memo(function ProcessStdoutView({
 
 function formatAdjustmentStatus(adjustment: BashTimeoutAdjustment | null): string {
   if (!adjustment) {
-    return "No adjustable Bash timeout";
+    return t("cliUi.noAdjustableTimeout");
   }
-  return `Timeout set to ${formatDuration(adjustment.timeoutMs)}`;
+  return t("cliUi.timeoutSet", { duration: formatDuration(adjustment.timeoutMs) });
 }
 
 function formatDuration(ms: number): string {

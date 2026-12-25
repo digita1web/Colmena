@@ -2,7 +2,7 @@ import { getUserConfigDir } from "colmena-core/common/paths";
 import { render } from "ink";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { setShellIfWindows, getProjectCode, resolveCurrentSettings } from "colmena-core";
+import { setShellIfWindows, getProjectCode, resolveCurrentSettings, t } from "colmena-core";
 import { checkForNpmUpdate, promptForPendingUpdate } from "./common/update-check";
 import { AppContainer } from "./ui";
 import type { ParsedCliArgs } from "./cli-args";
@@ -42,13 +42,13 @@ export async function runCliApp(parsed: ParsedCliArgs, packageInfo: PackageJson)
       const index = JSON.parse(readFileSync(indexPath, "utf-8"));
       const entries: { id: string; updateTime: string }[] = Array.isArray(index?.entries) ? index.entries : [];
       if (entries.length === 0) {
-        writeStderrLine("No previous sessions found for the current project.\n");
+        writeStderrLine(`${t("cliMessages.noPreviousSessions")}\n`);
         process.exit(1);
       }
       const mostRecent = entries.reduce((a, b) => (a.updateTime > b.updateTime ? a : b));
       resumeSessionId = mostRecent.id;
     } catch {
-      writeStderrLine("No previous sessions found for the current project.\n");
+      writeStderrLine(`${t("cliMessages.noPreviousSessions")}\n`);
       process.exit(1);
     }
   }
@@ -60,13 +60,13 @@ export async function runCliApp(parsed: ParsedCliArgs, packageInfo: PackageJson)
       const index = JSON.parse(readFileSync(indexPath, "utf-8"));
       const entries: { id: string; updateTime: string }[] = Array.isArray(index?.entries) ? index.entries : [];
       if (entries.length === 0) {
-        writeStderrLine("No previous sessions found for the current project.\n");
+        writeStderrLine(`${t("cliMessages.noPreviousSessions")}\n`);
         process.exit(1);
       }
       const mostRecent = entries.reduce((a, b) => (a.updateTime > b.updateTime ? a : b));
       forkSessionId = mostRecent.id;
     } catch {
-      writeStderrLine("No previous sessions found for the current project.\n");
+      writeStderrLine(`${t("cliMessages.noPreviousSessions")}\n`);
       process.exit(1);
     }
   }
@@ -85,7 +85,7 @@ export async function runCliApp(parsed: ParsedCliArgs, packageInfo: PackageJson)
   }
 
   if (!process.stdin.isTTY) {
-    writeStderrLine("colmena requires an interactive terminal (TTY). Re-run from a real terminal session.\n");
+    writeStderrLine(`${t("cliMessages.needsTty")}\n`);
     process.exit(1);
   }
 
@@ -98,11 +98,11 @@ export async function runCliApp(parsed: ParsedCliArgs, packageInfo: PackageJson)
       const found =
         Array.isArray(index?.entries) && index.entries.some((e: { id: string }) => e.id === resumeSessionId);
       if (!found) {
-        writeStderrLine(`No saved session found with ID "${resumeSessionId}".\n`);
+        writeStderrLine(`${t("cliMessages.sessionNotFound", { id: resumeSessionId })}\n`);
         process.exit(1);
       }
     } catch {
-      writeStderrLine(`No saved session found with ID "${resumeSessionId}".\n`);
+      writeStderrLine(`${t("cliMessages.sessionNotFound", { id: resumeSessionId })}\n`);
       process.exit(1);
     }
   }
@@ -114,11 +114,11 @@ export async function runCliApp(parsed: ParsedCliArgs, packageInfo: PackageJson)
       const index = JSON.parse(readFileSync(indexPath, "utf-8"));
       const found = Array.isArray(index?.entries) && index.entries.some((e: { id: string }) => e.id === forkSessionId);
       if (!found) {
-        writeStderrLine(`No saved session found with ID "${forkSessionId}".\n`);
+        writeStderrLine(`${t("cliMessages.sessionNotFound", { id: forkSessionId })}\n`);
         process.exit(1);
       }
     } catch {
-      writeStderrLine(`No saved session found with ID "${forkSessionId}".\n`);
+      writeStderrLine(`${t("cliMessages.sessionNotFound", { id: forkSessionId })}\n`);
       process.exit(1);
     }
   }

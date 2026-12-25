@@ -1,3 +1,4 @@
+import { t } from "colmena-core";
 import React, { createContext, useCallback, useContext, useRef, useState } from "react";
 import type { DropdownMenuItem } from "../components/DropdownMenu";
 import { readRawMode } from "../../common/cli-config";
@@ -9,21 +10,33 @@ export enum RawMode {
 }
 export const RAW_COMMAND_MODELS: DropdownMenuItem[] = [
   {
-    label: "Lite mode",
+    get label() {
+      return t("cliUi.liteMode");
+    },
     key: RawMode.Lite,
-    description: "Collapse chain-of-thought reasoning.",
+    get description() {
+      return t("cliUi.liteModeDesc");
+    },
   },
   {
-    label: "Normal mode",
+    get label() {
+      return t("cliUi.normalMode");
+    },
     key: RawMode.None,
-    description: "Show full chain-of-thought reasoning.",
+    get description() {
+      return t("cliUi.normalModeDesc");
+    },
   },
   {
-    label: "Raw scrollback mode",
+    get label() {
+      return t("cliUi.rawMode");
+    },
     key: RawMode.Raw,
-    description: "Show scrollback mode for copy-friendly terminal selection.",
+    get description() {
+      return t("cliUi.rawModeDesc");
+    },
   },
-] as const;
+];
 
 type RawModeContextValue = {
   mode: RawMode;

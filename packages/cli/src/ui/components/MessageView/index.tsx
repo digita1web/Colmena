@@ -1,4 +1,4 @@
-import { getDiffDetails, getDiffFilePath } from "colmena-core";
+import { getDiffDetails, getDiffFilePath, t } from "colmena-core";
 import { formatDisplayPath } from "../../core/display-path";
 import React from "react";
 import { Box, Text } from "ink";
@@ -36,7 +36,7 @@ export function MessageView({
   }
 
   if (message.role === "user") {
-    const content = message.content || "(no content)";
+    const content = message.content || t("cliUi.noContent");
     const text = message.meta?.isAnswers ? renderMarkdown(content) : content;
     const imageUrls = extractMessageImageUrls(message);
     return (

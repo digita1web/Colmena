@@ -1,6 +1,6 @@
 import { createInterface } from "node:readline";
 import type { Readable, Writable } from "node:stream";
-import { verifyAndSavePlusKey, type PlusSetupDependencies } from "colmena-core";
+import { verifyAndSavePlusKey, type PlusSetupDependencies, t } from "colmena-core";
 
 type SetupInput = Readable & { isTTY?: boolean };
 
@@ -57,7 +57,7 @@ export async function runPlusSetup(
     return 0;
   } catch {
     if (controller.signal.aborted) return 130;
-    fail("Unable to verify the API Key. Please try again later.");
+    fail(t("cliMessages.apiKeyVerifyFailed"));
     return 1;
   } finally {
     process.removeListener("SIGINT", cancel);

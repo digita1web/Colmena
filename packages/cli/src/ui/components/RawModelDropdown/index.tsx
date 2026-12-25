@@ -1,3 +1,4 @@
+import { t } from "colmena-core";
 import React, { useEffect, useState } from "react";
 import { useInput } from "ink";
 import DropdownMenu from "../DropdownMenu";
@@ -54,7 +55,7 @@ const RawModelDropdown: React.FC<{
   }
   return (
     <DropdownMenu
-      title="Select mode"
+      title={t("cliUi.selectMode")}
       items={RAW_COMMAND_MODELS.map((model) => ({ ...model, selected: model.key === mode }))}
       helpText="Space/Enter select mode · Esc to close"
       // onSelect={onSelect}

@@ -23,7 +23,7 @@ export async function buildExecPrompt(prompt: string, input: ExecInputStream = p
     bytes = Buffer.concat(chunks);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    throw new Error(`Failed to read stdin: ${message}`);
+    throw new Error(t("cliMessages.stdinReadFailed", { error: message }));
   }
 
   let content: string;
@@ -31,7 +31,7 @@ export async function buildExecPrompt(prompt: string, input: ExecInputStream = p
     content = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    throw new Error(`Failed to decode stdin as UTF-8: ${message}`);
+    throw new Error(t("cliMessages.stdinDecodeFailed", { error: message }));
   }
 
   if (content.trim() === "") {
@@ -41,3 +41,4 @@ export async function buildExecPrompt(prompt: string, input: ExecInputStream = p
   const trailingNewline = content.endsWith("\n") ? "" : "\n";
   return `${prompt}\n\n<stdin>\n${content}${trailingNewline}</stdin>`;
 }
+import { t } from "colmena-core";

@@ -9,6 +9,7 @@ import {
   type PermissionScopeSelection,
   type PermissionSettingsChanges,
   type PermissionSettingsEdit,
+  t,
 } from "colmena-core";
 import DropdownMenu, { type DropdownMenuItem } from "../DropdownMenu";
 import SaveScopeSelector from "../SaveScopeSelector";
@@ -16,7 +17,7 @@ import { useTerminalInput } from "../../hooks";
 
 const MODES: PermissionDefaultMode[] = ["askAll", "allowAll"];
 const DECISIONS: PermissionScopeSelection[] = ["allow", "deny", "ask", "default"];
-const DECISION_DESCRIPTIONS = ["Allow automatically", "Block", "Ask before proceeding", "Remove this level's rule"];
+const decisionDescriptions = () => [t("cliUi.allowAuto"), t("cliUi.block"), t("cliUi.askFirst"), t("cliUi.removeRule")];
 
 type Props = {
   edit: PermissionSettingsEdit;
@@ -76,7 +77,7 @@ export default function PermissionsDropdown({
       onStatusMessage(message);
       onClose();
     } catch (cause) {
-      setError(`Could not save permissions: ${cause instanceof Error ? cause.message : String(cause)}`);
+      setError(t("cliUi.permissionsSaveFailed", { error: cause instanceof Error ? cause.message : String(cause) }));
     } finally {
       setSaving(false);
     }
@@ -109,7 +110,7 @@ export default function PermissionsDropdown({
         key: decision,
         label: decision,
         selected: decision === getPermissionScopeSelection(permissions, scope),
-        description: `${DECISION_DESCRIPTIONS[index]}${effectiveHint}`,
+        description: `${decisionDescriptions()[index]}${effectiveHint}`,
       };
     });
   }

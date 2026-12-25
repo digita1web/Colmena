@@ -1,3 +1,4 @@
+import { t } from "colmena-core";
 import React, { useMemo, useState } from "react";
 import { Box, Text, useInput, useWindowSize } from "ink";
 import type { UndoTarget, QueuedMessage, SessionMessage } from "colmena-core";
@@ -102,8 +103,8 @@ export function UndoSelector({ targets, busy = false, onSelect, onCancel }: Prop
   if (targets.length === 0) {
     return (
       <Box flexDirection="column" marginTop={1}>
-        <Text color="yellow">{busy ? "No pending messages." : "Nothing to undo yet."}</Text>
-        <Text dimColor>Press Esc to go back.</Text>
+        <Text color="yellow">{busy ? t("cliUi.noPendingMessages") : t("cliUi.nothingToUndo")}</Text>
+        <Text dimColor>{t("cliUi.escToGoBack")}</Text>
       </Box>
     );
   }
@@ -122,7 +123,7 @@ export function UndoSelector({ targets, busy = false, onSelect, onCancel }: Prop
           <Text bold color="#229ac3">
             Undo
           </Text>
-          <Text dimColor> select a prompt</Text>
+          <Text dimColor>{t("cliUi.selectPrompt")}</Text>
         </Box>
         {phase === "message" ? (
           <Box
@@ -170,12 +171,12 @@ export function UndoSelector({ targets, busy = false, onSelect, onCancel }: Prop
             paddingX={1}
             overflow="hidden"
           >
-            <Text dimColor>Selected message:</Text>
+            <Text dimColor>{t("cliUi.selectedMessage")}</Text>
             <Text>{formatUndoMessage(selectedTarget?.message)}</Text>
             {!selectedTarget ? (
-              <Text>This message is no longer available.</Text>
+              <Text>{t("cliUi.messageUnavailable")}</Text>
             ) : selectionDisabled ? (
-              <Text>This prompt cannot be changed while running.</Text>
+              <Text>{t("cliUi.promptLocked")}</Text>
             ) : selectedTarget.queued ? (
               <Box marginTop={1} flexDirection="column">
                 <Text color={modeIndex === 0 ? "cyanBright" : undefined}>{modeIndex === 0 ? "> " : "  "}Remove</Text>
@@ -192,9 +193,7 @@ export function UndoSelector({ targets, busy = false, onSelect, onCancel }: Prop
                 </Text>
                 <Text dimColor>
                   {"  "}
-                  {selectedTarget?.canRestoreCode
-                    ? "Also restore files with saved history to their recorded state."
-                    : "No code checkpoint is recorded for this prompt."}
+                  {selectedTarget?.canRestoreCode ? t("cliUi.alsoRestoreFiles") : t("cliUi.noCheckpoint")}
                 </Text>
                 <Box marginTop={1} flexDirection="column">
                   <Text color={modeIndex === 1 ? "cyanBright" : undefined}>
@@ -224,7 +223,7 @@ function formatUndoMessage(message?: SessionMessage): string {
   const content = message?.content;
   const imageCount =
     message?.meta?.userPrompt?.imageUrls?.length ?? extractImageUrlsFromContentParams(message?.contentParams).length;
-  const text = typeof content === "string" && content.trim() ? content.trim() : "(empty message)";
+  const text = typeof content === "string" && content.trim() ? content.trim() : t("cliUi.emptyMessage");
   const prefix = imageCount > 0 ? `(📎 ${imageCount} images) ` : "";
   const singleLine = prefix + text.replace(/\r?\n/g, " ").replace(/\s+/g, " ");
   return singleLine.length > 90 ? `${singleLine.slice(0, 89)}…` : singleLine;

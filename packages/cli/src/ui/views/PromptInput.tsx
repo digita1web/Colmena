@@ -578,8 +578,8 @@ export const PromptInput = React.memo(function PromptInput({
         if (text.length > 0 && !copyingRef.current) {
           copyingRef.current = true;
           writeClipboardTextAsync(text)
-            .then((success) => setStatusMessage(success ? "Copied to clipboard" : "Failed to copy"))
-            .catch(() => setStatusMessage("Failed to copy"))
+            .then((success) => setStatusMessage(success ? t("cliUi.copied") : t("cliUi.copyFailed")))
+            .catch(() => setStatusMessage(t("cliUi.copyFailed")))
             .finally(() => {
               copyingRef.current = false;
             });
@@ -597,12 +597,12 @@ export const PromptInput = React.memo(function PromptInput({
       }
 
       if (isClipboardPasteShortcut(input, key)) {
-        setStatusMessage("Reading clipboard...");
+        setStatusMessage(t("cliUi.readingClipboard"));
         readClipboardImageAsync()
           .then(async (image) => {
             if (image) {
               setImageUrls((prev) => [...prev, image.dataUrl]);
-              setStatusMessage("Attached image from clipboard");
+              setStatusMessage(t("cliUi.attachedImage"));
               return;
             }
             const html = await readClipboardHtmlAsync();
@@ -611,11 +611,11 @@ export const PromptInput = React.memo(function PromptInput({
               handlePaste(markdown);
               setStatusMessage(null);
             } else {
-              setStatusMessage("No image found in clipboard");
+              setStatusMessage(t("cliUi.noClipboardImage"));
             }
           })
           .catch(() => {
-            setStatusMessage("Failed to read clipboard");
+            setStatusMessage(t("cliUi.clipboardReadFailed"));
           });
         return;
       }
@@ -624,9 +624,9 @@ export const PromptInput = React.memo(function PromptInput({
         if (imageUrls.length > 0) {
           setImageUrls([]);
           setShowImagePreviews(false);
-          setStatusMessage("Cleared attached images");
+          setStatusMessage(t("cliUi.imagesCleared"));
         } else {
-          setStatusMessage("No attached images to clear");
+          setStatusMessage(t("cliUi.noImagesToClear"));
         }
         return;
       }
@@ -841,9 +841,7 @@ export const PromptInput = React.memo(function PromptInput({
       }
     } catch (error) {
       setStatusMessage(
-        (error as NodeJS.ErrnoException).code === "ENOENT"
-          ? "Could not open vim or read the edited text"
-          : "Could not edit in vim"
+        (error as NodeJS.ErrnoException).code === "ENOENT" ? t("cliUi.vimOpenFailed") : t("cliUi.vimEditFailed")
       );
     } finally {
       setEditingExternally(false);
@@ -922,7 +920,7 @@ export const PromptInput = React.memo(function PromptInput({
 
   function handleSlashSelection(item: SlashCommandItem): void {
     if (busy && !isBusyCommandAllowed(item.kind)) {
-      setStatusMessage("wait for the current response or press esc to interrupt");
+      setStatusMessage(t("cliUi.waitOrInterrupt"));
       return;
     }
 
@@ -962,7 +960,9 @@ export const PromptInput = React.memo(function PromptInput({
         setPermissionEdit(readPermissionSettingsEdit(projectRoot));
         setStatusMessage(null);
       } catch (error) {
-        setStatusMessage(`Could not open permissions: ${error instanceof Error ? error.message : String(error)}`);
+        setStatusMessage(
+          t("cliUi.permissionsOpenFailed", { error: error instanceof Error ? error.message : String(error) })
+        );
       }
       return;
     }
@@ -1021,7 +1021,7 @@ export const PromptInput = React.memo(function PromptInput({
         .then((message) => {
           if (message) setStatusMessage(message);
         })
-        .catch(() => setStatusMessage("Failed to copy"));
+        .catch(() => setStatusMessage(t("cliUi.copyFailed")));
       resetPromptInput();
       return;
     }
@@ -1048,7 +1048,7 @@ export const PromptInput = React.memo(function PromptInput({
     if (slash) {
       const kind = slash.kind === "plan" ? "plan" : slash.kind === "raw" ? "raw" : slash.item.kind;
       if (busy && !isBusyCommandAllowed(kind)) {
-        setStatusMessage("wait for the current response or press esc to interrupt");
+        setStatusMessage(t("cliUi.waitOrInterrupt"));
         return;
       }
       if (slash.kind === "command") {

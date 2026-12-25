@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Box, Text, useApp, useStdout, useWindowSize } from "ink";
-import { DEFAULT_BASE_URL, submitApiKey, type ApiKeySetup, verifyAndSavePlusKey } from "colmena-core";
+import { DEFAULT_BASE_URL, submitApiKey, type ApiKeySetup, verifyAndSavePlusKey, t } from "colmena-core";
 import { DropdownMenu, SingleLineInput, applySingleLineEdit } from "../components";
 import { EMPTY_BUFFER } from "../core/prompt-buffer";
 import { useBracketedPaste, useTerminalInput } from "../hooks";
@@ -49,7 +49,7 @@ export function ApiKeySetupPrompt({
       if (message) backToInput(message);
       else onDone();
     } catch {
-      if (!controller.signal.aborted) backToInput("Unable to verify the API Key. Please try again later.");
+      if (!controller.signal.aborted) backToInput(t("cliUi.apiKeyVerifyFailed"));
     }
   }
 
@@ -88,7 +88,7 @@ export function ApiKeySetupPrompt({
     }
     const text = key.paste ? input.trim() : input;
     if (key.paste && /[\p{Cc}\u2028\u2029]/u.test(text)) {
-      setError("Paste a single API Key.");
+      setError(t("cliUi.apiKeySingle"));
       return;
     }
     const next = applySingleLineEdit(latest.current, text, key);
@@ -124,12 +124,17 @@ export function ApiKeySetupPrompt({
       <Text color="yellow" bold>
         DeepSeek API Key
       </Text>
-      <SingleLineInput state={buffer} focused placeholder="Paste your API Key here" width={Math.max(1, width - 4)} />
+      <SingleLineInput
+        state={buffer}
+        focused
+        placeholder={t("cliUi.apiKeyPlaceholder")}
+        width={Math.max(1, width - 4)}
+      />
       {baseURL !== DEFAULT_BASE_URL && (
         <Text color="yellow">Custom API endpoint: {URL.parse(baseURL)?.origin ?? "invalid URL"}</Text>
       )}
       {error && <Text color="red">{error}</Text>}
-      <Text dimColor>Enter confirm · Esc skip</Text>
+      <Text dimColor>{t("cliUi.apiKeyHelp")}</Text>
     </Box>
   );
 }
