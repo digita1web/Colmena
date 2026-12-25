@@ -21,6 +21,11 @@ jobs:
         node-version:
           - "22"
           - "24"
+        # GitHub's macOS runners are scarce: the macOS / Node 22 job was cancelled for capacity on most
+        # runs and turned the whole workflow red. Node 22 stays covered on Linux and Windows.
+        exclude:
+          - os: macos-latest
+            node-version: "22"
 
     steps:
       - name: Checkout
