@@ -136,7 +136,27 @@ Cómo funciona por dentro:
 - En el modo `colmena -x` no hay navegador: un servidor que pide iniciar sesión queda sin conectar hasta que lo hagas desde `/mcp`.
 - La extensión de VS Code usa el mismo inicio de sesión: hazlo una vez desde la terminal con `colmena` y `/mcp`.
 
-Para cerrar la sesión de un servidor, borra su archivo de `~/.colmena/mcp-auth/` (o su entrada `colmena-mcp` del llavero) y vuelve a conectarlo.
+Para cerrar la sesión de un servidor, entra a `/mcp`, elige el servidor y pulsa Enter en "Cerrar sesión": Colmena borra el token y el servidor vuelve a quedar como "Requiere iniciar sesión". En la misma pantalla, "Quitar de mi configuración" lo desconecta y lo saca de `~/.colmena/settings.json`.
+
+### Cuándo pregunta un conector
+
+Las herramientas de un servidor MCP pueden declarar que solo leen (`readOnlyHint`). Por defecto, Colmena usa las que solo leen sin preguntar y te pide permiso antes de cualquier otra, porque podría crear, cambiar o borrar algo en tu cuenta. Esto vale aunque tus permisos estén en "permitir todo", y se ajusta por servidor con `approval`:
+
+| `approval` | Qué hace |
+| ---------- | -------- |
+| `"writes"` (por defecto) | Pregunta antes de las herramientas que no se declaran de solo lectura |
+| `"always"` | Pregunta antes de cada llamada |
+| `"never"` | No pregunta nunca; úsalo solo con servidores en los que confías |
+
+```json
+{
+  "mcpServers": {
+    "deepwiki": { "url": "https://mcp.deepwiki.com/mcp", "approval": "never" }
+  }
+}
+```
+
+Si pusiste `mcp` en `permissions.allow`, ningún servidor pregunta; si lo pusiste en `permissions.deny`, todos quedan bloqueados. En el modo `colmena -x` no hay a quién preguntar, así que una herramienta que necesita permiso se rechaza: para un servidor de confianza en ese modo, usa `"approval": "never"`. `colmena --doctor` muestra, para cada servidor, de dónde sale su clave, si tiene una sesión guardada y cuándo pregunta.
 
 ## Ejemplos
 

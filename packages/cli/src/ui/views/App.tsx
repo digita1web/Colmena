@@ -53,6 +53,7 @@ import {
   renderRawModeMessages,
 } from "../utils";
 import {
+  readSettings,
   resolveCurrentSettings,
   writeModelConfigSelection,
   writeReasoningSummarySelection,
@@ -1559,6 +1560,13 @@ function App({
             const latest = resolveCurrentSettings(projectRoot, settingsFile);
             void sessionManager.reconnectMcpServer(name, latest.mcpServers?.[name]);
           }}
+          onSignOut={(name) => sessionManager.signOutMcpServer(name)}
+          onRemove={(name) => {
+            const removed = sessionManager.removeMcpServer(name);
+            setMcpStatuses(sessionManager.getMcpStatus());
+            setCommandNotice(t(removed ? "mcpList.removed" : "mcpList.notRemoved", { name }));
+          }}
+          removable={new Set(Object.keys(readSettings()?.mcpServers ?? {}))}
         />
       ) : view === "connectors" ? (
         <ConnectorsView

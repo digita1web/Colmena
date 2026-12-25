@@ -68,11 +68,13 @@ jobs:
           if [ -n "$NPM_TOKEN" ]; then export NODE_AUTH_TOKEN="$NPM_TOKEN"; fi
           npm stage publish --provenance --access public
 
-  vscode:
-    name: Publish the VS Code extension
+  vscode-build:
+    name: Build the VS Code extension
     needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -81,17 +83,37 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build:vscode
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vsix
+          path: packages/vscode-ide-companion/colmena-*.vsix
+          if-no-files-found: error
+
+  # Publishing runs apart from the build: only this job may request an identity token, and it installs
+  # nothing but the publishing tools, so no dependency install script can obtain the token.
+  vscode-publish:
+    name: Publish the VS Code extension
+    needs: vscode-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/download-artifact@v4
+        with:
+          name: vsix
+      # Trusted publishing on both stores: no key is stored. Each store publishes only once its
+      # trusted publisher is set up and the matching repository variable is "true" (docs/publicar.md).
       - name: VS Code Marketplace
-        env:
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
-        run: |
-          if [ -z "$VSCE_PAT" ]; then echo "::warning::VSCE_PAT is not set: skipping the Marketplace"; exit 0; fi
-          npx --no-install vsce publish --packagePath packages/vscode-ide-companion/colmena-*.vsix
+        if: vars.MARKETPLACE_TRUSTED_PUBLISHING == 'true'
+        run: npx --yes @vscode/vsce@4.1.1 publish --oidc --packagePath colmena-*.vsix
       - name: Open VSX
-        env:
-          OVSX_PAT: ${{ secrets.OVSX_PAT }}
-        run: |
-          if [ -z "$OVSX_PAT" ]; then echo "::warning::OVSX_PAT is not set: skipping Open VSX"; exit 0; fi
-          # The namespace must exist before the first publish; creating it again only reports that it exists.
-          npx --yes ovsx@1.4.0 create-namespace digita1web --pat "$OVSX_PAT" || echo "namespace digita1web already exists"
-          npx --yes ovsx@1.4.0 publish packages/vscode-ide-companion/colmena-*.vsix --pat "$OVSX_PAT"
+        if: vars.OPENVSX_TRUSTED_PUBLISHING == 'true'
+        run: npx --yes ovsx@1.4.0 publish colmena-*.vsix --trusted-publishing
+      - name: Stores not set up yet
+        if: vars.MARKETPLACE_TRUSTED_PUBLISHING != 'true' || vars.OPENVSX_TRUSTED_PUBLISHING != 'true'
+        run: echo "::warning::A store was skipped because its trusted publishing is not set up yet; see docs/publicar.md."

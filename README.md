@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/digita1web/Colmena/actions/workflows/ci.yml"><img src="https://github.com/digita1web/Colmena/actions/workflows/ci.yml/badge.svg" alt="CI"/></a>
-  <a href="https://github.com/digita1web/Colmena/releases/latest"><img src="https://img.shields.io/github/v/release/digita1web/Colmena?label=versi%C3%B3n" alt="Última versión"/></a>
+  <a href="https://www.npmjs.com/package/@digita1web/colmena"><img src="https://img.shields.io/npm/v/@digita1web/colmena?label=npm" alt="Versión en npm"/></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-Apache%202.0-blue" alt="Licencia Apache 2.0"/></a>
   <img src="https://img.shields.io/badge/node-%E2%89%A5%2022-339933" alt="Node.js 22 o superior"/>
 </p>
@@ -49,7 +49,7 @@ Crea `~/.colmena/settings.json` con tu clave:
 
 Entra a la carpeta de tu proyecto y escribe `colmena`. Para revisar que todo quedó bien configurado: `colmena --doctor`.
 
-**VS Code:** descarga [`colmena-0.9.0.vsix`](https://github.com/digita1web/Colmena/releases/latest) y, en VS Code, abre Extensiones, el menú `···` y "Instalar desde VSIX". El chat aparece con el ícono de la abeja y usa la misma configuración.
+**VS Code:** descarga [`colmena-0.9.1.vsix`](https://github.com/digita1web/Colmena/releases/latest) y, en VS Code, abre Extensiones, el menú `···` y "Instalar desde VSIX". El chat aparece con el ícono de la abeja y usa la misma configuración.
 
 Para compilar desde el código, ver [Desarrollo](#desarrollo).
 
@@ -74,6 +74,8 @@ Las mediciones que respaldan estas decisiones, con su costo, están en [`bench/r
 ## Conectores (MCP)
 
 Colmena se conecta a herramientas externas con el estándar MCP. Escribe `/conectores` para agregar con Enter conectores oficiales verificados: GitHub, Supabase, Cloudflare, Vercel, Sentry, Linear, Notion, Stripe, Context7 y otros, o para buscar cualquier servidor en el registro oficial. Los que piden iniciar sesión se autorizan con el navegador, y el token queda guardado de forma privada.
+
+Un conector no actúa en tu cuenta sin avisar: Colmena usa sin preguntar las herramientas que solo leen y te pide permiso antes de las que pueden crear, cambiar o borrar algo. Desde `/mcp` cierras la sesión de un conector o lo quitas, y `colmena --doctor` muestra cómo está configurado cada uno.
 
 También se configuran a mano, locales con un comando o remotos con su dirección:
 

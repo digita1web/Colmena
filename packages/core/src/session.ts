@@ -46,6 +46,7 @@ import {
   type ToolExecutionResult,
 } from "./tools/executor";
 import { McpManager } from "./mcp/mcp-manager";
+import { removeConnectorFromUserSettings } from "./mcp/connector-catalog";
 import {
   DEFAULT_FILE_EXPIRES_AFTER_SECONDS,
   DEFAULT_FILE_QUOTA_CLEANUP_BATCH,
@@ -687,6 +688,19 @@ export class SessionManager {
   async reconnectMcpServer(name: string, config?: McpServerConfig): Promise<void> {
     await this.mcpManager.reconnect(name, config);
     this.mcpToolDefinitions = this.mcpManager.getMcpToolDefinitions();
+  }
+
+  /** Forgets a remote server's saved sign-in and disconnects it. */
+  signOutMcpServer(name: string): void {
+    this.mcpManager.signOut(name);
+    this.mcpToolDefinitions = this.mcpManager.getMcpToolDefinitions();
+  }
+
+  /** Disconnects a server and removes it from the user's settings; returns whether it was there. */
+  removeMcpServer(name: string): boolean {
+    this.mcpManager.removeServer(name);
+    this.mcpToolDefinitions = this.mcpManager.getMcpToolDefinitions();
+    return removeConnectorFromUserSettings(name);
   }
 
   dispose(): void {
@@ -2039,6 +2053,7 @@ ${agentInstructions}
       toolCalls,
       settings: this.getResolvedSettings().permissions,
       forceAskScopes: this.getSession(sessionId)?.planMode ? PLAN_MODE_FORCE_ASK_SCOPES : undefined,
+      mcpToolNeedsApproval: (name) => this.mcpManager.toolNeedsApproval(name),
       sessionAllows: this.sessionPermissionAllows.get(sessionId),
       readPermissionExemptPaths: this.getReadPermissionExemptPaths(sessionId),
       resolveSnippetPath: (id, snippetId) => getSnippet(id, snippetId)?.filePath,

@@ -1,7 +1,7 @@
 import { createHash } from "crypto";
 import { McpClient, type McpToolDefinition, type McpPromptDefinition, type McpResourceDefinition } from "./mcp-client";
 import { McpRemoteClient } from "./mcp-remote-client";
-import { getDefaultMcpAuthStore, type McpAuthStore } from "./mcp-auth-store";
+import { getDefaultMcpAuthStore, mcpAuthKey, type McpAuthStore } from "./mcp-auth-store";
 import { McpAuthRequiredError, openInBrowser } from "./mcp-oauth";
 import { t } from "../common/i18n";
 
@@ -37,6 +37,8 @@ export type McpServerStatus = {
   prompts: string[];
   resourceCount: number;
   resources: string[];
+  /** A remote server with a saved browser sign-in that the user can sign out of. */
+  canSignOut?: boolean;
 };
 
 function buildMcpNamespacedName(
@@ -166,13 +168,66 @@ export class McpManager {
     await this.connectServer(name, effectiveConfig, { interactive: true });
   }
 
-  /** Forgets the saved sign-in of a remote server; the next reconnect asks for it again. */
+  private authStore(): McpAuthStore {
+    return this.options.authStore ?? getDefaultMcpAuthStore();
+  }
+
+  /** Whether a remote server has a browser sign-in saved (its key is not in headers). */
+  hasSavedSignIn(name: string): boolean {
+    const config = this.serverConfigs[name];
+    if (!config?.url) return false;
+    if (Object.keys(config.headers ?? {}).some((header) => header.toLowerCase() === "authorization")) return false;
+    try {
+      return Boolean(this.authStore().read(mcpAuthKey(config.url))?.tokens);
+    } catch {
+      return false;
+    }
+  }
+
+  /** Drops a server's tools, prompts, resources and client; returns whether it was connected. */
+  private dropServer(name: string): void {
+    for (const entry of this.tools.filter((tool) => tool.serverName === name)) {
+      this.clients = this.clients.filter((client) => client !== entry.client);
+      entry.client.disconnect();
+    }
+    this.tools = this.tools.filter((tool) => tool.serverName !== name);
+    this.prompts = this.prompts.filter((prompt) => prompt.serverName !== name);
+    this.resources = this.resources.filter((resource) => resource.serverName !== name);
+    this.onToolsListChanged?.();
+  }
+
+  /**
+   * Forgets the saved sign-in of a remote server and disconnects it: it shows as needing a sign-in
+   * until the user signs in again from /mcp.
+   */
   signOut(name: string): void {
     const config = this.serverConfigs[name];
     if (!config?.url) return;
     new McpRemoteClient(name, config.url, config.headers, process.env, undefined, undefined, {
-      store: this.options.authStore ?? getDefaultMcpAuthStore(),
+      store: this.authStore(),
     }).signOut();
+    this.dropServer(name);
+    this.setStatus({
+      name,
+      status: "auth_required",
+      connected: false,
+      error: t("mcpAuth.signedOut"),
+      toolCount: 0,
+      tools: [],
+      promptCount: 0,
+      prompts: [],
+      resourceCount: 0,
+      resources: [],
+    });
+  }
+
+  /** Disconnects a server and forgets it for this session. */
+  removeServer(name: string): void {
+    this.dropServer(name);
+    delete this.serverConfigs[name];
+    this.serverStatuses = this.serverStatuses.filter((status) => status.name !== name);
+    this.configuredServerNames = this.configuredServerNames.filter((configured) => configured !== name);
+    this.onStatusChanged?.();
   }
 
   private async connectServer(
@@ -300,6 +355,7 @@ export class McpManager {
         name,
         status: "ready",
         connected: true,
+        ...(this.hasSavedSignIn(name) ? { canSignOut: true } : {}),
         toolCount: serverTools.length,
         tools: toolNamespacedNames,
         promptCount: serverPrompts.length,
@@ -375,6 +431,16 @@ export class McpManager {
       this.toolSchemas.set(tool, schema);
     }
     return schema;
+  }
+
+  /** Whether a call to this MCP tool needs the user's approval under its server's approval setting. */
+  toolNeedsApproval(namespacedName: string): boolean {
+    const tool = this.tools.find((entry) => entry.namespacedName === namespacedName);
+    if (!tool) return false;
+    const approval = this.serverConfigs[tool.serverName]?.approval ?? "writes";
+    if (approval === "never") return false;
+    if (approval === "always") return true;
+    return tool.definition.annotations?.readOnlyHint !== true;
   }
 
   getMcpToolDefinitions(): ToolDefinition[] {

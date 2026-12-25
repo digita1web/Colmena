@@ -28,6 +28,8 @@ export type McpToolDefinition = {
   name: string;
   description?: string;
   inputSchema: McpInputSchema;
+  /** Hints the server declares; readOnlyHint true means the tool does not change anything. */
+  annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean; title?: string };
 };
 
 type ListToolsResult = {

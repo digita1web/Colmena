@@ -282,4 +282,13 @@ test("the manager marks a server that needs a sign-in, and a reconnect from /mcp
   assert.equal(manager.getStatus()[0]?.status, "ready", JSON.stringify(manager.getStatus()));
   assert.equal(browser.opened.length, 1);
   assert.ok(manager.getMcpToolDefinitions().some((tool) => tool.function.name === "mcp__protected__whoami"));
+  assert.equal(manager.getStatus()[0]?.canSignOut, true, "a saved sign-in can be signed out of");
+
+  manager.signOut("protected");
+  assert.equal(manager.getStatus()[0]?.status, "auth_required");
+  assert.equal(manager.hasSavedSignIn("protected"), false, "the token is forgotten");
+  assert.ok(!manager.getMcpToolDefinitions().some((tool) => tool.function.name === "mcp__protected__whoami"));
+
+  manager.removeServer("protected");
+  assert.deepEqual(manager.getStatus(), []);
 });

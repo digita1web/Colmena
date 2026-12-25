@@ -1,10 +1,14 @@
 {
   "name": "colmena",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "publisher": "digita1web",
   "displayName": "Colmena",
   "description": "%colmena.description%",
   "license": "Apache-2.0",
+  "homepage": "https://digita1web.github.io/Colmena/",
+  "bugs": {
+    "url": "https://github.com/digita1web/Colmena/issues"
+  },
   "type": "commonjs",
   "main": "./out/extension.js",
   "preview": true,
@@ -29,10 +33,12 @@
     "deepseek",
     "ai",
     "agent",
-    "code",
-    "cli",
-    "ide integration",
-    "ide companion"
+    "coding agent",
+    "code review",
+    "testing",
+    "mcp",
+    "spanish",
+    "espanol"
   ],
   "icon": "resources/colmena_icon.png",
   "activationEvents": [],
@@ -100,5 +106,9 @@
     "@types/markdown-it": "^14.1.1",
     "@types/vscode": "^1.85.0",
     "@vscode/vsce": "^4.1.1"
+  },
+  "galleryBanner": {
+    "color": "#1B1F27",
+    "theme": "dark"
   }
 }

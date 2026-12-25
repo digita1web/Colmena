@@ -7,6 +7,7 @@ import {
   CONNECTORS,
   addConnectorToUserSettings,
   connectorIdFromRegistryName,
+  removeConnectorFromUserSettings,
   searchMcpRegistry,
 } from "../mcp/connector-catalog";
 import { parseRemoteMcpUrl } from "../mcp/mcp-remote-client";
@@ -137,4 +138,14 @@ test("a registry name becomes a valid settings key", () => {
   assert.equal(connectorIdFromRegistryName("com.example/my server!"), "my-server");
   assert.equal(connectorIdFromRegistryName("io.github.acme/tool_x"), "tool_x");
   assert.equal(connectorIdFromRegistryName("com.example/***"), "mcp");
+});
+
+test("removing a connector edits only the user's settings and reports when it is not there", (t) => {
+  const file = tempSettings(t, {
+    mcpServers: { github: { url: "https://api.githubcopilot.com/mcp/" }, local: { command: "node" } },
+  });
+  assert.equal(removeConnectorFromUserSettings("github", file), true);
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, "utf8")).mcpServers, { local: { command: "node" } });
+  assert.equal(removeConnectorFromUserSettings("github", file), false, "already gone");
+  assert.equal(removeConnectorFromUserSettings("x", tempSettings(t, {})), false);
 });

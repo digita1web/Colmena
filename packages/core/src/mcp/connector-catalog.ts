@@ -146,8 +146,9 @@ export const CONNECTORS: readonly Connector[] = [
     id: "deepwiki",
     name: "DeepWiki",
     category: "docs",
-    // Not in the MCP Registry; the address comes from the official Devin documentation.
-    config: { url: "https://mcp.deepwiki.com/mcp" },
+    // Not in the MCP Registry; the address comes from the official Devin documentation. Its three
+    // tools only read public wikis but do not declare it, so they would otherwise ask every time.
+    config: { url: "https://mcp.deepwiki.com/mcp", approval: "never" },
     auth: { kind: "none" },
     docsUrl: "https://docs.devin.ai/work-with-devin/deepwiki-mcp",
   },
@@ -186,6 +187,21 @@ export function addConnectorToUserSettings(
   fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
   const mode = fs.existsSync(settingsPath) ? fs.statSync(settingsPath).mode & 0o777 : 0o600;
   fs.writeFileSync(settingsPath, `${JSON.stringify(settings, null, 2)}\n`, { encoding: "utf8", mode });
+}
+
+/**
+ * Removes a server from the user's settings. Returns false when it is not there (for example, when
+ * it comes from the project's settings, which Colmena does not edit for this).
+ */
+export function removeConnectorFromUserSettings(id: string, settingsPath: string = getUserSettingsPath()): boolean {
+  const settings = readEditableSettings(settingsPath);
+  if (!settings.mcpServers || !(id in settings.mcpServers)) return false;
+  const servers = { ...settings.mcpServers };
+  delete servers[id];
+  settings.mcpServers = servers;
+  const mode = fs.statSync(settingsPath).mode & 0o777;
+  fs.writeFileSync(settingsPath, `${JSON.stringify(settings, null, 2)}\n`, { encoding: "utf8", mode });
+  return true;
 }
 
 export type RegistryConnector = {

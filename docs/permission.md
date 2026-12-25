@@ -114,6 +114,10 @@ Con esto:
 
 **Sí, y durante esta sesión permitir…** vale solo para esta ejecución de la sesión y no se guarda en la configuración. Si cambias a otra sesión y vuelves, sigue valiendo. Las sesiones nuevas, las copias con `/fork` y las sesiones retomadas después de reiniciar vuelven a preguntar.
 
+## Conectores (MCP)
+
+Las herramientas de los servidores MCP usan el alcance `mcp`. Además, por defecto Colmena pregunta antes de una herramienta MCP que no se declara de solo lectura, aunque el modo sea `allowAll`. Se ajusta por servidor con `approval`, y un `mcp` en `allow` o `deny` gana sobre eso. Ver [mcp.md](mcp.md).
+
 ## Los permisos y las revisiones de calidad
 
 Los permisos deciden qué puede hacer el agente; las revisiones de calidad deciden cuándo puede dar un trabajo por terminado. Aunque todo esté permitido, Colmena no deja cerrar un cambio hasta que pasan las pruebas, el lint y los tipos del proyecto, y revisa cada cambio en busca de claves escritas en el código, comandos inseguros y dependencias vulnerables. Ver [calidad.md](calidad.md).

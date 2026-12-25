@@ -265,3 +265,42 @@ test("forced Plus without a Plus key identifies the missing Plus credential", as
     )
   );
 });
+
+test("the doctor lists MCP connectors with their key, sign-in and approval, without connecting", async () => {
+  const { inspectMcpServers } = await import("../doctor");
+  const { mcpAuthKey } = await import("colmena-core/mcp/mcp-auth-store");
+  const signedInKey = mcpAuthKey("https://mcp.supabase.com/mcp");
+  const store = { read: (key: string) => (key === signedInKey ? { tokens: { access_token: "x" } } : undefined) };
+  const checks = inspectMcpServers(
+    {
+      mcpServers: {
+        github: { url: "https://api.githubcopilot.com/mcp/", headers: { Authorization: "Bearer ${GITHUB_TOKEN}" } },
+        supabase: { url: "https://mcp.supabase.com/mcp" },
+        deepwiki: { url: "https://mcp.deepwiki.com/mcp", approval: "never" },
+        playwright: { command: "npx", args: ["-y", "@playwright/mcp@latest"] },
+        insecure: { url: "http://mcp.example.com/mcp" },
+      },
+    },
+    store,
+    {}
+  );
+  const byName = new Map(checks.map((check) => [check.name, check]));
+  assert.equal(byName.get("github")?.status, "WARN");
+  assert.match(byName.get("github")?.detail ?? "", /Uses GITHUB_TOKEN, which is not set/);
+  assert.match(byName.get("supabase")?.detail ?? "", /Signed in with the browser\. Asks before tools that may write\./);
+  assert.match(byName.get("deepwiki")?.detail ?? "", /No saved sign-in.*Never asks \(trusted\)/);
+  assert.match(byName.get("playwright")?.detail ?? "", /^local: npx -y @playwright\/mcp@latest\./);
+  assert.equal(byName.get("insecure")?.status, "FAIL");
+  const ready = inspectMcpServers(
+    {
+      mcpServers: {
+        github: { url: "https://api.githubcopilot.com/mcp/", headers: { Authorization: "Bearer ${GITHUB_TOKEN}" } },
+      },
+    },
+    store,
+    { GITHUB_TOKEN: "ghp_x" }
+  );
+  assert.equal(ready[0]?.status, "PASS");
+  assert.match(ready[0]?.detail ?? "", /Key from GITHUB_TOKEN/);
+  assert.equal(inspectMcpServers({}, store, {})[0]?.status, "SKIP");
+});

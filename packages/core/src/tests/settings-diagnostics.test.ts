@@ -206,3 +206,12 @@ test("a remote MCP server with only a url is valid, and a server without command
   f.write(f.user, { mcpServers: { bad: { url: "https://mcp.example.com/mcp", headers: { Authorization: 1 } } } });
   assert.equal(mcpWarnings().length, 1, "header values must be strings");
 });
+
+test("an MCP server's approval must be writes, always or never", (t) => {
+  const f = fixture(t);
+  const warnings = () => inspectSettings(f).checks.filter((check) => check.name === "MCP configuration");
+  f.write(f.user, { mcpServers: { docs: { url: "https://mcp.example.com/mcp", approval: "never" } } });
+  assert.deepEqual(warnings(), []);
+  f.write(f.user, { mcpServers: { docs: { url: "https://mcp.example.com/mcp", approval: "sometimes" } } });
+  assert.equal(warnings().length, 1);
+});

@@ -22,6 +22,15 @@ async function startRemoteServer(t: TestContext) {
       { description: "Echo the text back", inputSchema: z.object({ text: z.string() }) },
       async ({ text }) => ({ content: [{ type: "text", text: `echo: ${text}` }] })
     );
+    server.registerTool(
+      "peek",
+      {
+        description: "Reads without changing anything",
+        inputSchema: z.object({}),
+        annotations: { readOnlyHint: true },
+      },
+      async () => ({ content: [{ type: "text", text: "nothing changed" }] })
+    );
     return server;
   });
   const server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
@@ -93,7 +102,7 @@ test("a remote MCP server is reached over Streamable HTTP, with the configured h
   const tools = await client.listTools(10_000);
   assert.deepEqual(
     tools.map((tool) => tool.name),
-    ["echo"]
+    ["echo", "peek"]
   );
   const result = await client.callTool("echo", { text: "hola" }, 10_000);
   assert.deepEqual(result.content, [{ type: "text", text: "echo: hola" }]);
@@ -146,4 +155,20 @@ test("settings keep url and headers for a remote server, and the higher-priority
   assert.equal(resolved.mcpServers?.docs?.command, undefined);
   assert.equal(resolved.mcpServers?.mixed?.url, "https://mixed.example.com/mcp", "the project entry wins");
   assert.equal(resolved.mcpServers?.mixed?.command, undefined);
+});
+
+test("the manager asks before tools that may write, by each server's approval setting", async (t) => {
+  const remote = await startRemoteServer(t);
+  const manager = new McpManager();
+  t.after(() => manager.disconnect());
+  await manager.initialize({
+    writes: { url: remote.url },
+    always: { url: remote.url, approval: "always" },
+    never: { url: remote.url, approval: "never" },
+  });
+  assert.equal(manager.toolNeedsApproval("mcp__writes__echo"), true, "not declared read-only");
+  assert.equal(manager.toolNeedsApproval("mcp__writes__peek"), false, "declared read-only");
+  assert.equal(manager.toolNeedsApproval("mcp__always__peek"), true);
+  assert.equal(manager.toolNeedsApproval("mcp__never__echo"), false);
+  assert.equal(manager.toolNeedsApproval("mcp__unknown__tool"), false);
 });

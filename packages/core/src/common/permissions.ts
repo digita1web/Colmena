@@ -77,6 +77,11 @@ export type ComputeToolCallPermissionsOptions = {
   sessionAllows?: ReadonlySet<PermissionScope>;
   readPermissionExemptPaths?: string[];
   resolveSnippetPath?: (sessionId: string, snippetId: string) => string | null | undefined;
+  /**
+   * Whether an MCP tool needs the user's approval under its server's `approval` setting (by default,
+   * a tool not declared read-only). An explicit allow of the "mcp" scope still lets it through.
+   */
+  mcpToolNeedsApproval?: (toolName: string) => boolean;
 };
 
 export function parseToolCallForPermissions(toolCall: unknown): PermissionToolCall | null {
@@ -184,8 +189,17 @@ export function computeToolCallPermissions(options: ComputeToolCallPermissionsOp
       (scope) => scope === "unknown" || !options.sessionAllows?.has(scope) || options.settings?.deny.includes(scope)
     );
     const evaluatedPermission = evaluatePermissionScopes(scopes, options.settings);
-    const forcedAskScopes =
-      evaluatedPermission === "deny" ? [] : getAllowedForcedAskScopes(scopes, options.settings, options.forceAskScopes);
+    const mcpApproval =
+      evaluatedPermission === "allow" &&
+      scopes.includes("mcp") &&
+      !options.settings?.allow.includes("mcp") &&
+      options.mcpToolNeedsApproval?.(toolCall.function.name) === true
+        ? (["mcp"] as PermissionScope[])
+        : [];
+    const forcedAskScopes = mergeForced(
+      evaluatedPermission === "deny" ? [] : getAllowedForcedAskScopes(scopes, options.settings, options.forceAskScopes),
+      mcpApproval
+    );
     const permission = forcedAskScopes.length > 0 ? "ask" : evaluatedPermission;
     permissions.push({ toolCallId: toolCall.id, permission });
     if (permission === "ask") {
@@ -264,6 +278,10 @@ function getAllowedForcedAskScopes(
     (scope): scope is PermissionScope =>
       scope !== "unknown" && forceAskScopes.includes(scope) && evaluatePermissionScopes([scope], settings) === "allow"
   );
+}
+
+function mergeForced(first: PermissionScope[], second: PermissionScope[]): PermissionScope[] {
+  return [...first, ...second.filter((scope) => !first.includes(scope))];
 }
 
 function mergeAskScopes(existing: AskPermissionScope[], forced: PermissionScope[]): AskPermissionScope[] {

@@ -251,7 +251,11 @@ for (const action of ["/exit", "Ctrl+D twice"] as const) {
         ],
       };
     });
-    await h.initMcpServers({ probe: { command: process.execPath, args: [createMcpTestServer(t)] } });
+    // The test server's tools do not declare themselves read-only, so by default Colmena would ask
+    // first; this test is about exiting during the call itself.
+    await h.initMcpServers({
+      probe: { command: process.execPath, args: [createMcpTestServer(t)], approval: "never" },
+    });
     assert.equal(h.manager.getMcpStatus()[0]?.status, "ready", JSON.stringify(h.manager.getMcpStatus()));
     await h.submit("call the MCP tool");
     await entered.promise;

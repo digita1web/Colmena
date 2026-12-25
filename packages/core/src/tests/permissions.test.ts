@@ -816,3 +816,85 @@ test("session grants override ask and Plan forced scopes, preserve deny, and lea
   assert.equal(hasUserPermissionReplies({ sessionAllows: ["network"] }), true);
   assert.equal(hasUserPermissionReplies({ sessionAllows: [] }), false);
 });
+
+test("an MCP tool that may write asks first, unless the user allowed mcp or it is denied", () => {
+  const call = (name: string) => ({ id: name, type: "function", function: { name, arguments: "{}" } });
+  const plan = (settings: PermissionSettings, needsApproval: (name: string) => boolean) =>
+    computeToolCallPermissions({
+      sessionId: "s",
+      projectRoot: os.tmpdir(),
+      settings: { allow: [], deny: [], ask: [], defaultMode: "allowAll", addWorkingDirs: [], ...settings },
+      toolCalls: [call("mcp__github__create_issue"), call("mcp__github__get_issue")],
+      mcpToolNeedsApproval: needsApproval,
+    });
+  const writes = (name: string) => name.endsWith("create_issue");
+
+  const byDefault = plan({}, writes);
+  assert.deepEqual(
+    byDefault.permissions.map((item) => item.permission),
+    ["ask", "allow"],
+    "the write asks, the read passes"
+  );
+  assert.deepEqual(byDefault.askPermissions[0]?.scopes, ["mcp"]);
+
+  const allowed = plan({ allow: ["mcp"] }, writes);
+  assert.deepEqual(
+    allowed.permissions.map((item) => item.permission),
+    ["allow", "allow"],
+    "an explicit allow of mcp is respected"
+  );
+
+  const denied = plan({ deny: ["mcp"] }, writes);
+  assert.deepEqual(
+    denied.permissions.map((item) => item.permission),
+    ["deny", "deny"]
+  );
+
+  const untouched = plan({}, () => false);
+  assert.deepEqual(
+    untouched.permissions.map((item) => item.permission),
+    ["allow", "allow"],
+    "no approval setting, no question"
+  );
+});
+
+test("an MCP tool that may write asks first, unless the user allowed mcp or it is denied", () => {
+  const call = (name: string) => ({ id: name, type: "function", function: { name, arguments: "{}" } });
+  const plan = (settings: Partial<PermissionSettings>, needsApproval: (name: string) => boolean) =>
+    computeToolCallPermissions({
+      sessionId: "s",
+      projectRoot: os.tmpdir(),
+      settings: { allow: [], deny: [], ask: [], defaultMode: "allowAll", addWorkingDirs: [], ...settings },
+      toolCalls: [call("mcp__github__create_issue"), call("mcp__github__get_issue")],
+      mcpToolNeedsApproval: needsApproval,
+    });
+  const writes = (name: string) => name.endsWith("create_issue");
+
+  const byDefault = plan({}, writes);
+  assert.deepEqual(
+    byDefault.permissions.map((item) => item.permission),
+    ["ask", "allow"],
+    "the write asks, the read passes"
+  );
+  assert.deepEqual(byDefault.askPermissions[0]?.scopes, ["mcp"]);
+
+  const allowed = plan({ allow: ["mcp"] }, writes);
+  assert.deepEqual(
+    allowed.permissions.map((item) => item.permission),
+    ["allow", "allow"],
+    "an explicit allow of mcp is respected"
+  );
+
+  const denied = plan({ deny: ["mcp"] }, writes);
+  assert.deepEqual(
+    denied.permissions.map((item) => item.permission),
+    ["deny", "deny"]
+  );
+
+  const untouched = plan({}, () => false);
+  assert.deepEqual(
+    untouched.permissions.map((item) => item.permission),
+    ["allow", "allow"],
+    "no approval needed, no question"
+  );
+});

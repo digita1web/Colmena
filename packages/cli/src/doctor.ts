@@ -16,6 +16,9 @@ import {
   type PlusSubscriptionStatus,
 } from "colmena-core/common/plus-subscription";
 import { inspectRuntime, inspectUpdates } from "./doctor-system";
+import { getDefaultMcpAuthStore, mcpAuthKey, type McpAuthStore } from "colmena-core/mcp/mcp-auth-store";
+import { parseRemoteMcpUrl } from "colmena-core/mcp/mcp-remote-client";
+import type { McpServerConfig } from "colmena-core/settings";
 import { getCliVersion } from "./utils/version";
 import { getPackageJson } from "./utils/package";
 import { isUpdateCheckEnabled } from "./common/update-check";
@@ -317,6 +320,87 @@ export function inspectVerificationGate(
   ];
 }
 
+/**
+ * The configured MCP servers, read from the settings only: kind, address, where the key comes from,
+ * whether a browser sign-in is saved, and when Colmena asks before using them. Nothing connects.
+ */
+export function inspectMcpServers(
+  settings:
+    | {
+        mcpServers?: Record<string, McpServerConfig>;
+        permissions?: { allow?: string[]; deny?: string[] };
+      }
+    | null
+    | undefined,
+  store: Pick<McpAuthStore, "read"> = getDefaultMcpAuthStore(),
+  env: Record<string, string | undefined> = process.env
+): DiagnosticCheck[] {
+  const servers = Object.entries(settings?.mcpServers ?? {});
+  if (servers.length === 0) return [{ status: "SKIP", name: "MCP", detail: t("doctorMcp.none") }];
+  const allowed = settings?.permissions?.allow?.includes("mcp") === true;
+  const denied = settings?.permissions?.deny?.includes("mcp") === true;
+  return servers.map(([name, config]): DiagnosticCheck => {
+    const approval = denied
+      ? t("doctorMcp.approvalDenied")
+      : allowed
+        ? t("doctorMcp.approvalAllowed")
+        : config.approval === "never"
+          ? t("doctorMcp.approvalNever")
+          : config.approval === "always"
+            ? t("doctorMcp.approvalAlways")
+            : t("doctorMcp.approvalWrites");
+    if (config.command) {
+      return {
+        status: "PASS",
+        name,
+        detail: t("doctorMcp.local", { command: [config.command, ...(config.args ?? [])].join(" "), approval }),
+      };
+    }
+    if (!config.url) return { status: "FAIL", name, detail: t("doctorMcp.needsCommandOrUrl") };
+    let url: URL;
+    try {
+      url = parseRemoteMcpUrl(name, config.url);
+    } catch (error) {
+      return { status: "FAIL", name, detail: error instanceof Error ? error.message : String(error) };
+    }
+    const values = { ...env, ...config.env };
+    const variables = [
+      ...new Set(
+        Object.values(config.headers ?? {}).flatMap((value) =>
+          [...value.matchAll(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g)].map((match) => match[1]!)
+        )
+      ),
+    ];
+    const missing = variables.filter((variable) => !values[variable]);
+    const hasAuthorization = Object.keys(config.headers ?? {}).some(
+      (header) => header.toLowerCase() === "authorization"
+    );
+    let signedIn = false;
+    if (!hasAuthorization) {
+      try {
+        signedIn = Boolean(store.read(mcpAuthKey(url.href))?.tokens);
+      } catch {
+        signedIn = false;
+      }
+    }
+    const auth =
+      missing.length > 0
+        ? t("doctorMcp.tokenMissing", { vars: missing.join(", ") })
+        : variables.length > 0
+          ? t("doctorMcp.tokenReady", { vars: variables.join(", ") })
+          : hasAuthorization
+            ? t("doctorMcp.headerKey")
+            : signedIn
+              ? t("doctorMcp.signedIn")
+              : t("doctorMcp.noSignIn");
+    return {
+      status: missing.length > 0 || denied ? "WARN" : "PASS",
+      name,
+      detail: t("doctorMcp.remote", { url: url.href, auth, approval }),
+    };
+  });
+}
+
 export async function runDoctor(options: DoctorOptions = {}): Promise<number> {
   const projectRoot = options.projectRoot ?? process.cwd();
   const home = options.home ?? os.homedir();
@@ -358,6 +442,7 @@ export async function runDoctor(options: DoctorOptions = {}): Promise<number> {
     { name: t("doctor.configuration"), checks: inspection.checks },
     { name: t("doctor.effectiveSettings"), checks: effectiveSettingsChecks(inspection) },
     api,
+    { name: t("doctorMcp.section"), checks: inspectMcpServers(inspection.settings) },
     {
       name: t("doctor.codeQuality"),
       checks: [

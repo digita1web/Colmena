@@ -7,9 +7,20 @@ type Props = {
   statuses: McpServerStatus[];
   onCancel: () => void;
   onReconnect: (name: string) => void;
+  onSignOut?: (name: string) => void;
+  onRemove?: (name: string) => void;
+  /** Servers in the user's settings, which can be removed from here. */
+  removable?: ReadonlySet<string>;
 };
 
-export function McpStatusList({ statuses, onCancel, onReconnect }: Props): React.ReactElement {
+export function McpStatusList({
+  statuses,
+  onCancel,
+  onReconnect,
+  onSignOut,
+  onRemove,
+  removable,
+}: Props): React.ReactElement {
   const { columns, rows } = useWindowSize();
 
   // 视图模式：server-list（服务器列表） 或 server-detail（服务器详情）
@@ -62,6 +73,9 @@ export function McpStatusList({ statuses, onCancel, onReconnect }: Props): React
         onBack={goBack}
         onCancel={onCancel}
         onReconnect={onReconnect}
+        onSignOut={onSignOut}
+        onRemove={onRemove}
+        removable={removable?.has(statuses[selectedServerIndex]?.name ?? "") === true}
         rows={rows}
         columns={columns}
       />
@@ -330,6 +344,9 @@ function ServerDetailView({
   onBack,
   onCancel,
   onReconnect,
+  onSignOut,
+  onRemove,
+  removable,
   rows,
   columns,
 }: {
@@ -337,27 +354,37 @@ function ServerDetailView({
   onBack: () => void;
   onCancel: () => void;
   onReconnect: (name: string) => void;
+  onSignOut?: (name: string) => void;
+  onRemove?: (name: string) => void;
+  removable: boolean;
   rows: number;
   columns: number;
 }): React.ReactElement {
   const [activeIndex, setActiveIndex] = React.useState(0);
   const hasReconnect = server.status === "failed" || server.status === "auth_required";
   const canScroll = server.status === "ready";
+  // Actions come first in the list, before the tools; each runs on Enter.
+  const actions = useMemo(() => {
+    const list: Array<{ name: string; run: () => void }> = [];
+    if (hasReconnect)
+      list.push({
+        name: server.status === "auth_required" ? t("mcpList.signIn") : t("mcpList.reconnect"),
+        run: () => onReconnect(server.name),
+      });
+    if (server.canSignOut && onSignOut) list.push({ name: t("mcpList.signOut"), run: () => onSignOut(server.name) });
+    if (removable && onRemove) list.push({ name: t("mcpList.remove"), run: () => onRemove(server.name) });
+    return list;
+  }, [server, hasReconnect, removable, onReconnect, onSignOut, onRemove]);
+  const hasActions = actions.length > 0;
 
   // 合并所有 items（tools, prompts, resources）+ Reconnect 选项
   const allItems = useMemo(() => {
-    const items: { type: string; name: string }[] = [];
-    if (hasReconnect) {
-      items.push({
-        type: "action",
-        name: server.status === "auth_required" ? t("mcpList.signIn") : t("mcpList.reconnect"),
-      });
-    }
+    const items: { type: string; name: string }[] = actions.map((action) => ({ type: "action", name: action.name }));
     server.tools.forEach((tool) => items.push({ type: "tool", name: tool }));
     server.prompts.forEach((prompt) => items.push({ type: "prompt", name: prompt }));
     server.resources.forEach((resource) => items.push({ type: "resource", name: resource }));
     return items;
-  }, [server, hasReconnect]);
+  }, [server, actions]);
 
   const totalItems = allItems.length;
 
@@ -395,15 +422,15 @@ function ServerDetailView({
       return;
     }
     if (key.return || input === " ") {
-      if (activeIndex === 0 && hasReconnect) {
-        onReconnect(server.name);
+      if (activeIndex < actions.length) {
+        actions[activeIndex]!.run();
         onBack();
         return;
       }
       onBack();
       return;
     }
-    if (!canScroll && !hasReconnect) return;
+    if (!canScroll && !hasActions) return;
     if (key.upArrow) {
       setActiveIndex((prev) => Math.max(0, prev - 1));
       return;

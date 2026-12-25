@@ -244,7 +244,8 @@ export function inspectSettings(options: {
           (server.url !== undefined && typeof server.url !== "string") ||
           (server.headers !== undefined &&
             (!isObject(server.headers) || Object.values(server.headers).some((value) => typeof value !== "string"))) ||
-          (typeof server.command !== "string" && typeof server.url !== "string")
+          (typeof server.command !== "string" && typeof server.url !== "string") ||
+          (server.approval !== undefined && !["writes", "always", "never"].includes(String(server.approval)))
         )
           checks.push({
             status: "WARN",

@@ -158,6 +158,7 @@ export {
   CONNECTORS,
   addConnectorToUserSettings,
   connectorIdFromRegistryName,
+  removeConnectorFromUserSettings,
   searchMcpRegistry,
   type Connector,
   type RegistryConnector,

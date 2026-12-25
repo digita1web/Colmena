@@ -41,6 +41,11 @@ export type McpServerConfig = {
   env?: Record<string, string>;
   url?: string;
   headers?: Record<string, string>;
+  /**
+   * When Colmena asks before using one of the server's tools: "writes" (default) for any tool the
+   * server does not declare read-only, "always" for every call, "never" for none.
+   */
+  approval?: "writes" | "always" | "never";
 };
 
 export type PermissionScope =
@@ -658,6 +663,8 @@ function mergeMcpServers(
     const config: McpServerConfig = command
       ? { command, args: projectConfig?.args ?? userConfig?.args }
       : { url, headers: chosen?.headers };
+    const approval = chosen?.approval;
+    if (approval === "writes" || approval === "always" || approval === "never") config.approval = approval;
     if (Object.keys(env).length > 0) {
       config.env = env;
     }

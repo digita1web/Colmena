@@ -47,7 +47,7 @@ Estos son todos los campos de primer nivel, seguidos de los que van dentro de `e
 | `notify` | texto | Ruta completa de un script que avisa cuando cambia el estado de una tarea (por ejemplo, un mensaje de Slack) |
 | `webSearchTool` | texto | Ruta completa de un script de búsqueda web propio |
 | `deepseekSearchApiEnabled` | booleano | Usa la búsqueda web oficial de DeepSeek (por defecto `true`) |
-| `mcpServers` | objeto | Los servidores MCP, locales (`command`) o remotos (`url` y `headers`); la clave es el nombre del servicio y el valor su configuración (ver [mcp.md](./mcp.md)) |
+| `mcpServers` | objeto | Los servidores MCP, locales (`command`) o remotos (`url` y `headers`), con `approval` para decidir cuándo preguntan; la clave es el nombre del servicio y el valor su configuración (ver [mcp.md](./mcp.md)) |
 | `temperature` | número | Temperatura del modelo, de `0` a `2` |
 | `permissions` | objeto | Política de permisos y carpetas de trabajo extra con `addWorkingDirs` (ver [permission.md](./permission.md)) |
 | `enabledSkills` | objeto | Qué skills están activas, por nombre |

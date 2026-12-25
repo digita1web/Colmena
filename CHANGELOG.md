@@ -1,5 +1,17 @@
 # Cambios
 
+## 0.9.1 (25 de diciembre de 2026)
+
+### Conectores bajo tu control
+
+Un conector ya no actúa en tu cuenta sin avisar. Por defecto, Colmena usa sin preguntar las herramientas que el servidor declara de solo lectura y te pide permiso antes de cualquier otra, aunque tus permisos estén en "permitir todo". Cada servidor se ajusta con `approval`: `"writes"` (por defecto), `"always"` o `"never"`. Un `mcp` en `permissions.allow` o `permissions.deny` gana sobre eso. DeepWiki, que solo lee pero no lo declara, entra desde `/conectores` con `"approval": "never"`.
+
+En `/mcp`, cada servidor remoto con sesión guardada tiene "Cerrar sesión", y cada servidor de tu configuración personal tiene "Quitar de mi configuración". `colmena --doctor` suma una sección de conectores: de dónde sale cada clave y si la variable existe, si hay una sesión guardada y cuándo pregunta, sin conectarse a nada.
+
+### Publicación
+
+Cada versión de npm queda ahora en espera hasta que un mantenedor la aprueba en npmjs.com con su verificación en dos pasos. El flujo publica con la identidad de GitHub (Trusted Publishing) y ya no guarda ninguna clave de npm.
+
 ## 0.9.0 (25 de diciembre de 2026)
 
 Primera versión en npm: se instala con `npm install -g @digita1web/colmena`. Trae conectores, un modelo más fuerte donde un error cuesta caro y todo en español.
