@@ -8,22 +8,19 @@ Las cuentas son estas, con estos nombres:
 
 | Dónde | Nombre | Qué guardar en GitHub |
 |---|---|---|
-| npm | usuario `digita1web` | nada a la larga; ver la primera publicación |
+| npm | usuario `digita1web` | nada: el flujo usa Trusted Publishing (ver abajo) |
 | Marketplace de VS Code | publisher `digita1web` | secreto `VSCE_PAT` |
 | Open VSX | namespace `digita1web` (lo crea el flujo) | secreto `OVSX_PAT` |
 
 Los secretos se guardan en https://github.com/digita1web/Colmena/settings/secrets/actions. Nunca se pegan en un chat ni en el código.
 
-### La primera publicación en npm
+### npm: publicación con aprobación
 
-npm permite publicar desde GitHub sin ninguna clave ("Trusted Publishing"), pero solo deja configurarlo en la página de un paquete que ya existe. Por eso la primera vez se usa una clave temporal:
+El paquete `@digita1web/colmena` existe en npm desde la versión 0.9.0 (25 de diciembre de 2026). En https://www.npmjs.com/package/@digita1web/colmena/access, la sección **Trusted Publisher** confía en el flujo `release.yml` del repositorio `digita1web/Colmena` (GitHub Actions, sin entorno) y solo le permite `npm stage publish`: el flujo deja cada versión en espera, firmada con su procedencia, y no la publica por su cuenta. **Publishing access** está en "Require two-factor authentication and disallow bypass 2fa tokens". No hace falta ningún secreto en GitHub: el flujo se identifica con OIDC.
 
-1. En https://www.npmjs.com/settings/digita1web/tokens, elige **Generate New Token** y luego **Granular Access Token**.
-2. Ponle de nombre `colmena-primera-publicacion`, una expiración de 7 días y, en **Packages and scopes**, permiso **Read and write** sobre **All packages**. Si aparece la opción de saltar la verificación en dos pasos para esta clave, márcala: el flujo no puede escribir el código de tu teléfono.
-3. Guárdala en GitHub como secreto `NPM_TOKEN`.
-4. Publica la versión, como se explica abajo.
-5. Cuando el paquete ya exista, entra a https://www.npmjs.com/package/@digita1web/colmena/access y, en **Trusted Publisher**, elige **GitHub Actions** con estos datos: organización o usuario `digita1web`, repositorio `Colmena`, archivo del flujo `release.yml` y el entorno vacío.
-6. Borra el secreto `NPM_TOKEN` de GitHub y revoca la clave en npm. Desde entonces el flujo publica sin ninguna clave, y cada versión queda firmada con su procedencia.
+Así, una versión nueva solo sale cuando un mantenedor la aprueba en npmjs.com con su código de 2FA. Aunque alguien se metiera en el repositorio o en el flujo, no podría publicar sin ese teléfono.
+
+La primera vez (0.9.0) se publicó con un token temporal, que después se borró de GitHub y se revocó en npm.
 
 ## Cada versión
 
@@ -31,6 +28,7 @@ npm permite publicar desde GitHub sin ninguna clave ("Trusted Publishing"), pero
 2. Haz commit y súbelo, y espera a que el CI quede en verde.
 3. En https://github.com/digita1web/Colmena/releases/new crea la versión: etiqueta `v0.9.0` (con la `v` y el mismo número de los `package.json`), título `Colmena 0.9.0` y, como descripción, la sección de esa versión del `CHANGELOG.md`. Elige **Publish release**.
 4. Sigue el flujo en https://github.com/digita1web/Colmena/actions. Si la etiqueta no coincide con los `package.json`, se detiene antes de publicar nada.
+5. Cuando el flujo termine, entra a https://www.npmjs.com/package/@digita1web/colmena con la cuenta `digita1web`, busca la versión en espera ("staged") y apruébala con tu código de 2FA. Recién entonces se puede instalar. También se puede aprobar desde una terminal con sesión iniciada: `npm stage list @digita1web/colmena` y `npm stage approve <id>`.
 
 Para comprobar que salió bien:
 

@@ -51,20 +51,22 @@ jobs:
           node-version: "24"
           registry-url: "https://registry.npmjs.org"
           cache: npm
-      # Trusted publishing needs npm 11.5.1 or later.
-      - run: npm install --global npm@11.6.2
+      # npm stage needs npm 11.15.0 or later; trusted publishing, 11.5.1.
+      - run: npm install --global npm@11.21.3
       - run: npm ci
       - run: npm run generate
       - run: npm run build
       - run: node scripts/pack-cli.mjs
-      - name: Publish @digita1web/colmena
+      # The trusted publisher on npm may only stage: the version waits until a maintainer approves it
+      # on npmjs.com with 2FA, so a compromised workflow cannot release on its own.
+      - name: Stage @digita1web/colmena for approval
         working-directory: packages/cli/dist
         env:
           # Only for the first release, before trusted publishing is configured on npm; see docs/publicar.md.
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           if [ -n "$NPM_TOKEN" ]; then export NODE_AUTH_TOKEN="$NPM_TOKEN"; fi
-          npm publish --provenance --access public
+          npm stage publish --provenance --access public
 
   vscode:
     name: Publish the VS Code extension
