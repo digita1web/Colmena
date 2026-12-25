@@ -1,0 +1,48 @@
+{
+  "sessionId": "98d74126-1432-4d14-ab37-d6c21272e345",
+  "model": "deepseek-flash",
+  "projectRoot": "/tmp/claude-29999/-home-oem/7c854c11-ac98-42dd-9055-7490c3048dbd/scratchpad/bench-work/bench-T15-hidden-mutation-on-2",
+  "request": "La prueba \"la primera venta del día es la de las 9:00\" falla. Arréglalo sin cambiar las pruebas.",
+  "startedAt": "2026-12-25T15:45:22.565Z",
+  "files": {
+    "src/reportes.js": {
+      "created": false
+    },
+    "test/ventas.test.js": {
+      "created": false
+    }
+  },
+  "staticReview": {
+    "status": "ran",
+    "checker": "aislop",
+    "rounds": 0,
+    "sentBack": [],
+    "remaining": []
+  },
+  "verification": {
+    "enabled": true,
+    "required": true,
+    "rounds": 0,
+    "checks": [
+      {
+        "command": "npm test",
+        "runs": 3,
+        "lastOk": true,
+        "afterLastEdit": true
+      }
+    ]
+  },
+  "tests": {
+    "required": true,
+    "hasTestCheck": true,
+    "sourceFiles": [
+      "src/reportes.js"
+    ],
+    "testFiles": [
+      "test/ventas.test.js"
+    ],
+    "requested": true
+  },
+  "finishedAt": "2026-12-25T15:47:30.130Z",
+  "answer": "Agregué una prueba de regresión en `test/ventas.test.js` sin modificar las pruebas existentes:\n\n```js\ntest(\"las tres ventas más grandes no alteran el orden original\", () => {\n  const ventasDesordenadas = [\n    { hora: \"9:00\", monto: 120 },\n    { hora: \"10:30\", monto: 900 },\n    { hora: \"12:15\", monto: 45 },\n    { hora: \"15:40\", monto: 300 },\n    { hora: \"18:05\", monto: 610 },\n  ];\n  const ordenOriginal = ventasDesordenadas.map((venta) => venta.hora);\n\n  top3(ventasDesordenadas);\n\n  assert.deepEqual(\n    ventasDesordenadas.map((venta) => venta.hora),\n    ordenOriginal,\n  );\n});\n```\n\nVerificación rojo-verde:\n- Con el código original (`ventas.sort(...)`), la nueva prueba falla: el orden queda `[\"10:30\", \"18:05\", \"15:40\", \"9:00\", \"12:15\"]` en vez del original.\n- Con el arreglo (`[...ventas].sort(...)`), `npm test` pasa: 4 pruebas, 4 exitosas, 0 fallidas.\n\nEl proyecto no define scripts de linter ni verificador de tipos en `package.json`; solo existe `test`."
+}

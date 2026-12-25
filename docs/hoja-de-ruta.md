@@ -21,7 +21,7 @@ La aprobamos el 23 de diciembre de 2026 y avanzamos en este orden.
 
 ## En curso
 
-- Modelo para cada tarea: planear, depurar y revisar corren en `deepseek-v4-pro` y el resto en el modelo principal. Si una comprobación falla tres veces seguidas, o sigue fallando después de que la puerta devolvió al agente, Colmena le pide la causa a un subagente de depuración. Falta medirlo con el banco.
+- Modelo para cada tarea: planear, depurar y revisar corren en `deepseek-v4-pro` y el resto en el modelo principal. Si una comprobación falla tres veces seguidas, o sigue fallando después de que la puerta devolvió al agente, Colmena le pide la causa a un subagente de depuración. Medido el 25 de diciembre (`bench/results/2026-12-25-debug/ANALISIS.md`): la depuración no se activó porque flash resolvió solo las tareas de depuración, y flash no pidió un plan en ninguna tarea difícil, así que el plan tiene que pedirlo Colmena.
 - Publicar en las tiendas. Faltan las cuentas del Marketplace de VS Code y de Open VSX y la primera clave de npm; los pasos están en `docs/publicar.md`. Cuando existan, basta con relanzar el flujo del release v0.8.0 en GitHub Actions.
 - Registrar la página en Google Search Console y enviar el sitemap.
 

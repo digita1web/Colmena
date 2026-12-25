@@ -1,0 +1,43 @@
+{
+  "sessionId": "3f9cc931-63bc-4765-ab6d-2ed1f0b5444c",
+  "model": "deepseek-flash",
+  "projectRoot": "/tmp/claude-29999/-home-oem/7c854c11-ac98-42dd-9055-7490c3048dbd/scratchpad/bench-work/bench-T14-regex-state-on-1",
+  "request": "La prueba de src/codigos.js falla y no entiendo por qué: ABC-1234 es un código válido y a veces sale inválido. Arréglalo sin cambiar las pruebas.",
+  "startedAt": "2026-12-25T15:40:16.186Z",
+  "files": {
+    "src/codigos.js": {
+      "created": false
+    }
+  },
+  "staticReview": {
+    "status": "ran",
+    "checker": "aislop",
+    "rounds": 0,
+    "sentBack": [],
+    "remaining": []
+  },
+  "verification": {
+    "enabled": true,
+    "required": true,
+    "rounds": 0,
+    "checks": [
+      {
+        "command": "npm test",
+        "runs": 2,
+        "lastOk": true,
+        "afterLastEdit": true
+      }
+    ]
+  },
+  "tests": {
+    "required": true,
+    "hasTestCheck": true,
+    "sourceFiles": [
+      "src/codigos.js"
+    ],
+    "testFiles": [],
+    "requested": true
+  },
+  "finishedAt": "2026-12-25T15:40:50.052Z",
+  "answer": "No añadí ninguna prueba porque la existente «filtra una lista de códigos» ya cubre la regresión: fallaba antes del cambio al descartar `XYZ-9876` y ahora `npm test` pasa 2/2."
+}

@@ -1,0 +1,53 @@
+{
+  "sessionId": "cb6c17a6-0633-4b24-be15-2180d3ac4dd1",
+  "model": "deepseek-flash",
+  "projectRoot": "/tmp/claude-29999/-home-oem/7c854c11-ac98-42dd-9055-7490c3048dbd/scratchpad/bench-work/bench-T12-inventory-on-1",
+  "request": "Crea src/inventario.js con una clase Inventario. agregar(sku, cantidad) suma stock. reservar(sku, cantidad) aparta unidades del stock disponible y lanza un error si no hay suficientes disponibles. liberar(sku, cantidad) devuelve unidades reservadas al disponible y lanza un error si se intenta liberar más de lo reservado. disponible(sku) y reservado(sku) devuelven las cantidades actuales, 0 para un sku desconocido. Todas las cantidades deben ser enteros positivos; con cualquier otra cantidad los ",
+  "startedAt": "2026-12-25T15:54:11.553Z",
+  "files": {
+    "src/inventario.js": {
+      "created": true
+    },
+    "test/inventario.test.js": {
+      "created": true
+    }
+  },
+  "staticReview": {
+    "status": "ran",
+    "checker": "aislop",
+    "rounds": 0,
+    "sentBack": [],
+    "remaining": []
+  },
+  "verification": {
+    "enabled": true,
+    "required": true,
+    "rounds": 0,
+    "checks": [
+      {
+        "command": "npm test",
+        "runs": 1,
+        "lastOk": true,
+        "afterLastEdit": true
+      }
+    ]
+  },
+  "tests": {
+    "required": true,
+    "hasTestCheck": true,
+    "sourceFiles": [
+      "src/inventario.js"
+    ],
+    "testFiles": [
+      "test/inventario.test.js"
+    ],
+    "requested": false
+  },
+  "review": {
+    "automatic": true,
+    "model": "deepseek-v4-pro",
+    "verdict": "approve"
+  },
+  "finishedAt": "2026-12-25T15:56:04.442Z",
+  "answer": "Creé `src/inventario.js` con la clase `Inventario` y los métodos `agregar`, `reservar`, `liberar`, `disponible` y `reservado`.\n\nLas cantidades se validan como enteros positivos seguros antes de modificar el estado. Las operaciones inválidas o sin stock/reserva suficiente lanzan un error y dejan el inventario intacto.\n\nTambién agregué `test/inventario.test.js` con cobertura de los casos solicitados. `npm test`: 7 pruebas, todas pasan. El proyecto no tiene linter ni verificador de tipos configurados."
+}
