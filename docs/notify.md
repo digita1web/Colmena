@@ -1,212 +1,211 @@
-# Colmena 任务状态通知
+# Avisos de estado de las tareas
 
-当会话完成、失败、等待用户输入或等待权限确认时，Colmena 可以自动执行一个通知脚本，将会话状态发送到你指定的渠道（如 Slack、系统通知等）。
+Cuando una sesión termina, falla, espera que escribas algo o espera tu permiso, Colmena puede correr un script que te avise por el canal que elijas: Slack, Telegram, Discord, una notificación del sistema o la propia terminal.
 
-## 工作原理
+## Cómo funciona
 
-在 `settings.json` 中配置 `notify` 字段，指向一个可执行脚本的完整路径。每次会话进入上述状态时，Colmena 会执行该脚本，并通过环境变量注入上下文信息。恢复执行后再次暂停或结束时，会再次通知。
+Pon en el campo `notify` de `settings.json` la ruta completa de un script ejecutable. Cada vez que una sesión llega a uno de esos estados, Colmena corre el script y le pasa los datos en variables de entorno. Si la sesión sigue, vuelve a avisar cuando se detenga o termine otra vez.
 
-## 注入的环境变量
+## Variables que recibe el script
 
-| 环境变量 | 说明 |
-|----------|------|
-| `DURATION` | 本次执行从开始到暂停或结束的耗时，单位秒（整数）；恢复执行后重新计时 |
-| `STATUS` | 实际会话状态：`completed`（完成）、`failed`（失败）、`waiting_for_user`（等待用户输入）或 `ask_permission`（等待权限确认） |
-| `FAIL_REASON` | 失败原因（仅失败时设置） |
-| `BODY` | 最后一条 AI 助手回复的文本内容 |
-| `TITLE` | 会话标题（对应 resume 列表中的标题） |
-| `SESSION_ID` | 触发本次通知的会话 ID |
+| Variable | Qué contiene |
+|----------|--------------|
+| `DURATION` | Segundos desde que empezó esta ejecución hasta que se detuvo o terminó; vuelve a cero cuando sigue |
+| `STATUS` | El estado: `completed`, `failed`, `waiting_for_user` (espera que escribas) o `ask_permission` (espera tu permiso) |
+| `FAIL_REASON` | El motivo del fallo (solo cuando falló) |
+| `BODY` | El texto de la última respuesta del agente |
+| `TITLE` | El título de la sesión (el mismo de la lista de sesiones) |
+| `SESSION_ID` | El identificador de la sesión |
 
-## 配置方法
+## Configuración
 
-编辑 `~/.colmena/settings.json`，添加 `notify` 字段：
+Agrega el campo `notify` a `~/.colmena/settings.json`:
 
 ```json
 {
   "env": {
-    "MODEL": "deepseek-v4-pro",
+    "MODEL": "deepseek-flash",
     "BASE_URL": "https://api.deepseek.com",
     "API_KEY": "sk-..."
   },
-  "thinkingEnabled": true,
-  "reasoningEffort": "max",
-  "notify": "/path/to/your-notify-script.sh"
+  "notify": "/ruta/a/tu-script-de-avisos.sh"
 }
 ```
 
-你也可以在 `env` 中配置通知脚本所需的自定义环境变量，例如 Slack Webhook URL：
+En `env` también puedes poner variables para el script, como la dirección de un webhook. El script las recibe en su entorno:
 
 ```json
 {
   "env": {
-    "MODEL": "deepseek-v4-pro",
-    "BASE_URL": "https://api.deepseek.com",
-    "API_KEY": "sk-...",
     "SLACK_WEBHOOK_URL": "https://hooks.slack.com/services/*****/****/**********"
   },
-  "notify": "/Users/you/.colmena/notify-slack.sh"
+  "notify": "/Users/tu-usuario/.colmena/avisar-slack.sh"
 }
 ```
 
-这些 `env` 中的变量会被注入到脚本的执行环境中。
+## Slack
 
-## Slack 通知
+### 1. Consigue la dirección del webhook
 
-### 1. 获取 Slack Webhook URL
+1. Crea una [aplicación de Slack](https://api.slack.com/apps).
+2. En la página de la aplicación entra a **Incoming Webhooks** y luego a **Add New Webhook to Workspace**. Slack te da la dirección.
 
-1. 创建 [Slack App](https://api.slack.com/apps)
-2. 在 App 页面点击 **Incoming Webhooks** → **Add New Webhook to Workspace**，生成 Webhook URL
+### 2. Crea el script
 
-### 2. 创建通知脚本
-
-创建 `~/.colmena/notify-slack.sh`：
+Crea `~/.colmena/avisar-slack.sh`:
 
 ```bash
 #!/usr/bin/env bash
 SLACK_WEBHOOK_URL="${SLACK_WEBHOOK_URL:-}"
-CURRENT_DIR=$(pwd)
-BRANCH=$(git branch --show-current 2>/dev/null)
+CARPETA=$(pwd)
+RAMA=$(git branch --show-current 2>/dev/null)
 curl -X POST "$SLACK_WEBHOOK_URL" \
   -H "Content-type: application/json" \
   --data "{
-      \"text\": \"Colmena 任务状态：${STATUS}\n · cwd: $CURRENT_DIR\n · Branch: $BRANCH\n · Duration: $DURATION 秒\"
+      \"text\": \"Colmena: tarea ${STATUS}\n · carpeta: $CARPETA\n · rama: $RAMA\n · duración: $DURATION s\"
   }"
 ```
 
-给脚本添加可执行权限：
+Hazlo ejecutable:
 
 ```bash
-chmod +x ~/.colmena/notify-slack.sh
+chmod +x ~/.colmena/avisar-slack.sh
 ```
 
-### 3. 配置 settings.json
+### 3. Configura `settings.json`
 
 ```json
 {
   "env": {
     "SLACK_WEBHOOK_URL": "https://hooks.slack.com/services/*****/****/**********"
   },
-  "notify": "/Users/you/.colmena/notify-slack.sh"
+  "notify": "/Users/tu-usuario/.colmena/avisar-slack.sh"
 }
 ```
 
-> Python 版本的脚本同样支持，你可以在 `env` 中传入并引用任意自定义环境变量。
+## Telegram
 
-## 飞书 / 企业微信等 Webhook 通知
+1. Habla con [@BotFather](https://t.me/BotFather) en Telegram, crea un bot con `/newbot` y guarda el token que te da.
+2. Escríbele cualquier mensaje a tu bot y abre `https://api.telegram.org/bot<TOKEN>/getUpdates` en el navegador. El número que aparece en `"chat":{"id":...}` es tu `chat_id`.
 
-以下示例使用 `node` 构建 JSON（自动转义特殊字符），`curl` 发送。通过 `env` 传入 `WEBHOOK_URL`：
+Crea `~/.colmena/avisar-telegram.sh`:
 
 ```bash
-#!/bin/bash
-WEBHOOK_URL="${WEBHOOK_URL:-}"
-
-STATUS="${STATUS:-completed}"
-TITLE="${TITLE:-Untitled}"
-DURATION="${DURATION:-0}"
-BODY="${BODY:-(no output)}"
-
-PAYLOAD=$(node -e "
-process.stdout.write(JSON.stringify({
-  msg_type: 'interactive',
-  card: {
-    header: { title: { tag: 'plain_text', content: 'Colmena: ' + process.env.TITLE + ' ' + process.env.STATUS + ' [' + process.env.DURATION + 's]' } },
-    elements: [{ tag: 'markdown', content: (process.env.BODY || '').slice(0, 2000) || '(no output)' }]
-  }
-}))
-")
-
-curl -s -X POST "$WEBHOOK_URL" \
-  -H "Content-Type: application/json" \
-  -d "$PAYLOAD"
+#!/usr/bin/env bash
+TEXTO="Colmena: ${TITLE:-sin título} terminó como ${STATUS:-completed} (${DURATION:-0} s)"
+curl -s "https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage" \
+  --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+  --data-urlencode "text=${TEXTO}" > /dev/null
 ```
 
 ```json
 {
   "env": {
-    "WEBHOOK_URL": "https://open.feishu.cn/open-apis/bot/v2/hook/xxxxxxxxxx"
+    "TELEGRAM_TOKEN": "123456:ABC...",
+    "TELEGRAM_CHAT_ID": "123456789"
   },
-  "notify": "/Users/you/.colmena/notify-feishu.sh"
+  "notify": "/Users/tu-usuario/.colmena/avisar-telegram.sh"
 }
 ```
 
-将 `WEBHOOK_URL` 替换为你的飞书机器人 Webhook 地址。此模式同样适用于 Slack、企业微信等 webhook 类通知，只需修改 JSON payload 格式。
+## Discord y otros webhooks
 
-## 终端通知（iTerm2 / Windows Terminal）
-
-如果你的终端是 iTerm2 或 Windows Terminal，可以直接通过 OSC 9 转义序列弹出终端原生通知，无需额外依赖。
-
-创建 `~/.colmena/notify.sh`：
+Con `node` se arma el JSON (escapa solo los caracteres especiales) y con `curl` se manda. La dirección del webhook va en `env`:
 
 ```bash
 #!/bin/bash
-# iTerm2 / Windows Terminal OSC 9 通知
-printf '\x1b]9;Colmena: task %s (%ss)\x07' "${STATUS:-completed}" "${DURATION}"
+PAYLOAD=$(node -e "
+process.stdout.write(JSON.stringify({
+  content: 'Colmena: ' + (process.env.TITLE || 'sin título') + ' ' + process.env.STATUS + ' [' + process.env.DURATION + ' s]\n' + (process.env.BODY || '').slice(0, 1500)
+}))
+")
+curl -s -X POST "$WEBHOOK_URL" -H "Content-Type: application/json" -d "$PAYLOAD"
 ```
 
 ```json
 {
-  "notify": "/Users/you/.colmena/notify.sh"
+  "env": {
+    "WEBHOOK_URL": "https://discord.com/api/webhooks/xxxxxxxx/yyyyyyyy"
+  },
+  "notify": "/Users/tu-usuario/.colmena/avisar-discord.sh"
 }
 ```
 
-Windows 用户如使用 Git Bash，上述脚本同样可用；也可创建 `.bat` 脚本：
+El webhook de Discord se crea en la configuración del canal, en **Integraciones** y luego **Webhooks**. La misma idea sirve para cualquier servicio con webhooks; solo cambia la forma del JSON.
+
+## En la terminal (iTerm2 o Windows Terminal)
+
+iTerm2 y Windows Terminal muestran una notificación nativa con la secuencia OSC 9, sin instalar nada.
+
+Crea `~/.colmena/avisar.sh`:
+
+```bash
+#!/bin/bash
+# Notificación OSC 9 de iTerm2 y Windows Terminal
+printf '\x1b]9;Colmena: tarea %s (%s s)\x07' "${STATUS:-completed}" "${DURATION}"
+```
+
+```json
+{
+  "notify": "/Users/tu-usuario/.colmena/avisar.sh"
+}
+```
+
+En Windows con Git Bash sirve el mismo script. También puedes usar un `.bat`:
 
 ```batch
 @echo off
-REM Windows Terminal OSC 9 通知
-echo \x1b]9;Colmena: task %STATUS% (%DURATION%s)\x07
+REM Notificación OSC 9 de Windows Terminal
+echo \x1b]9;Colmena: tarea %STATUS% (%DURATION% s)\x07
 ```
 
-## macOS 系统通知
+## Notificación del sistema en macOS
 
 ```bash
 #!/bin/bash
-# macOS 系统通知
-osascript -e "display notification \"任务状态：${STATUS:-completed}，耗时 ${DURATION}s\" with title \"Colmena\""
+osascript -e "display notification \"Tarea ${STATUS:-completed}, tardó ${DURATION} s\" with title \"Colmena\""
 ```
 
 ```json
 {
-  "notify": "/Users/you/.colmena/notify.sh"
+  "notify": "/Users/tu-usuario/.colmena/avisar.sh"
 }
 ```
 
-## Linux 系统通知
+## Notificación del sistema en Linux
 
-需要安装 `libnotify-bin`：
+Necesita `libnotify-bin`:
 
 ```bash
-sudo apt install libnotify-bin   # Debian/Ubuntu
+sudo apt install libnotify-bin   # Debian y Ubuntu
 ```
 
-创建 `~/.colmena/notify.sh`：
+Crea `~/.colmena/avisar.sh`:
 
 ```bash
 #!/bin/bash
-# Linux notify-send 通知
-notify-send "Colmena" "任务状态：${STATUS:-completed}，耗时 ${DURATION}s"
+notify-send "Colmena" "Tarea ${STATUS:-completed}, tardó ${DURATION} s"
 ```
 
 ```json
 {
-  "notify": "/home/you/.colmena/notify.sh"
+  "notify": "/home/tu-usuario/.colmena/avisar.sh"
 }
 ```
 
-## Windows msg 弹窗通知
+## Ventana emergente en Windows
 
 ```batch
 @echo off
-REM Windows msg 弹窗通知
-msg %USERNAME% "Colmena: task %STATUS% (%DURATION%s)"
+msg %USERNAME% "Colmena: tarea %STATUS% (%DURATION% s)"
 ```
 
 ```json
 {
-  "notify": "C:\\Users\\you\\.colmena\\notify.bat"
+  "notify": "C:\\Users\\tu-usuario\\.colmena\\avisar.bat"
 }
 ```
 
-## 自定义通知脚本
+## Tus propios scripts
 
-你可以根据通知脚本注入的环境变量自行编写任意逻辑的通知脚本（Python、Node.js、Ruby 等均可），只要脚本可执行即可。脚本中可通过 `env` 字段传入额外需要的配置变量。
+El script puede estar en cualquier lenguaje (Python, Node.js, Ruby), usando las variables de arriba y las que agregues en `env`.

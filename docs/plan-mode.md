@@ -1,131 +1,129 @@
-# Plan Mode
+# Modo plan
 
-Plan Mode（规划模式）是 Colmena 内置的一种协作模式。在 Plan Mode 下，AI 助手会与你共同制定详细的实施方案，但**不会执行任何会修改代码的操作**。先规划、再实现，让复杂任务的每一步都有据可查。
+El modo plan es una forma de trabajar con Colmena en la que el agente arma contigo un plan detallado **sin tocar el código**. Primero se planea y después se implementa, así cada paso de una tarea compleja tiene un motivo claro.
 
-## 为什么需要 Plan Mode
+## Para qué sirve
 
-直接让 AI 改代码适合简单任务，但面对复杂的跨文件重构、新功能开发或架构调整时，常见的问题是：
+Pedirle al agente que "lo haga y ya" funciona bien en tareas simples. En una refactorización que cruza varios archivos, una función nueva o un cambio de arquitectura, suelen pasar estas cosas:
 
-- AI 在缺乏全貌的情况下就开始改代码，导致方向偏离
-- 缺少共识就动手，后续来回修正成本高
-- 修改与规划混在一起，难以追溯决策依据
+- El agente empieza a editar sin tener el panorama completo y toma un camino equivocado.
+- No hubo acuerdo antes de empezar, y corregir después sale caro.
+- El plan y la implementación se mezclan, y cuesta saber por qué se decidió cada cosa.
 
-Plan Mode 把"想清楚"和"动手做"拆成两个阶段，先在规划阶段充分探索、提问、达成共识，形成一份决策完备的方案再进入实现。
+El modo plan separa pensar de hacer. Primero se explora, se pregunta y se llega a un acuerdo; cuando el plan ya no deja decisiones abiertas, se pasa a implementar.
 
-## 启用 Plan Mode
+## Cómo se activa
 
-有两种方式可以进入 Plan Mode：
+| Forma | Qué hacer |
+| ----- | --------- |
+| Atajo | `Shift+Tab` en el cuadro de texto alterna entre el modo plan y el normal |
+| Comando | Escribe `/plan`, o abre el menú con `/` y elige `/plan` |
 
-| 方式 | 操作 |
-| ---- | ---- |
-| 快捷键 | 在输入框中按 `Shift+Tab`，可随时在 Plan Mode 和 Default Mode 之间切换 |
-| 斜杠命令 | 输入 `/plan`，或输入 `/` 打开命令菜单后选择 `/plan` |
+Con el modo plan activo aparece el indicador amarillo `💡 Modo plan` en la esquina superior derecha del cuadro de texto.
 
-进入 Plan Mode 后，输入框右上角会显示黄色 `💡 Plan mode` 提示，表明当前处于规划模式。
+Para salir, vuelve a pulsar `Shift+Tab`, o elige "volver al modo normal" después de revisar un plan.
 
-退出 Plan Mode 同样使用 `Shift+Tab` 切换，或在输出方案后选择 "switch to Default mode"。
+## Cómo trabaja el agente en modo plan
 
-## Plan Mode 下的行为
+### Tres etapas
 
-### AI 的三个规划阶段
+1. **Conocer el proyecto.** Lee archivos, busca en el código y revisa la configuración para entender cómo está todo. Lo que puede averiguar solo, lo averigua antes de preguntarte.
+2. **Entender lo que quieres.** Te pregunta por el objetivo y tus preferencias: qué cuenta como éxito, hasta dónde llega el cambio, qué restricciones hay y qué se sacrifica a cambio de qué.
+3. **Acordar cómo hacerlo.** Con el objetivo claro, discute la implementación: el diseño de la API, cómo viajan los datos, los casos límite, cómo se va a probar, hasta que no quede ninguna decisión pendiente.
 
-进入 Plan Mode 后，AI 助手会遵循一个三阶段的协作流程：
+En cada etapa te pregunta con la herramienta `AskUserQuestion`, con opciones concretas para elegir.
 
-1. **环境摸底（Phase 1）**：先通过阅读文件、搜索代码、检查配置等方式理解项目现状，尽可能通过探索消除不确定性，而不是直接提问。
-2. **意图对齐（Phase 2）**：围绕你的目标和偏好提问，明确成功标准、范围边界、约束条件和关键取舍。
-3. **方案推敲（Phase 3）**：在意图稳定后，讨论具体实现路径，包括接口设计、数据流、边界情况、测试策略等，直到方案"决策完备"。
+### La regla: no cambiar nada
 
-在每个阶段，AI 都会通过 `AskUserQuestion` 工具与你交互，提供具体的选项供你选择。
+En modo plan el agente **planea y no toca el código**. Puede:
 
-### 严格限制：禁止修改操作
+- Leer y buscar en archivos, configuración, tipos y documentación.
+- Analizar el código sin ejecutarlo.
+- Correr comandos de prueba en seco que no cambian archivos del repositorio.
+- Correr pruebas o compilaciones que escriben en cachés o carpetas generadas (como `target/` o `.cache/`) sin tocar archivos del repositorio.
 
-Plan Mode 的核心规则是**只规划，不动手**。例如以下操作是**被允许**的：
+No puede:
 
-- 读取和搜索文件、配置、类型定义、文档
-- 静态分析和代码探索
-- 运行不影响仓库追踪文件的干运行命令（如 `--dry-run`）
-- 运行测试、构建等可能写入缓存或构建产物（如 `target/`、`.cache/`）但不修改仓库追踪文件的命令
+- Editar ni escribir archivos.
+- Correr formateadores o linters que reescriben archivos.
+- Aplicar parches, migraciones o generadores de código.
+- Correr comandos cuyo fin es ejecutar el plan en vez de afinarlo.
 
-以下操作则**不被允许**：
+### Permisos
 
-- 编辑或写入文件
-- 运行会修改文件的格式化或 lint 工具
-- 应用补丁、迁移或代码生成
-- 其他目的为实现方案而非完善方案的副作用操作
+Aunque tu `settings.json` permita escribir, borrar o algo parecido sin preguntar, en modo plan **esas acciones siempre preguntan**. Estos alcances piden confirmación la primera vez que se usan en modo plan:
 
-### 权限强制限制
+| Alcance | Qué cubre |
+| ------- | --------- |
+| `write-in-cwd` | Crear o sobrescribir archivos dentro del proyecto |
+| `write-out-cwd` | Crear o sobrescribir archivos fuera del proyecto |
+| `delete-in-cwd` | Borrar archivos dentro del proyecto |
+| `delete-out-cwd` | Borrar archivos fuera del proyecto |
+| `mutate-git-log` | Cambiar el historial de Git |
 
-即使在 `settings.json` 中配置了对写入、删除等操作自动放行，Plan Mode 也会**强制将这些权限升级为"询问"**（ask）。具体来说，以下权限范围在 Plan Mode 下首次使用时需要确认：
+Así, aunque tus permisos sean amplios, el modo plan no cambia tu código sin que lo confirmes.
 
-| 权限范围 | 说明 |
-| -------- | ---- |
-| `write-in-cwd` | 在工作区内创建或覆写文件 |
-| `write-out-cwd` | 在工作区外创建或覆写文件 |
-| `delete-in-cwd` | 删除工作区内的文件 |
-| `delete-out-cwd` | 删除工作区外的文件 |
-| `mutate-git-log` | 修改 Git 历史 |
+## El plan propuesto
 
-这一设计确保即使权限配置较为宽松，Plan Mode 也不会在你确认前修改你的代码。
-
-## 输出方案
-
-当 AI 认为方案已经决策完备，它就会在回复一个 `<proposed_plan>` 块：
+Cuando el agente considera que el plan está completo, es decir, que quien lo implemente no tendrá que decidir nada más, lo entrega dentro de un bloque `<proposed_plan>`:
 
 ```xml
 <proposed_plan>
-方案内容（使用 Markdown 格式）
+El plan, en Markdown
 </proposed_plan>
 ```
 
-方案通常包含以下部分：
+Un plan suele traer:
 
-- **标题**：方案名称
-- **Summary**：简要概述
-- **Key Changes / Implementation Changes**：关键变更，以行为描述为主（而非文件清单）
-- **Test Plan**：测试用例和场景
-- **Assumptions**：做出的假设和选择的默认方案
+- **Título**: el nombre del plan.
+- **Resumen**: una vista rápida.
+- **Cambios principales**: lo que cambia, descrito por su comportamiento y no archivo por archivo.
+- **Plan de pruebas**: los casos y escenarios que hay que probar.
+- **Supuestos**: lo que se dio por hecho y los valores elegidos por defecto.
 
-方案输出后，你不需要输入任何额外内容，Colmena 会自动弹出选择界面：
+Apenas sale el plan, Colmena muestra estas opciones, sin que tengas que escribir nada:
 
-| 选项 | 作用 |
-| ---- | ---- |
-| **1. implement this plan** | 退出 Plan Mode，自动发送实现指令，让 AI 开始按方案写代码 |
-| **2. clear context and implement** | 保留当前会话，创建一个仅携带已确认方案的新会话，并在 Default mode 下开始实现 |
-| **3. stay in Plan mode** | 保持在 Plan Mode，继续修改或完善方案 |
-| **4. switch to Default mode** | 退出 Plan Mode，回到默认模式（不自动开始实现） |
+| Opción | Qué pasa |
+| ------ | -------- |
+| **1. implementar este plan** | Sale del modo plan y le pide al agente que empiece a programar |
+| **2. limpiar el contexto e implementar** | Guarda la sesión actual, abre una nueva que solo lleva el plan aprobado y empieza a implementar en el modo normal |
+| **3. seguir en modo plan** | Se queda en el modo plan para seguir afinando |
+| **4. volver al modo normal** | Sale del modo plan sin empezar a implementar |
 
-你可以用数字键 `1-4` 直接选择，也可以用 `↑/↓` 移动光标后按 `Enter` 确认。按 `Esc` 等同于选择 "stay in Plan mode"。选择清除上下文后，原 Plan 会话仍可通过 `/resume` 恢复。新会话不会继承旧对话消息。
+Puedes elegir con `1` a `4`, o moverte con `↑` y `↓` y confirmar con `Enter`. `Esc` es lo mismo que "seguir en modo plan". Si limpiaste el contexto, la sesión del plan sigue disponible con `/resume`; la nueva no hereda su conversación.
 
-## Plan Mode 与 UpdatePlan 工具的区别
+## Modo plan, la herramienta UpdatePlan y el subagente de plan
 
-Plan Mode 是一种**对话协作模式**，最终产物是 `<proposed_plan>` 块中的完整方案。
+El modo plan es una **conversación contigo** cuyo resultado es el plan completo del bloque `<proposed_plan>`.
 
-`UpdatePlan` 是 Colmena 的**任务进度清单工具**（对应 `UpdatePlan` 工具），用于在执行过程中展示步骤进度。它不会进入或退出 Plan Mode，也不是最终规划产物。
+`UpdatePlan` es la **lista de avance** que el agente usa mientras trabaja para mostrar en qué paso va. No entra ni sale del modo plan y no es el plan final.
 
-两者可以配合使用：在实现阶段，AI 可能会使用 `UpdatePlan` 来跟踪复杂任务的执行进度，但方案本身已在 Plan Mode 中确定。
+El **subagente de plan** es otra cosa: fuera del modo plan, antes de una tarea grande o poco clara, el agente puede pedirle un plan a un subagente de solo lectura que corre con `deepseek-v4-pro`. Ese subagente lee el código y devuelve los pasos, cómo comprobar cada uno y los casos límite que una implementación apurada pasaría por alto. No te pregunta nada; para decidir junto con el agente, usa el modo plan. Más detalles en [calidad.md](calidad.md).
 
-## 典型使用场景
+Las tres cosas se complementan: durante la implementación, el agente puede usar `UpdatePlan` para seguir el avance de un plan que ya se acordó en el modo plan.
 
-### 1. 新功能开发
+## Ejemplos
 
-```
-给用户列表加上分页和搜索功能。
-```
-
-在 Plan Mode 下，AI 会先了解现有代码结构、路由、数据模型，然后与你讨论分页方式（游标还是偏移）、搜索范围、API 变更等问题，最后输出一份完整方案。
-
-### 2. 代码重构
+### Una función nueva
 
 ```
-把 UserService 中混杂的业务逻辑拆分到独立的 service 中。
+Agrega paginación y búsqueda a la lista de usuarios.
 ```
 
-AI 会先分析 `UserService` 的依赖关系和调用方，给出拆分方案、迁移步骤和兼容性考虑。
+En modo plan, el agente primero entiende la estructura del código, las rutas y los modelos de datos. Después discute el tipo de paginación (por cursor o por desplazamiento), el alcance de la búsqueda y los cambios en la API, y recién entonces entrega el plan completo.
 
-### 3. 架构评审
+### Una refactorización
 
 ```
-分析当前项目的认证流程，给出安全改进建议。
+Separa la lógica de negocio enredada de UserService en servicios independientes.
 ```
 
-AI 会遍历认证相关代码，识别潜在风险，并以方案形式给出具体的改进步骤。
+El agente analiza de qué depende `UserService` y quién lo llama, y propone cómo dividirlo, con los pasos de la migración y lo que hay que cuidar para no romper nada.
+
+### Una revisión de arquitectura
+
+```
+Analiza el flujo de autenticación actual y sugiere mejoras de seguridad.
+```
+
+El agente recorre el código de autenticación, encuentra los riesgos y entrega pasos concretos para mejorarlo, en forma de plan.

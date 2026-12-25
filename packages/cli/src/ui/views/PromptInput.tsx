@@ -70,6 +70,7 @@ import SlashCommandMenu, { isSkillSelected } from "./SlashCommandMenu";
 import { ShortcutsPanel } from "./ShortcutsPanel";
 import {
   readPermissionSettingsEdit,
+  t,
   type ModelConfigSelection,
   type ReasoningSummaryMode,
   type SettingsTarget,
@@ -1129,13 +1130,13 @@ export const PromptInput = React.memo(function PromptInput({
           <Text color="magenta" wrap="truncate-end">
             {formatSelectedSkillsStatus(selectedSkills)}
           </Text>
-          <Text dimColor> (use /skills to edit)</Text>
+          <Text dimColor>{t("promptInput.skillsEdit")}</Text>
         </Box>
       ) : null}
       {planMode ? (
         <Box width={screenWidth} justifyContent="flex-end">
-          <Text color="yellow">💡 Plan mode</Text>
-          <Text dimColor> (shift+tab to cycle)</Text>
+          <Text color="yellow">💡 {t("promptInput.planMode")}</Text>
+          <Text dimColor>{t("promptInput.planCycle")}</Text>
         </Box>
       ) : null}
       {/* Input */}

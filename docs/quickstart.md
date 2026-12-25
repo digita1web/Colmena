@@ -1,17 +1,21 @@
-# 快速开始
+# Inicio rápido
 
-Colmena 是一款开源的终端 AI 编程助手，专为 DeepSeek-V4 系列模型适配，支持深度思考、推理强度控制，并通过 Skills 和 MCP 扩展更多能力。
+Colmena es un agente de programación con IA para los modelos de DeepSeek. Trabaja en la terminal y en VS Code, lee tu proyecto, edita archivos y corre comandos, y no da por terminado un cambio hasta que pasan las pruebas, el lint y los tipos del proyecto. Se puede ampliar con skills y con servidores MCP.
 
-## 前置要求
+## Lo que necesitas
 
-使用前请确认本机已安装：
+- Node.js 22 o más reciente.
+- Una clave de la API de DeepSeek, que se crea en https://platform.deepseek.com/api_keys.
 
-- Node.js `22` 或更高版本
-- 一个可用的 DeepSeek API Key
+## Instalar
 
-## 安装
+Mientras el paquete llega a npm, se instala desde el archivo de la última versión:
 
-使用 npm 全局安装：
+```bash
+npm install -g https://github.com/digita1web/Colmena/releases/download/v0.8.0/digita1web-colmena-0.8.0.tgz
+```
+
+Si prefieres compilarlo desde el código:
 
 ```bash
 git clone https://github.com/digita1web/Colmena.git
@@ -19,183 +23,170 @@ cd Colmena && npm ci && npm run generate && npm run build
 cd packages/cli && npm link
 ```
 
-安装后检查版本：
+Para comprobar que quedó instalado:
 
 ```bash
 colmena --version
 ```
 
-## 配置 DeepSeek-V4
+## Configurar DeepSeek
 
-Colmena 推荐使用 `deepseek-v4-pro`，也支持 `deepseek-v4-flash`。创建 `~/.colmena/settings.json`，写入你的 DeepSeek 模型配置：
+Crea el archivo `~/.colmena/settings.json` con tu clave:
 
 ```json
 {
   "env": {
-    "MODEL": "deepseek-v4-pro",
+    "MODEL": "deepseek-flash",
     "BASE_URL": "https://api.deepseek.com",
     "API_KEY": "sk-..."
   },
   "thinkingEnabled": true,
-  "reasoningEffort": "max"
+  "reasoningEffort": "high"
 }
 ```
 
-把 `API_KEY` 替换成你的 DeepSeek API Key。
+Cambia `sk-...` por tu clave. `deepseek-flash` es rápido y barato, y sirve para el trabajo de todos los días. Colmena usa `deepseek-v4-pro` por su cuenta en los momentos en que un error cuesta más: para revisar los cambios grandes, para planear una tarea grande y para encontrar la causa de una prueba que sigue fallando. Si quieres usar pro para todo, pon `"MODEL": "deepseek-v4-pro"`.
 
-常用字段：
+Los campos principales:
 
-| 字段 | 说明 |
-| ---- | ---- |
-| `env.MODEL` | DeepSeek 模型名称，推荐 `deepseek-v4-pro` |
-| `env.BASE_URL` | DeepSeek API 地址，默认 `https://api.deepseek.com` |
-| `env.API_KEY` | DeepSeek API Key |
-| `thinkingEnabled` | 是否启用思考模式 |
-| `reasoningEffort` | 推理强度，可选 `"low"`、`"high"` 或 `"max"` |
+| Campo | Qué es |
+| ----- | ------ |
+| `env.MODEL` | El modelo principal, por ejemplo `deepseek-flash` o `deepseek-v4-pro` |
+| `env.BASE_URL` | La dirección de la API, por defecto `https://api.deepseek.com` |
+| `env.API_KEY` | Tu clave de DeepSeek |
+| `thinkingEnabled` | Si el modelo piensa antes de responder |
+| `reasoningEffort` | Cuánto piensa: `"low"`, `"high"` o `"max"` |
 
-也可以在项目目录中创建 `.colmena/settings.json`，为当前项目单独设置模型、权限或 MCP。
+Un proyecto puede tener su propio `.colmena/settings.json` para cambiar el modelo, los permisos o los servidores MCP solo en ese proyecto. Todas las opciones están en [configuration.md](configuration.md).
 
+## Empezar
 
-更多配置项请参考 [configuration.md](configuration.md)。
-
-## 启动
-
-进入你的项目目录：
+Entra a la carpeta de tu proyecto y escribe:
 
 ```bash
-cd path/to/your/project
+cd ruta/a/tu/proyecto
 colmena
 ```
 
-Colmena 会在当前目录中启动交互式界面。你可以直接输入任务，然后按 `Enter` 发送。
+Colmena abre su interfaz en la terminal. Escribe lo que necesitas y pulsa `Enter`.
 
-如果想带着初始问题启动：
+Para arrancar con un pedido ya escrito:
 
 ```bash
-colmena -p "总结这个项目"
+colmena -p "Resume este proyecto"
 ```
 
-## 第一次可以这样问
+## Primeros pedidos
 
-可以先从只读任务开始：
-
-```text
-总结这个仓库，并说明如何运行它。
-```
+Empieza con algo que solo lea el proyecto:
 
 ```text
-找出主要入口文件，并解释请求流程。
-```
-
-然后尝试让 Colmena 修改代码：
-
-```text
-为登录校验逻辑添加一个单元测试。
+Resume este repositorio y explica cómo se corre.
 ```
 
 ```text
-运行测试用例，并修复失败的测试。
+Encuentra los puntos de entrada y explica cómo viaja una petición.
 ```
 
-也可以让它先给出计划：
+Después prueba una tarea de código:
 
 ```text
-在修改文件前，先给出一个为用户列表添加分页的计划。
+Agrega una prueba para la validación del inicio de sesión.
 ```
 
-## 常用操作
+```text
+Corre las pruebas y arregla las que fallan.
+```
 
-| 操作 | 用法 |
-| ---- | ---- |
-| 发送消息 | `Enter` |
-| 输入多行 | `Shift+Enter` 或 `Ctrl+J` |
-| 中断当前回复 | `Esc` |
-| 粘贴图片 | `Ctrl+V` (macOS / Linux) 或 `Alt+V` (Windows) |
-| 退出 | 连续按两次 `Ctrl+D`，或使用 `/exit` |
+También puedes pedir un plan antes de que toque nada:
 
-## 斜杠命令
+```text
+Antes de editar archivos, propón un plan para agregar paginación a la lista de usuarios.
+```
 
-在输入框中输入 `/` 可以打开命令菜单。
+## Controles básicos
 
-| 命令 | 作用 |
-| ---- | ---- |
-| `/new` | 开始新对话 |
-| `/resume` | 选择历史对话继续 |
-| `/fork` | 从当前对话创建独立的新会话 |
-| `/continue` | 继续当前对话，或恢复最近的对话 |
-| `/copy` | 将最近一条助手回复的文本复制到剪贴板 |
-| `/model` | 切换模型、思考模式和推理强度 |
-| `/permissions` | 交互式配置工具权限 |
-| `/init` | 为当前项目生成 `AGENTS.md` 指令文件 |
-| `/skills` | 查看可用 Agent Skills |
-| `/mcp` | 查看 MCP 服务状态和可用工具 |
-| `/undo` | 将代码和/或对话恢复到之前的状态 |
-| `/raw` | 切换显示模式 |
-| `/exit` | 退出 Colmena |
+| Acción | Tecla |
+| ------ | ----- |
+| Enviar | `Enter` |
+| Nueva línea | `Shift+Enter` o `Ctrl+J` |
+| Interrumpir la respuesta | `Esc` |
+| Pegar una imagen | `Ctrl+V` (macOS y Linux) o `Alt+V` (Windows) |
+| Salir | `Ctrl+D` dos veces, o `/exit` |
 
-## 为项目添加说明
+## Comandos
 
-在项目中运行：
+Escribe `/` en el cuadro de texto para abrir el menú de comandos.
+
+| Comando | Qué hace |
+| ------- | -------- |
+| `/new` | Empieza una conversación nueva |
+| `/resume` | Elige una conversación anterior para seguirla |
+| `/fork` | Crea una copia de la conversación actual para probar otro camino |
+| `/continue` | Sigue la conversación actual o la última |
+| `/plan` | Activa o desactiva el modo plan, en el que el agente planea sin editar |
+| `/compact` | Resume la conversación para liberar contexto |
+| `/consumo` | Muestra tokens, caché y costo de la sesión |
+| `/contexto` | Muestra qué ocupa el contexto del modelo |
+| `/ajustes` | Abre la configuración en un menú |
+| `/model` | Cambia el modelo, el modo de pensamiento y el esfuerzo |
+| `/permissions` | Configura los permisos de las herramientas |
+| `/init` | Crea un archivo `AGENTS.md` con las instrucciones del proyecto |
+| `/skills` | Muestra las skills disponibles |
+| `/mcp` | Muestra los servidores MCP y sus herramientas |
+| `/copy` | Copia la última respuesta al portapapeles |
+| `/undo` | Devuelve el código, la conversación o los dos a un punto anterior |
+| `/raw` | Cambia el modo de visualización |
+| `/exit` | Sale de Colmena |
+
+## Instrucciones del proyecto
+
+Dentro de un proyecto, escribe:
 
 ```text
 /init
 ```
 
-Colmena 会帮助你创建 `AGENTS.md`。这个文件适合记录项目约定，例如：
+Colmena te ayuda a crear `AGENTS.md`, donde se anotan las reglas del proyecto, por ejemplo:
 
-- 项目如何安装依赖和运行测试
-- 代码风格和提交要求
-- 重要目录说明
-- 修改代码前后需要执行的检查
+- Cómo instalar las dependencias y correr las pruebas.
+- El estilo de código y lo que se espera de un cambio.
+- Notas sobre carpetas importantes.
+- Las comprobaciones que hay que correr antes o después de editar.
 
-之后 Colmena 在该项目中工作时会自动参考这些说明。
+Colmena usa esas instrucciones cada vez que trabaja en el proyecto. Más detalles en [agents-md.md](agents-md.md).
 
-## 使用 Skills
+## Skills
 
-Agent Skills 适合保存可复用工作流，例如代码审查、发布检查、文档生成或某个框架的固定开发流程。
-
-查看可用 skills：
+Las skills son flujos de trabajo reutilizables: revisar código, preparar una versión, escribir documentación o seguir los pasos de un framework. Para verlas:
 
 ```text
 /skills
 ```
 
-也可以输入 `/`，在菜单中选择某个 skill。
+También aparecen en el menú de `/`. Cómo escribir las tuyas: [agent-skills.md](agent-skills.md).
 
-更多说明请参考 [agent-skills.md](agent-skills.md)。
+## Herramientas externas
 
-## 连接外部工具
+Con MCP, Colmena se conecta a GitHub, navegadores, bases de datos u otros servicios. Después de configurarlo, `/mcp` muestra los servidores conectados y sus herramientas. Los pasos están en [mcp.md](mcp.md).
 
-如果你想让 Colmena 连接 GitHub、浏览器、数据库或其他服务，可以配置 MCP。
+## Permisos y seguridad
 
-配置后，在 Colmena 中运行：
+Colmena puede leer archivos, editar código y correr comandos. Tú decides qué hace sin preguntar, qué necesita tu confirmación y qué tiene prohibido.
 
-```text
-/mcp
-```
+Por defecto trabaja sin pedir permiso para cada paso, así puede leer, escribir y correr comandos de corrido. Si prefieres más cuidado, configura permisos estrictos y te preguntará antes de lo más riesgoso. Detalles en [permission.md](permission.md).
 
-即可查看已连接的 MCP 服务和可用工具。
+Pase lo que pase con los permisos, Colmena revisa cada cambio antes de entregarlo: pruebas, lint, tipos, claves escritas en el código, comandos inseguros y dependencias vulnerables. Eso se explica en [calidad.md](calidad.md).
 
-更多说明请参考 [mcp.md](mcp.md)。
+## Avisos al terminar
 
-## 权限与安全
+Colmena puede correr un script cuando termina una tarea, por ejemplo para mandarte un mensaje por Slack, Telegram o una notificación del sistema. Ejemplos en [notify.md](notify.md).
 
-Colmena 可能会读取文件、修改代码或运行命令。你可以通过权限配置控制哪些操作自动允许、哪些操作需要确认、哪些操作直接拒绝。
+## Para seguir
 
-Colmena 默认支持 YOLO 模式，可以更流畅地执行读写文件、运行命令等操作。如果你希望更谨慎，可以使用严格模式，让 Colmena 在执行较高风险操作前询问你。
-
-更多说明请参考 [permission.md](permission.md)。
-
-## 任务完成通知
-
-如果希望 Colmena 完成任务后通知你，可以配置通知脚本，例如发送 Slack、飞书、系统通知或终端提示。
-
-更多说明请参考 [notify.md](notify.md)。
-
-## 下一步
-
-- 阅读完整配置说明：[configuration.md](configuration.md)
-- 配置权限策略：[permission.md](permission.md)
-- 编写 Agent Skills：[agent-skills.md](agent-skills.md)
-- 配置 MCP 外部工具：[mcp.md](mcp.md)
-- 配置任务完成通知：[notify.md](notify.md)
+- La configuración completa: [configuration.md](configuration.md)
+- Los permisos: [permission.md](permission.md)
+- Cómo comprueba Colmena su trabajo: [calidad.md](calidad.md)
+- Escribir skills: [agent-skills.md](agent-skills.md)
+- Conectar herramientas MCP: [mcp.md](mcp.md)
+- Avisos al terminar: [notify.md](notify.md)

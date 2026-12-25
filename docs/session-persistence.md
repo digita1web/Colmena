@@ -1,146 +1,148 @@
-# 会话持久化机制
+# Cómo se guardan las sesiones
 
-Colmena 会把每个项目的会话记录保存在本机用户目录中。会话历史用于 `/resume`、`/fork`、`/continue` 和 `/undo`，不依赖当前终端进程是否仍在运行。
+Colmena guarda el historial de las sesiones de cada proyecto en tu carpeta de usuario. Ese historial es lo que usan `/resume`, `/fork`, `/continue` y `/undo`, y sigue ahí después de cerrar la terminal.
 
-## 存储位置
+## Dónde se guarda
 
-每个项目都有独立的存储目录：
+Cada proyecto tiene su propia carpeta:
 
 ```text
-~/.colmena/projects/<project-code>/
+~/.colmena/projects/<código-del-proyecto>/
 ```
 
-`<project-code>` 由项目根目录路径生成。普通路径会转换为安全的目录名；路径过长时，Colmena 会保留项目名的一部分，并追加稳定哈希，以避免存储路径过长。
+El `<código-del-proyecto>` sale de la ruta de la raíz del proyecto, convertida en un nombre de carpeta seguro. Si la ruta es demasiado larga, Colmena conserva parte del nombre del proyecto y le agrega un hash fijo.
 
-项目存储目录包含以下主要文件和目录：
+Dentro de esa carpeta están:
 
-| 路径 | 说明 |
-| ---- | ---- |
-| `sessions-index.json` | 当前项目的会话索引，保存会话列表和每个会话的概要信息。 |
-| `<session-id>.jsonl` | 单个会话的消息记录。每一行是一条 JSON 格式的消息。 |
-| `file-history/.git` | 用于代码快照的内部 Git 仓库，供 `/undo` 恢复文件内容。 |
+| Ruta | Qué es |
+| ---- | ------ |
+| `sessions-index.json` | El índice de las sesiones del proyecto, con la lista y sus datos principales |
+| `<id-de-sesión>.jsonl` | Los mensajes de una sesión, un mensaje JSON por línea |
+| `file-history/.git` | Un repositorio Git interno con los puntos de control del código que restaura `/undo` |
+| `subagents/` | Las sesiones de los subagentes, separadas para que no aparezcan en tu lista |
+| `reports/` | Los informes de calidad de cada tarea |
 
-## 持久化内容
+## Qué se guarda
 
-### 会话索引
+### El índice de sesiones
 
-`sessions-index.json` 保存最近的会话条目。每个条目包含：
+`sessions-index.json` guarda las sesiones recientes. Cada una tiene:
 
-- 会话 ID、标题、创建时间和更新时间。
-- 会话状态，例如 `pending`、`processing`、`completed`、`failed`、`interrupted`、`ask_permission`、`waiting_for_user`。
-- 最近一次 assistant 回复、思考内容、拒绝原因和失败原因。
-- 最近一次工具调用信息、token 用量和活跃 token 数。
-- 当前会话中仍被跟踪的子进程信息。
-- fork 会话的直接来源 `sessionId` 和源会话最后一条消息的 `messageId`。
+- El identificador, el título y las fechas de creación y de última actualización.
+- El estado, por ejemplo `pending`, `processing`, `completed`, `failed`, `interrupted`, `ask_permission` o `waiting_for_user`.
+- La última respuesta del agente, su razonamiento y, si los hubo, el motivo de un rechazo o de un fallo.
+- Las últimas llamadas a herramientas, los tokens usados y los tokens del contexto activo.
+- Los procesos en segundo plano que la sesión todavía sigue.
+- En una copia hecha con `/fork`, de qué sesión y de qué mensaje salió.
 
-首次发送消息后，Colmena 会在后台生成会话标题；生成期间或生成失败时，保留首次输入的前 100 个字符作为标题。fork 会话会在首次发送新消息后，根据最近对话重新生成标题。使用会话列表中的重命名功能也可以修改标题。终端标签页会同步显示当前会话标题。
+Después del primer mensaje, Colmena genera el título de la sesión en segundo plano. Mientras tanto, o si falla, el título son los primeros 100 caracteres de tu primer pedido. Una copia hecha con `/fork` recibe un título nuevo después de su primer mensaje. También puedes renombrar una sesión desde la lista. La pestaña de la terminal muestra el título de la sesión actual.
 
-### 消息文件
+### Los mensajes
 
-每个会话有一个独立的 JSONL 消息文件，文件名是 `<session-id>.jsonl`。消息按追加顺序写入，常见字段包括：
+Cada sesión tiene su archivo `<id-de-sesión>.jsonl`, donde los mensajes se van agregando en orden. Los campos más comunes:
 
-| 字段 | 说明 |
-| ---- | ---- |
-| `id` | 消息 ID。 |
-| `sessionId` | 所属会话 ID。 |
-| `role` | 消息角色：`system`、`user`、`assistant` 或 `tool`。 |
-| `content` | 文本内容。 |
-| `contentParams` | 结构化内容，例如图片输入。 |
-| `messageParams` | 模型消息参数，例如 tool call ID、tool calls、reasoning content。 |
-| `visible` | 是否在界面中显示。 |
-| `compacted` | 是否已经被长会话压缩替代。 |
-| `checkpointHash` | 与 `/undo` 关联的代码快照哈希。 |
-| `meta` | 工具展示、skill、权限、摘要等附加信息。 |
+| Campo | Qué es |
+| ----- | ------ |
+| `id` | El identificador del mensaje |
+| `sessionId` | La sesión a la que pertenece |
+| `role` | Quién lo escribió: `system`, `user`, `assistant` o `tool` |
+| `content` | El texto |
+| `contentParams` | Contenido estructurado, como una imagen |
+| `messageParams` | Datos para el modelo, como las llamadas a herramientas y el razonamiento |
+| `visible` | Si se muestra en la interfaz |
+| `compacted` | Si quedó reemplazado por un resumen al compactar |
+| `checkpointHash` | El punto de control del código asociado, para `/undo` |
+| `meta` | Datos extra para mostrar herramientas, skills, permisos, resúmenes y avisos |
 
-读取消息文件时，Colmena 会逐行解析 JSON；无法解析的行会被忽略，以便尽量保留其余可用历史。
+Al cargar un archivo de mensajes, Colmena lee el JSON línea por línea. Las líneas dañadas se saltan, así el resto del historial se puede seguir usando.
 
-### 代码快照
+### Los puntos de control del código
 
-Colmena 使用 `file-history/.git` 保存代码快照。这个仓库只作为内部文件历史使用，不是项目仓库本身。
+Colmena guarda los puntos de control en `file-history/.git`. Es un historial interno de archivos y no tiene nada que ver con el Git de tu proyecto.
 
-- 新会话会初始化一条以会话 ID 命名的内部分支。
-- 每次用户输入前，会记录已跟踪文件的状态。
-- 工具修改文件前后，会按需记录相关文件的状态。
-- 用户消息上的 `checkpointHash` 用来把某次对话位置和对应的代码状态关联起来。
+- Cada sesión nueva arranca una rama interna con el nombre de la sesión.
+- Antes de cada pedido tuyo, Colmena guarda el estado de los archivos que ya sigue.
+- Antes y después de que una herramienta cambie un archivo, guarda su estado si hace falta.
+- El `checkpointHash` de tus mensajes une un punto de la conversación con un estado del código.
 
-快照只覆盖 Colmena 已跟踪到的文件；无关文件不会因为 `/undo` 被任意改写。
+Los puntos de control cubren solo los archivos que Colmena siguió. `/undo` no toca archivos que no tienen que ver.
 
-## 会话生命周期
+## La vida de una sesión
 
-### 创建会话
+### Crear una sesión
 
-创建新会话时，Colmena 会：
+Al crear una sesión, Colmena:
 
-1. 生成新的会话 ID。
-2. 初始化该会话的代码快照分支。
-3. 在 `sessions-index.json` 中添加会话条目。
-4. 写入系统提示、运行时上下文、项目指令和用户消息。
-5. 启动模型请求，并在 assistant 回复和工具执行过程中持续更新索引和消息文件。
+1. Genera un identificador nuevo.
+2. Arranca la rama de puntos de control de esa sesión.
+3. Agrega la sesión a `sessions-index.json`.
+4. Escribe las instrucciones del sistema, el contexto, las instrucciones del proyecto y tu mensaje.
+5. Hace la petición al modelo y va actualizando el índice y los mensajes a medida que llegan las respuestas y terminan las herramientas.
 
-项目级会话列表最多保留最近 50 条记录。超过上限时，较旧会话会从索引中移除，其消息文件和相关运行时资源也会被清理。
+Cada proyecto conserva las 50 sesiones más recientes. Al pasarse de ese número, las más viejas salen del índice y se borran sus mensajes y lo que tenían en uso.
 
-### 继续会话
+### Seguir una sesión
 
-`/resume` 会显示当前项目的历史会话列表，并选择一个会话继续。
+`/resume` muestra las sesiones del proyecto y te deja elegir cuál seguir.
 
-`/continue` 会优先继续当前活动会话；如果没有可继续的活动会话，则进入历史会话选择流程。
+`/continue` sigue la sesión activa. Si no hay ninguna, abre la lista para elegir.
 
-继续会话时，Colmena 会读取会话消息文件，过滤已压缩的旧消息，修复未完成的工具调用上下文，并把可用历史转换为模型请求消息。
+Al seguir una sesión, Colmena lee sus mensajes, deja fuera los que se compactaron, completa las llamadas a herramientas que quedaron a medias y arma con el resto la conversación que se manda al modelo.
 
-### Fork 会话
+### Copiar una sesión con `/fork`
 
-`/fork` 会复制当前活动会话并切换到新会话。命令行中的 `--fork <session-id>` 会复制指定会话；单独使用 `-f` 或 `--fork` 时，会复制当前项目最近更新的会话。`--fork` 不能与 `--resume` 或 `--last` 同时使用。
+`/fork` copia la conversación activa y te pasa a la copia. Desde la línea de comandos, `--fork <id-de-sesión>` copia una sesión en particular, y `-f` o `--fork` solos copian la sesión más reciente del proyecto. `--fork` no se puede combinar con `--resume` ni con `--last`.
 
-新会话保留消息历史、当前上下文 token 数和代码快照分支起点，但累计 `usage` 和按模型统计的 usage 会清零。之后新增的消息、模型用量和代码快照只更新 fork 出来的会话，不会修改源会话。
+La copia conserva los mensajes, el tamaño del contexto y el punto de partida del código, y empieza con el consumo en cero. Lo que pase después en la copia (mensajes, consumo, puntos de control) no cambia la sesión original.
 
-### 长会话压缩
+### Compactar una sesión larga
 
-当会话上下文过长时，Colmena 会触发压缩流程：
+Cuando la conversación crece demasiado, Colmena compacta los mensajes más viejos:
 
-- 选取较早的一段非系统消息生成摘要。
-- 将这段旧消息标记为 `compacted: true`。
-- 在消息序列中插入一条不可见的系统摘要消息。
+- Resume un tramo de mensajes viejos que no son del sistema.
+- Los marca con `compacted: true`.
+- Agrega un mensaje de sistema invisible con el resumen.
 
-后续请求只会使用未压缩消息和摘要消息。原始消息仍保留在 JSONL 文件中，用于审计和界面历史展示。
+Las peticiones siguientes usan los mensajes que quedan activos y el resumen. Los mensajes originales siguen en el archivo JSONL, para poder revisarlos y para el historial de la interfaz.
 
-### 中断、失败和权限等待
+### Interrupciones, fallos y esperas de permiso
 
-会话状态会随运行过程更新：
+El estado de la sesión cambia mientras trabaja:
 
-- 用户中断后，状态会变为 `interrupted`，并清理当前会话控制器和被跟踪的子进程。
-- 请求失败时，状态会变为 `failed`，失败原因写入索引。
-- 工具调用需要确认时，状态会变为 `ask_permission`。
-- 工具需要用户输入时，状态会变为 `waiting_for_user`。
+- Si la interrumpes, queda en `interrupted` y Colmena detiene lo que estaba corriendo.
+- Si falla una petición, queda en `failed` y el motivo se anota en el índice.
+- Si una herramienta necesita tu confirmación, queda en `ask_permission`.
+- Si una herramienta necesita que escribas algo, queda en `waiting_for_user`.
 
-这些状态都会持久化到 `sessions-index.json`，因此重新打开 CLI 后仍能在会话列表中看到。
+Estos estados se guardan en `sessions-index.json`, así que los sigues viendo en la lista después de volver a abrir Colmena.
 
-## `/undo` 如何使用持久化数据
+## Cómo usa `/undo` lo guardado
 
-`/undo` 的候选项来自可见且未压缩的用户消息。每个候选项会检查是否有关联的 `checkpointHash`，并确认对应快照是否可恢复。
+Las opciones de `/undo` son tus mensajes visibles que no se compactaron. Para cada uno, Colmena busca su `checkpointHash` y comprueba que se pueda restaurar.
 
-根据选择，Colmena 可以执行以下操作：
+Según lo que elijas, puede:
 
-| 操作 | 行为 |
-| ---- | ---- |
-| 恢复对话 | 截断所选用户消息之前的消息历史，并更新索引中的最新 assistant 信息。 |
-| 恢复代码 | 从 `file-history/.git` 中读取所选快照，并还原被跟踪文件。 |
-| 同时恢复 | 先恢复代码，再截断对话历史。 |
+| Operación | Qué hace |
+| --------- | -------- |
+| Restaurar la conversación | Corta la conversación antes del mensaje elegido y actualiza la última respuesta en el índice |
+| Restaurar el código | Lee el punto de control elegido en `file-history/.git` y devuelve los archivos seguidos a ese estado |
+| Restaurar los dos | Primero el código y después la conversación |
 
-恢复对话会重写该会话的 JSONL 文件；恢复代码会修改工作区中被快照跟踪的文件。
+Restaurar la conversación reescribe el archivo JSONL de la sesión. Restaurar el código cambia los archivos del proyecto que cubre ese punto de control.
 
-## 删除和重命名
+## Borrar y renombrar
 
-在会话列表中删除会话会：
+Al borrar una sesión desde la lista, Colmena:
 
-- 从 `sessions-index.json` 移除该条目。
-- 删除对应的 `<session-id>.jsonl` 文件。
-- 清理该会话的内存状态、临时工作目录状态、控制器和仍被跟踪的进程控制信息。
+- La quita de `sessions-index.json`.
+- Borra su archivo `<id-de-sesión>.jsonl`.
+- Libera lo que tenía en memoria, su carpeta de trabajo temporal y los procesos que seguía.
 
-重命名会话只更新索引中的 `summary` 字段，不会改动消息文件或代码快照。
+Renombrar una sesión solo cambia el campo `summary` del índice. No toca los mensajes ni los puntos de control.
 
-## 注意事项
+## Para tener en cuenta
 
-- 会话数据保存在本机用户目录下，并按项目分隔。
-- 移动项目目录后，新的项目根路径会生成新的 `<project-code>`；旧路径对应的历史不会自动迁移。
-- `file-history/.git` 是 Colmena 的内部快照仓库，不应手动修改。
-- 会话删除不会清理内部 Git 仓库中的所有历史对象；它主要删除会话索引、消息文件和运行时资源。
+- Las sesiones se guardan en tu carpeta de usuario, separadas por proyecto.
+- Si mueves la carpeta de un proyecto, la ruta nueva genera otro `<código-del-proyecto>`, y el historial de la ruta vieja no se traslada solo.
+- `file-history/.git` es el repositorio interno de Colmena; no lo edites a mano.
+- Borrar una sesión no elimina todo lo que guardó el repositorio interno. Sobre todo quita su entrada del índice, su archivo de mensajes y lo que tenía en uso.

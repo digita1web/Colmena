@@ -1,11 +1,18 @@
+import { t } from "./i18n";
+
 export type PlanImplementationChoice = "implement" | "clear-context" | "stay" | "default";
 
-export const PLAN_IMPLEMENTATION_CHOICES: Array<{ value: PlanImplementationChoice; label: string }> = [
-  { value: "implement", label: "implement this plan" },
-  { value: "clear-context", label: "clear context and implement" },
-  { value: "stay", label: "stay in Plan mode" },
-  { value: "default", label: "switch to Default mode" },
-];
+const KEYS = { implement: "implement", "clear-context": "clearContext", stay: "stay", default: "default" } as const;
+
+/** The choices shown after a plan; each label is read in the interface language. */
+export const PLAN_IMPLEMENTATION_CHOICES: Array<{ value: PlanImplementationChoice; readonly label: string }> = (
+  Object.keys(KEYS) as PlanImplementationChoice[]
+).map((value) => ({
+  value,
+  get label() {
+    return t(`planChoices.${KEYS[value]}`);
+  },
+}));
 
 const CLEAR_CONTEXT_IMPLEMENTATION_PREFIX =
   "A previous agent produced the plan below to accomplish the user's task. " +
@@ -22,9 +29,12 @@ export function extractProposedPlan(reply: string | null): string | null {
   return match?.[1] ?? null;
 }
 
+/** The message that starts the implementation, in the language the plan was written in. */
 export function getImplementationPrompt(plan: string): string {
   const fullWidthPunctuationCount = (plan.match(/[，、；。]/g) ?? []).length;
-  return fullWidthPunctuationCount > 5 ? "实现此方案。" : "Implement the plan.";
+  if (fullWidthPunctuationCount > 5) return "实现此方案。";
+  const spanishMarks = (plan.match(/[áéíóúñ¿¡]/gi) ?? []).length;
+  return spanishMarks > 5 ? "Implementa el plan." : "Implement the plan.";
 }
 
 export function getClearContextImplementationPrompt(plan: string): string {

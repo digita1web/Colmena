@@ -1,57 +1,55 @@
-# Colmena MCP 配置指南
+# MCP en Colmena
 
-Colmena 支持 MCP（Model Context Protocol），让 AI 助手能够连接外部工具和服务，如 GitHub、浏览器、数据库等。
+Colmena admite MCP (Model Context Protocol), el estándar que conecta un agente con herramientas y servicios externos: GitHub, navegadores, bases de datos y más.
 
-## 概述
+## Qué se puede hacer
 
-配置 MCP 后，Colmena 可以：
+Con MCP configurado, Colmena puede:
 
-- 操作 GitHub 仓库（查看 Issues、创建 PR、搜索代码等）
-- 操控浏览器（截图、点击、填表单等）
-- 访问文件系统
-- 连接数据库和 API
-- ...以及任何兼容 MCP 协议的外部服务
+- Trabajar con repositorios de GitHub: ver issues, crear pull requests, buscar código.
+- Manejar un navegador: tomar capturas, hacer clic, llenar formularios.
+- Leer y escribir en el sistema de archivos.
+- Conectarse a bases de datos y APIs.
+- Usar cualquier otro servicio que hable el protocolo MCP.
 
-MCP 工具在 Colmena 中的命名格式为 `mcp__<服务名>__<工具名>`，例如 `mcp__github__search_code`。
+Dentro de Colmena, una herramienta MCP se llama `mcp__<servicio>__<herramienta>`, por ejemplo `mcp__github__search_code`.
 
-## 配置 MCP 服务器
+## Configurar un servidor MCP
 
-编辑 `~/.colmena/settings.json`，添加 `mcpServers` 字段：
+Agrega el campo `mcpServers` a `~/.colmena/settings.json`:
 
 ```json
 {
   "env": {
-    "MODEL": "deepseek-v4-pro",
+    "MODEL": "deepseek-flash",
     "BASE_URL": "https://api.deepseek.com",
     "API_KEY": "sk-..."
   },
-  "thinkingEnabled": true,
-  "reasoningEffort": "max",
   "mcpServers": {
-    "<服务名称>": {
-      "command": "<可执行文件>",
-      "args": ["<参数1>", "<参数2>"],
+    "<servicio>": {
+      "command": "<programa>",
+      "args": ["<arg1>", "<arg2>"],
       "env": {
-        "<环境变量>": "<值>"
+        "<variable>": "<valor>"
       }
     }
   }
 }
 ```
 
-### 配置项说明
+### Campos
 
-| 字段      | 类型     | 必填 | 说明                                                                                                                   |
-| --------- | -------- | ---- | ---------------------------------------------------------------------------------------------------------------------- |
-| `command` | string   | 是   | MCP 服务器的可执行文件路径或命令（如 `npx`、`node`、`python`）。当命令是 `npx` 时，Colmena 会自动在参数前补充 `-y`。 |
-| `args`    | string[] | 否   | 传递给命令的参数列表                                                                                                   |
-| `env`     | object   | 否   | 传递给 MCP 服务器进程的环境变量（如 API Key）                                                                          |
+| Campo | Tipo | Obligatorio | Qué es |
+| ----- | ---- | ----------- | ------ |
+| `command` | texto | Sí | El programa del servidor MCP, por ejemplo `npx`, `node` o `python`. Con `npx`, Colmena agrega `-y` a los argumentos |
+| `args` | lista de textos | No | Los argumentos del programa |
+| `env` | objeto | No | Variables de entorno para el servidor, como sus claves de API |
 
-## 常用 MCP 示例
+## Ejemplos
 
-### GitHub MCP
+### GitHub
 
-让 Colmena 直接操作 GitHub 仓库（搜索代码、管理 Issue/PR、读写文件等）：
+Para que Colmena trabaje directo con tus repositorios (buscar código, manejar issues y pull requests, leer y escribir archivos):
 
 ```json
 {
@@ -67,11 +65,11 @@ MCP 工具在 Colmena 中的命名格式为 `mcp__<服务名>__<工具名>`，�
 }
 ```
 
-> GitHub Personal Access Token 可在 [GitHub Settings > Developer settings > Personal access tokens](https://github.com/settings/tokens) 生成。
+> El token se crea en [GitHub, Settings, Developer settings, Personal access tokens](https://github.com/settings/tokens). Dale solo los permisos que necesitas.
 
-### 浏览器控制（Playwright）
+### Navegador (Playwright)
 
-让 Colmena 操控浏览器进行截图、页面操作等：
+Para que Colmena maneje un navegador, tome capturas e interactúe con páginas:
 
 ```json
 {
@@ -84,29 +82,29 @@ MCP 工具在 Colmena 中的命名格式为 `mcp__<服务名>__<工具名>`，�
 }
 ```
 
-### 文件系统
+### Sistema de archivos
 
-让 Colmena 在指定目录中读写文件：
+Para que Colmena lea y escriba dentro de una carpeta que tú eliges:
 
 ```json
 {
   "mcpServers": {
     "filesystem": {
       "command": "npx",
-      "args": ["-y", "@modelcontextprotocol/server-filesystem", "/path/to/allowed/dir"]
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "/ruta/a/la/carpeta/permitida"]
     }
   }
 }
 ```
 
-### 自定义 Python MCP
+### Un servidor propio en Python
 
 ```json
 {
   "mcpServers": {
-    "my-tool": {
+    "mi-herramienta": {
       "command": "python",
-      "args": ["-m", "my_mcp_server"],
+      "args": ["-m", "mi_servidor_mcp"],
       "env": {
         "API_KEY": "xxx"
       }
@@ -115,19 +113,17 @@ MCP 工具在 Colmena 中的命名格式为 `mcp__<服务名>__<工具名>`，�
 }
 ```
 
-## 完整配置示例
+## Ejemplo completo
 
-以下是一个配置了 GitHub 和 Playwright 两个 MCP 服务器的完整 `~/.colmena/settings.json`：
+Un `~/.colmena/settings.json` con los servidores de GitHub y Playwright:
 
 ```json
 {
   "env": {
-    "MODEL": "deepseek-v4-pro",
+    "MODEL": "deepseek-flash",
     "BASE_URL": "https://api.deepseek.com",
     "API_KEY": "sk-xxxxxxxxxxxx"
   },
-  "thinkingEnabled": true,
-  "reasoningEffort": "max",
   "mcpServers": {
     "github": {
       "command": "npx",
@@ -144,57 +140,57 @@ MCP 工具在 Colmena 中的命名格式为 `mcp__<服务名>__<工具名>`，�
 }
 ```
 
-## 使用 MCP
+## Usar MCP
 
-配置完成后，启动 `colmena`，在聊天中输入 `/mcp` 即可查看所有已配置的 MCP 服务器状态以及每个服务器提供的工具列表。
+Después de configurarlo, abre `colmena` y escribe `/mcp` para ver el estado de cada servidor y las herramientas que ofrece.
 
-在对话中直接使用 MCP 工具名称即可调用，例如：
+En la conversación basta con pedir lo que quieres:
 
 ```
-帮我搜索 GitHub 上 Colmena 仓库的 issues
+Busca los issues abiertos del repositorio de Colmena en GitHub
 ```
 
-AI 会自动调用 `mcp__github__search_issues` 工具完成操作。
+El agente usa solo la herramienta que corresponde, en este caso `mcp__github__search_issues`.
 
-## 工具命名规则
+## Nombres de las herramientas
 
-MCP 工具名称由三部分组成：`mcp__<服务名>__<工具名>`
+El nombre de una herramienta MCP tiene tres partes: `mcp__<servicio>__<herramienta>`.
 
-| 服务名     | 工具名                  | 完整调用名                                 |
-| ---------- | ----------------------- | ------------------------------------------ |
-| github     | search_code             | `mcp__github__search_code`                 |
-| github     | create_pull_request     | `mcp__github__create_pull_request`         |
-| playwright | browser_navigate        | `mcp__playwright__browser_navigate`        |
+| Servicio | Herramienta | Nombre completo |
+| -------- | ----------- | --------------- |
+| github | search_code | `mcp__github__search_code` |
+| github | create_pull_request | `mcp__github__create_pull_request` |
+| playwright | browser_navigate | `mcp__playwright__browser_navigate` |
 | playwright | browser_take_screenshot | `mcp__playwright__browser_take_screenshot` |
 
-你可以通过 `/mcp` 查看每个服务器提供的具体工具列表。
+`/mcp` muestra la lista de herramientas de cada servidor.
 
-## 故障排查
+## Si algo falla
 
-### 启动失败
+### El servidor no arranca
 
-如果 MCP 服务器无法启动，检查：
+Revisa:
 
-1. `command` 是否已安装（如 `npx` 需要 Node.js）
-2. `env` 中的环境变量是否正确（如 `GITHUB_PERSONAL_ACCESS_TOKEN`）
-3. 运行 `colmena` 的终端是否有网络访问权限
+1. Que el programa de `command` esté instalado (`npx` necesita Node.js).
+2. Que las variables de `env` sean correctas, por ejemplo `GITHUB_PERSONAL_ACCESS_TOKEN`.
+3. Que la terminal donde corre `colmena` tenga acceso a internet.
 
-### 工具不显示
+### No aparecen las herramientas
 
-1. 确认 `settings.json` 中的 `mcpServers` 字段格式正确
-2. 启动 colmena 后使用 `/mcp` 查看服务器状态
-3. 如果服务器状态显示错误，根据错误信息排查
+1. Revisa que el campo `mcpServers` de `settings.json` esté bien escrito.
+2. Abre colmena y mira el estado del servidor con `/mcp`.
+3. Si el servidor muestra un error, guíate por ese mensaje.
 
-### Windows 用户
+### En Windows
 
-在 Windows 上，Colmena 会自动为 `.cmd` 命令添加 shell 支持。如果你的 MCP 命令是批处理脚本，确保文件名以 `.cmd` 结尾。
+En Windows, Colmena corre los comandos `.cmd` a través de la terminal. Si tu servidor MCP es un script por lotes, el archivo tiene que terminar en `.cmd`.
 
-## 编写你自己的 MCP 服务器
+## Escribir tu propio servidor MCP
 
-MCP 服务器遵循 [Model Context Protocol](https://modelcontextprotocol.io/) 规范，使用 JSON-RPC 2.0 通信。你可以用任何语言编写 MCP 服务器，只要实现以下协议即可：
+Un servidor MCP sigue la especificación del [Model Context Protocol](https://modelcontextprotocol.io/) y se comunica con JSON-RPC 2.0. Se puede escribir en cualquier lenguaje, siempre que responda a estos métodos:
 
-1. `initialize` — 握手和协议协商
-2. `tools/list` — 返回可用工具列表
-3. `tools/call` — 执行工具调用
+1. `initialize`: el saludo inicial y la negociación del protocolo.
+2. `tools/list`: la lista de herramientas.
+3. `tools/call`: ejecutar una herramienta.
 
-更多参考：[MCP 官方文档](https://modelcontextprotocol.io/)
+Más información en la [documentación oficial de MCP](https://modelcontextprotocol.io/).

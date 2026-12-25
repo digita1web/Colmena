@@ -1,84 +1,84 @@
-# Colmena 配置
+# Configuración de Colmena
 
-## 配置层级
+## Orden de prioridad
 
-配置按以下优先级顺序应用（数字较小的会被数字较大的覆盖）：
+La configuración se aplica en este orden; cada capa reemplaza a las anteriores:
 
-| 层级 | 配置来源     | 说明                                          |
-| ---- | ------------ | ------------------------------------------- |
-| 1    | 默认值       | 应用程序内硬编码的默认值                         |
-| 2    | 用户设置文件 | 当前用户的全局设置                               |
-| 3    | 项目设置文件 | 项目特定的设置                                   |
-| 4    | 环境变量     | 系统范围或会话特定的变量                          |
+| Capa | De dónde sale | Qué es |
+| ---- | ------------- | ------ |
+| 1 | Valores por defecto | Los que trae Colmena |
+| 2 | Configuración del usuario | Tu configuración global |
+| 3 | Configuración del proyecto | La de un proyecto en particular |
+| 4 | Variables de entorno | Las del sistema o de la sesión de terminal |
 
-## 设置文件
+## El archivo `settings.json`
 
-Colmena 使用 `settings.json` 设置文件进行持久化配置，支持两个层级的存放位置：
+La configuración vive en un archivo `settings.json`, que puede estar en dos lugares:
 
-| 文件类型     | 位置                                 | 作用范围                                              |
-| ------------ | ---------------------------------- | ---------------------------------------------------- |
-| 用户设置文件 | `~/.colmena/settings.json`         | 适用于当前用户的所有 Colmena 会话。                      |
-| 项目设置文件 | `项目根目录/.colmena/settings.json` | 仅在该特定项目中运行 Colmena 时生效。项目设置会覆盖用户设置。 |
+| Archivo | Dónde está | Alcance |
+| ------- | ---------- | ------- |
+| Configuración del usuario | `~/.colmena/settings.json` | Todas tus sesiones de Colmena |
+| Configuración del proyecto | `<raíz del proyecto>/.colmena/settings.json` | Solo cuando trabajas en ese proyecto. Reemplaza lo que diga la del usuario |
 
-### `settings.json` 中的可用设置
+### Campos de `settings.json`
 
-以下是 `settings.json` 支持的全部顶层字段，以及 `env` 内部支持的子字段：
+Estos son todos los campos de primer nivel, seguidos de los que van dentro de `env`:
 
-| 字段                 | 类型      | 说明                                                                |
-| -------------------- | --------- | ------------------------------------------------------------------- |
-| `env`                | object    | 环境变量分组（见下方子字段表）                                       |
-| `contextWindow`     | number/string | 上下文窗口上限，可使用精确 token 数或 `128K`、`1M` 等格式          |
-| `autoCompactWindow` | number/string | 自动压缩阈值，默认取上下文窗口的 80%，且不超过 `256K` 的 80% |
-| `retainRatio` | number | 上下文压缩后，按模型上下文窗口的百分比保留最近对话历史的比例（默认 `0.16`，即 16%） |
-| `retainTokens` | number | 上下文压缩后，按绝对 token 数量保留最近对话历史的预算，与 `retainRatio` 互斥 |
-| `model`              | string    | 模型名称。优先级高于 `env.MODEL`                                    |
-| `thinkingEnabled`    | boolean   | 是否启用思考模式（DeepSeek V4 系列默认启用）                         |
-| `reasoningEffort`    | string    | 推理强度，可选 `"low"`、`"high"` 或 `"max"`（默认 `"max"`）        |
-| `experimental`       | object    | 实验功能配置，如思维链摘要（见下方说明）                            |
-| `multimodal`         | string    | 多模态（图片）能力开关，可选 `"default"`、`"on"` 或 `"off"`（默认 `"default"`） |
-| `filesApiEnabled`    | boolean   | 是否通过 DeepSeek Files API 发送图片（默认 `false`）                       |
-| `filesApiTimeoutMs`  | number    | 单张图片 Files API 处理超时，默认 `60000`，最大 `600000` 毫秒              |
-| `fileExpiresAfterSeconds` | number | 远端文件有效期，默认 `604800` 秒                                      |
-| `fileRefreshMarginSeconds` | number | 剩余有效期低于该值时刷新缓存，默认 `3600` 秒                         |
-| `fileQuotaCleanupBatch` | number | 配额不足时清理的最旧 Colmena 文件数，默认 `100`                         |
-| `maxRequestFilesBytes` | number | 单次请求内图片原始字节总上限，默认 `134217728`（128 MiB）                    |
-| `debugLogEnabled`    | boolean   | 是否启用调试日志输出（默认 `false`）                                 |
-| `telemetryEnabled`   | boolean   | 无效果：Colmena 不发送任何使用数据上报，保留此字段只为兼容旧配置文件 |
-| `notify`             | string    | 任务状态通知脚本的完整路径（如 Slack 通知脚本）                      |
-| `webSearchTool`      | string    | 自定义联网搜索脚本的完整路径                                         |
-| `deepseekSearchApiEnabled` | boolean | 是否使用 DeepSeek 官方网页搜索（默认 `true`） |
-| `mcpServers`         | object    | MCP 服务器配置（键为服务名，值为 McpServerConfig 对象）              |
-| `temperature`        | number    | 模型采样温度，范围 `0` 到 `2`                           |
-| `permissions`        | object    | 权限策略及 `addWorkingDirs` 额外工作目录配置（参见 [permission.md](./permission.md)） |
-| `enabledSkills`      | object    | 按 skill 名称启用或禁用 skill 的配置                                 |
-| `statusline`         | object    | 状态栏插件配置(参见 [statusline.md](./statusline.md))               |
-| `history` | object | 用户输入历史的保存和大小限制 |
-| `language` | string | 界面语言：`"es"`（默认）或 `"en"`；也可用 `COLMENA_LANGUAGE` |
-| `toolOutputPruning` | boolean | 不调用 LLM 即从请求中清除旧的工具输出（默认 `true`） |
-| `pricing` | object | 按模型设置价格（每百万 token 美元），覆盖内置的 DeepSeek 价格 |
-| `qualityGate` | object | 每轮结束后审查 Agent 修改过的行（静态检查与安全检查，见 [calidad.md](./calidad.md)） |
-| `verificationGate` | object | Agent 修改代码后，要求项目自身的检查通过（见 [calidad.md](./calidad.md)） |
-| `qualityReport` | object | 每个修改了文件的任务结束后保存质量报告（见 [calidad.md](./calidad.md)） |
-| `subagents` | object | Agent 可启动的只读子代理，用于审查、规划、调试或探索代码：`enabled`、`reviewModel`、`planModel`、`debugModel`、`exploreModel`，用于自动审查大改动的 `autoReview`（`enabled`、`minFiles`、`minLines`），以及检查反复失败时自动调试的 `autoDebug`（见 [calidad.md](./calidad.md)） |
+| Campo | Tipo | Qué hace |
+| ----- | ---- | -------- |
+| `env` | objeto | Variables de entorno (ver la tabla siguiente) |
+| `contextWindow` | número o texto | Tamaño de la ventana de contexto, en tokens o como `128K` o `1M` |
+| `autoCompactWindow` | número o texto | Cuándo se compacta la conversación sola; por defecto al 80 % de la ventana, con un tope del 80 % de `256K` |
+| `retainRatio` | número | Cuánta conversación reciente se conserva al compactar, como fracción de la ventana del modelo (por defecto `0.16`, el 16 %) |
+| `retainTokens` | número | Lo mismo, en tokens; no se puede usar junto con `retainRatio` |
+| `model` | texto | El modelo; gana sobre `env.MODEL` |
+| `thinkingEnabled` | booleano | Si el modelo piensa antes de responder (encendido por defecto en los modelos DeepSeek V4) |
+| `reasoningEffort` | texto | Cuánto piensa: `"low"`, `"high"` o `"max"` (por defecto `"max"`) |
+| `experimental` | objeto | Funciones experimentales, como los resúmenes del razonamiento (ver más abajo) |
+| `multimodal` | texto | Si el modelo recibe imágenes: `"default"`, `"on"` u `"off"` (por defecto `"default"`) |
+| `filesApiEnabled` | booleano | Manda las imágenes por la Files API de DeepSeek (por defecto `false`) |
+| `filesApiTimeoutMs` | número | Tiempo máximo por imagen en la Files API; por defecto `60000` ms, como mucho `600000` |
+| `fileExpiresAfterSeconds` | número | Cuánto dura un archivo subido; por defecto `604800` segundos |
+| `fileRefreshMarginSeconds` | número | Renueva los identificadores guardados cuando les queda menos que esto; por defecto `3600` segundos |
+| `fileQuotaCleanupBatch` | número | Cuántos archivos viejos de Colmena se borran si se llena la cuota; por defecto `100` |
+| `maxRequestFilesBytes` | número | Límite de bytes de imágenes por petición; por defecto `134217728` (128 MiB) |
+| `debugLogEnabled` | booleano | Registro de depuración (por defecto `false`) |
+| `telemetryEnabled` | booleano | Sin efecto: Colmena no envía reportes de uso. Se acepta para que los archivos viejos sigan siendo válidos |
+| `notify` | texto | Ruta completa de un script que avisa cuando cambia el estado de una tarea (por ejemplo, un mensaje de Slack) |
+| `webSearchTool` | texto | Ruta completa de un script de búsqueda web propio |
+| `deepseekSearchApiEnabled` | booleano | Usa la búsqueda web oficial de DeepSeek (por defecto `true`) |
+| `mcpServers` | objeto | Los servidores MCP; la clave es el nombre del servicio y el valor su configuración |
+| `temperature` | número | Temperatura del modelo, de `0` a `2` |
+| `permissions` | objeto | Política de permisos y carpetas de trabajo extra con `addWorkingDirs` (ver [permission.md](./permission.md)) |
+| `enabledSkills` | objeto | Qué skills están activas, por nombre |
+| `statusline` | objeto | Complementos de la barra de estado (ver [statusline.md](./statusline.md)) |
+| `history` | objeto | Si se guarda el historial de lo que escribes y cuánto ocupa |
+| `language` | texto | Idioma de la interfaz: `"es"` (por defecto) o `"en"`; también con `COLMENA_LANGUAGE` |
+| `toolOutputPruning` | booleano | Quita las salidas viejas de las herramientas de las peticiones al modelo, sin gastar otra llamada (por defecto `true`) |
+| `pricing` | objeto | Precios por modelo (USD por millón de tokens) que reemplazan los de DeepSeek que trae Colmena |
+| `qualityGate` | objeto | Revisión estática y de seguridad de las líneas que cambió el agente, al final de cada turno (ver [calidad.md](./calidad.md)) |
+| `verificationGate` | objeto | Exige que pasen las comprobaciones del proyecto después de que el agente edita código (ver [calidad.md](./calidad.md)) |
+| `qualityReport` | objeto | Guarda un informe de calidad al terminar cada tarea que cambió archivos (ver [calidad.md](./calidad.md)) |
+| `subagents` | objeto | Subagentes de solo lectura para revisar, planear, depurar o explorar: `enabled`, `reviewModel`, `planModel`, `debugModel`, `exploreModel`, `autoReview` (`enabled`, `minFiles`, `minLines`) para revisar solos los cambios grandes, y `autoDebug` para una comprobación que sigue fallando (ver [calidad.md](./calidad.md)) |
 
-#### `env` 子字段
+#### Campos de `env`
 
-| 字段       | 类型   | 说明                                                               |
-| ---------- | ------ | ------------------------------------------------------------------ |
-| `MODEL`    | string | 模型名称。例如 `"deepseek-v4-pro"`、`"deepseek-v4-flash"`          |
-| `BASE_URL` | string | API 请求的基础 URL。例如 `"https://api.deepseek.com"`              |
-| `API_KEY`  | string | API 密钥                                                          |
-| `TEMPERATURE`  | string | Chat Completions 采样温度，范围 `"0"` 到 `"2"`              |
-| `THINKING_ENABLED`  | string | 是否启用思考模式                                         |
-| `REASONING_EFFORT`  | string | 推理强度                                                |
-| `MULTIMODAL`  | string | 多模态（图片）能力开关，可选 `"default"`、`"on"` 或 `"off"`         |
-| `DEBUG_LOG_ENABLED`  | string | 是否启用调试日志输出                                     |
-| `TELEMETRY_ENABLED`  | string | 无效果（见 `telemetryEnabled`）                            |
-| `<其他任意KEY>` | string | 自定义环境变量 |
+| Campo | Tipo | Qué hace |
+| ----- | ---- | -------- |
+| `MODEL` | texto | El modelo, por ejemplo `"deepseek-flash"` o `"deepseek-v4-pro"` |
+| `BASE_URL` | texto | La dirección de la API, por ejemplo `"https://api.deepseek.com"` |
+| `API_KEY` | texto | La clave de la API |
+| `TEMPERATURE` | texto | Temperatura, de `"0"` a `"2"` |
+| `THINKING_ENABLED` | texto | Enciende el modo de pensamiento |
+| `REASONING_EFFORT` | texto | Cuánto piensa el modelo |
+| `MULTIMODAL` | texto | Si el modelo recibe imágenes: `"default"`, `"on"` u `"off"` |
+| `DEBUG_LOG_ENABLED` | texto | Registro de depuración |
+| `TELEMETRY_ENABLED` | texto | Sin efecto (ver `telemetryEnabled`) |
+| `<cualquier otra CLAVE>` | texto | Una variable de entorno propia |
 
-#### 上下文窗口
+#### Ventana de contexto
 
-`contextWindow` 和 `autoCompactWindow` 是 `settings.json` 的顶层字段。number 必须是正整数，表示精确 token 数；string 使用大小写不敏感的 `K` 或 `M` 后缀，按 `1K = 1024`、`1M = 1024²` 换算：
+`contextWindow` y `autoCompactWindow` van en el primer nivel de `settings.json`. Un número tiene que ser un entero positivo y cuenta tokens exactos. Un texto lleva el sufijo `K` o `M`, en mayúscula o minúscula, con `1K = 1024` y `1M = 1024²`:
 
 ```json
 {
@@ -87,15 +87,15 @@ Colmena 使用 `settings.json` 设置文件进行持久化配置，支持两个�
 }
 ```
 
-普通模型的默认上下文窗口为 `256K`，DeepSeek V4 系列为 `1M`。未设置自动压缩阈值时取最终上下文窗口的 80%，但不超过 `256K` 的 80%（209,715 token）：`1M` 窗口与 `256K` 窗口在相同规模时压缩，因为过长的上下文会增加每次请求的成本并降低模型推理质量。如需更晚压缩，请设置 `autoCompactWindow`。无效值会被忽略，自动压缩阈值超过上下文窗口时会限制为上下文窗口。
+La ventana por defecto es de `256K` para la mayoría de los modelos y de `1M` para los DeepSeek V4. Si no indicas cuándo compactar, Colmena lo hace al 80 % de la ventana, pero nunca más allá del 80 % de `256K` (209.715 tokens). Con una ventana de `1M` se compacta entonces al mismo tamaño que con una de `256K`, porque un contexto muy largo encarece cada petición y el modelo razona peor sobre él. Si quieres compactar más tarde, pon `autoCompactWindow`. Los valores inválidos se ignoran, y un umbral más grande que la ventana se recorta al tamaño de la ventana.
 
-#### 压缩后的尾部保留预算
+#### Qué se conserva al compactar
 
-`retainRatio` 和 `retainTokens` 是 `settings.json` 的顶层字段，同一配置文件只能设置其中一项。项目级设置任一项时，整体覆盖用户级的保留策略；项目未设置时继承用户配置，两处均未设置时默认采用 `retainRatio: 0.16`。例外：上下文窗口大于 `256K` 且未设置 `autoCompactWindow` 时，默认采用 `retainTokens: 36700`（即 `256K` 窗口保留的尾部），否则 `1M` 窗口的 16%（约 157K token）会紧贴压缩阈值，导致每隔几轮就压缩一次。
+`retainRatio` y `retainTokens` van en el primer nivel de `settings.json`, y en cada archivo se usa uno solo de los dos. Lo que diga el proyecto reemplaza lo que diga el usuario; si el proyecto no dice nada, vale lo del usuario. Si nadie lo indica, `retainRatio` es `0.16`. Hay una excepción: con una ventana de más de `256K` y sin `autoCompactWindow`, el valor por defecto es `retainTokens: 36700`, lo mismo que conserva una ventana de `256K`. Si no, el 16 % de una ventana de `1M` (unos 157K tokens) quedaría justo debajo del umbral y la conversación se compactaría cada pocos turnos.
 
-`retainRatio` 必须是 `(0, 1]` 范围内的数字，预算按「上下文窗口减去输出预留」乘以该比例并向下取整。`retainTokens` 必须是非负整数，`0` 表示不额外预留尾部；不支持 `"32K"` 等字符串。
+`retainRatio` es un número mayor que 0 y hasta 1. Se calcula sobre la ventana menos la reserva para la respuesta, multiplicada por la fracción y redondeada hacia abajo. `retainTokens` es un entero mayor o igual que 0; con `0` no se conserva nada extra. No acepta textos como `"32K"`.
 
-最终保留预算必须严格小于实际生效的自动压缩阈值，否则报配置错误，不会自动缩小预算。使用较低阈值时，可能需要同时设置较小的保留预算：
+Lo que se conserva tiene que quedar por debajo del umbral de compactación. Si la configuración no lo cumple, Colmena da un error en lugar de achicarlo por su cuenta. Con un umbral bajo puede hacer falta indicar un valor menor:
 
 ```json
 {
@@ -104,30 +104,30 @@ Colmena 使用 `settings.json` 设置文件进行持久化配置，支持两个�
 }
 ```
 
-这两项配置用于自动压缩。工具调用与结果会保持完整，因此实际保留量可能超过预算。手动压缩和上下文超限恢复继续采用不额外预留尾部的策略。
+Esto vale para la compactación automática. Una llamada a una herramienta y su resultado nunca se separan, así que lo conservado puede pasarse un poco del límite. La compactación manual y la recuperación cuando se desborda el contexto no conservan nada extra.
 
-#### `thinkingEnabled` — 思考模式
+#### `thinkingEnabled`: modo de pensamiento
 
-是否启用 DeepSeek 思考模式。设置为 `true` 启用、`false` 禁用。
+Enciende (`true`) o apaga (`false`) el modo de pensamiento de DeepSeek.
 
-- 对于 `deepseek-flash`、`deepseek-v4-pro`、`deepseek-v4-flash` 和 `deepseek-v4-flash-vision-exp`，思考模式**默认启用**。
-- 对于其他模型，思考模式**默认关闭**。
+- En `deepseek-flash`, `deepseek-v4-pro`, `deepseek-v4-flash` y `deepseek-v4-flash-vision-exp` viene encendido.
+- En los demás modelos viene apagado.
 
-#### `reasoningEffort` — 推理强度
+#### `reasoningEffort`: cuánto piensa
 
-当思考模式启用时，控制模型思考的深度：
+Con el modo de pensamiento encendido, controla cuánto razona el modelo:
 
-| 值     | 说明                               |
-| ------ | --------------------------------- |
-| `max`  | 最大推理深度（默认值）              |
-| `high` | 较高推理深度，token消耗相对较小      |
-| `low`  | 较低推理深度，token消耗更少          |
+| Valor | Qué hace |
+| ----- | -------- |
+| `max` | El razonamiento más profundo (por defecto) |
+| `high` | Razona bastante, con menos tokens |
+| `low` | Razona menos y gasta menos tokens |
 
-#### `experimental` — 实验功能
+#### `experimental`: funciones experimentales
 
-通过 `/experimental` 选择 **Reasoning summary**，再选择 `on` / `off`，即可启用或关闭思维链摘要。
+Con `/experimental`, elige **Resumen del razonamiento** y luego `on` u `off`.
 
-也可以直接编辑 `settings.json`，以下示例启用思维链摘要：
+También puedes editar `settings.json`. Así se encienden los resúmenes:
 
 ```json
 {
@@ -138,30 +138,30 @@ Colmena 使用 `settings.json` 设置文件进行持久化配置，支持两个�
 }
 ```
 
-| 子字段 | 类型 | 默认值 | 说明 |
-| ------ | ---- | ------ | ---- |
-| `reasoningSummary` | string | `"off"` | 思维链摘要开关，可选 `"on"` 或 `"off"` |
-| `reasoningSummaryModel` | string | `"deepseek-flash"` | 用于生成摘要的模型，通过设置文件修改 |
+| Campo | Tipo | Por defecto | Qué hace |
+| ----- | ---- | ----------- | -------- |
+| `reasoningSummary` | texto | `"off"` | Enciende o apaga los resúmenes con `"on"` u `"off"` |
+| `reasoningSummaryModel` | texto | `"deepseek-flash"` | El modelo que escribe los resúmenes |
 
-启用后，当模型仅返回至少 400 个字符的推理内容、没有正文，且当前会话标题非空时，会额外调用摘要模型，将推理压缩为一两句话。CLI 显示 thinking 消息时，正文为空则优先显示摘要。摘要仅用于显示，不会作为助手正文发送回模型。
+Cuando está encendido, si el modelo devuelve al menos 400 caracteres de razonamiento sin texto de respuesta y la sesión ya tiene título, una petición extra condensa el razonamiento en una o dos frases. La terminal muestra ese resumen cuando la respuesta viene vacía. El resumen solo se muestra; no vuelve al modelo como parte de la conversación.
 
-摘要请求始终关闭思考模式，不跟随主会话的思考设置。生成失败、超时或返回空文本时，会继续原有会话流程。
+Las peticiones de resumen siempre van sin modo de pensamiento, sea cual sea la configuración de la conversación. Si el resumen falla, tarda demasiado o llega vacío, la conversación sigue igual.
 
-#### `multimodal` — 多模态（图片）能力
+#### `multimodal`: imágenes
 
-控制是否将当前模型视为支持图片输入的多模态模型：
+Indica si el modelo acepta imágenes:
 
-| 值         | 说明                                                         |
-| ---------- | ------------------------------------------------------------ |
-| `default`  | 按内置模型列表自动判定（默认值）                              |
-| `on`       | 强制视为多模态模型，图片以 `image_url` 形式直接内联发送        |
-| `off`      | 强制视为非多模态模型，由模型通过识图工具按需读取      |
+| Valor | Qué hace |
+| ----- | -------- |
+| `default` | Lo decide según la lista de modelos conocidos (por defecto) |
+| `on` | El modelo siempre recibe las imágenes directamente, como `image_url` |
+| `off` | El modelo nunca las recibe directamente; las lee cuando las necesita con la herramienta UnderstandImage |
 
-当使用的模型未内置在已知模型列表中、或其实际能力与默认判定不符时，可通过该配置覆盖。
+Sirve cuando tu modelo no está en la lista o cuando lo que de verdad puede hacer no coincide con lo que Colmena supone.
 
-#### DeepSeek Files API
+#### Files API de DeepSeek
 
-当 `BASE_URL` 为 `https://api.deepseek.com` 时，设置 `filesApiEnabled: true` 后，Colmena 会将图片上传到固定的 `https://api.deepseek.com/files`，并在聊天请求中使用 `file_id`。其他 API 地址不会启用该功能。上传或缓存刷新失败时，本次请求直接失败；关闭开关时图片处理逻辑保持不变。
+Cuando `BASE_URL` es `https://api.deepseek.com`, `filesApiEnabled` sube las imágenes a `https://api.deepseek.com/files` y en el chat manda solo su `file_id`. Con otras direcciones de API no se usa. Si falla una subida o la renovación de un identificador, falla la petición; al apagarlo, las imágenes vuelven a mandarse como antes.
 
 ```json
 {
@@ -174,52 +174,52 @@ Colmena 使用 `settings.json` 设置文件进行持久化配置，支持两个�
 }
 ```
 
-单个文件最大 64 MiB，上传超时不能超过 DeepSeek 规定的 10 分钟。远端文件 ID 会缓存在 `~/.colmena/files-api-cache.json`；缓存不保存明文 API Key。遇到远端存储配额错误时，只会清理文件名以 `deepcode-` 开头的最旧文件，然后重试一次。
+Cada archivo puede pesar hasta 64 MiB, y el tiempo de subida no puede pasar de los 10 minutos que permite DeepSeek. Los identificadores se guardan en `~/.colmena/files-api-cache.json`, sin la clave de la API. Si DeepSeek avisa que se llenó el espacio, Colmena borra solo los archivos más viejos cuyo nombre empieza con `deepcode-` y vuelve a intentar una vez.
 
-#### `notify` — 任务状态通知
+#### `notify`: avisos de estado
 
-设置一个 Shell 脚本的完整路径。当会话完成、失败、等待用户输入或等待权限确认时，会自动执行该脚本，可用于发送通知（如 Slack 消息）。恢复执行后再次暂停或结束时，会再次通知。
+Indica la ruta completa de un script. Cuando una sesión termina, falla, espera que escribas algo o espera tu permiso, Colmena corre el script para avisarte, por ejemplo con un mensaje de Slack. Si la sesión sigue, vuelve a avisar cuando se detenga o termine otra vez.
 
-通知脚本执行时，会通过环境变量注入以下上下文信息：
+El script recibe estas variables de entorno:
 
-| 环境变量 | 说明 |
-|----------|------|
-| `DURATION` | 本次执行从开始到暂停或结束的耗时，单位秒（整数）；恢复执行后重新计时 |
-| `STATUS` | 实际会话状态：`completed`（完成）、`failed`（失败）、`waiting_for_user`（等待用户输入）或 `ask_permission`（等待权限确认） |
-| `FAIL_REASON` | 失败原因（仅失败时设置） |
-| `BODY` | 最后一条 AI 助手回复的文本内容 |
-| `TITLE` | 会话标题（对应 resume 列表中的标题） |
-| `SESSION_ID` | 触发本次通知的会话 ID |
-
-```json
-{
-  "notify": "/path/to/notify-script.sh"
-}
-```
-
-> 详细的 Slack、飞书、终端通知、系统通知等配置示例，请参阅 [notify.md](notify.md)。
-
-#### `webSearchTool` — 自定义联网搜索
-
-Colmena 内置免费可用的 Web Search 工具。如果需要自定义搜索逻辑，可将 `webSearchTool` 设为一个可执行脚本的完整路径：
+| Variable | Qué contiene |
+|----------|--------------|
+| `DURATION` | Segundos desde que empezó esta ejecución hasta que se detuvo o terminó; vuelve a cero cuando sigue |
+| `STATUS` | El estado: `completed`, `failed`, `waiting_for_user` (espera que escribas) o `ask_permission` (espera tu permiso) |
+| `FAIL_REASON` | El motivo del fallo (solo cuando falló) |
+| `BODY` | El texto de la última respuesta del agente |
+| `TITLE` | El título de la sesión (el mismo de la lista de sesiones) |
+| `SESSION_ID` | El identificador de la sesión |
 
 ```json
 {
-  "webSearchTool": "/path/to/my-search-script.sh"
+  "notify": "/ruta/al/script-de-avisos.sh"
 }
 ```
 
-脚本接收一个搜索查询参数，输出 JSON 格式的结果供 AI 使用。
+> Hay ejemplos completos (Slack, Feishu, la terminal, las notificaciones del sistema) en [notify.md](notify.md).
 
-#### `deepseekSearchApiEnabled` — 启用 DeepSeek 网页搜索 API
+#### `webSearchTool`: búsqueda web propia
 
-Colmena 支持最新的[DeepSeek官方网页搜索API](https://api-docs.deepseek.com/zh-cn/guides/search)。设置 `deepseekSearchApiEnabled: true`，且当前连接的 `BASE_URL` 为 `https://api.deepseek.com` 时启用。按照官方文档介绍（截止2026-10-30），网页搜索按请求次数计费，不按 token 或返回结果条数计费，网页搜索每 1,000 次成功请求	5元。
+Si quieres tu propia lógica de búsqueda, pon en `webSearchTool` la ruta completa de un script ejecutable:
 
-`deepseekSearchApiEnabled` 默认值为 `true`。`webSearchTool` 脚本优先。上游 DeepCode 搜索服务会收到查询内容，只有配置了 DeepCode Plus 密钥时才会使用；没有密钥、且关闭 DeepSeek 搜索或使用其他 API 地址时，WebSearch 会提示未配置。
+```json
+{
+  "webSearchTool": "/ruta/a/mi-script-de-busqueda.sh"
+}
+```
 
-#### `enabledSkills` — Skill 启用配置
+El script recibe la búsqueda como argumento y devuelve los resultados en JSON.
 
-控制 skill 扫描时是否包含指定 skill。键是解析后的 skill 名称，值必须是布尔值：
+#### `deepseekSearchApiEnabled`: búsqueda web de DeepSeek
+
+Colmena usa la [búsqueda web oficial de DeepSeek](https://api-docs.deepseek.com/guides/search) cuando `BASE_URL` es `https://api.deepseek.com`. Según la documentación oficial al 30 de octubre de 2026, se cobra por búsqueda y no por tokens ni por resultados: 0,75 USD cada 1.000 búsquedas exitosas.
+
+`deepseekSearchApiEnabled` viene en `true`. Un script en `webSearchTool` tiene prioridad. El servicio de búsqueda del Deep Code original, que recibe lo que buscas, solo se usa si configuraste una clave de DeepCode Plus. Sin esa clave, y con la búsqueda de DeepSeek apagada o con otra dirección de API, la búsqueda web avisa que no está configurada.
+
+#### `enabledSkills`: qué skills están activas
+
+Decide qué skills se cargan. La clave es el nombre de la skill y el valor un booleano:
 
 ```json
 {
@@ -230,18 +230,18 @@ Colmena 支持最新的[DeepSeek官方网页搜索API](https://api-docs.deepseek
 }
 ```
 
-- 未配置的 skill 默认启用。
-- 将某个 skill 设置为 `false` 后，所有项目级和用户级目录中解析名称相同的 skill 都会被隐藏。
-- 项目设置会按 skill 覆盖用户设置。如果项目设置没有配置某个 skill，则使用用户设置。
+- Una skill que no aparece está activa.
+- Con `false` se ocultan todas las skills con ese nombre, estén en el proyecto o en tu carpeta de usuario.
+- Lo que diga el proyecto reemplaza lo del usuario, skill por skill. Si el proyecto no menciona una, vale lo del usuario.
 
-#### `mcpServers` — MCP 服务器
+#### `mcpServers`: servidores MCP
 
-MCP（Model Context Protocol）服务器配置。值是键值对，键为服务名称，值为服务器配置对象。
+La configuración de los servidores MCP (Model Context Protocol). La clave es el nombre del servicio y el valor su configuración:
 
 ```json
 {
   "mcpServers": {
-    "<服务名>": {
+    "<nombre del servicio>": {
       "command": "npx",
       "args": ["-y", "@modelcontextprotocol/server-github"],
       "env": {
@@ -252,86 +252,86 @@ MCP（Model Context Protocol）服务器配置。值是键值对，键为服务�
 }
 ```
 
-| McpServerConfig 字段 | 类型     | 必填 | 说明                                                                 |
-| -------------------- | -------- | ---- | -------------------------------------------------------------------- |
-| `command`            | string   | 是   | 可执行文件路径或命令（如 `npx`、`node`、`python`）                   |
-| `args`               | string[] | 否   | 传递给命令的参数列表                                                  |
-| `env`                | object   | 否   | 传递给 MCP 服务器进程的环境变量                                       |
+| Campo | Tipo | Obligatorio | Qué es |
+| ----- | ---- | ----------- | ------ |
+| `command` | texto | Sí | El programa o comando, por ejemplo `npx`, `node` o `python` |
+| `args` | lista de textos | No | Los argumentos del comando |
+| `env` | objeto | No | Variables de entorno para el proceso del servidor |
 
-> 当 `command` 为 `npx` 时，Colmena 会自动在参数前补充 `-y`。
+> Cuando `command` es `npx`, Colmena agrega `-y` a los argumentos.
 
-详细 MCP 使用说明请参考 [mcp.md](mcp.md)。
+Cómo usar MCP en detalle: [mcp.md](mcp.md).
 
+#### `debugLogEnabled`: registro de depuración
 
-#### `debugLogEnabled` — 调试日志
+Con `true` se guarda un registro detallado (por defecto `false`), útil para investigar problemas con la API o con las herramientas.
 
-设为 `true` 可让程序输出详细的调试日志（默认 `false`），用于排查 API 调用和工具执行的问题。
+#### `telemetryEnabled`: sin reportes de uso
 
-#### `telemetryEnabled` — 不发送使用数据
+Colmena no envía reportes de uso. Deep Code, el proyecto del que viene, mandaba uno a su propio servicio en cada petición, con un identificador de la máquina que incluía el nombre del equipo; Colmena lo quitó. El campo se sigue aceptando para que los archivos viejos sean válidos, y no hace nada.
 
-Colmena 不发送任何使用数据上报。其来源项目 Deep Code 会在每次请求时向自己的服务上报一次，并附带包含计算机主机名的机器标识；Colmena 已移除该上报。此字段仍可被接受以兼容旧配置文件，但没有任何效果。
+Solo dos herramientas pueden contactar el servicio del Deep Code original, y solo con una clave de DeepCode Plus configurada: la búsqueda web, como último recurso después de un script de `webSearchTool` y de la búsqueda de DeepSeek, y UnderstandImage, que describe imágenes para los modelos que no pueden verlas y que sin esa clave no se ofrece.
 
-只有两个工具可能联系上游 DeepCode 服务，并且只在配置了 DeepCode Plus 密钥时：WebSearch（在 `webSearchTool` 脚本和 DeepSeek 搜索之后作为最后手段），以及 UnderstandImage（为无法读取图片的模型分析图片，没有该密钥时不提供）。
+## Variables de entorno
 
-## 环境变量优先级
+Las variables de entorno son la forma habitual de configurar datos sensibles, como la clave de la API, o lo que cambia de un entorno a otro.
 
-环境变量是配置应用程序的常用方式，尤其适用于敏感信息（如 api-key）或可能在不同环境之间更改的设置。
+### Cuál gana
 
-### 优先级原则
+La regla es que gana lo más específico y lo más cercano. Las variables del sistema reemplazan a las de los archivos, y el objeto `env` de `settings.json` cuenta como uno de esos archivos.
 
-环境变量优先级遵循“越具体、越局部的配置，优先级越高”和“env文件默认保护现有环境，系统变量高于env文件”的覆盖逻辑。(settings.json的env对象可以认为是一种env文件)
+De menor a mayor prioridad:
 
-优先级层级 (由低到高)
-1. settings.json 外层的 env：这是针对整个工具及其所有子进程的通用配置（全局变量）。可被外层环境变量覆盖，但环境变量KEY会移除`COLMENA_`前缀（旧的`DEEPCODE_`前缀仍然有效；两者同时设置时以`COLMENA_`为准）。
-2. settings.json mcpServers 内定义的 env：这是针对特定 MCP 服务的最具体配置（局部变量）。可被外层环境变量覆盖，但环境变量KEY会移除`MCP_`前缀。
-3. Shell 环境系统变量：操作系统层面的环境变量。
+1. El `env` de primer nivel de `settings.json`: vale para toda la herramienta y los procesos que lanza. Una variable del sistema lo reemplaza si lleva el prefijo `COLMENA_` (el prefijo viejo `DEEPCODE_` sigue funcionando; si están los dos, gana `COLMENA_`).
+2. El `env` de un servidor en `mcpServers`: vale solo para ese servidor. Se reemplaza desde fuera con el prefijo `MCP_`.
+3. Las variables del sistema o de la terminal.
 
-### 场景
+### Ejemplos
 
-#### 一、设置模型的api_key, base_url
+#### 1. La clave y la dirección de la API
 
-按以下优先级顺序应用（数字较小的会被数字较大的覆盖）(以api_key为例)：
+De menor a mayor prioridad, con la clave como ejemplo:
 
-1. 硬编码默认值: `""`
-2. 用户级settings.json: `{"env": {"API_KEY": "abc123"}}`
-3. 项目级settings.json: `{"env": {"API_KEY": "abc123"}}`
-4. 系统环境变量: `COLMENA_API_KEY=abc123 colmena`
+1. Valor por defecto: `""`
+2. Configuración del usuario: `{"env": {"API_KEY": "abc123"}}`
+3. Configuración del proyecto: `{"env": {"API_KEY": "abc123"}}`
+4. Variable del sistema: `COLMENA_API_KEY=abc123 colmena`
 
-#### 二、设置模型的model, thinkingEnabled, reasoningEffort
+#### 2. El modelo, el modo de pensamiento y el esfuerzo
 
-按以下优先级顺序应用（数字较小的会被数字较大的覆盖）(以thinkingEnabled为例)：
+De menor a mayor prioridad, con `thinkingEnabled` como ejemplo:
 
-1. 硬编码默认值: `true`
-2. 用户级settings.json: `{"env": {"THINKING_ENABLED": "true"}}`
-3. 用户级settings.json: `{"thinkingEnabled": true}`
-4. 项目级settings.json: `{"env": {"THINKING_ENABLED": "true"}}`
-5. 项目级settings.json: `{"thinkingEnabled": true}`
-6. 系统环境变量: `COLMENA_THINKING_ENABLED=true colmena`
+1. Valor por defecto: `true`
+2. Configuración del usuario: `{"env": {"THINKING_ENABLED": "true"}}`
+3. Configuración del usuario: `{"thinkingEnabled": true}`
+4. Configuración del proyecto: `{"env": {"THINKING_ENABLED": "true"}}`
+5. Configuración del proyecto: `{"thinkingEnabled": true}`
+6. Variable del sistema: `COLMENA_THINKING_ENABLED=true colmena`
 
-#### 三、设置启动notify, webSearchTool等外挂脚本的环境变量
+#### 3. Variables para scripts externos como `notify` y `webSearchTool`
 
-按以下优先级顺序应用（数字较小的会被数字较大的覆盖）(以notify为例)：
+De menor a mayor prioridad, con el script de avisos como ejemplo:
 
-1. 硬编码默认值：`os.environ.get('WEBHOOK', '...')  # notify脚本代码`
-2. 用户级settings.json: `{"env": {"WEBHOOK": "..."}}`
-3. 项目级settings.json: `{"env": {"WEBHOOK": "true"}}`
-4. 系统环境变量: `COLMENA_WEBHOOK=... colmena`
+1. Valor por defecto dentro del script: `os.environ.get('WEBHOOK', '...')`
+2. Configuración del usuario: `{"env": {"WEBHOOK": "..."}}`
+3. Configuración del proyecto: `{"env": {"WEBHOOK": "..."}}`
+4. Variable del sistema: `COLMENA_WEBHOOK=... colmena`
 
-#### 四、设置MCP Service的环境变量
+#### 4. Variables para un servidor MCP
 
-按以下优先级顺序应用（数字较小的会被数字较大的覆盖）(以github MCP server为例)：
+De menor a mayor prioridad, con un servidor MCP de GitHub como ejemplo:
 
-1. 用户级settings.json: `{"mcpServers":{"github":{"env":{"GITHUB_PERSONAL_ACCESS_TOKEN":"..."}}}}`
-2. 用户级settings.json: `{"env": {"MCP_GITHUB_PERSONAL_ACCESS_TOKEN": "..."}}`
-3. 项目级settings.json: `{"mcpServers":{"github":{"env":{"GITHUB_PERSONAL_ACCESS_TOKEN":"..."}}}}`
-4. 项目级settings.json: `{"env": {"MCP_GITHUB_PERSONAL_ACCESS_TOKEN": "..."}}`
-5. 系统环境变量: `COLMENA_MCP_GITHUB_PERSONAL_ACCESS_TOKEN=... colmena`
+1. Configuración del usuario: `{"mcpServers":{"github":{"env":{"GITHUB_PERSONAL_ACCESS_TOKEN":"..."}}}}`
+2. Configuración del usuario: `{"env": {"MCP_GITHUB_PERSONAL_ACCESS_TOKEN": "..."}}`
+3. Configuración del proyecto: `{"mcpServers":{"github":{"env":{"GITHUB_PERSONAL_ACCESS_TOKEN":"..."}}}}`
+4. Configuración del proyecto: `{"env": {"MCP_GITHUB_PERSONAL_ACCESS_TOKEN": "..."}}`
+5. Variable del sistema: `COLMENA_MCP_GITHUB_PERSONAL_ACCESS_TOKEN=... colmena`
 
-#### 输入历史与搜索
+## Historial y búsqueda
 
-按 Ctrl+R 搜索当前会话及跨会话保存的用户输入。输入关键词实时预览；Ctrl+R / ↑ 查找更早的匹配，Ctrl+S / ↓ 查找更新的匹配。Enter 将结果放入输入框继续编辑，不会发送；Esc / Ctrl+C 取消并恢复原草稿。raw 显示模式仍通过 `/raw` 选择。
+Con `Ctrl+R` buscas en lo que escribiste en esta sesión y en el historial guardado. Mientras escribes ves las coincidencias; `Ctrl+R` o `↑` busca más atrás y `Ctrl+S` o `↓` más adelante. `Enter` deja el resultado en el cuadro de texto para que lo edites, sin enviarlo. `Esc` o `Ctrl+C` cancela y recupera lo que tenías escrito. `/raw` cambia el modo de visualización.
 
-历史只保存实际提交的用户文本，不包含自动摘要、工具注入内容或其他角色的消息。跨会话历史位于 `~/.colmena/history.jsonl`，可在 `settings.json` 中配置：
+El historial guarda solo lo que tú enviaste, sin resúmenes, sin lo que agregaron las herramientas y sin mensajes de otros. El de todas las sesiones vive en `~/.colmena/history.jsonl`. Se configura en `settings.json`:
 
 ```json
 {
@@ -342,14 +342,14 @@ Colmena 不发送任何使用数据上报。其来源项目 Deep Code 会在每�
 }
 ```
 
-- `persistence` 默认为 `"saveAll"`。设为 `"none"` 停止保存，但不删除、清空或裁剪已有文件，已有历史仍可搜索。
-- `maxBytes` 默认为 `10485760`（10 MiB），须为非负整数；`0` 表示不限制大小，仍然保存。
-- 每次追加后检查文件大小。超限时删除最旧记录，保留最近记录至上限的约 80%；最新一条始终保留，因此单条超大记录仍可能超过上限。
-- 项目配置按字段覆盖用户配置。已有会话不会自动回填到全局历史；恢复会话后可以搜索该会话的用户输入。
+- `persistence` viene en `"saveAll"`. Con `"none"` deja de guardar, pero no borra ni recorta lo que ya había, y eso se puede seguir buscando.
+- `maxBytes` viene en `10485760` (10 MiB) y es un entero mayor o igual que 0. Con `0` no hay límite de tamaño.
+- El tamaño se revisa después de cada entrada nueva. Si se pasa del límite, se borran las entradas más viejas hasta quedar en cerca del 80 % del límite. La más nueva siempre se conserva, aunque sola ocupe más que el límite.
+- Lo que diga el proyecto reemplaza lo del usuario, campo por campo. Las sesiones viejas no se copian solas al historial global; al retomar una, lo que escribiste en ella se puede buscar.
 
-## Colmena PLUS 订阅与 LLM 通道
+## Suscripción DeepCode Plus
 
-PLUS 独立配置文件为 `~/.deepcode-plus/settings.json`：
+DeepCode Plus es el servicio de pago del Deep Code original. Colmena no lo necesita, pero lo admite. Se configura aparte, en `~/.deepcode-plus/settings.json`:
 
 ```json
 {
@@ -358,18 +358,18 @@ PLUS 独立配置文件为 `~/.deepcode-plus/settings.json`：
 }
 ```
 
-`subscriptionPlan` 支持 `default`、`on`、`off`；缺失或非法值按 `default` 处理。普通通道继续使用上文配置层级合并后的 API key 和 base URL。
+`subscriptionPlan` acepta `default`, `on` u `off`; si falta o no es válido, vale `default`. La conexión normal sigue el orden de prioridad de arriba.
 
-- `default`：如果开通了DeepCode Plus订阅，则相当于`on`，否则相当于`off`。
-- `on`：直接使用 PLUS key，不执行订阅检查。缺少 PLUS key 时明确报错，不回退普通通道。
-- `off`：固定使用普通通道，不执行订阅检查。
+- `default`: si tienes una suscripción de DeepCode Plus, cuenta como `on`; si no, como `off`.
+- `on`: usa la clave de Plus sin revisar la suscripción. Si falta la clave, da un error y no cae en la conexión normal.
+- `off`: siempre usa la conexión normal, sin revisar la suscripción.
 
-也可以在用户级或项目级 `settings.json` 的 `env.PLUS_API_KEY` 中配置 Key。内置图片、视频生成 Skill 仍只读取独立 Plus 配置。CLI也支持运行 `colmena --plus`，按提示输入 DeepCode Plus API Key。验证通过后，Key 会保存到 `~/.deepcode-plus/settings.json`。
+También puedes poner `env.PLUS_API_KEY` en la configuración del usuario o del proyecto. Las skills de generación de imágenes y video leen solo el archivo aparte de Plus. `colmena --plus` te pide la clave de DeepCode Plus, la comprueba y la guarda en `~/.deepcode-plus/settings.json`.
 
-## 配置诊断
+## Diagnóstico
 
-运行 `colmena --doctor` 检查配置、API 连接和安装环境；使用 `colmena --doctor -s ./settings.json` 检查指定的配置文件。
+`colmena --doctor` revisa la configuración, el acceso a la API y la instalación. Con `colmena --doctor -s ./settings.json` revisa un archivo en particular.
 
-报告列出配置文件路径、加载状态、最终值及其来源，并覆盖 DeepCode Plus 配置。密钥和自定义环境变量值不会显示。诊断不修改配置或执行更新。
+El informe muestra dónde está cada archivo de configuración, si cargó bien, los valores que quedaron y de dónde salió cada uno, incluida la configuración de DeepCode Plus. Las claves y los valores propios quedan ocultos. El diagnóstico no cambia la configuración ni instala actualizaciones.
 
-输出包含 `PASS`、`WARN`、`FAIL` 和 `SKIP`。有 `FAIL` 时退出码为 1，否则为 0；只有警告不代表所有检查均已通过。命令可在非交互终端运行，不支持与 `--json` 或会话参数组合。
+Cada revisión termina en `PASS`, `WARN`, `FAIL` o `SKIP`. El código de salida es 1 si alguna falló y 0 si no; un aviso puede querer decir que una revisión no se pudo completar. Funciona sin terminal interactiva y no se puede combinar con `--json` ni con opciones de conversación.

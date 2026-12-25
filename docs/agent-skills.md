@@ -1,322 +1,316 @@
-# Agent Skills
+# Skills
 
-## 概述
+## Cuándo conviene una skill
 
-适合写成 skill 的内容通常具备以下特点：
+Una skill vale la pena cuando un conjunto de instrucciones:
 
-- 会重复使用，例如固定的代码审查流程、发布流程或文档生成流程
-- 需要较长的说明，不适合每次都粘贴到对话中
-- 需要配套资源，例如模板、脚本、schema、示例或参考文档
-- 需要明确触发条件，例如“处理 PDF 表单”或“为本项目生成数据库迁移”
+- Se usa en muchas tareas, como revisar código, preparar una versión o generar un informe.
+- Es demasiado largo o detallado para pegarlo en cada pedido.
+- Viene con recursos: plantillas, scripts, esquemas, ejemplos o documentos de referencia.
+- Responde a una situación clara, como "llenar un formulario PDF" o "crear una migración de base de datos para este proyecto".
 
-不适合写成 skill 的内容：
+No conviene para:
 
-- 一次性的任务要求
-- 当前仓库的短规则，此类内容更适合写入 `AGENTS.md`
-- 需要实时连接外部系统的能力，此类能力更适合通过 MCP 提供工具
+- Lo que vale para una sola tarea.
+- Reglas cortas del repositorio, que van en `AGENTS.md`.
+- Acciones sobre servicios externos en vivo, que van en herramientas MCP.
 
-## 扫描位置
+## Dónde las busca Colmena
 
-Colmena 会按以下顺序扫描 skills。相同 `name` 的 skill 只保留优先级最高的一个。
+Colmena busca skills en este orden. Si dos tienen el mismo `name`, se queda con la de mayor prioridad.
 
-| 优先级 | Scope   | Path                  | 用途 |
-| ------ | ------- | --------------------- | ---- |
-| 1      | Project | `./.colmena/skills/` | Colmena 项目级原生位置 |
-| 2      | Project | `./.agents/skills/`   | 项目级跨客户端互操作位置 |
-| 3      | User    | `~/.colmena/skills/` | Colmena 用户级原生位置 |
-| 4      | User    | `~/.agents/skills/`   | 用户级跨客户端互操作位置 |
-| 5      | Global  | `built-in`            | Colmena 内置 skills |
+| Prioridad | Alcance | Ruta | Para qué |
+| --------- | ------- | ---- | -------- |
+| 1 | Proyecto | `./.colmena/skills/` | Skills del proyecto para Colmena |
+| 2 | Proyecto | `./.agents/skills/` | Skills del proyecto compartidas con otros agentes |
+| 3 | Usuario | `~/.colmena/skills/` | Tus skills para Colmena |
+| 4 | Usuario | `~/.agents/skills/` | Tus skills compartidas con otros agentes |
+| 5 | Global | incluidas | Las skills que trae Colmena |
 
-目录结构示例：
+Por ejemplo:
 
 ```text
 .colmena/
 └── skills/
-    └── code-review/
+    └── revision-de-codigo/
         ├── SKILL.md
         ├── checklist.md
         └── scripts/
-            └── collect-diff.sh
+            └── juntar-diff.sh
 ```
 
-## 最小 Skill
+## La skill más simple
 
-每个 skill 必须放在独立目录中，并包含 `SKILL.md`。
+Cada skill vive en su propia carpeta y tiene un `SKILL.md`.
 
 ```markdown
 ---
-name: code-review
-description: Review code changes for correctness, regressions, security risks, and missing tests. Use when the user asks for a review, PR review, diff review, or pre-merge check.
+name: revision-de-codigo
+description: Revisa cambios de código buscando errores, regresiones, riesgos de seguridad y pruebas que faltan. Úsala cuando el usuario pida una revisión, revisar un pull request, revisar un diff o comprobar algo antes de fusionar.
 ---
 
-# Code Review
+# Revisión de código
 
-Use a code review mindset. Prioritize bugs, behavioral regressions, security issues,
-and missing tests over style comments.
+Revisa con mentalidad de revisor. Los errores, las regresiones, los problemas de
+seguridad y las pruebas que faltan van antes que los comentarios de estilo.
 
-## Workflow
+## Pasos
 
-1. Inspect the diff and relevant surrounding code.
-2. List findings first, ordered by severity.
-3. Include file and line references for every finding.
-4. If there are no findings, say so and mention residual risks or test gaps.
+1. Lee el diff y el código que lo rodea.
+2. Lista primero los hallazgos, del más grave al menos grave.
+3. Indica archivo y línea en cada hallazgo.
+4. Si no encontraste nada, dilo y menciona los riesgos o las pruebas que faltan.
 ```
 
-## `SKILL.md` Frontmatter
+Puedes escribir tus skills en español. El modelo las entiende igual, y una descripción en español coincide mejor con lo que escriben quienes trabajan en español.
 
-Colmena reads the YAML frontmatter at the top of `SKILL.md`.
+## El encabezado de `SKILL.md`
 
-| 字段 | 必填 | Colmena 行为 | 建议 |
-| ---- | ---- | -------------- | ---- |
-| `name` | 建议必填 | 作为 skill 的唯一名称。缺失时使用目录名，并把 `_` 转成 `-`。 | 使用小写字母、数字和连字符。保持与目录名一致。 |
-| `description` | 建议必填 | 用于自动匹配任务，也显示在 `/skills` 和斜杠菜单中。 | 写清楚 skill 做什么、何时使用、常见触发词。 |
-| `metadata.allow-implicit-invocation` | 可选 | 设置为 `false` 时，不参与自动匹配；仍可手动选择。 | 用于只想手动调用的 skill。 |
+Colmena lee el encabezado YAML al principio de `SKILL.md`.
 
-示例：
+| Campo | Obligatorio | Qué hace Colmena | Recomendación |
+| ----- | ----------- | ---------------- | ------------- |
+| `name` | Recomendado | Es el nombre único de la skill. Si falta, usa el nombre de la carpeta y cambia `_` por `-` | Minúsculas, números y guiones, igual que la carpeta |
+| `description` | Recomendado | Sirve para elegirla sola y se muestra en `/skills` y en el menú de `/` | Di qué hace, cuándo usarla y las palabras con que se suele pedir |
+| `metadata.allow-implicit-invocation` | Opcional | Con `false`, la skill no se elige sola, pero se puede elegir a mano | Para skills que solo quieres usar a pedido |
+
+Por ejemplo:
 
 ```yaml
 ---
-name: db-migration
-description: Create and review database migrations for this project. Use when the user asks to add columns, change schema, write migrations, or validate rollback behavior.
+name: migracion-db
+description: Crea y revisa migraciones de base de datos de este proyecto. Úsala cuando el usuario pida agregar columnas, cambiar el esquema, escribir migraciones o comprobar que se pueden revertir.
 metadata:
   allow-implicit-invocation: false
 ---
 ```
 
-> Colmena 当前只解释上表中的字段。其他 frontmatter 字段可用于跨客户端互操作或文档说明，但不会自动限制 Colmena 的工具权限。
+> Por ahora Colmena solo interpreta esos campos. Otros campos pueden servir para compatibilidad con otras herramientas o como documentación, pero no limitan los permisos de Colmena.
 
-## 写好 `description`
+## Una buena `description`
 
-`description` 是最重要的发现信号。Colmena 会在自动匹配阶段只把 skill 的 `name` 和 `description` 交给模型判断，因此描述越具体，匹配越可靠。
+La `description` es lo que más pesa para encontrar la skill. Al elegir skills solas, Colmena le pasa al modelo solo el `name` y la `description` de cada una, así que cuanto más concreta, mejor funciona.
 
-推荐结构：
+Un patrón que sirve:
 
 ```text
-<这个 skill 做什么>. Use when <任务类型、文件类型、领域、用户常见说法或触发词>.
+<Qué hace la skill>. Úsala cuando <tipo de tarea, tipo de archivo, tema, frases del usuario o palabras clave>.
 ```
 
-好的示例：
+Bien:
 
 ```yaml
-description: Extract tables from PDF files, fill PDF forms, and merge documents. Use when working with PDFs, forms, invoices, statements, or document extraction.
+description: Extrae tablas de archivos PDF, llena formularios PDF y une documentos. Úsala cuando trabajes con PDF, formularios, facturas, estados de cuenta o extracción de documentos.
 ```
 
 ```yaml
-description: Generate Lessweb routes, services, and Pydantic request models. Use when editing Lessweb projects, adding @Get/@Post endpoints, configuring IOC modules, or updating OpenAPI output.
+description: Genera rutas, servicios y modelos de petición de FastAPI. Úsala cuando edites un proyecto FastAPI, agregues endpoints, configures dependencias o actualices el esquema OpenAPI.
 ```
 
-避免：
+Mal:
 
 ```yaml
-description: Helps with documents
-description: Useful project skill
-description: Tooling instructions
+description: Ayuda con documentos
+description: Skill útil del proyecto
+description: Instrucciones de herramientas
 ```
 
-检查清单：
+Para revisar:
 
-- 是否说明了具体能力，而不是只写主题名
-- 是否说明了何时使用，而不是只写结果
-- 是否包含用户可能输入的关键词
-- 是否包含相关文件类型、框架名、命令名或领域名
-- 是否避免覆盖过宽，导致无关任务也触发
+- Di la capacidad concreta, no solo el tema.
+- Di cuándo se usa, no solo qué resultado da.
+- Incluye las palabras que la gente suele escribir.
+- Nombra los tipos de archivo, frameworks, comandos o temas que importan.
+- Evita frases tan amplias que la skill se active en tareas que no tienen que ver.
 
-## Skill 正文结构
+## El cuerpo de la skill
 
-`SKILL.md` 的正文应面向 agent，而不是面向普通读者。写法要直接、可执行、可验证。
+El cuerpo de `SKILL.md` se escribe para un agente, no para un lector cualquiera: directo, accionable y fácil de comprobar.
 
-推荐结构：
+Una estructura que funciona:
 
 ```markdown
-# Skill Name
+# Nombre de la skill
 
-Briefly state what this skill is for.
+Para qué sirve, en una o dos frases.
 
-## When to use
+## Cuándo usarla
 
-- Use when ...
-- Do not use when ...
+- Úsala cuando ...
+- No la uses cuando ...
 
-## Workflow
+## Pasos
 
-1. Read ...
-2. Run ...
-3. Edit ...
-4. Verify ...
+1. Lee ...
+2. Corre ...
+3. Edita ...
+4. Comprueba ...
 
-## Rules
+## Reglas
 
-- Preserve ...
-- Never ...
-- Ask the user when ...
+- Conserva ...
+- Nunca ...
+- Pregunta al usuario cuando ...
 
-## Examples
+## Ejemplos
 
 ...
 ```
 
-写作原则：
+Al escribirla:
 
-- 使用命令式步骤，例如“Read the schema first”或“Run tests after editing”
-- 把必须遵守的约束写成明确规则
-- 对高风险操作写清楚边界，例如删除文件、迁移数据、发送请求
-- 对常见分支写出决策规则，例如“如果没有配置文件，先搜索默认路径”
-- 避免把大量参考资料全部塞进 `SKILL.md`
+- Usa pasos en imperativo, como "Lee primero el esquema" o "Corre las pruebas después de editar".
+- Escribe las restricciones obligatorias como reglas explícitas.
+- Marca los límites de las operaciones riesgosas, como borrar archivos, migrar datos o mandar peticiones.
+- Explica los casos comunes, como "si no hay archivo de configuración, busca primero en las rutas por defecto".
+- Saca de `SKILL.md` el material de referencia largo.
 
-## 附加资源
+## Archivos de apoyo
 
-一个 skill 可以包含 `SKILL.md` 之外的文件：
+Una skill puede tener archivos junto a `SKILL.md`:
 
 ```text
-my-skill/
+mi-skill/
 ├── SKILL.md
 ├── references/
 │   └── api.md
 ├── examples/
-│   └── request.json
+│   └── peticion.json
 ├── scripts/
-│   └── validate.py
+│   └── validar.py
 └── templates/
-    └── report.md
+    └── informe.md
 ```
 
-如果某些内容会让 `SKILL.md` 过长或难以阅读，可以放到附加文件中：
+Sirven para lo que haría a `SKILL.md` demasiado largo o difícil de recorrer:
 
-- `references/` 放长文档、规范、API 说明
-- `examples/` 放输入输出样例
-- `scripts/` 放可复用脚本
-- `templates/` 放文档或代码模板
-- 在 `SKILL.md` 中说明什么时候需要使用这些附加文件
+- Documentos largos, especificaciones y notas de API en `references/`.
+- Ejemplos de entrada y salida en `examples/`.
+- Comandos reutilizables en `scripts/`.
+- Esqueletos de documentos o de código en `templates/`.
+- En `SKILL.md`, explica cuándo hace falta cada archivo.
 
-示例：
+Por ejemplo:
 
 ```markdown
-## Workflow
+## Pasos
 
-1. Read `references/schema.md` before changing generated types.
-2. Use `templates/migration.sql` when creating a new migration.
-3. Run `python scripts/check_migration.py <file>` before reporting completion.
+1. Lee `references/esquema.md` antes de cambiar los tipos generados.
+2. Usa `templates/migracion.sql` para crear una migración nueva.
+3. Corre `python scripts/revisar_migracion.py <archivo>` antes de dar por terminado.
 ```
 
-## 调用方式
+## Cómo se usan
 
-Colmena 支持自动和手动两种调用方式。
+Una skill se puede activar sola o a mano.
 
-### 自动调用
+### Sola
 
-每次用户输入后，Colmena 会根据可用 skills 的 `name` 和 `description` 判断哪些 skill 与任务匹配。匹配到的 skill 会被加载到当前会话中。
+Después de cada mensaje tuyo, Colmena mira el `name` y la `description` de las skills disponibles y elige las que corresponden a la tarea. Las elegidas se cargan en la sesión.
 
-自动调用规则：
+- Una skill ya cargada no se vuelve a cargar en la misma sesión.
+- Una skill con `metadata.allow-implicit-invocation: false` no se carga sola.
+- La elección tiene en cuenta las instrucciones de `AGENTS.md`.
+- Si ninguna corresponde, no se carga ninguna.
 
-- 已加载的 skill 不会在同一会话中重复加载
-- `metadata.allow-implicit-invocation: false` 的 skill 不会自动加载
-- 自动匹配会结合当前 `AGENTS.md` 指令
-- 如果没有匹配项，则不加载 skill
+### A mano
 
-### 手动调用
+Escribe `/` en el cuadro de texto para abrir el menú de skills y comandos y elige una. `/skills` muestra todas.
 
-你可以在输入框中使用 `/` 打开 skills / 命令菜单，选择某个 skill；也可以使用 `/skills` 查看可用 skills。
+| Comando | Qué hace |
+| ------- | -------- |
+| `/` | Abre el menú de skills y comandos |
+| `/skills` | Muestra las skills disponibles |
+| `/<nombre-de-la-skill>` | Elige esa skill en el menú |
 
-常用命令：
+## Activar y desactivar skills
 
-| 命令 | 作用 |
-| ---- | ---- |
-| `/` | 打开 skills / 命令菜单 |
-| `/skills` | 列出可用 skills |
-| `/<skill-name>` | 从菜单中选择对应 skill |
-
-## 启用和禁用
-
-使用 `settings.json` 的 `enabledSkills` 可以按 skill 名称启用或禁用 skill。
+Con `enabledSkills` en `settings.json` activas o desactivas skills por nombre:
 
 ```json
 {
   "enabledSkills": {
-    "code-review": true,
-    "db-migration": false
+    "revision-de-codigo": true,
+    "migracion-db": false
   }
 }
 ```
 
-规则：
+- Las skills que no aparecen están activas.
+- Con `false` se ocultan todas las skills con ese nombre.
+- Lo que diga el proyecto reemplaza lo del usuario, skill por skill.
 
-- 未配置的 skill 默认启用
-- 设置为 `false` 会隐藏所有扫描位置中同名的 skill
-- 项目设置会按 skill 覆盖用户设置
+Más detalles en [configuration.md](configuration.md).
 
-更多配置说明请参考 [configuration.md](configuration.md)。
+## Skills, `AGENTS.md` y MCP
 
-## 与 `AGENTS.md`、MCP 的区别
+| Mecanismo | Sirve para | No sirve para |
+| --------- | ---------- | ------------- |
+| `AGENTS.md` | Reglas del repositorio que duran: estilo, comandos de prueba, costumbres del equipo | Flujos complejos reutilizables o instrucciones para varios proyectos |
+| Skill | Flujos reutilizables, conocimiento de un tema, plantillas, scripts, documentos de referencia | Requisitos de una sola tarea |
+| MCP | Sistemas externos, datos en vivo, navegadores, bases de datos, GitHub | Instrucciones que son solo texto |
 
-| 机制 | 适合放什么 | 不适合放什么 |
-| ---- | ---------- | ------------ |
-| `AGENTS.md` | 当前仓库的长期规则、代码风格、测试命令、协作约定 | 可复用的复杂工作流或跨项目工具说明 |
-| Agent Skill | 可复用工作流、领域知识、模板、脚本、参考资料 | 只对当前一次任务生效的临时要求 |
-| MCP | 外部系统能力、实时数据、浏览器、数据库、GitHub 等工具调用 | 纯文本流程说明 |
+En la práctica:
 
-常见组合：
+- Las reglas del repositorio van en `AGENTS.md`.
+- Los flujos reutilizables van en skills.
+- Las acciones sobre servicios externos van por MCP.
 
-- 把项目规则写进 `AGENTS.md`
-- 把可复用流程写成 skill
-- 把需要执行外部动作的能力接入 MCP
-
-## 编写示例：项目发布 Skill
+## Ejemplo: una skill para preparar versiones
 
 ```markdown
 ---
-name: release-check
-description: Prepare and verify a project release. Use when the user asks to release, publish, bump version, update changelog, or run pre-release checks.
+name: revisar-version
+description: Prepara y comprueba una versión del proyecto. Úsala cuando el usuario pida publicar, sacar una versión, subir el número de versión, actualizar el changelog o hacer las comprobaciones previas.
 ---
 
-# Release Check
+# Revisar versión
 
-Use this skill to prepare a safe release for this repository.
+Prepara una versión segura de este repositorio.
 
-## Workflow
+## Pasos
 
-1. Read `package.json` and the existing changelog.
-2. Inspect commits or diffs since the previous release tag.
-3. Update version and changelog only when the user explicitly asks.
-4. Run the project test and build commands.
-5. Report the version, changed files, verification results, and remaining risks.
+1. Lee `package.json` y el changelog.
+2. Revisa los commits o el diff desde la última etiqueta de versión.
+3. Cambia la versión y el changelog solo si el usuario lo pide.
+4. Corre las pruebas y la compilación del proyecto.
+5. Informa la versión, los archivos cambiados, el resultado de las comprobaciones y los riesgos pendientes.
 
-## Rules
+## Reglas
 
-- Do not publish packages unless the user explicitly asks.
-- Do not create or push git tags without explicit approval.
-- Preserve existing changelog style.
+- No publiques paquetes si el usuario no lo pidió.
+- No crees ni subas etiquetas de git sin aprobación explícita.
+- Respeta el estilo del changelog.
 ```
 
-## 故障排查
+## Si algo falla
 
-### `/skills` 中看不到 skill
+### La skill no aparece en `/skills`
 
-检查：
+Revisa que:
 
-1. 目录是否位于 Colmena 扫描位置之一
-2. 文件名是否为 `SKILL.md`
-3. `SKILL.md` 是否在独立 skill 目录中，例如 `.colmena/skills/my-skill/SKILL.md`
-4. `enabledSkills` 是否把该 skill 设置为 `false`
-5. 是否存在同名 skill 被更高优先级位置覆盖
+1. La carpeta esté en uno de los lugares donde busca Colmena.
+2. El archivo se llame `SKILL.md`.
+3. `SKILL.md` esté dentro de su propia carpeta, como `.colmena/skills/mi-skill/SKILL.md`.
+4. `enabledSkills` no la tenga en `false`.
+5. Otra skill con el mismo nombre y más prioridad no la esté tapando.
 
-### 自动调用不稳定
+### No se activa sola cuando debería
 
-检查：
+Revisa que:
 
-1. `description` 是否包含清晰的使用场景和触发词
-2. skill 是否过宽，导致模型难以判断边界
-3. 是否设置了 `metadata.allow-implicit-invocation: false`
-4. 用户请求是否需要更明确地提到该 skill 的领域或文件类型
+1. La `description` diga con claridad cuándo usarla y con qué palabras se pide.
+2. La skill no sea tan amplia que el modelo no sepa dónde termina.
+3. `metadata.allow-implicit-invocation` no esté en `false`.
+4. El pedido mencione el tema o el tipo de archivo con suficiente claridad.
 
-### Skill 内容过长
+### La skill es demasiado larga
 
-建议：
+1. Deja en `SKILL.md` los pasos y las reglas principales.
+2. Pasa la documentación larga a `references/`.
+3. Pasa los comandos repetidos a `scripts/`.
+4. Explica cuándo tiene que leer el agente cada archivo de apoyo.
 
-1. 保留 `SKILL.md` 中的核心流程和规则
-2. 把长文档移到 `references/`
-3. 把重复命令移到 `scripts/`
-4. 在 `SKILL.md` 中说明何时读取相关文件
+## Referencias
 
-## 参考
-
-- [Agent Skills Specification](https://agentskills.io/specification)
+- [Especificación de Agent Skills](https://agentskills.io/specification)

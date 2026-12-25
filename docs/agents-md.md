@@ -1,220 +1,219 @@
 # AGENTS.md
 
-`AGENTS.md` 是写给 AI 编码助手的项目说明文件。它用于记录长期有效的项目规则，让 Colmena 在这个仓库中工作时知道如何安装依赖、运行测试、修改代码、提交变更，以及遵守哪些团队约定。
+`AGENTS.md` es un archivo de instrucciones del proyecto para agentes de programación con IA. Ahí se anotan las reglas que no cambian, para que Colmena sepa cómo instalar las dependencias, correr las pruebas, editar el código, preparar los cambios y seguir las costumbres del equipo.
 
-如果你经常在提示词里重复说明“先运行哪个测试”“不要修改哪个目录”“PR 描述要包含什么”，就适合把这些内容写进 `AGENTS.md`。
+Si te encuentras repitiendo cosas como "corre primero esta prueba", "no toques esa carpeta" o "en el pull request explica esto", ponlas en `AGENTS.md`.
 
-## 适合写什么
+## Qué poner
 
-`AGENTS.md` 适合保存当前项目的稳定规则：
+Las reglas estables del proyecto:
 
-- 项目结构和重要目录
-- 安装、开发、构建、测试命令
-- 代码风格、命名约定、格式化要求
-- 测试要求和验证步骤
-- 提交、PR、发布流程
-- 安全、配置、凭据处理注意事项
-- 只对本仓库有效的 AI 协作规则
+- La estructura del proyecto y sus carpetas importantes.
+- Los comandos para instalar, desarrollar, compilar y probar.
+- El estilo de código, los nombres y el formato.
+- Qué pruebas se esperan y cómo se comprueba un cambio.
+- Cómo se hacen los commits, los pull requests y las versiones.
+- Notas de seguridad, de configuración y de manejo de claves.
+- Reglas para agentes de IA que valen solo en este repositorio.
 
-不适合写入 `AGENTS.md` 的内容：
+Qué no poner:
 
-- 一次性任务要求，例如“这次只改登录页”
-- 复杂可复用工作流，此类内容更适合写成 Agent Skill
-- 外部系统连接信息，此类能力更适合通过 MCP 配置
-- API Key、密码、Token 等敏感信息
+- Lo que vale para una sola tarea, como "esta vez edita solo la página de inicio de sesión".
+- Flujos de trabajo complejos y reutilizables, que quedan mejor como skills.
+- Conexiones con servicios externos, que se configuran con MCP.
+- Claves de API, contraseñas, tokens u otros secretos.
 
-## 创建文件
+## Crear el archivo
 
-在项目中运行：
+Dentro del proyecto, escribe:
 
 ```text
 /init
 ```
 
-Colmena 会帮助你创建或更新 `AGENTS.md`。你也可以手动创建：
+Colmena te ayuda a crear o actualizar `AGENTS.md`. También puedes crearlo a mano:
 
 ```bash
 touch AGENTS.md
 ```
 
-如果你希望把说明放在 Colmena 专用目录中，也可以使用：
+Si quieres instrucciones solo para Colmena:
 
 ```bash
 mkdir -p .colmena
 touch .colmena/AGENTS.md
 ```
 
-常见选择：
+Dónde ponerlo:
 
-| 文件 | 适合场景 |
-| ---- | -------- |
-| `AGENTS.md` | 希望项目中的不同 AI 编码工具都能读取 |
-| `.colmena/AGENTS.md` | 希望规则只面向 Colmena |
-| `~/.colmena/AGENTS.md` | 个人默认偏好，适用于没有项目说明的仓库 |
+| Archivo | Para qué |
+| ------- | -------- |
+| `AGENTS.md` | Reglas que sirven para cualquier herramienta de IA que use el proyecto |
+| `.colmena/AGENTS.md` | Reglas solo para Colmena |
+| `~/.colmena/AGENTS.md` | Tus reglas personales, para los proyectos que no tienen instrucciones propias |
 
-## 推荐结构
+## Una estructura que funciona
 
-保持简短、清晰、可执行。推荐从下面这些章节开始：
-
-```markdown
-# 仓库指南
-
-## 项目结构
-
-说明主要目录，以及新增代码应该放在哪里。
-
-## 开发命令
-
-- `npm install` — 安装依赖。
-- `npm test` — 运行测试套件。
-- `npm run build` — 构建项目。
-
-## 代码风格
-
-说明格式化、命名和框架约定。
-
-## 测试
-
-说明什么时候需要添加测试，以及需要运行哪些命令。
-
-## Pull Request
-
-说明提交风格、PR 检查项、截图或发布说明要求。
-
-## AI 助手注意事项
-
-列出 AI 助手需要遵守的规则，例如不要修改哪些文件，或完成前要执行哪些检查。
-```
-
-你不需要保留所有章节。只写对当前项目有帮助的内容。
-
-## 写作原则
-
-### 写具体命令
-
-推荐：
+Corto, claro y accionable. Puedes empezar con secciones como estas:
 
 ```markdown
-## 开发命令
+# Guía del repositorio
 
-- `npm install` — 安装依赖。
-- `npm test` — 运行全部测试。
-- `npm run build` — 执行类型检查并构建 CLI。
+## Estructura
+
+Las carpetas principales y dónde va el código nuevo.
+
+## Comandos
+
+- `npm install`: instala las dependencias.
+- `npm test`: corre las pruebas.
+- `npm run build`: compila el proyecto.
+
+## Estilo de código
+
+El formato, los nombres y las costumbres del framework.
+
+## Pruebas
+
+Cuándo agregar pruebas y qué comandos correr.
+
+## Pull requests
+
+Cómo escribir los commits, qué revisar antes de abrir un pull request, si llevan capturas o notas de versión.
+
+## Notas para el agente
+
+Reglas para agentes de IA, como archivos que no se tocan o comprobaciones antes de terminar.
 ```
 
-避免：
+No hacen falta todas. Deja solo las que ayudan en este repositorio.
+
+## Cómo escribirlo
+
+### Comandos concretos
+
+Bien:
 
 ```markdown
-完成前运行常用命令。
+## Comandos
+
+- `npm install`: instala las dependencias.
+- `npm test`: corre todas las pruebas.
+- `npm run build`: revisa los tipos y compila.
 ```
 
-### 写明确规则
-
-推荐：
+Mal:
 
 ```markdown
-## 测试
-
-修改行为时需要新增或更新测试。完成前，测试相关修改运行
-`npm test`，代码修改运行 `npm run build`。
+Corre los comandos de siempre antes de terminar.
 ```
 
-避免：
+### Reglas explícitas
+
+Bien:
 
 ```markdown
-确保一切正常。
+## Pruebas
+
+Agrega o actualiza pruebas cuando cambies un comportamiento. Antes de dar algo
+por terminado, corre `npm test` si solo cambiaste pruebas y `npm run build` si
+cambiaste código.
 ```
 
-### 写项目事实
-
-推荐：
+Mal:
 
 ```markdown
-## 项目结构
-
-- `src/` 存放应用代码。
-- `tests/` 存放自动化测试。
-- `docs/` 存放面向用户的文档。
+Asegúrate de que todo funcione.
 ```
 
-避免：
+### Datos del repositorio
+
+Bien:
 
 ```markdown
-这是一个普通的 TypeScript 项目。
+## Estructura
+
+- `src/` tiene el código de la aplicación.
+- `tests/` tiene las pruebas automáticas.
+- `docs/` tiene la documentación para usuarios.
 ```
 
-### 写安全边界
-
-推荐：
+Mal:
 
 ```markdown
-## 安全
-
-不要提交 API Key 或 Token。本地凭据放在 `~/.colmena/settings.json`，
-项目示例中的敏感信息需要脱敏。
+Es un proyecto TypeScript normal.
 ```
 
-避免：
+### Límites de seguridad
+
+Bien:
 
 ```markdown
-注意保护密钥。
+## Seguridad
+
+No subas claves de API ni tokens. Las credenciales locales van en
+`~/.colmena/settings.json` y los ejemplos del proyecto llevan valores falsos.
 ```
 
-## 示例
-
-下面是一个较完整的 `AGENTS.md` 示例：
+Mal:
 
 ```markdown
-# 仓库指南
-
-## 项目结构
-
-- `src/` 存放应用代码。
-- `src/tests/` 存放自动化测试。
-- `docs/` 存放面向用户的文档。
-- `config/` 存放项目配置示例。
-
-## 开发命令
-
-- `npm install` — 安装依赖。
-- `npm test` — 运行自动化测试。
-- `npm run build` — 运行检查并构建 CLI。
-
-## 代码风格
-
-使用 TypeScript。保持代码清晰，优先使用明确命名，并遵循现有
-格式风格。不要引入无关重构。
-
-## 测试
-
-修改行为时需要添加测试。优先运行范围最小的相关测试；条件允许时，
-完成前运行 `npm test` 或 `npm run build`。
-
-## AI 助手注意事项
-
-- 不要提交密钥或本地生成文件。
-- 保留用户已有修改。
-- 说明无法执行的验证步骤。
+Cuidado con los secretos.
 ```
 
-## 与 Skills、MCP 的区别
+## Un ejemplo completo
 
-| 工具 | 适合放什么 |
-| ---- | ---------- |
-| `AGENTS.md` | 当前仓库的长期规则、命令、风格、验证步骤 |
-| Agent Skill | 可复用工作流、领域知识、模板、脚本、参考资料 |
-| MCP | GitHub、浏览器、数据库等外部工具和实时数据 |
+```markdown
+# Guía del repositorio
 
-常见组合：
+## Estructura
 
-- 在 `AGENTS.md` 中写“这个项目怎么做”
-- 在 Agent Skill 中写“这类任务怎么做”
-- 用 MCP 提供“需要连接外部服务才能做”的能力
+- `src/` tiene el código de la aplicación.
+- `src/tests/` tiene las pruebas automáticas.
+- `docs/` tiene la documentación para usuarios.
+- `config/` tiene ejemplos de configuración.
 
-## 维护建议
+## Comandos
 
-- 项目命令变化后及时更新
-- 删除已经过期的规则
-- 避免写太长，优先保留高频、重要、容易出错的约定
-- 不要写敏感信息
-- 如果规则只适用于某次任务，直接写在当前对话中即可
+- `npm install`: instala las dependencias.
+- `npm test`: corre las pruebas automáticas.
+- `npm run build`: revisa y compila.
+
+## Estilo de código
+
+TypeScript. Código legible, nombres claros y el mismo formato que el resto.
+No metas refactorizaciones que no tienen que ver con la tarea.
+
+## Pruebas
+
+Agrega pruebas cuando cambies un comportamiento. Corre primero la prueba más
+cercana al cambio y después `npm test` o `npm run build` antes de terminar.
+
+## Notas para el agente
+
+- No subas secretos ni archivos locales generados.
+- Respeta los cambios que ya hizo el usuario.
+- Si no pudiste correr alguna comprobación, explica por qué.
+```
+
+## AGENTS.md, skills y MCP
+
+| Mecanismo | Para qué sirve |
+| --------- | -------------- |
+| `AGENTS.md` | Las reglas del repositorio que duran: comandos, estilo y cómo se comprueba un cambio |
+| Skill | Flujos de trabajo reutilizables, conocimiento de un tema, plantillas, scripts y documentos de referencia |
+| MCP | Herramientas externas y datos en vivo, como GitHub, un navegador o una base de datos |
+
+En la práctica:
+
+- "Cómo funciona este proyecto" va en `AGENTS.md`.
+- "Cómo se hace este tipo de tarea" va en una skill.
+- Lo que necesita un servicio externo va por MCP.
+
+## Mantenerlo al día
+
+- Actualiza los comandos cuando cambie el proyecto.
+- Borra las reglas que ya no valen.
+- Mantenlo corto; prioriza lo frecuente, lo importante y lo que es fácil olvidar.
+- No pongas secretos.
+- Si una regla vale solo para la tarea de hoy, dila en la conversación.

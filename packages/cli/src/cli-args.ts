@@ -10,6 +10,12 @@ import { writeStderrLine } from "./utils/stdio-helpers";
 import { hideBin } from "yargs/helpers";
 import { isValidSessionId } from "colmena-core/common/session-id";
 import { getClipboardPasteShortcutLabel } from "./utils/clipboard-paste-shortcut";
+import { getLanguage, t, type MessageKey } from "colmena-core";
+
+type HelpKey = MessageKey extends infer K ? (K extends `cliHelp.${infer Name}` ? Name : never) : never;
+
+/** A help text in the interface language (Spanish by default, English with COLMENA_LANGUAGE=en). */
+const h = (key: HelpKey, params?: Record<string, string>) => t(`cliHelp.${key}`, params);
 
 export { isValidSessionId };
 
@@ -45,104 +51,106 @@ export interface ParsedCliArgs {
   last: boolean;
 }
 
-const EPILOG = [
-  "Configuration:",
-  "  ~/.colmena/settings.json     User-level API key, model, base URL",
-  "  ./.colmena/settings.json     Project-level settings",
-  "  ./.colmena/skills/*/SKILL.md  Project-level native skills",
-  "  ./.agents/skills/*/SKILL.md   Project-level interoperable skills",
-  "  ~/.colmena/skills/*/SKILL.md  User-level native skills",
-  "  ~/.agents/skills/*/SKILL.md   User-level interoperable skills",
-  "",
-  "Inside the TUI:",
-  "  enter            Send the prompt",
-  "  shift+enter      Insert a newline",
-  "  shift+tab        Cycle Plan Mode for the next submitted prompt",
-  "  home/end         Move within the current line",
-  "  alt+left/right   Move by word",
-  "  ctrl+w           Delete the previous word",
-  `  ${getClipboardPasteShortcutLabel().toLowerCase().padEnd(17)}Paste an image or rich text from the clipboard`,
-  "  ctrl+x           Clear pasted images",
-  "  ctrl+o           Expand pasted text or preview images",
-  "  ctrl+y           Copy input text to clipboard",
-  "  esc              Interrupt the current model turn",
-  "  /                Open the skills/commands menu",
-  "  /skills          List available skills",
-  "  /model           Select model, thinking mode and effort control",
-  "  /experimental    Configure experimental features",
-  "  /plan            Switch the input to Plan Mode",
-  "  /new             Start a fresh conversation",
-  "  /init            Initialize an AGENTS.md file with instructions for LLM",
-  "  /resume          Pick a previous conversation to continue",
-  "  /fork            Fork the current conversation",
-  "  /continue        Continue the active conversation, or resume one if empty",
-  "  /undo            Restore code and/or conversation to a previous point",
-  "  /mcp             Show MCP server status and available tools",
-  "  /raw             Toggle display mode for viewing or collapsing reasoning content",
-  "  /exit            Quit",
-  "  ctrl+d twice     Quit",
-].join("\n");
+function epilog(): string {
+  return [
+    h("epConfiguration"),
+    `  ~/.colmena/settings.json     ${h("epUserSettings")}`,
+    `  ./.colmena/settings.json     ${h("epProjectSettings")}`,
+    `  ./.colmena/skills/*/SKILL.md  ${h("epProjectNative")}`,
+    `  ./.agents/skills/*/SKILL.md   ${h("epProjectShared")}`,
+    `  ~/.colmena/skills/*/SKILL.md  ${h("epUserNative")}`,
+    `  ~/.agents/skills/*/SKILL.md   ${h("epUserShared")}`,
+    "",
+    h("epInside"),
+    `  enter            ${h("kSend")}`,
+    `  shift+enter      ${h("kNewline")}`,
+    `  shift+tab        ${h("kPlan")}`,
+    `  home/end         ${h("kHome")}`,
+    `  alt+left/right   ${h("kWord")}`,
+    `  ctrl+w           ${h("kDeleteWord")}`,
+    `  ${getClipboardPasteShortcutLabel().toLowerCase().padEnd(17)}${h("kPaste")}`,
+    `  ctrl+x           ${h("kClearImages")}`,
+    `  ctrl+o           ${h("kExpand")}`,
+    `  ctrl+y           ${h("kCopy")}`,
+    `  esc              ${h("kEsc")}`,
+    `  /                ${h("kMenu")}`,
+    `  /skills          ${h("cSkills")}`,
+    `  /model           ${h("cModel")}`,
+    `  /experimental    ${h("cExperimental")}`,
+    `  /plan            ${h("cPlan")}`,
+    `  /new             ${h("cNew")}`,
+    `  /init            ${h("cInit")}`,
+    `  /resume          ${h("cResume")}`,
+    `  /fork            ${h("cFork")}`,
+    `  /continue        ${h("cContinue")}`,
+    `  /undo            ${h("cUndo")}`,
+    `  /mcp             ${h("cMcp")}`,
+    `  /raw             ${h("cRaw")}`,
+    `  /exit            ${h("cExit")}`,
+    `  ctrl+d twice     ${h("kQuit")}`,
+  ].join("\n");
+}
 
 async function configureYargs(argv?: string[]) {
   const rawArgv = argv ?? hideBin(process.argv);
   const yargsInstance = Yargs(rawArgv)
-    .locale("en")
+    .locale(getLanguage())
     .scriptName("colmena")
-    .usage("Usage: $0 [options] [command]\n\nColmena - Launch the interactive CLI or run one prompt with --exec")
-    .command("$0 [query..]", "Launch Colmena CLI", (yargsInstance: Argv) =>
+    .usage(h("usage"))
+    .command("$0 [query..]", h("command"), (yargsInstance: Argv) =>
       yargsInstance
         .option("doctor", {
           type: "boolean",
           default: false,
-          describe: "Check configuration, API access, and installation",
+          describe: h("doctor"),
         })
         .option("plus", {
           type: "boolean",
           default: false,
-          describe: "Configure your DeepCode Plus API Key",
+          describe: h("plus"),
         })
         .option("settings", {
           alias: "s",
           type: "string",
           requiresArg: true,
-          describe: "Path to a settings JSON file",
+          describe: h("settings"),
         })
         .option("prompt", {
           alias: "p",
           type: "string",
-          describe: "Submit a prompt on launch",
+          describe: h("prompt"),
         })
         .option("exec", {
           alias: "x",
           type: "boolean",
           default: false,
-          describe: "Run one prompt non-interactively (requires --prompt)",
+          describe: h("exec"),
         })
         .option("session-id", {
           type: "string",
           requiresArg: true,
-          describe: "Adopt the persisted Session with this id",
+          describe: h("sessionId"),
         })
         .option("json", {
           type: "boolean",
           default: false,
-          describe: "Output a single JSON object instead of human-readable text.",
+          describe: h("json"),
         })
         .option("resume", {
           alias: "r",
           type: "string",
-          describe: "Resume a specific session by its ID. Use without an ID to show session picker.",
+          describe: h("resume"),
         })
         .option("fork", {
           alias: "f",
           type: "string",
-          describe: "Fork a specific session by its ID. Use without an ID to fork the most recent session.",
+          describe: h("fork"),
         })
         .option("last", {
           alias: "l",
           type: "boolean",
           default: false,
-          describe: "Resume the most recent session for the current project directory.",
+          describe: h("last"),
         })
         .check((argv: { [x: string]: unknown }) => {
           const query = argv["query"] as string | string[] | undefined;
@@ -163,7 +171,7 @@ async function configureYargs(argv?: string[]) {
               argv["fork"] !== undefined ||
               argv["last"] === true)
           )
-            return "--doctor can only be combined with --settings / -s.";
+            return h("errDoctor");
 
           if (
             argv["plus"] === true &&
@@ -177,70 +185,70 @@ async function configureYargs(argv?: string[]) {
               argv["fork"] !== undefined ||
               argv["last"] === true)
           ) {
-            return "--plus must be used on its own.";
+            return h("errPlus");
           }
 
           if (typeof argv["settings"] === "string" && argv["settings"].trim() === "") {
-            return "--settings / -s requires a non-empty file path.";
+            return h("errSettingsEmpty");
           }
 
           if (sessionId !== undefined) {
-            if (!exec) return "--session-id requires --exec / -x.";
+            if (!exec) return h("errSessionIdExec");
             if (argv["resume"] !== undefined || argv["fork"] !== undefined || argv["last"] === true) {
-              return "Cannot use --session-id together with --resume, --fork, or --last.";
+              return h("errSessionIdCombo");
             }
             if (!isValidSessionId(sessionId)) {
-              return `Invalid session ID: "${sessionId}". Must be a valid UUID.`;
+              return h("errSessionIdInvalid", { id: sessionId });
             }
           }
-          if (argv["json"] === true && !exec) return "--json requires --exec / -x.";
+          if (argv["json"] === true && !exec) return h("errJsonExec");
 
           if (prompt && hasPositionalQuery) {
-            return "Cannot use both a positional prompt and the --prompt (-p) flag together";
+            return h("errPromptBoth");
           }
           // bare --resume conflicts with --prompt
           if (argv["resume"] === "" && prompt) {
-            return "Cannot use --resume without a session ID together with --prompt.\nUse --resume <sessionId> -p <prompt> to resume a session and send a prompt.";
+            return h("errResumePrompt");
           }
           // --last conflicts with --resume
           if (argv["last"] === true && argv["resume"] !== undefined) {
-            return "Cannot use --last together with --resume. Use --last to resume the most recent session, or --resume <sessionId> for a specific session.";
+            return h("errLastResume");
           }
           if (argv["fork"] !== undefined && argv["resume"] !== undefined) {
-            return "Cannot use --fork together with --resume.";
+            return h("errForkResume");
           }
           if (argv["last"] === true && argv["fork"] !== undefined) {
-            return "Cannot use --last together with --fork.";
+            return h("errLastFork");
           }
           // validate --resume <sessionId> format if provided
           if (argv["resume"] && argv["resume"] !== "" && !isValidSessionId(argv["resume"] as string)) {
-            return `Invalid session ID: "${argv["resume"]}". Must be a valid UUID (e.g., "123e4567-e89b-12d3-a456-426614174000").`;
+            return h("errIdInvalidExample", { id: String(argv["resume"]) });
           }
           if (argv["fork"] && argv["fork"] !== "" && !isValidSessionId(argv["fork"] as string)) {
-            return `Invalid session ID: "${argv["fork"]}". Must be a valid UUID (e.g., "123e4567-e89b-12d3-a456-426614174000").`;
+            return h("errIdInvalidExample", { id: String(argv["fork"]) });
           }
           // empty prompt is meaningless
           if (prompt !== undefined && prompt.trim() === "") {
-            return "--prompt / -p requires a non-empty value.";
+            return h("errPromptEmpty");
           }
           if (exec && (prompt === undefined || prompt.trim() === "")) {
-            return "--exec / -x requires a non-empty --prompt / -p value.";
+            return h("errExecPrompt");
           }
           if (exec && argv["resume"] === "") {
-            return "--exec cannot use --resume without a session ID.\nUse --exec --resume <sessionId> --prompt <prompt>.";
+            return h("errExecResume");
           }
           return true;
         })
     )
-    .example("colmena", "Launch the interactive TUI in the current directory")
-    .example("colmena --doctor", "Diagnose configuration, API access, and installation")
-    .example("colmena --plus", "Configure your DeepCode Plus API Key")
-    .example("colmena -p <prompt>", "Launch the TUI and submit a prompt")
-    .example("colmena -x -p <prompt>", "Run one prompt without launching the TUI")
-    .example("colmena -r, --resume [sessionId]", "Resume a session or show session picker")
-    .example("colmena -f, --fork [sessionId]", "Fork a session or the most recent session")
-    .example('cat error.log | colmena -x -p "Explain this error"', "Use piped stdin as additional context")
-    .epilog(EPILOG)
+    .example("colmena", h("exLaunch"))
+    .example("colmena --doctor", h("exDoctor"))
+    .example("colmena --plus", h("exPlus"))
+    .example("colmena -p <prompt>", h("exPrompt"))
+    .example("colmena -x -p <prompt>", h("exExec"))
+    .example("colmena -r, --resume [sessionId]", h("exResume"))
+    .example("colmena -f, --fork [sessionId]", h("exFork"))
+    .example(`cat error.log | colmena -x -p "${h("exPipePrompt")}"`, h("exPipe"))
+    .epilog(epilog())
     .strict()
     .demandCommand(0, 0)
     .wrap(Math.min(process.stdout.columns || 80, 120));
