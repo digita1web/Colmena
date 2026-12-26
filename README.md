@@ -49,7 +49,7 @@ Crea `~/.colmena/settings.json` con tu clave:
 
 Entra a la carpeta de tu proyecto y escribe `colmena`. Para revisar que todo quedó bien configurado: `colmena --doctor`.
 
-**VS Code:** descarga [`colmena-0.9.1.vsix`](https://github.com/digita1web/Colmena/releases/latest) y, en VS Code, abre Extensiones, el menú `···` y "Instalar desde VSIX". El chat aparece con el ícono de la abeja y usa la misma configuración.
+**VS Code:** descarga [`colmena-0.9.2.vsix`](https://github.com/digita1web/Colmena/releases/latest) y, en VS Code, abre Extensiones, el menú `···` y "Instalar desde VSIX". El chat aparece con el ícono de la abeja y usa la misma configuración.
 
 Para compilar desde el código, ver [Desarrollo](#desarrollo).
 

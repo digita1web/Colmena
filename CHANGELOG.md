@@ -1,6 +1,6 @@
 # Cambios
 
-## Sin publicar
+## 0.9.2 (25 de diciembre de 2026)
 
 ### Nueva barra de escritura en VS Code
 

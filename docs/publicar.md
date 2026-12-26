@@ -44,7 +44,7 @@ El flujo publica con `ovsx publish --trusted-publishing`.
 
 1. Sube el número de versión en los cuatro `package.json` (el de la raíz, `packages/cli`, `packages/core` y `packages/vscode-ide-companion`), en el lockfile, en el README y en la página `site/index.html` (los enlaces de descarga y el JSON-LD), y escribe sus cambios en `CHANGELOG.md`.
 2. Haz commit y súbelo, y espera a que el CI quede en verde.
-3. En https://github.com/digita1web/Colmena/releases/new crea la versión: etiqueta `v0.9.1` (con la `v` y el mismo número de los `package.json`), título `Colmena 0.9.1` y, como descripción, la sección de esa versión del `CHANGELOG.md`. Elige **Publish release**.
+3. En https://github.com/digita1web/Colmena/releases/new crea la versión: etiqueta `v0.9.2` (con la `v` y el mismo número de los `package.json`), título `Colmena 0.9.2` y, como descripción, la sección de esa versión del `CHANGELOG.md`. Elige **Publish release**.
 4. Sigue el flujo en https://github.com/digita1web/Colmena/actions. Si la etiqueta no coincide con los `package.json`, se detiene antes de publicar nada.
 5. Cuando el flujo termine, entra a https://www.npmjs.com/package/@digita1web/colmena con la cuenta `digita1web`, busca la versión en espera ("staged") y apruébala con tu código de 2FA. Recién entonces se puede instalar. También se puede aprobar desde una terminal con sesión iniciada: `npm stage list @digita1web/colmena` y `npm stage approve <id>`.
 
@@ -65,7 +65,7 @@ npm run build
 node scripts/pack-cli.mjs
 ```
 
-El script arma el paquete en `packages/cli/dist` y falla si le falta algo que una instalación necesita. Con `cd packages/cli/dist && npm pack` se obtiene el `.tgz` exacto que se publicaría, que se puede instalar con `npm install -g ./digita1web-colmena-0.9.1.tgz`.
+El script arma el paquete en `packages/cli/dist` y falla si le falta algo que una instalación necesita. Con `cd packages/cli/dist && npm pack` se obtiene el `.tgz` exacto que se publicaría, que se puede instalar con `npm install -g ./digita1web-colmena-0.9.2.tgz`.
 
 ## La página web
 
