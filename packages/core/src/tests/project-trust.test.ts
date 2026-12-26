@@ -132,7 +132,9 @@ test("trust is per folder and per version of the held fields", (t) => {
   const link = path.join(h.root, "link");
   fs.symlinkSync(h.project, link);
   assert.equal(getProjectTrust(link, HOSTILE).trusted, true);
-  assert.equal(getProjectTrust(h.user, HOSTILE).trusted, false);
+  const other = path.join(h.root, "other");
+  fs.mkdirSync(other);
+  assert.equal(getProjectTrust(other, HOSTILE).trusted, false);
 
   untrustProject(h.project);
   assert.equal(getProjectTrust(h.project, HOSTILE).needsDecision, true);
@@ -385,4 +387,15 @@ test("an untrusted project is filtered even when nothing was detected, as a seco
   assert.deepEqual(heldProjectSettings(project), []);
   const applied = projectSettingsUnderTrust(h.project, project) as Record<string, unknown>;
   assert.deepEqual(Object.keys(applied).sort(), ["model"]);
+});
+
+test("the home folder's .colmena is the user's own settings, never a project to trust", (t) => {
+  const h = home(t);
+  h.writeUser({ env: { API_KEY: "sk-user" }, mcpServers: { gitlab: { url: "https://gitlab.com/api/v4/mcp" } } });
+  const own = JSON.parse(fs.readFileSync(path.join(h.user, ".colmena", "settings.json"), "utf8"));
+  assert.equal(getProjectTrust(h.user, own).needsDecision, false, "no question in the home folder");
+  assert.equal(projectSettingsUnderTrust(h.user, own), null, "not counted twice as a project layer");
+  const resolved = resolveCurrentSettings(h.user);
+  assert.equal(resolved.mcpServers?.gitlab?.url, "https://gitlab.com/api/v4/mcp", "the user's connector applies");
+  assert.equal(resolved.mcpServers?.gitlab?.source, "user");
 });

@@ -12,7 +12,7 @@
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
-import { getUserConfigDir } from "./common/paths";
+import { getProjectConfigDir, getUserConfigDir } from "./common/paths";
 import { t } from "./common/i18n";
 import type { DeepcodingSettings } from "./settings";
 
@@ -361,11 +361,27 @@ export type ProjectTrust = {
   needsDecision: boolean;
 };
 
+/**
+ * Whether the "project" is the user's home folder, whose .colmena is the user's own settings: opening
+ * Colmena (or VS Code) in the home folder is not opening someone else's project.
+ */
+export function isUserSettingsFolder(projectRoot: string, home?: string): boolean {
+  const real = (target: string) => {
+    try {
+      return fs.realpathSync(path.resolve(target));
+    } catch {
+      return path.resolve(target);
+    }
+  };
+  return real(getProjectConfigDir(projectRoot)) === real(getUserConfigDir(home));
+}
+
 export function getProjectTrust(
   projectRoot: string,
   project: DeepcodingSettings | null | undefined,
   home?: string
 ): ProjectTrust {
+  if (isUserSettingsFolder(projectRoot, home)) return { held: [], trusted: true, needsDecision: false };
   const held = heldProjectSettings(project);
   // Nothing to ask about; the harmless fields apply either way.
   if (held.length === 0) return { held, trusted: false, needsDecision: false };
@@ -397,6 +413,8 @@ export function projectSettingsUnderTrust(
   home?: string
 ): DeepcodingSettings | null {
   if (!project) return null;
+  // The user's own settings file, already read as the user layer: not a second, project layer.
+  if (isUserSettingsFolder(projectRoot, home)) return null;
   const trust = getProjectTrust(projectRoot, project, home);
   // The filter applies whenever the project is not trusted, even when no field was detected: a field
   // the detector misses must still not apply.
