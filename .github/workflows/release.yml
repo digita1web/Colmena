@@ -129,10 +129,10 @@ jobs:
       # trusted publisher is set up and the matching repository variable is "true" (docs/publicar.md).
       - name: VS Code Marketplace
         if: vars.MARKETPLACE_TRUSTED_PUBLISHING == 'true'
-        run: npx --yes @vscode/vsce@4.1.1 publish --oidc --packagePath colmena-*.vsix
+        run: npx --yes @vscode/vsce@4.1.1 publish --oidc --skip-duplicate --packagePath colmena-*.vsix
       - name: Open VSX
         if: vars.OPENVSX_TRUSTED_PUBLISHING == 'true'
-        run: npx --yes ovsx@1.4.0 publish colmena-*.vsix --trusted-publishing
+        run: npx --yes ovsx@1.4.0 publish colmena-*.vsix --trusted-publishing --skip-duplicate
       - name: Stores not set up yet
         if: vars.MARKETPLACE_TRUSTED_PUBLISHING != 'true' || vars.OPENVSX_TRUSTED_PUBLISHING != 'true'
         run: echo "::warning::A store was skipped because its trusted publishing is not set up yet; see docs/publicar.md."
