@@ -447,6 +447,9 @@ for (const protocol of ["kitty", "iTerm.app"]) {
     });
     await h.flush();
     const imageSequence = protocol === "kitty" ? /a=T,f=100/ : /1337;File=inline=1/;
+    // Encoding the preview is asynchronous; under load one flush is not always enough.
+    const deadline = Date.now() + 5000;
+    while (!imageSequence.test(h.output()) && Date.now() < deadline) await h.flush();
     assert.match(h.output(), imageSequence, "queued prompt should display its data URL image");
     await h.flush();
     h.clear();
