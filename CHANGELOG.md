@@ -6,6 +6,7 @@
 - **Barra inferior de la terminal en español:** "enter envía · shift+enter nueva línea · / comandos…", "enter encola · esc interrumpe" y la ayuda del menú `/`. La bienvenida muestra el esfuerzo como "alto" en vez de "high".
 - **Rutas cortas en el chat.** Escribir, editar y ver imágenes muestran la ruta relativa al proyecto, como ya lo hacía leer. Una carpeta vecina cuyo nombre empieza igual que el proyecto ya no se acorta por error.
 - **Publicación:** el `.vsix` se adjunta solo a cada versión de GitHub.
+- **Responder a un permiso denegado en VS Code.** Si el panel creía que Colmena seguía ocupada, la respuesta quedaba en la cola, pausada, esperando esa misma respuesta. Ahora se envía directo; y si Colmena de verdad sigue ocupada, un aviso lo dice en vez de perder la respuesta. La cola dice "1 mensaje en espera · en pausa" y un costo menor a una décima de centavo se muestra como "<$0,001".
 
 ## 0.9.2 (25 de diciembre de 2026)
 

@@ -224,6 +224,10 @@ export async function handleWebviewMessage(message: unknown, deps: ProviderDeps)
           planMode: msg.planMode === true,
         });
         postUndoState(sessionManager, postMessage);
+      } else if (permissions.length || alwaysAllows.length) {
+        // A permission reply can't be queued: say so instead of dropping it.
+        postMessage({ type: "commandNotice", text: t("webview.replyWhileBusy") });
+        postUndoState(sessionManager, postMessage);
       }
       return true;
     }

@@ -249,6 +249,10 @@ export const es: Messages = {
     rateLimitEnd: " para más detalles.",
   },
   webview: {
+    queuedOne: "{{count}} mensaje en espera",
+    queuedMany: "{{count}} mensajes en espera",
+    queuePaused: " · en pausa",
+    replyWhileBusy: "Colmena todavía está terminando el paso anterior. Envía tu respuesta de nuevo en un momento.",
     thinkingTitle: "Pensando",
     processing: "Procesando...",
     reconnecting: "Reconectando... {{attempt}}/{{max}} (Esc para interrumpir)",

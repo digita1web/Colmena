@@ -317,6 +317,27 @@ test("ready tells the panel the permission mode in effect", async () => {
   );
 });
 
+test("a permission reply that arrives while busy is not dropped silently or queued", async () => {
+  const deps = createDeps();
+  (deps.sessionManager as any).isSessionRunning = () => true;
+  let handled = false;
+  let queued = false;
+  (deps.sessionManager as any).handleUserPrompt = async () => {
+    handled = true;
+  };
+  (deps.sessionManager as any).enqueuePrompt = () => {
+    queued = true;
+  };
+  await handleWebviewMessage(
+    { type: "userPrompt", prompt: "No", permissions: [{ toolCallId: "c1", permission: "deny" }] },
+    deps
+  );
+  assert.equal(handled, false);
+  assert.equal(queued, false);
+  const notice = deps.messages.find((m: any) => m.type === "commandNotice") as any;
+  assert.match(notice?.text ?? "", /still finishing/);
+});
+
 test("createNewSession clears active session and sends initializeEmpty", async () => {
   const deps = createDeps();
   let cleared = false;

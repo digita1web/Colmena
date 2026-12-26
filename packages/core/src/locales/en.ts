@@ -250,6 +250,10 @@ export const en = {
     rateLimitEnd: " for more details.",
   },
   webview: {
+    queuedOne: "{{count}} pending message",
+    queuedMany: "{{count}} pending messages",
+    queuePaused: " · paused",
+    replyWhileBusy: "Colmena is still finishing the previous step. Send your answer again in a moment.",
     thinkingTitle: "Thinking",
     processing: "Processing...",
     reconnecting: "Reconnecting... {{attempt}}/{{max}} (Esc to interrupt)",

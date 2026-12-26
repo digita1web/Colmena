@@ -678,7 +678,9 @@
         queueList.hidden = !pending.length;
         if (pending.length) {
           const title = document.createElement("div");
-          title.textContent = `${pending.length} pending message${pending.length === 1 ? "" : "s"}${undoState.pausedReason ? " · paused" : ""}`;
+          title.textContent =
+            T(pending.length === 1 ? "webview.queuedOne" : "webview.queuedMany", { count: pending.length }) +
+            (undoState.pausedReason ? T("webview.queuePaused") : "");
           queueList.appendChild(title);
           for (const queued of pending) {
             const row = document.createElement("div");
@@ -1173,8 +1175,10 @@
 
       function formatCost(costUsd) {
         const locale = window.COLMENA_LANGUAGE === "es" ? "es" : "en";
-        const digits = costUsd > 0 && costUsd < 0.01 ? 3 : 2;
-        return "$" + costUsd.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+        const format = (value, digits) =>
+          "$" + value.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+        if (costUsd > 0 && costUsd < 0.001) return "<" + format(0.001, 3);
+        return format(costUsd, costUsd > 0 && costUsd < 0.01 ? 3 : 2);
       }
 
       function formatElapsed(startedAt) {
@@ -3099,7 +3103,11 @@
           return;
         }
 
-        if (isProcessing()) {
+        // A reply to a denied permission goes straight to the session, which is waiting for it; a stale
+        // busy flag must not put it in the queue, where it would wait for that same reply.
+        const awaitingDenialReply =
+          Boolean(pendingPermissionReply) && currentSessionStatus === "permission_denied" && !commandBusy && !planImplementationRunning;
+        if (isProcessing() && !awaitingDenialReply) {
           if (commandBusy || !currentSessionId) return;
           requestUndo("enqueue", null, { ...composerDraft(), text: submission?.kind === "plan" ? submission.text : text, planMode: submission?.kind === "plan" || composerState.planMode }, "enqueuePrompt");
           return;
