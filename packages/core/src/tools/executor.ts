@@ -192,6 +192,7 @@ export class ToolExecutor {
         onPluginRateLimitExceeded: hooks?.onPluginRateLimitExceeded,
         onLoadSkill: hooks?.onLoadSkill,
         onRunSubagent: hooks?.onRunSubagent,
+        onStartBackgroundSubagent: hooks?.onStartBackgroundSubagent,
         sandbox: hooks?.sandbox,
       });
       hooks?.signal?.throwIfAborted();

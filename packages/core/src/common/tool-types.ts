@@ -58,6 +58,7 @@ export type ToolExecutionContext = {
   onPluginRateLimitExceeded?: (tool: PluginRateLimitedTool) => void;
   onLoadSkill?: (skillName: string) => Promise<ToolExecutionResult>;
   onRunSubagent?: (request: SubagentRequest) => Promise<ToolExecutionResult>;
+  onStartBackgroundSubagent?: (request: SubagentRequest, done: () => void) => BackgroundSubagentStart;
   /** Sandbox for bash commands; absent means no sandbox (subagent runs and tests set their own). */
   sandbox?: ResolvedSandbox;
   bashTimeoutMs?: number;
@@ -76,6 +77,7 @@ export type ToolExecutionHooks = {
   onPluginRateLimitExceeded?: (tool: PluginRateLimitedTool) => void;
   onLoadSkill?: (skillName: string) => Promise<ToolExecutionResult>;
   onRunSubagent?: (request: SubagentRequest) => Promise<ToolExecutionResult>;
+  onStartBackgroundSubagent?: (request: SubagentRequest, done: () => void) => BackgroundSubagentStart;
   sandbox?: ResolvedSandbox;
   shouldStop?: () => boolean;
 };
@@ -85,7 +87,12 @@ export type SubagentRequest = {
   description: string;
   prompt: string;
   mode: "review" | "explore" | "plan" | "debug";
+  /** Runs while the agent keeps working; the answer arrives as a message. */
+  background?: boolean;
 };
+
+/** Result of asking for a background subagent: its id, or why it cannot run in the background. */
+export type BackgroundSubagentStart = { ok: true; id: string } | { ok: false; reason: string };
 
 export type BackgroundProcessCompletion = {
   taskId: string;

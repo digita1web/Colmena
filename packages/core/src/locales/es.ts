@@ -477,6 +477,7 @@ export const es: Messages = {
     saveFailed: "No se pudo guardar el informe de calidad: {{error}}",
   },
   subagent: {
+    waitingBackground: "Esperando a {{count}} subagente(s) en segundo plano antes de terminar.",
     undone: "Un subagente de solo lectura cambió {{count}} archivo(s) ({{files}}); Colmena deshizo los cambios.",
   },
   autoReview: {

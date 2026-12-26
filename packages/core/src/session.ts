@@ -195,6 +195,8 @@ const MAX_QUALITY_FILE_BYTES = 2 * 1024 * 1024;
 const MAX_EDIT_CHECK_BYTES = 1024 * 1024;
 /** A type check that takes longer is skipped; the first one in a big project builds its program and may not make it. */
 const EDIT_CHECK_TIMEOUT_MS = 15_000;
+/** Background subagents one session may run at the same time. */
+const MAX_BACKGROUND_AGENTS = 4;
 import {
   appendUsageRecord,
   readUsageRecords,
@@ -2575,6 +2577,7 @@ ${agentInstructions}
 
         if (!toolCalls && !this.getRuntime(sessionId).queue.executable().length) {
           if (
+            (await this.waitForBackgroundAgents(sessionId, sessionController.signal)) ||
             (await this.runQualityGate(sessionId, sessionController.signal)) ||
             (await this.runVerificationGate(sessionId)) ||
             this.runPlanCompletionCheck(sessionId) ||
@@ -3977,6 +3980,68 @@ ${agentInstructions}
    * Runs a read-only subagent with a clean context and returns its final answer. Its tokens are added
    * to this session's usage so the cost stays visible.
    */
+  /** Background subagents running for each session, by id. */
+  private readonly backgroundAgents = new Map<string, Map<string, Promise<void>>>();
+
+  /**
+   * Starts a subagent that runs while the agent keeps working, as Claude Code does. Its answer is
+   * added to the conversation as a message when it finishes, and the turn does not end before every
+   * one has answered (waitForBackgroundAgents). It needs the sandbox: there the whole project is
+   * read-only, so nothing it does can collide with the agent's edits.
+   */
+  private startBackgroundSubagent(
+    sessionId: string,
+    request: SubagentRequest,
+    done: () => void
+  ): { ok: true; id: string } | { ok: false; reason: string } {
+    if (this.isSubagent) return { ok: false, reason: "a subagent cannot start subagents" };
+    if (!this.sandboxPolicy() || !detectSandboxSupport().available) {
+      return {
+        ok: false,
+        reason: "background agents need the command sandbox (bubblewrap on Linux), which is not active",
+      };
+    }
+    const running = this.backgroundAgents.get(sessionId) ?? new Map<string, Promise<void>>();
+    if (running.size >= MAX_BACKGROUND_AGENTS) {
+      return { ok: false, reason: `${MAX_BACKGROUND_AGENTS} background agents are already running` };
+    }
+    const id = `agent-${crypto.randomUUID().slice(0, 8)}`;
+    const label = `${request.mode}: ${request.description}`;
+    const finished = this.runSubagent(sessionId, { ...request, background: true })
+      .then(
+        (result) =>
+          result.ok
+            ? `Background agent ${id} (${label}) finished. Its answer:\n\n${result.output ?? ""}`
+            : `Background agent ${id} (${label}) failed: ${result.error ?? "no answer"}`,
+        (error: unknown) =>
+          `Background agent ${id} (${label}) stopped: ${error instanceof Error ? error.message : String(error)}`
+      )
+      .then((content) => {
+        // Written for the model; the user sees the agent's progress in the activity list instead.
+        this.addSessionSystemMessage(sessionId, content, false);
+      })
+      .finally(() => {
+        running.delete(id);
+        if (running.size === 0) this.backgroundAgents.delete(sessionId);
+        done();
+      });
+    running.set(id, finished);
+    this.backgroundAgents.set(sessionId, running);
+    return { ok: true, id };
+  }
+
+  /** Before a turn ends, waits for the background agents still running so the agent gets their answers. */
+  private async waitForBackgroundAgents(sessionId: string, signal: AbortSignal): Promise<boolean> {
+    const running = this.backgroundAgents.get(sessionId);
+    if (!running || running.size === 0) return false;
+    this.showQualityNotice(sessionId, t("subagent.waitingBackground", { count: running.size }));
+    const aborted = new Promise<void>((resolve) => signal.addEventListener("abort", () => resolve(), { once: true }));
+    await Promise.race([Promise.allSettled([...running.values()]), aborted]);
+    if (signal.aborted) return false;
+    this.flushDeferredSystemMessages(sessionId);
+    return true;
+  }
+
   private async runSubagent(sessionId: string, request: SubagentRequest): Promise<ToolExecutionResult> {
     const settings = this.getResolvedSettings();
     const config = settings.subagents ?? DEFAULT_SUBAGENTS;
@@ -4002,6 +4067,9 @@ ${agentInstructions}
           qualityGate: { ...(current.qualityGate ?? DEFAULT_QUALITY_GATE), enabled: false },
           verificationGate: { ...(current.verificationGate ?? DEFAULT_VERIFICATION_GATE), enabled: false },
           qualityReport: { ...(current.qualityReport ?? DEFAULT_QUALITY_REPORT), enabled: false },
+          ...(request.background && current.sandbox
+            ? { sandbox: { ...current.sandbox, enabled: true, readOnlyProject: true } }
+            : {}),
         };
       },
       renderMarkdown: (text) => text,
@@ -4017,12 +4085,14 @@ ${agentInstructions}
     const signal = this.runtimes.get(sessionId)?.controller?.signal;
     const stop = () => child.interruptActiveSession();
     signal?.addEventListener("abort", stop, { once: true });
-    // Whatever the subagent manages to change is put back afterwards.
-    const guard = this.createWorkspaceGuard();
-    const before = guard.snapshot();
+    // Whatever the subagent manages to change is put back afterwards. A background subagent runs
+    // while the agent edits, so restoring a snapshot would undo the agent's own work; it runs in a
+    // sandbox where the whole project is read-only instead (startBackgroundSubagent checks for one).
+    const guard = request.background ? null : this.createWorkspaceGuard();
+    const before = guard ? guard.snapshot() : null;
     let undone: GuardChange[] = [];
     const putBack = () => {
-      if (!before) return;
+      if (!before || !guard) return;
       const after = guard.snapshot();
       if (!after) return;
       undone = guard.changes(before, after);
@@ -4891,6 +4961,7 @@ ${agentInstructions}
       onPluginRateLimitExceeded: (tool) => this.recordPluginRateLimitExceeded(sessionId, tool),
       onLoadSkill: (skillName) => this.loadSkillForToolBatch(sessionId, skillName, loadedSkillNames),
       onRunSubagent: (request) => this.runSubagent(sessionId, request),
+      onStartBackgroundSubagent: (request, done) => this.startBackgroundSubagent(sessionId, request, done),
       sandbox: this.sandboxPolicy(),
       shouldStop: () => this.isInterrupted(sessionId),
     };

@@ -338,3 +338,19 @@ test("a file the repository's git config includes stays read-only, even when emp
   assert.equal(result.ok, false);
   assert.equal(fs.readFileSync(path.join(project, "shared.gitconfig"), "utf8"), "");
 });
+
+test("with readOnlyProject (background subagents) nothing in the project can change", { skip }, async (t) => {
+  const project = tempDir(t, "colmena-project-");
+  fs.writeFileSync(path.join(project, "a.txt"), "original\n");
+  const result = await handleBashTool(
+    { command: "echo changed > a.txt", sideEffects: ["write-in-cwd"] },
+    {
+      sessionId: `sandbox-${Math.random()}`,
+      projectRoot: project,
+      toolCall: { id: "1", type: "function", function: { name: "bash", arguments: "" } },
+      sandbox: { ...DEFAULT_SANDBOX, readOnlyProject: true },
+    }
+  );
+  assert.equal(result.ok, false);
+  assert.equal(fs.readFileSync(path.join(project, "a.txt"), "utf8"), "original\n");
+});

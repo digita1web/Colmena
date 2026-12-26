@@ -2,6 +2,10 @@
 
 ## Sin publicar
 
+### Subagentes en segundo plano
+
+Como en Claude Code, el agente ahora puede lanzar subagentes que trabajan mientras él sigue: pedir la revisión de lo que ya terminó y avanzar con el resto, o mandar a explorar varias cosas a la vez. Las respuestas llegan como mensajes y el turno no termina hasta que todos respondieron. Corren hasta cuatro a la vez, dentro del aislamiento y con el proyecto en solo lectura, para que nada de lo que hagan choque con lo que el agente está editando.
+
 ### Comandos aislados en Linux
 
 Los comandos que corre el agente ahora van dentro de un espacio aislado con bubblewrap. Adentro, tu carpeta personal aparece vacía salvo las herramientas y la configuración de la terminal y de git; tus claves, tokens e historial no están a la vista, y las variables que parecen secretos se quitan. Solo pueden escribir en el proyecto, en un `/tmp` privado y en cachés propias del aislamiento, y no tienen internet salvo que el agente lo pida. La carpeta `.git` y las de los editores quedan protegidas, para que nada preparado adentro se ejecute después afuera. git, las pruebas, `npm install` y `pnpm` siguen funcionando. Si un comando necesita salir del aislamiento, como un `git push` con tus claves SSH, Colmena te pregunta siempre. Viene encendido; si el equipo no tiene bubblewrap, avisa una vez y sigue como antes. Antes de publicarlo, otro agente intentó romperlo y lo que encontró quedó corregido. El detalle está en [permisos](docs/permission.md#aislamiento-de-comandos).

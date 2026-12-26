@@ -84,7 +84,7 @@ Para compilar desde el código, ver [Desarrollo](#desarrollo).
 
 **Un proyecto ajeno no ejecuta nada sin tu permiso.** Un repositorio que clonas puede traer su propia configuración, pero los servidores, scripts y variables que arrancarían programas esperan a que confíes en él, y Colmena nunca carga ni ejecuta por su cuenta código de la carpeta abierta.
 
-**Un segundo par de ojos con un modelo más fuerte.** Los cambios grandes los revisa otro agente que no vio la conversación, con `deepseek-v4-pro`. El mismo modelo planea las tareas grandes cuando el agente lo pide y busca la causa de una prueba que sigue fallando. Esos subagentes son de solo lectura, y Colmena deshace lo que intenten cambiar.
+**Un segundo par de ojos con un modelo más fuerte.** Los cambios grandes los revisa otro agente que no vio la conversación, con `deepseek-v4-pro`. El mismo modelo planea las tareas grandes cuando el agente lo pide y busca la causa de una prueba que sigue fallando. Esos subagentes son de solo lectura, y Colmena deshace lo que intenten cambiar. Desde la 0.9.4 también trabajan en segundo plano, como en Claude Code: el agente sigue avanzando mientras ellos revisan o exploran, y recibe sus respuestas antes de terminar.
 
 **Evidencia, no promesas.** Cada tarea deja un informe en Markdown y JSON con lo que se comprobó, lo que encontraron las revisiones y un veredicto, ordenado según la norma ISO/IEC 25010:2023. Es evidencia automática, no una certificación.
 

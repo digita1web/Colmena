@@ -81,7 +81,7 @@ export async function handleBashTool(
 
   const startCwd = getSessionCwd(context.sessionId, context.projectRoot);
   const { shellPath, shellArgs, marker } = buildShellCommand(command);
-  const launch = planLaunch(shellPath, shellArgs, args, context);
+  const launch = planLaunch(shellPath, shellArgs, args, context, startCwd);
 
   if (runInBackground) {
     return startBackgroundShellCommand(shellPath, launch, startCwd, command, marker, context);
@@ -133,7 +133,8 @@ function planLaunch(
   shellPath: string,
   shellArgs: string[],
   args: Record<string, unknown>,
-  context: ToolExecutionContext
+  context: ToolExecutionContext,
+  cwd: string
 ): Launch {
   const policy = context.sandbox;
   const outside = { file: shellPath, args: shellArgs, sandboxed: false, network: true };
@@ -148,7 +149,9 @@ function planLaunch(
       projectRoot: context.projectRoot,
       network,
       gitWrite,
-      allowWrite: policy.allowWrite,
+      readOnlyProject: policy.readOnlyProject,
+      cwd,
+      allowWrite: policy.readOnlyProject ? [] : policy.allowWrite,
       allowRead: policy.allowRead,
       envNames: Object.keys(env),
       env,

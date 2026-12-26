@@ -33,7 +33,13 @@ export type SandboxConfig = {
   allowRead?: string[];
 };
 
-export type ResolvedSandbox = { enabled: boolean; allowWrite: string[]; allowRead?: string[] };
+export type ResolvedSandbox = {
+  enabled: boolean;
+  allowWrite: string[];
+  allowRead?: string[];
+  /** The project itself is read-only too: a background subagent must not change anything. */
+  readOnlyProject?: boolean;
+};
 
 export const DEFAULT_SANDBOX: ResolvedSandbox = { enabled: true, allowWrite: [], allowRead: [] };
 
@@ -283,6 +289,10 @@ export type SandboxCommand = {
   network: boolean;
   /** The command declared it changes Git history, so .git is writable (except config and hooks). */
   gitWrite?: boolean;
+  /** Nothing in the project is writable (background subagents). */
+  readOnlyProject?: boolean;
+  /** Folder the command starts in, entered inside the sandbox (see the --chdir below). */
+  cwd?: string;
   allowWrite: readonly string[];
   allowRead?: readonly string[];
   /** Names of the variables the command would get; those that look like secrets are removed. */
@@ -419,7 +429,7 @@ export function buildSandboxArgs(options: SandboxCommand, shellPath: string, she
 
   // The project, writable. When the "project" is the home folder (or above it), it stays read-only:
   // otherwise shell rc files, autostart entries and every hidden file would be writable.
-  if (!projectCoversHome) args.push("--bind", project, project);
+  if (!projectCoversHome) args.push(options.readOnlyProject ? "--ro-bind" : "--bind", project, project);
   for (const dir of options.allowWrite) if (exists(dir)) args.push("--bind", dir, dir);
 
   protectGit(args, project, options.gitWrite === true);
@@ -436,6 +446,9 @@ export function buildSandboxArgs(options: SandboxCommand, shellPath: string, she
     ...secretVariableNames(options.envNames ?? Object.keys(process.env), options.env ?? process.env),
   ]);
   for (const variable of unset) args.push("--unsetenv", variable);
+  // Enter the starting folder inside the sandbox. Without this the shell keeps its folder from
+  // outside, and relative writes would reach the real folder even where the sandbox made it read-only.
+  args.push("--chdir", path.resolve(options.cwd ?? project));
   args.push("--", shellPath, ...shellArgs);
   return args;
 }

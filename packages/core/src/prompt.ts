@@ -708,6 +708,11 @@ export function getTools(_options: PromptToolOptions = {}, externalTools: ToolDe
               description:
                 "review: independent code review of the current change. plan: an implementation plan before a large or unclear task. debug: the root cause of a failure you could not fix. explore: search and read the code to answer a question.",
             },
+            run_in_background: {
+              type: "boolean",
+              description:
+                "Start the subagent and keep working while it runs; its answer arrives as a message before your turn ends. Use it for independent reviews or explorations you do not need right away, and start several at once when they are independent.",
+            },
           },
           required: ["description", "prompt", "mode"],
           additionalProperties: false,

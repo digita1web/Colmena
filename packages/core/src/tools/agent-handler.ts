@@ -8,6 +8,7 @@ const agentSchema = z.strictObject({
   description: z.string().trim().min(1, "description must not be empty.").max(100),
   prompt: z.string().trim().min(1, "prompt must not be empty.").max(40_000),
   mode: z.enum(SUBAGENT_MODES as [string, ...string[]]),
+  run_in_background: z.boolean().optional(),
 });
 
 export async function handleAgentTool(
@@ -19,13 +20,30 @@ export async function handleAgentTool(
       return { ok: false, name: "Agent", error: "Subagents are not available in this context." };
     }
     const activityId = `agent-${randomUUID()}`;
+    const request = {
+      description: input.description,
+      prompt: input.prompt,
+      mode: input.mode as (typeof SUBAGENT_MODES)[number],
+    };
+    let foregroundNote = "";
+    if (input.run_in_background && toolContext.onStartBackgroundSubagent) {
+      toolContext.onProcessStart?.(activityId, `Agent (${input.mode}, background): ${input.description}`);
+      const started = toolContext.onStartBackgroundSubagent(request, () => toolContext.onProcessExit?.(activityId));
+      if (started.ok) {
+        return {
+          ok: true,
+          name: "Agent",
+          output: `Started background agent ${started.id} (${input.mode}: ${input.description}). Keep working on other parts of the task; its answer will arrive as a message, and Colmena waits for it before your turn ends. It cannot change any file, not even in the project.`,
+          metadata: { background: true, agentId: started.id, mode: input.mode },
+        };
+      }
+      toolContext.onProcessExit?.(activityId);
+      foregroundNote = `\n\nNote from Colmena: this agent ran in the foreground because ${started.reason}.`;
+    }
     toolContext.onProcessStart?.(activityId, `Agent (${input.mode}): ${input.description}`);
     try {
-      return await toolContext.onRunSubagent({
-        description: input.description,
-        prompt: input.prompt,
-        mode: input.mode as (typeof SUBAGENT_MODES)[number],
-      });
+      const result = await toolContext.onRunSubagent(request);
+      return foregroundNote && result.ok ? { ...result, output: `${result.output ?? ""}${foregroundNote}` } : result;
     } finally {
       toolContext.onProcessExit?.(activityId);
     }
