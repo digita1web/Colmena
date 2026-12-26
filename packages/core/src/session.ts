@@ -17,6 +17,15 @@ import ejs from "ejs";
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 import { launchNotifyScript } from "./common/notify";
 import { buildThinkingRequestOptions } from "./common/openai-thinking";
+import {
+  PLAN_CLASSIFIER_PROMPT,
+  buildAutoPlanPrompt,
+  formatAutoPlanFeedback,
+  formatPlanIncompleteFeedback,
+  isPlanCandidate,
+  parseNeedsPlan,
+  pendingPlanSteps,
+} from "./common/auto-plan";
 import { summarizeReasoning } from "./common/reasoning-summary";
 import { firstMessageTitlePrompt, recentConversationTitlePrompt, generateSessionTitle } from "./common/session-title";
 import { assertSessionIdAvailable, isValidSessionId } from "./common/session-id";
@@ -474,6 +483,7 @@ export type MessageMeta = {
   isVerificationFeedback?: boolean;
   /** An automatic independent review handed to the model; not a turn typed by the user. */
   isReviewFeedback?: boolean;
+  isPlanFeedback?: boolean;
   /** A notice that a quality or verification gate gave up with problems left: the work is unverified. */
   isGateWarning?: boolean;
   /** Path of the quality report a notice announces. */
@@ -741,6 +751,8 @@ export class SessionManager {
   private readonly qualityCycles = new Map<string, { before: Map<string, string | null>; rounds: number }>();
   private readonly verificationCycles = new Map<string, VerificationCycle>();
   private readonly taskEvidence = new Map<string, TaskEvidence>();
+  /** Tasks that got an automatic plan; `checked` once the agent was sent back for unfinished steps. */
+  private readonly planStates = new Map<string, { startedAt: string; checked: boolean }>();
   /** Per task: changed lines per file, edits so far, the edit count at the last review, and outcomes. */
   private readonly reviewStates = new Map<
     string,
@@ -1876,6 +1888,142 @@ ${agentInstructions}
     );
     this.maybeGenerateSessionTitle(sessionId, prompt);
     await this.persistUserHistory(message);
+    await this.runAutoPlan(sessionId, prompt, message.createTime, signal);
+    return true;
+  }
+
+  /**
+   * Before the agent's first step on a large task, asks a planning subagent for a plan and hands it to
+   * the agent. A quick request to the main model decides whether the task is large.
+   */
+  private async runAutoPlan(
+    sessionId: string,
+    prompt: UserPromptContent,
+    startedAt: string,
+    signal: AbortSignal
+  ): Promise<void> {
+    this.planStates.delete(sessionId);
+    if (this.isSubagent) return;
+    const text = prompt.text ?? "";
+    if (prompt.isAnswers || hasUserPermissionReplies(prompt) || this.isContinuePrompt(prompt) || !isPlanCandidate(text))
+      return;
+    // In plan mode the agent writes the plan itself.
+    if (this.getSession(sessionId)?.planMode) return;
+    const settings = this.getResolvedSettings();
+    const config = settings.subagents ?? DEFAULT_SUBAGENTS;
+    if (!config.enabled || !config.autoPlan) return;
+    if (!(await this.classifyNeedsPlan(sessionId, text, signal))) return;
+    signal.throwIfAborted();
+
+    const model = subagentModel("plan", settings.model, config);
+    this.showQualityNotice(sessionId, t("autoPlan.notice", { model }));
+    const result = await this.runSubagent(sessionId, {
+      mode: "plan",
+      description: "automatic plan",
+      prompt: buildAutoPlanPrompt(text),
+    });
+    signal.throwIfAborted();
+    const made = result.ok && Boolean(result.output?.trim());
+    const evidence = this.taskEvidence.get(sessionId);
+    if (evidence) evidence.plan = { automatic: true, model, made };
+    if (!made) {
+      this.showQualityNotice(sessionId, t("autoPlan.failed", { reason: result.error ?? "no answer" }));
+      return;
+    }
+    const now = new Date().toISOString();
+    this.appendSessionMessage(sessionId, {
+      id: crypto.randomUUID(),
+      sessionId,
+      role: "user",
+      content: formatAutoPlanFeedback(result.output ?? "", model),
+      contentParams: null,
+      messageParams: null,
+      compacted: false,
+      visible: false,
+      createTime: now,
+      updateTime: now,
+      meta: { isPlanFeedback: true },
+    });
+    this.planStates.set(sessionId, { startedAt, checked: false });
+  }
+
+  /** Whether a request needs a plan, by a short JSON request to the main model without thinking. */
+  private async classifyNeedsPlan(sessionId: string, request: string, signal: AbortSignal): Promise<boolean> {
+    const { client, model, baseURL, debugLogEnabled } = this.createOpenAIClient();
+    if (!client) return false;
+    try {
+      const response = await this.createChatCompletionStream(
+        client,
+        {
+          model,
+          temperature: 0,
+          messages: [
+            { role: "system", content: PLAN_CLASSIFIER_PROMPT },
+            { role: "user", content: request },
+          ],
+          response_format: { type: "json_object" },
+          ...buildThinkingRequestOptions(false, baseURL),
+        },
+        { signal },
+        sessionId,
+        {
+          enabled: debugLogEnabled,
+          location: "SessionManager.classifyNeedsPlan",
+          baseURL,
+          params: { purpose: "plan-classifier", temperature: 0 },
+        }
+      );
+      this.recordRequestUsage(sessionId, "turn", model, response.usage);
+      const content = response.choices?.[0]?.message?.content;
+      return typeof content === "string" && parseNeedsPlan(content) === true;
+    } catch (error) {
+      if (this.isAbortLikeError(error) || signal.aborted) throw error;
+      // Without an answer the task goes on unplanned, as before.
+      return false;
+    }
+  }
+
+  /**
+   * Before the agent finishes a planned task, sends it back once if its latest UpdatePlan task list
+   * still has steps that are not done. Returns true when it did.
+   */
+  private runPlanCompletionCheck(sessionId: string): boolean {
+    const state = this.planStates.get(sessionId);
+    if (!state || state.checked) return false;
+    let latest: string | null = null;
+    for (const message of this.listSessionMessages(sessionId)) {
+      if (message.role !== "assistant" || message.createTime < state.startedAt) continue;
+      const calls = (message.messageParams as { tool_calls?: unknown[] } | null)?.tool_calls;
+      for (const call of Array.isArray(calls) ? calls : []) {
+        const fn = (call as { function?: { name?: unknown; arguments?: unknown } }).function;
+        if (fn?.name !== "UpdatePlan" || typeof fn.arguments !== "string") continue;
+        try {
+          const plan = (JSON.parse(fn.arguments) as { plan?: unknown }).plan;
+          if (typeof plan === "string") latest = plan;
+        } catch {
+          // A malformed call is not a task list.
+        }
+      }
+    }
+    if (latest === null) return false;
+    const pending = pendingPlanSteps(latest);
+    if (pending.length === 0) return false;
+    state.checked = true;
+    this.showQualityNotice(sessionId, t("autoPlan.incomplete", { count: pending.length }));
+    const now = new Date().toISOString();
+    this.appendSessionMessage(sessionId, {
+      id: crypto.randomUUID(),
+      sessionId,
+      role: "user",
+      content: formatPlanIncompleteFeedback(pending),
+      contentParams: null,
+      messageParams: null,
+      compacted: false,
+      visible: false,
+      createTime: now,
+      updateTime: now,
+      meta: { isPlanFeedback: true },
+    });
     return true;
   }
 
@@ -2388,6 +2536,7 @@ ${agentInstructions}
           if (
             (await this.runQualityGate(sessionId, sessionController.signal)) ||
             (await this.runVerificationGate(sessionId)) ||
+            this.runPlanCompletionCheck(sessionId) ||
             (await this.runAutoReview(sessionId))
           ) {
             qualityFollowUp = true;

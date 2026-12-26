@@ -384,6 +384,9 @@ export const es: Messages = {
     failed: "Revisión de calidad omitida: {{reason}}.",
   },
   qualityReport: {
+    planTitle: "Plan",
+    planMade: "Antes de empezar, un subagente de planificación con {{model}} escribió un plan que el agente siguió.",
+    planFailed: "Colmena le pidió un plan a {{model}}, pero no lo entregó; la tarea siguió sin plan.",
     title: "Informe de calidad",
     date: "Fecha",
     project: "Proyecto",
@@ -523,6 +526,11 @@ export const es: Messages = {
     errNoPlus: "Esta clave de API no puede usar DeepCode Plus.",
     errVerify: "No se pudo verificar la clave. Inténtalo más tarde.",
     errSavePlus: "No se pudo guardar la clave. Revisa ~/.deepcode-plus/settings.json y sus permisos.",
+  },
+  autoPlan: {
+    notice: "Tarea grande: {{model}} está armando un plan antes de empezar.",
+    failed: "Plan omitido: {{reason}}",
+    incomplete: "La lista de pasos tiene {{count}} sin terminar; Colmena le pide al agente que los complete.",
   },
   cliUi: {
     noItems: "No se encontró nada",

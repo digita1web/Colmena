@@ -28,6 +28,8 @@ export type SubagentsConfig = {
   autoReview?: { enabled?: boolean; minFiles?: number; minLines?: number };
   /** Hand a check that keeps failing to a debugging subagent. */
   autoDebug?: boolean;
+  /** Ask a planning subagent for a plan before the agent starts a large task. */
+  autoPlan?: boolean;
 };
 
 export type ResolvedSubagents = {
@@ -38,6 +40,7 @@ export type ResolvedSubagents = {
   debugModel: string | null;
   autoReview: AutoReviewSettings;
   autoDebug: boolean;
+  autoPlan: boolean;
 };
 
 export const DEFAULT_SUBAGENTS: ResolvedSubagents = {
@@ -48,6 +51,7 @@ export const DEFAULT_SUBAGENTS: ResolvedSubagents = {
   debugModel: null,
   autoReview: DEFAULT_AUTO_REVIEW,
   autoDebug: true,
+  autoPlan: true,
 };
 
 function positiveInteger(value: unknown, max: number): number | undefined {
@@ -68,6 +72,7 @@ function pick(config: unknown): SubagentsConfig {
     planModel: modelName(record.planModel),
     debugModel: modelName(record.debugModel),
     autoDebug: typeof record.autoDebug === "boolean" ? record.autoDebug : undefined,
+    autoPlan: typeof record.autoPlan === "boolean" ? record.autoPlan : undefined,
     autoReview:
       record.autoReview && typeof record.autoReview === "object" && !Array.isArray(record.autoReview)
         ? {
@@ -92,6 +97,7 @@ export function resolveSubagents(userConfig: unknown, projectConfig: unknown): R
     planModel: project.planModel ?? user.planModel ?? DEFAULT_SUBAGENTS.planModel,
     debugModel: project.debugModel ?? user.debugModel ?? DEFAULT_SUBAGENTS.debugModel,
     autoDebug: project.autoDebug ?? user.autoDebug ?? DEFAULT_SUBAGENTS.autoDebug,
+    autoPlan: project.autoPlan ?? user.autoPlan ?? DEFAULT_SUBAGENTS.autoPlan,
     autoReview: {
       enabled: project.autoReview?.enabled ?? user.autoReview?.enabled ?? DEFAULT_AUTO_REVIEW.enabled,
       minFiles: project.autoReview?.minFiles ?? user.autoReview?.minFiles ?? DEFAULT_AUTO_REVIEW.minFiles,

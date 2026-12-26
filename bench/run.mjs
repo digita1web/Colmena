@@ -48,6 +48,7 @@ const ARM_SETTINGS = {
   "review-flash": { subagents: { reviewModel: "deepseek-flash", autoReview: REVIEW_ALWAYS } },
   "review-pro": { subagents: { reviewModel: "deepseek-v4-pro", autoReview: REVIEW_ALWAYS } },
   nodebug: { subagents: { autoDebug: false } },
+  noplan: { subagents: { autoPlan: false } },
 };
 
 // Subagent calls the agent made through the Agent tool, by mode, read from its session files.
@@ -230,8 +231,11 @@ function measure(task, arm, rep, name, dir, result, seconds) {
   });
   const { usage, cost, costByModel, report, reportJson, agentCalls } = usageFor(name);
   let autoDebug = null;
+  let autoPlan = null;
   try {
-    autoDebug = reportJson ? (JSON.parse(reportJson).debug ?? null) : null;
+    const parsed = reportJson ? JSON.parse(reportJson) : null;
+    autoDebug = parsed?.debug ?? null;
+    autoPlan = parsed?.plan ?? null;
   } catch {
     autoDebug = null;
   }
@@ -265,6 +269,7 @@ function measure(task, arm, rep, name, dir, result, seconds) {
     costByModel,
     agentCalls,
     autoDebug,
+    autoPlan,
     answer: answer.slice(0, 3000),
     stderr: stderr.slice(0, 2000),
   };

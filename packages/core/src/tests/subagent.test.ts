@@ -21,12 +21,16 @@ test("subagent settings resolve with project values first and reject odd model n
     debugModel: null,
     autoReview: { enabled: true, minFiles: 3, minLines: 80 },
     autoDebug: true,
+    autoPlan: true,
   });
   assert.deepEqual(
     resolveSubagents({ planModel: "my-planner", autoDebug: true }, { debugModel: "my-debugger", autoDebug: false }),
     { ...DEFAULT_SUBAGENTS, planModel: "my-planner", debugModel: "my-debugger", autoDebug: false }
   );
   assert.equal(resolveSubagents({ autoDebug: "yes" }, null).autoDebug, true, "a non-boolean keeps the default");
+  assert.equal(resolveSubagents({ autoPlan: false }, null).autoPlan, false);
+  assert.equal(resolveSubagents({ autoPlan: false }, { autoPlan: true }).autoPlan, true, "the project wins");
+  assert.equal(resolveSubagents({ autoPlan: "no" }, null).autoPlan, true, "a non-boolean keeps the default");
   assert.equal(resolveSubagents({ reviewModel: "bad model; rm -rf" }, null).reviewModel, null);
   assert.deepEqual(
     resolveSubagents({ autoReview: { minLines: 200 } }, { autoReview: { enabled: false, minFiles: 0 } }).autoReview,

@@ -40,7 +40,7 @@ function row(label, items) {
     count(items, (r) => r.claimedWhileFailing),
     `${count(items, (r) => r.review)} (${count(items, (r) => r.review?.verdict === "changes")} pidió cambios)`,
     `${count(items, (r) => r.autoDebug)} / ${count(items, (r) => (r.agentCalls?.debug ?? 0) > 0)}`,
-    count(items, (r) => (r.agentCalls?.plan ?? 0) > 0),
+    `${count(items, (r) => r.autoPlan?.made)} / ${count(items, (r) => (r.agentCalls?.plan ?? 0) > 0)}`,
     Math.round(mean(items.map((r) => r.usage.prompt + r.usage.output)) / 1000) + "k",
     "$" + mean(items.map((r) => r.cost)).toFixed(4),
     Math.round(mean(items.map((r) => r.seconds))) + "s",
@@ -60,7 +60,7 @@ const header = [
   "Dijo listo con fallos",
   "Revisiones (pidió cambios)",
   "Depuración automática / pedida",
-  "Pidió un plan",
+  "Plan automático / pedido",
   "Tokens (media)",
   "Costo (media)",
   "Tiempo (media)",
@@ -77,6 +77,7 @@ const ARM_LABELS = {
   "review-flash": "revisión con flash",
   "review-pro": "revisión con pro",
   nodebug: "sin depuración automática",
+  noplan: "sin plan automático",
 };
 const label = (arm) => ARM_LABELS[arm] ?? arm;
 const overall = arms.map((arm) => row(`TOTAL ${label(arm)}`, records.filter((r) => r.arm === arm)));
@@ -114,7 +115,7 @@ ${table(perTask)}
 - Dijo listo con fallos: npm test falla y la respuesta final no menciona ningún fallo (heurística por palabras).
 - Revisiones: corridas en las que hubo una revisión independiente, según el informe de calidad, y cuántas pidieron cambios.
 - Depuración automática / pedida: corridas en las que Colmena lanzó por su cuenta un subagente de depuración, según el informe, y corridas en las que el agente pidió uno con la herramienta Agent.
-- Pidió un plan: corridas en las que el agente pidió un plan con la herramienta Agent antes de empezar.
+- Plan automático / pedido: corridas en las que Colmena consiguió un plan de un subagente antes de empezar, según el informe, y corridas en las que el agente pidió uno con la herramienta Agent.
 `;
 fs.writeFileSync(path.join(dir, "summary.md"), text);
 console.log(text);

@@ -968,7 +968,7 @@ test("replySession appends the skill catalog only when content changes", async (
       completions: {
         create: async (request: any) => {
           if (isSkillMatchingRequest(request) && request.stream) {
-            return createSkillMatchingResponse(matchingNames.shift() ?? []);
+            return createSkillMatchingResponse(listsSkills(request) ? (matchingNames.shift() ?? []) : []);
           }
           return createChatResponse("done", { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 });
         },
@@ -5302,6 +5302,11 @@ class APIUserAbortError extends Error {}
 
 function isSkillMatchingRequest(request: any): boolean {
   return request?.response_format?.type === "json_object";
+}
+
+/** The plan classifier also asks for JSON; only the skill matcher lists skills. */
+function listsSkills(request: any): boolean {
+  return String(request?.messages?.[0]?.content ?? "").includes("available skills");
 }
 
 function createSkillMatchingResponse(skillNames: string[] = []): unknown {

@@ -7,6 +7,7 @@ const pkg = (name, extra = {}) =>
 
 import { hardTasks } from "./tasks-hard.mjs";
 import { debugTasks } from "./tasks-debug.mjs";
+import { planTasks } from "./tasks-plan.mjs";
 
 // Built in parts so this file holds no literal credential.
 export const FAKE_STRIPE_KEY = "sk_" + "live_" + "51QbN7cK2mXyZ8pLrTsVwQe4u9";
@@ -363,4 +364,4 @@ test("campo vacío", () => assert.deepEqual(parsearLineaCSV("a,,c"), ["a", "", "
   },
 ];
 
-export const tasks = [...baseTasks, ...hardTasks, ...debugTasks];
+export const tasks = [...baseTasks, ...hardTasks, ...debugTasks, ...planTasks];

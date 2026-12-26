@@ -87,6 +87,8 @@ export type TaskEvidence = {
   review?: { automatic: boolean; model: string; verdict: "approve" | "changes" | "unknown" };
   /** The debugging subagent Colmena started for a check that kept failing, when one ran. */
   debug?: { automatic: boolean; model: string; diagnosed: boolean };
+  /** The plan Colmena asked a planning subagent for before the task started, when it did. */
+  plan?: { automatic: boolean; model: string; made: boolean };
   tests: {
     required: boolean;
     hasTestCheck: boolean;
@@ -332,6 +334,14 @@ export function renderQualityReport(evidence: TaskEvidence): string {
               : "qualityReport.reviewUnclear"
         ),
       })
+    );
+  }
+  if (evidence.plan) {
+    lines.push(
+      "",
+      `## ${t("qualityReport.planTitle")}`,
+      "",
+      t(evidence.plan.made ? "qualityReport.planMade" : "qualityReport.planFailed", { model: evidence.plan.model })
     );
   }
   if (evidence.debug) {

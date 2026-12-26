@@ -2,6 +2,7 @@
 
 ## Sin publicar
 
+- **Plan automático en las tareas grandes.** Antes del primer paso, una consulta corta al modelo principal decide si el pedido necesita un plan; si lo necesita, un subagente con `deepseek-v4-pro` lee el código y escribe los pasos, cómo comprobar cada uno y los casos límite. El agente lo sigue con una lista de tareas y, antes de cerrar, Colmena le pide terminar los pasos que quedaron sin marcar. Se apaga con `"subagents": { "autoPlan": false }`. El banco suma la tarea `T16-coupons` y el brazo `noplan` para medirlo.
 - **README con capturas.** El README y la página del Marketplace muestran la terminal y el panel de VS Code, tomados de una sesión real sobre un proyecto de ejemplo. La instalación en VS Code apunta al Marketplace.
 - **Barra inferior de la terminal en español:** "enter envía · shift+enter nueva línea · / comandos…", "enter encola · esc interrumpe" y la ayuda del menú `/`. La bienvenida muestra el esfuerzo como "alto" en vez de "high".
 - **Rutas cortas en el chat.** Escribir, editar y ver imágenes muestran la ruta relativa al proyecto, como ya lo hacía leer. Una carpeta vecina cuyo nombre empieza igual que el proyecto ya no se acorta por error.

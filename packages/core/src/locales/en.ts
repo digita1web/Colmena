@@ -384,6 +384,9 @@ export const en = {
     failed: "Quality check skipped: {{reason}}.",
   },
   qualityReport: {
+    planTitle: "Plan",
+    planMade: "Before the task started, a planning subagent on {{model}} wrote a plan that the agent followed.",
+    planFailed: "Colmena asked {{model}} for a plan, but it gave none; the task went on without one.",
     title: "Quality report",
     date: "Date",
     project: "Project",
@@ -521,6 +524,11 @@ export const en = {
     errNoPlus: "This API Key cannot use DeepCode Plus.",
     errVerify: "Unable to verify the API Key. Please try again later.",
     errSavePlus: "Unable to save the API Key. Check ~/.deepcode-plus/settings.json and its permissions.",
+  },
+  autoPlan: {
+    notice: "Large task: {{model}} is writing a plan before the agent starts.",
+    failed: "Plan skipped: {{reason}}",
+    incomplete: "The task list still has {{count}} step(s) not done; sending the agent back to finish them.",
   },
   cliUi: {
     noItems: "No items found",
