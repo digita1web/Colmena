@@ -1,6 +1,8 @@
 # Cambios
 
-## Sin publicar
+## 0.9.4 (26 de diciembre de 2026)
+
+Esta versión trata sobre todo de seguridad. Los comandos del agente corren ahora aislados en Linux, y se cerraron varios lugares por donde Colmena mismo podía ejecutar código de un proyecto sin que el agente hiciera nada, problemas que venían del Deep Code original y estaban en todas las versiones anteriores. Antes de publicarla, cuatro revisiones seguidas de otro agente intentaron romper estas protecciones con ataques reales, y todo lo que encontraron quedó corregido. Además, el agente consulta las librerías instaladas en vez de recordarlas y puede trabajar con subagentes en segundo plano.
 
 ### Subagentes en segundo plano
 
