@@ -2,6 +2,7 @@ import { handleAgentTool } from "./agent-handler";
 import { handleAskUserQuestionTool } from "./ask-user-question-handler";
 import { handleBashTool } from "./bash-handler";
 import { handleEditTool } from "./edit-handler";
+import { handleLookupLibraryTool } from "./lookup-library-handler";
 import { handleReadImageTool } from "./read-image-handler";
 import { handleReadTool } from "./read-handler";
 import { handleSkillTool } from "./skill-handler";
@@ -102,6 +103,7 @@ export class ToolExecutor {
     this.toolHandlers.set("UpdatePlan", handleUpdatePlanTool);
     this.toolHandlers.set("UnderstandImage", handleUnderstandImageTool);
     this.toolHandlers.set("WebSearch", handleWebSearchTool);
+    this.toolHandlers.set("LookupLibrary", handleLookupLibraryTool);
     this.toolHandlers.set("Agent", handleAgentTool);
   }
 
@@ -229,27 +231,32 @@ export class ToolExecutor {
   }
 
   private formatToolResult(result: ToolExecutionResult): string {
-    const payload: Record<string, unknown> = {
-      ok: result.ok,
-      name: result.name,
-    };
-
-    if (typeof result.output !== "undefined") {
-      payload.output = result.output;
-    }
-
-    if (result.error) {
-      payload.error = result.error;
-    }
-
-    if (result.metadata && Object.keys(result.metadata).length > 0) {
-      payload.metadata = result.metadata;
-    }
-
-    if (result.awaitUserResponse === true) {
-      payload.awaitUserResponse = true;
-    }
-
-    return JSON.stringify(payload, null, 2);
+    return formatToolResultContent(result);
   }
+}
+
+/** The tool message content the model sees for a result. */
+export function formatToolResultContent(result: ToolExecutionResult): string {
+  const payload: Record<string, unknown> = {
+    ok: result.ok,
+    name: result.name,
+  };
+
+  if (typeof result.output !== "undefined") {
+    payload.output = result.output;
+  }
+
+  if (result.error) {
+    payload.error = result.error;
+  }
+
+  if (result.metadata && Object.keys(result.metadata).length > 0) {
+    payload.metadata = result.metadata;
+  }
+
+  if (result.awaitUserResponse === true) {
+    payload.awaitUserResponse = true;
+  }
+
+  return JSON.stringify(payload, null, 2);
 }

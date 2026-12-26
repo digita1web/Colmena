@@ -17,6 +17,8 @@ export type VerificationGateConfig = {
   maxRounds?: number;
   /** Ask once for a test when the agent changes code without touching any test file. */
   requireTests?: boolean;
+  /** Type-check each TypeScript or JavaScript file right after the agent edits it. */
+  checkOnEdit?: boolean;
 };
 
 export type ResolvedVerificationGate = {
@@ -25,6 +27,7 @@ export type ResolvedVerificationGate = {
   commands: string[] | null;
   maxRounds: number;
   requireTests: boolean;
+  checkOnEdit: boolean;
 };
 
 export const DEFAULT_VERIFICATION_GATE: ResolvedVerificationGate = {
@@ -32,6 +35,7 @@ export const DEFAULT_VERIFICATION_GATE: ResolvedVerificationGate = {
   commands: null,
   maxRounds: 2,
   requireTests: true,
+  checkOnEdit: true,
 };
 
 const MAX_COMMANDS = 10;
@@ -56,6 +60,7 @@ function pick(config: unknown): VerificationGateConfig {
         ? maxRounds
         : undefined,
     requireTests: typeof record.requireTests === "boolean" ? record.requireTests : undefined,
+    checkOnEdit: typeof record.checkOnEdit === "boolean" ? record.checkOnEdit : undefined,
   };
 }
 
@@ -71,6 +76,8 @@ export function resolveVerificationGate(userConfig: unknown, projectConfig: unkn
     commands: user.commands ?? DEFAULT_VERIFICATION_GATE.commands,
     maxRounds: project.maxRounds ?? user.maxRounds ?? DEFAULT_VERIFICATION_GATE.maxRounds,
     requireTests: project.requireTests ?? user.requireTests ?? DEFAULT_VERIFICATION_GATE.requireTests,
+    // Safe for a project to set: the check only reads files with Colmena's own compiler.
+    checkOnEdit: project.checkOnEdit ?? user.checkOnEdit ?? DEFAULT_VERIFICATION_GATE.checkOnEdit,
   };
 }
 

@@ -3,6 +3,7 @@ import { readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildCodeIntelWorker } from "./build-code-intel-worker.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = join(__dirname, "..");
@@ -47,5 +48,7 @@ await build({
   outfile: join(outDir, "composer.js"),
   sourcemap: true,
 });
+
+await buildCodeIntelWorker(outDir);
 
 console.log(`\n✅  ${outfile} built successfully\n\n`);

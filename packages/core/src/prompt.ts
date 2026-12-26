@@ -731,6 +731,36 @@ export function getTools(_options: PromptToolOptions = {}, externalTools: ToolDe
     },
   });
 
+  tools.push({
+    type: "function",
+    function: {
+      name: "LookupLibrary",
+      description:
+        "Look up a library the project has installed: its exact version, what it exports, and the declaration and docs of one symbol. Reads the installed files only (node_modules, Python virtualenvs); runs nothing and uses no network.",
+      parameters: {
+        type: "object",
+        properties: {
+          library: {
+            type: "string",
+            description: 'Package name as installed, for example "zod", "@tanstack/react-query", "requests" or "PIL".',
+          },
+          symbol: {
+            type: "string",
+            description:
+              'Optional export to look up in detail, for example "object", "z.object", "QueryClient" or "Session.get". Leave it out to list the exports.',
+          },
+          path: {
+            type: "string",
+            description:
+              "Optional file or folder inside the project whose dependencies to use, for a workspace or monorepo package. Defaults to the project root.",
+          },
+        },
+        required: ["library"],
+        additionalProperties: false,
+      },
+    },
+  });
+
   if (supportsMultimodal(_options.model ?? "", _options.multimodal)) {
     tools.push({
       type: "function",

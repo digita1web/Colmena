@@ -1,5 +1,13 @@
 # Cambios
 
+## Sin publicar
+
+### Que el agente no invente
+
+El agente ahora puede comprobar una librería en vez de recordarla. Con la herramienta nueva `LookupLibrary` consulta lo que tu proyecto tiene instalado: la versión exacta, qué exporta, y la declaración y la documentación de una función o clase. Lee los paquetes de `node_modules` con el comprobador de TypeScript y los de Python desde el entorno virtual del proyecto. Si pregunta por un nombre que no existe, la respuesta se lo dice y le sugiere los parecidos; si la librería no está instalada, le pide que no escriba código contra una API que solo recuerda.
+
+Además, cada vez que edita un archivo TypeScript, Colmena lo revisa en el acto y le devuelve los errores de tipos que esa edición introdujo, en el mismo paso. Antes se enteraba recién al final, cuando corría las comprobaciones del proyecto. Las dos cosas solo leen archivos, sin ejecutar nada del proyecto ni usar la red, y corren en un hilo aparte para que la pantalla no se congele. La comprobación al editar se apaga con `"verificationGate": { "checkOnEdit": false }`. El detalle está en [calidad](docs/calidad.md#que-el-agente-no-invente).
+
 ## 0.9.3 (26 de diciembre de 2026)
 
 ### Seguridad: proyectos de confianza

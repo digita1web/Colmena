@@ -30,6 +30,20 @@ A check that fails because of something already broken and unrelated to the requ
 
 `"commands": ["make check"]` replaces detection, from user settings only.
 
+## Keeping the agent from making things up
+
+A model remembers libraries as they were when it was trained, and sometimes not even that: it calls a function that does not exist, or that was renamed in your version. Colmena gives it two aids against this.
+
+The first is a check right after each edit (`checkOnEdit`). When the agent edits a TypeScript file, or a JavaScript file in a project with `checkJs`, Colmena type-checks it and returns the errors the edit introduced in the same step, with line and message, so a mistyped `parseDat` gets fixed before the agent builds on it. Errors that were already in the file do not count. It needs a `tsconfig.json` or `jsconfig.json`, since without one the compiler settings are unknown.
+
+The second is a tool, `LookupLibrary`, that tells the agent what an installed library really provides: the exact version, its exports, and the declaration and docs of a function or class. It reads packages from `node_modules` and Python packages from a project virtualenv (`.venv`, `venv` or `env`). A name that does not exist is reported with similar ones; a library that is not installed comes with a request not to write code against an API the model only remembers.
+
+Neither runs anything from the project or uses the network. Colmena ships its own TypeScript compiler, which only reads files, and runs it in a separate thread so the terminal and VS Code stay responsive. If the first check in a large project takes longer than 15 seconds, that edit goes without it and later ones are fast. To turn the edit check off:
+
+```json
+{ "verificationGate": { "checkOnEdit": false } }
+```
+
 ## Independent reviewer and a model for each task (`subagents`)
 
 The agent can start a subagent, a fresh session with a clean context. Having not seen the conversation, it does not carry over the reasoning that convinced the first agent everything was fine. In `review` mode it reads `git diff` and the code involved, runs the project's checks and answers with a verdict (APPROVE or CHANGES REQUESTED) and one finding per line, on `deepseek-v4-pro` with DeepSeek. In `plan` mode it reads the code a task touches and answers, before anything is written, with the steps, how to verify each one and the edge cases a hurried implementation would miss; the agent asks for one before a large task or one whose approach is not obvious. In `debug` mode it runs the failing check, follows the error back to the line that causes it and proposes the smallest fix. Reviewing, planning and debugging are where a mistake costs the most, so on DeepSeek all three run on `deepseek-v4-pro` while the rest of the work stays on the main model, which can be `deepseek-flash`. In `explore` mode it searches and reads code to answer a question, on the main model. To keep reviews cheaper, the reviewer gets the `git diff` of the changed files up front, with new files in full, up to about 20,000 characters; a larger change is reviewed from the files. Each subagent may make at most 40 model requests. We measured it on December 24 (`bench/results/2026-12-24-t13/ANALISIS.md`): when the request spells out the edge cases, DeepSeek gets them right alone and a review only adds cost; when it leaves out something a person would expect, the agent sometimes slips, and a reviewer on flash once approved that bug. Hence the reviewer runs on `deepseek-v4-pro` and the automatic review is limited to large changes.

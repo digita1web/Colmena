@@ -2,6 +2,7 @@ import { build } from "esbuild";
 import { chmodSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildCodeIntelWorker } from "./build-code-intel-worker.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = join(__dirname, "..");
@@ -45,6 +46,8 @@ await build({
   write: true,
   keepNames: true,
 });
+
+await buildCodeIntelWorker(join(cliRoot, "dist"));
 
 // The folder was emptied above, so the entry point is a new file: make it executable again for the
 // linked `colmena` command and for the published bin.

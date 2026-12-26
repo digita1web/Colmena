@@ -54,7 +54,11 @@ import {
   type ToolExecutionHooks,
   type ToolExecutionFollowUpMessage,
   type ToolExecutionResult,
+  type ToolCallExecution,
+  formatToolResultContent,
 } from "./tools/executor";
+import { formatEditCheckFeedback, isCheckableFile } from "./common/code-intel";
+import { getCodeIntelClient } from "./common/code-intel-client";
 import { McpManager } from "./mcp/mcp-manager";
 import { removeConnectorFromUserSettings } from "./mcp/connector-catalog";
 import {
@@ -186,6 +190,10 @@ import { t } from "./common/i18n";
 
 /** Larger files are not reviewed: diffing them costs more than it is worth. */
 const MAX_QUALITY_FILE_BYTES = 2 * 1024 * 1024;
+/** Larger files are not type-checked after an edit. */
+const MAX_EDIT_CHECK_BYTES = 1024 * 1024;
+/** A type check that takes longer is skipped; the first one in a big project builds its program and may not make it. */
+const EDIT_CHECK_TIMEOUT_MS = 15_000;
 import {
   appendUsageRecord,
   readUsageRecords,
@@ -4861,6 +4869,7 @@ ${agentInstructions}
     } = {}
   ): Promise<{ waitingForUser: boolean }> {
     const loadedSkillNames = new Set<string>();
+    const textBeforeEdit = new Map<string, string | null>();
     const hooks: ToolExecutionHooks = {
       signal: this.runtimes.get(sessionId)?.controller?.signal,
       onProcessExit: (pid) => this.removeSessionProcess(sessionId, pid),
@@ -4868,6 +4877,7 @@ ${agentInstructions}
       onProcessTimeoutControl: (pid, control) => this.setSessionProcessTimeoutControl(sessionId, pid, control),
       onBackgroundProcessComplete: (completion) => this.addBackgroundProcessCompletionMessage(sessionId, completion),
       onBeforeFileMutation: (filePath) => {
+        this.captureTextForEditCheck(textBeforeEdit, filePath);
         this.captureContentBeforeEdit(sessionId, filePath);
         this.recordVerificationEdit(sessionId, filePath);
         this.recordEvidenceEdit(sessionId, filePath);
@@ -4897,6 +4907,8 @@ ${agentInstructions}
 
       // Publish each result before starting the next command so Process Output can retain it.
       for (const execution of executions) {
+        await this.addEditCheck(execution, textBeforeEdit);
+        if (this.isInterrupted(sessionId)) return { waitingForUser: false };
         if (execution.result.awaitUserResponse === true) waitingForUser = true;
         if (execution.result.name === "bash" && execution.result.metadata?.backgroundTaskId === undefined) {
           this.recordVerificationCommand(sessionId, readBashCommand(toolCall), execution.result.ok);
@@ -4921,6 +4933,49 @@ ${agentInstructions}
       this.appendSessionMessage(sessionId, followUpMessage);
     }
     return { waitingForUser };
+  }
+
+  private editCheckEnabled(): boolean {
+    return (this.getResolvedSettings().verificationGate ?? DEFAULT_VERIFICATION_GATE).checkOnEdit;
+  }
+
+  /** Keeps a TypeScript or JavaScript file's text from before an edit, to tell new type errors from old ones. */
+  private captureTextForEditCheck(store: Map<string, string | null>, filePath: string): void {
+    const absolutePath = path.resolve(this.projectRoot, filePath);
+    if (!isCheckableFile(absolutePath) || !this.editCheckEnabled() || !getCodeIntelClient().available) return;
+    try {
+      if (fs.statSync(absolutePath).size > MAX_EDIT_CHECK_BYTES) return;
+      store.set(absolutePath, fs.readFileSync(absolutePath, "utf8"));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") store.set(absolutePath, null);
+    }
+  }
+
+  /**
+   * After an edit or write, type-checks the file with Colmena's own compiler and adds the errors the
+   * change introduced to the result the model sees, so it fixes them on its next step instead of
+   * building on them. Nothing from the project runs; a slow or failed check is simply skipped.
+   */
+  private async addEditCheck(execution: ToolCallExecution, store: Map<string, string | null>): Promise<void> {
+    const result = execution.result;
+    if (!result.ok || (result.name !== "edit" && result.name !== "write")) return;
+    const filePath =
+      typeof result.metadata?.file_path === "string" ? path.resolve(this.projectRoot, result.metadata.file_path) : "";
+    if (!filePath || !store.has(filePath)) return;
+    const before = store.get(filePath) ?? null;
+    store.delete(filePath);
+    let after: string;
+    try {
+      after = fs.readFileSync(filePath, "utf8");
+    } catch {
+      return;
+    }
+    const check = await getCodeIntelClient().check(this.projectRoot, filePath, before, after, EDIT_CHECK_TIMEOUT_MS);
+    if (!check || check.status !== "checked" || check.introduced.length === 0) return;
+    const relative = path.relative(this.projectRoot, filePath).replace(/\\/g, "/");
+    result.output = `${typeof result.output === "string" ? result.output : ""}\n\n${formatEditCheckFeedback(relative, check.introduced, check.total)}`;
+    result.metadata = { ...result.metadata, type_errors: check.total };
+    execution.content = formatToolResultContent(result);
   }
 
   private cloneUserPromptForMeta(prompt: UserPromptContent): UserPromptContent {

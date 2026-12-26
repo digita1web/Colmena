@@ -40,6 +40,20 @@ Si el agente cambió código sin tocar ningún archivo de pruebas, Colmena le pi
 
 Si prefieres elegir tú las comprobaciones, usa `"commands": ["make check"]` en tu configuración personal. Tampoco se acepta en la de un proyecto: por defecto Colmena deja correr comandos sin preguntar, y esa lista le diría al agente qué ejecutar.
 
+## Que el agente no invente
+
+Un modelo recuerda las librerías como eran cuando lo entrenaron, y a veces ni eso: escribe una función que no existe, o que en tu versión cambió de nombre. Colmena le da dos ayudas para que eso no pase, o para que no dure.
+
+La primera es una comprobación justo después de cada edición (`checkOnEdit`). Cuando el agente edita un archivo TypeScript, o uno JavaScript en un proyecto con `checkJs`, Colmena lo revisa con el comprobador de TypeScript y, si la edición introdujo errores de tipos, se los devuelve en el mismo paso, con la línea y el mensaje. Así el agente corrige un `parseDat` mal escrito antes de seguir construyendo encima, en lugar de enterarse al final cuando corre `npm run typecheck`. Los errores que ya estaban en el archivo no se cuentan. Solo funciona en proyectos con `tsconfig.json` o `jsconfig.json`, porque sin ellos no se sabe cómo compilar el código.
+
+La segunda es una herramienta, `LookupLibrary`, con la que el agente consulta qué trae de verdad una librería instalada: la versión exacta, qué exporta, y la declaración y la documentación de una función o clase. Lee los paquetes de `node_modules` y los de Python en un entorno virtual del proyecto (`.venv`, `venv` o `env`). Si el agente pregunta por un nombre que no existe, la respuesta lo dice y sugiere los parecidos; si la librería no está instalada, le pide que no escriba código contra una API que solo recuerda.
+
+Ninguna de las dos ejecuta nada del proyecto ni usa la red. Colmena trae su propio comprobador de TypeScript, que solo lee archivos, y lo corre en un hilo aparte para que la terminal y VS Code no se congelen. Si la primera comprobación de un proyecto grande tarda más de 15 segundos, esa edición sigue sin ella y las siguientes ya son rápidas. Para apagar la comprobación al editar:
+
+```json
+{ "verificationGate": { "checkOnEdit": false } }
+```
+
 ## Revisor independiente y modelo para cada tarea (`subagents`)
 
 El agente puede lanzar un subagente, que es una sesión nueva con el contexto limpio. Como no vio la conversación, no arrastra las ideas con las que el primer agente se convenció de que todo estaba bien.

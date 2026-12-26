@@ -18,6 +18,8 @@
     "dist/chunks/**",
     "dist/templates/**",
     "dist/bundled/**",
+    "dist/code-intel-worker.cjs",
+    "dist/ts-lib/**",
     "README.md",
     "LICENSE"
   ],
