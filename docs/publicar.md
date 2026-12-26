@@ -40,6 +40,19 @@ El flujo publica con `vsce publish --oidc` desde un trabajo aparte que solo desc
 
 El flujo publica con `ovsx publish --trusted-publishing`.
 
+## Probar un arreglo antes de publicarlo
+
+Las correcciones pequeñas no necesitan una versión para probarse. Se compila la extensión desde el código y se instala en el VS Code propio:
+
+```bash
+npm run build:vscode
+code --install-extension packages/vscode-ide-companion/colmena-<versión>.vsix --force
+```
+
+Después, en VS Code, "Developer: Reload Window". El `.vsix` lleva el número de la versión publicada; el Marketplace lo reemplaza con la siguiente versión. Para la terminal, `npm run build` deja el comando `colmena` apuntando al código local.
+
+Los arreglos probados se juntan y salen en una versión de parche (0.9.3, 0.9.4…), por ejemplo una por semana. La tienda no permite otra forma: cada cambio para los usuarios llega como versión.
+
 ## Cada versión
 
 1. Sube el número de versión en los cuatro `package.json` (el de la raíz, `packages/cli`, `packages/core` y `packages/vscode-ide-companion`), en el lockfile, en el README y en la página `site/index.html` (los enlaces de descarga y el JSON-LD), y escribe sus cambios en `CHANGELOG.md`.
