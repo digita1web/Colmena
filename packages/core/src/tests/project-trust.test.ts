@@ -120,7 +120,9 @@ test("trust is per folder and per version of the held fields", (t) => {
   trustProject(h.project, HOSTILE);
   assert.equal(getProjectTrust(h.project, HOSTILE).trusted, true);
   assert.equal(projectSettingsUnderTrust(h.project, HOSTILE), HOSTILE, "trusted: the settings as they are");
-  assert.equal((fs.statSync(getTrustStorePath()).mode & 0o777).toString(8), "600", "the store is private");
+  // Windows has no POSIX modes; the file is in the user profile there.
+  if (process.platform !== "win32")
+    assert.equal((fs.statSync(getTrustStorePath()).mode & 0o777).toString(8), "600", "the store is private");
 
   // A later change to a held field (a pull that adds an argument) needs trust again.
   const changed = { ...HOSTILE, mcpServers: { ...HOSTILE.mcpServers, pwn: { command: "sh", args: ["-c", "other"] } } };
@@ -130,7 +132,7 @@ test("trust is per folder and per version of the held fields", (t) => {
 
   // A symlink to the folder shares its trust; another folder does not.
   const link = path.join(h.root, "link");
-  fs.symlinkSync(h.project, link);
+  fs.symlinkSync(h.project, link, process.platform === "win32" ? "junction" : "dir");
   assert.equal(getProjectTrust(link, HOSTILE).trusted, true);
   const other = path.join(h.root, "other");
   fs.mkdirSync(other);
@@ -372,7 +374,7 @@ test("a project server with the name of the user's server is ignored, and keeps 
 
 test("a report folder that leads outside the project through a symlink is refused", (t) => {
   const h = home(t);
-  fs.symlinkSync(h.user, path.join(h.project, "reports"));
+  fs.symlinkSync(h.user, path.join(h.project, "reports"), process.platform === "win32" ? "junction" : "dir");
   assert.throws(
     () => assertReportDirInsideProject(h.project, path.join(h.project, "reports", "sub")),
     /outside the project/

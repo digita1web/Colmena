@@ -116,7 +116,11 @@ test("writing Colmena's own settings or trust store always asks, even with allow
   assert.equal(writeTo(path.join(h.user, ".colmena", "settings.json"), h.project).permissions[0].permission, "ask");
   assert.equal(writeTo(path.join(h.project, ".colmena", "settings.json"), h.project).permissions[0].permission, "ask");
   // Through a symlink inside the project, too.
-  fs.symlinkSync(path.join(h.user, ".colmena"), path.join(h.project, "cfg"));
+  fs.symlinkSync(
+    path.join(h.user, ".colmena"),
+    path.join(h.project, "cfg"),
+    process.platform === "win32" ? "junction" : "dir"
+  );
   assert.equal(writeTo(path.join(h.project, "cfg", "settings.json"), h.project).permissions[0].permission, "ask");
   // An ordinary project file is not affected.
   assert.equal(writeTo(path.join(h.project, "src", "app.js"), h.project).permissions[0].permission, "allow");
