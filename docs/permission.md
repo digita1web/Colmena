@@ -141,16 +141,22 @@ Además, ningún programa que Colmena arranca (los comandos del agente, los serv
 
 ## Aislamiento de comandos
 
-En Linux, cada comando que corre el agente va dentro de un espacio aislado hecho con bubblewrap (`bwrap`). Ahí el comando puede escribir solo en el proyecto, en `/tmp` y en las cachés de los gestores de paquetes, como `~/.npm` o `~/.cache`. Tus credenciales no están a la vista: `~/.ssh`, las sesiones de la nube y de GitHub, los perfiles del navegador y `~/.colmena` aparecen vacíos. Tampoco ve los demás procesos del equipo ni puede usar tu agente SSH. Y no tiene red, salvo que el agente haya declarado `"network"` para ese comando, como hace con `npm install` o `curl`.
+En Linux, cada comando que corre el agente va dentro de un espacio aislado hecho con bubblewrap (`bwrap`). La idea es protegerte de un agente engañado, por ejemplo por un README, una página o la respuesta de una herramienta que le pide leer una clave y mandarla a otro lado, o dejar preparado algo que se ejecute después fuera del aislamiento.
 
-El aislamiento piensa sobre todo en un agente engañado, por ejemplo por un README, una página o la respuesta de una herramienta que le pide leer una clave y mandarla a otro lado. Adentro, la clave no está para leerla, y un comando que no pidió red no tiene adónde mandarla. También protege `.git/hooks`, `.git/config`, `.vscode` y el `.colmena` del proyecto, porque un cambio ahí podría ejecutar algo la próxima vez que uses git o abras la carpeta.
+Adentro, tu carpeta personal aparece vacía. Solo vuelven, en modo lectura, las herramientas de tu PATH (como `~/.nvm` o `~/.cargo/bin`) y la configuración de la terminal y de git. Tus claves, tus tokens, el historial de la terminal, los perfiles del navegador y cualquier otro archivo de ahí no están a la vista, aunque nadie los haya puesto en una lista. Las variables de entorno que parecen secretos (las que contienen `TOKEN`, `SECRET`, `KEY` o `PASSWORD`, entre otras) se quitan. El comando no ve los demás procesos del equipo, ni tu agente SSH, el llavero, el escritorio o el socket de Docker. Y no tiene red, salvo que el agente haya declarado `"network"` para ese comando, como hace con `npm install` o `curl`.
+
+El comando puede escribir solo en el proyecto, en un `/tmp` privado de ese proyecto y en cachés de paquetes propias del aislamiento (las de npm, pnpm, cargo, pip, Gradle y otras). Esas cachés no son las tuyas, así que nada de lo que se escriba ahí lo ejecutan después tus herramientas. La carpeta `.git` queda en solo lectura, salvo en los comandos que declaran que cambian el historial (`"mutate-git-log"`, como un `git commit`). Aun en esos comandos, su configuración y sus hooks no se pueden cambiar. Las carpetas que ejecutan código al abrir un proyecto o al usar una herramienta (`.vscode`, `.idea`, `.claude`, `.husky`, el `.colmena` del proyecto y otras parecidas) tampoco se pueden modificar. Si un comando crea una que no existía, Colmena la borra al terminar y le dice al agente que use la herramienta de escritura, que sí te pide permiso. Si un comando crea un repositorio git dentro del proyecto, el agente recibe el aviso para contártelo.
+
+Si abres Colmena en tu carpeta personal, nada de ella queda escribible desde el aislamiento: lo correcto es abrirlo en la carpeta de un proyecto.
 
 Cuando un comando necesita de verdad algo que el aislamiento bloquea, como un `git push` con tus claves SSH, el agente lo pide con `"sandbox": false`. Eso siempre te pregunta antes, aunque tus permisos digan "permitir todo".
 
-Viene encendido. Si el equipo no tiene bubblewrap, Colmena te avisa una vez y los comandos corren sin aislar como antes; `colmena --doctor` dice en qué estado está. Por ahora solo existe en Linux. Un proyecto puede encenderlo, pero nunca apagarlo. Desde tu configuración personal puedes apagarlo o sumar carpetas donde los comandos puedan escribir:
+Hay un límite conocido. Un comando que pidió red usa la red del equipo, y en un escritorio con X11 eso le permite hablar con el servidor gráfico. Para cerrarlo hace falta darle la red a través de un intermediario, y eso queda para una versión próxima.
+
+Viene encendido. Si el equipo no tiene bubblewrap, Colmena te avisa una vez y los comandos corren sin aislar como antes; `colmena --doctor` dice en qué estado está. Por ahora solo existe en Linux. Un proyecto puede encenderlo, pero nunca apagarlo ni ampliarlo. Desde tu configuración personal puedes apagarlo, sumar carpetas donde los comandos puedan escribir, o dejar ver algún archivo de tu carpeta personal, por ejemplo un `~/.npmrc` para un registro privado:
 
 ```json
-{ "sandbox": { "enabled": true, "allowWrite": ["~/otra-carpeta"] } }
+{ "sandbox": { "enabled": true, "allowWrite": ["~/otra-carpeta"], "allowRead": ["~/.npmrc"] } }
 ```
 
 ## Cuánto dura un permiso

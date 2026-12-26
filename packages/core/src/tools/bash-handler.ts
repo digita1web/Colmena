@@ -6,7 +6,13 @@ import * as os from "os";
 import * as path from "path";
 import { DEFAULT_BASH_TIMEOUT_MS, clampBashTimeoutMs } from "../common/bash-timeout";
 import { killProcessTree } from "../common/process-tree";
-import { buildSandboxArgs, detectSandboxSupport, sandboxFailureHint } from "../common/sandbox";
+import {
+  buildSandboxArgs,
+  detectSandboxSupport,
+  inspectAfterCommand,
+  sandboxFailureHint,
+  snapshotProject,
+} from "../common/sandbox";
 import { parseBashSideEffects } from "../common/permissions";
 import type { ProcessTimeoutControl, ProcessTimeoutInfo, ToolExecutionContext, ToolExecutionResult } from "./executor";
 import {
@@ -81,7 +87,9 @@ export async function handleBashTool(
     return startBackgroundShellCommand(shellPath, launch, startCwd, command, marker, context);
   }
 
+  const before = launch.sandboxed ? snapshotProject(context.projectRoot) : null;
   const execution = await executeShellCommand(shellPath, launch, startCwd, command, context);
+  const sandboxNotes = before ? inspectAfterCommand(context.projectRoot, before) : [];
   context.signal?.throwIfAborted();
   const result = buildToolCommandResult(
     execution.stdout,
@@ -99,6 +107,9 @@ export async function handleBashTool(
     result.output = `${result.output}${result.output && !result.output.endsWith("\n") ? "\n" : ""}${HELD_PIPE_NOTE}`;
   }
   updateSessionCwd(context.sessionId, startCwd, result.cwd);
+  if (sandboxNotes.length > 0) {
+    result.output = `${result.output}${result.output && !result.output.endsWith("\n") ? "\n" : ""}${sandboxNotes.join("\n")}`;
+  }
 
   if (execution.timedOut || execution.error || result.exitCode !== 0 || result.signal !== null) {
     if (launch.sandboxed && !execution.timedOut) {
@@ -130,8 +141,18 @@ function planLaunch(
   if (!detectSandboxSupport().available) return outside;
   const declared = parseBashSideEffects(args.sideEffects);
   const network = declared.includes("network") || declared.includes("unknown");
+  const gitWrite = declared.includes("mutate-git-log") || declared.includes("unknown");
+  const env = buildShellEnv(shellPath, context.createOpenAIClient?.().env ?? {});
   const sandboxArgs = buildSandboxArgs(
-    { projectRoot: context.projectRoot, network, allowWrite: policy.allowWrite },
+    {
+      projectRoot: context.projectRoot,
+      network,
+      gitWrite,
+      allowWrite: policy.allowWrite,
+      allowRead: policy.allowRead,
+      envNames: Object.keys(env),
+      pathValue: env.PATH ?? "",
+    },
     shellPath,
     shellArgs
   );

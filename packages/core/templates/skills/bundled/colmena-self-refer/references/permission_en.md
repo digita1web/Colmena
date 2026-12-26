@@ -141,16 +141,22 @@ Also, no program Colmena starts (the agent's commands, MCP servers, `notify` and
 
 ## Command sandbox
 
-On Linux, every command the agent runs goes inside a sandbox made with bubblewrap (`bwrap`). There it can write only to the project, `/tmp` and package manager caches such as `~/.npm` or `~/.cache`. Your credentials are out of sight: `~/.ssh`, cloud and GitHub logins, browser profiles and `~/.colmena` appear empty. It cannot see the machine's other processes or use your SSH agent. And it has no network unless the agent declared `"network"` for that command, as it does for `npm install` or `curl`.
+On Linux, every command the agent runs goes inside a sandbox made with bubblewrap (`bwrap`). It is meant for a deceived agent: a README, a web page or a tool result that tells it to read a key and send it somewhere, or to leave something that runs later outside the sandbox.
 
-The sandbox is meant above all for a deceived agent: a README, a web page or a tool result that tells it to read a key and send it somewhere. Inside, the key is not there to read, and a command that did not ask for the network has nowhere to send it. It also protects `.git/hooks`, `.git/config`, `.vscode` and the project's `.colmena`, since a change there could run something the next time you use git or open the folder.
+Inside, your home folder is empty. Only the toolchains on your PATH (such as `~/.nvm` or `~/.cargo/bin`) and your shell and git settings come back, read-only. Keys, tokens, shell history, browser profiles and every other file there are out of sight, whether or not anyone listed them. Environment variables that look like secrets (names with `TOKEN`, `SECRET`, `KEY` or `PASSWORD`, among others) are removed. The command cannot see the machine's other processes, your SSH agent, the keyring, the desktop session or the Docker socket. And it has no network unless the agent declared `"network"` for it, as it does for `npm install` or `curl`.
+
+It can write only to the project, a private `/tmp` for that project and package caches of the sandbox's own (npm, pnpm, cargo, pip, Gradle and others). Those caches are not yours, so nothing written there is ever run by your tools. `.git` stays read-only unless the command declares it changes history (`"mutate-git-log"`, such as `git commit`), and even then its config and hooks cannot change. Folders that run code when a project opens or a tool runs (`.vscode`, `.idea`, `.claude`, `.husky`, the project's `.colmena` and similar) cannot be modified either; if a command creates one that did not exist, Colmena removes it afterwards and tells the agent to use the write tool, which asks you. A Git repository a command creates inside the project is reported to the agent so it tells you.
+
+If you open Colmena in your home folder, nothing in it is writable from the sandbox: open it in a project folder instead.
 
 When a command truly needs something the sandbox blocks, such as `git push` with your SSH keys, the agent asks for it with `"sandbox": false`. That always asks you first, even if your permissions say "allow all".
 
-It is on by default. If the machine has no bubblewrap, Colmena tells you once and commands run unsandboxed as before; `colmena --doctor` shows the state. It exists only on Linux for now. A project can turn it on, never off. From your user settings you can turn it off or add folders commands may write to:
+One known limit: a command that asked for the network uses the machine's network, which on an X11 desktop lets it talk to the display server. Closing that needs the network through a proxy, planned for a later version.
+
+It is on by default. If the machine has no bubblewrap, Colmena tells you once and commands run unsandboxed as before; `colmena --doctor` shows the state. It exists only on Linux for now. A project can turn it on, never off or wider. From your user settings you can turn it off, add folders commands may write to, or show a file from your home folder, such as an `~/.npmrc` for a private registry:
 
 ```json
-{ "sandbox": { "enabled": true, "allowWrite": ["~/other-folder"] } }
+{ "sandbox": { "enabled": true, "allowWrite": ["~/other-folder"], "allowRead": ["~/.npmrc"] } }
 ```
 
 ## Authorization Duration

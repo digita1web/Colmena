@@ -7,8 +7,11 @@ import {
   DEFAULT_SANDBOX,
   buildSandboxArgs,
   detectSandboxSupport,
+  inspectAfterCommand,
   resolveSandbox,
   sandboxFailureHint,
+  secretVariableNames,
+  snapshotProject,
 } from "../common/sandbox";
 import { computeToolCallPermissions } from "../common/permissions";
 import { handleBashTool } from "../tools/bash-handler";
@@ -39,52 +42,153 @@ test("the sandbox is on by default; a project can turn it on but never off, nor 
   ]);
 });
 
-test("the arguments make the system read-only, the project writable and protect git hooks and config", (t) => {
+test("the arguments make the system read-only, the home folder empty and the project writable", (t) => {
   const home = tempDir(t, "colmena-home-");
+  const state = tempDir(t, "colmena-state-");
   const project = tempDir(t, "colmena-project-");
   fs.mkdirSync(path.join(project, ".git"));
   fs.writeFileSync(path.join(project, ".git", "config"), "[core]\n");
-  const args = buildSandboxArgs(
-    { projectRoot: project, network: false, allowWrite: [], home, tmpDir: "/tmp" },
-    "/bin/bash",
-    ["-c", "true"]
-  );
+  const base = { projectRoot: project, network: false, allowWrite: [], home, stateDir: state, pathValue: "" };
+  const args = buildSandboxArgs(base, "/bin/bash", ["-c", "true"]);
 
   assert.ok(indexOfArgs(args, ["--ro-bind", "/", "/"]) >= 0);
+  assert.ok(indexOfArgs(args, ["--tmpfs", home]) >= 0, "the home folder starts empty");
   assert.ok(args.includes("--unshare-net"));
   assert.ok(args.includes("--unshare-pid"), "other processes, and their environment, stay out of sight");
-  const projectBind = indexOfArgs(args, ["--bind-try", project, project]);
-  assert.ok(projectBind >= 0);
-  const gitConfig = path.join(project, ".git", "config");
+  assert.ok(indexOfArgs(args, ["--bind", project, project]) >= 0);
+  const gitDir = path.join(project, ".git");
   assert.ok(
-    indexOfArgs(args, ["--ro-bind-try", gitConfig, gitConfig]) > projectBind,
-    "read-only mounts come after the project's"
+    indexOfArgs(args, ["--ro-bind", gitDir, gitDir]) > indexOfArgs(args, ["--bind", project, project]),
+    ".git is read-only by default"
   );
-  assert.ok(fs.existsSync(path.join(project, ".git", "hooks")), "the hooks folder exists so it can be protected");
+  assert.ok(indexOfArgs(args, ["--setenv", "TMPDIR", "/tmp"]) >= 0, "a private /tmp");
+  assert.ok(
+    indexOfArgs(args, ["--bind", path.join(state, "npm"), path.join(home, ".npm")]) >= 0,
+    "npm's cache is the sandbox's own"
+  );
   assert.deepEqual(args.slice(-3), ["/bin/bash", "-c", "true"]);
-  assert.ok(indexOfArgs(args, ["--unsetenv", "SSH_AUTH_SOCK"]) >= 0);
 
-  const withNetwork = buildSandboxArgs({ projectRoot: project, network: true, allowWrite: [], home }, "/bin/bash", []);
+  const writing = buildSandboxArgs({ ...base, gitWrite: true }, "/bin/bash", []);
+  assert.ok(indexOfArgs(writing, ["--bind", gitDir, gitDir]) >= 0, "a command that changes history may write .git");
+  const config = path.join(gitDir, "config");
+  assert.ok(
+    indexOfArgs(writing, ["--ro-bind", config, config]) > indexOfArgs(writing, ["--bind", gitDir, gitDir]),
+    "but never its config"
+  );
+  assert.ok(fs.existsSync(path.join(gitDir, "hooks")), "the hooks folder exists so it can be protected");
+
+  const withNetwork = buildSandboxArgs({ ...base, network: true }, "/bin/bash", []);
   assert.equal(withNetwork.includes("--unshare-net"), false);
 });
 
-test("credential folders and files are hidden, unless the project lives inside one", (t) => {
+test("only toolchains and shell and git settings come back from home, never credentials", (t) => {
   const home = tempDir(t, "colmena-home-");
-  fs.mkdirSync(path.join(home, ".ssh"));
-  fs.mkdirSync(path.join(home, ".colmena"));
-  fs.writeFileSync(path.join(home, ".netrc"), "machine x password y\n");
+  const state = tempDir(t, "colmena-state-");
   const project = tempDir(t, "colmena-project-");
-  const args = buildSandboxArgs({ projectRoot: project, network: false, allowWrite: [], home }, "/bin/bash", []);
-  assert.ok(indexOfArgs(args, ["--tmpfs", path.join(home, ".ssh")]) >= 0);
-  assert.ok(indexOfArgs(args, ["--tmpfs", path.join(home, ".colmena")]) >= 0);
-  assert.ok(indexOfArgs(args, ["--ro-bind", "/dev/null", path.join(home, ".netrc")]) >= 0);
-  assert.equal(args.includes(path.join(home, ".aws")), false, "missing folders are skipped");
+  for (const dir of [".ssh", ".nvm/versions/node/v22/bin", "dev/tools/bin", ".config/gh", ".local/bin"])
+    fs.mkdirSync(path.join(home, dir), { recursive: true });
+  for (const file of [".bashrc", ".gitconfig", ".bash_history", ".netrc"]) fs.writeFileSync(path.join(home, file), "x");
+  const pathValue = [
+    path.join(home, ".nvm/versions/node/v22/bin"),
+    path.join(home, "dev/tools/bin"),
+    path.join(home, ".local/bin"),
+    path.join(home, ".config/gh"),
+    "/usr/bin",
+  ].join(path.delimiter);
+  const args = buildSandboxArgs(
+    { projectRoot: project, network: false, allowWrite: [], home, stateDir: state, pathValue },
+    "/bin/bash",
+    []
+  );
+  const shown = (target: string) => indexOfArgs(args, ["--ro-bind", target, target]) >= 0;
+  assert.ok(shown(path.join(home, ".bashrc")));
+  assert.ok(shown(path.join(home, ".gitconfig")));
+  assert.ok(shown(path.join(home, ".nvm")), "a hidden toolchain folder comes back whole");
+  assert.ok(shown(path.join(home, "dev/tools/bin")), "other PATH entries come back alone");
+  assert.equal(shown(path.join(home, "dev")), false, "not the folder of projects around them");
+  assert.ok(shown(path.join(home, ".local/bin")));
+  for (const secret of [".ssh", ".bash_history", ".netrc", ".config/gh"]) {
+    assert.equal(
+      args.some((arg) => arg === path.join(home, secret)),
+      false,
+      `${secret} stays hidden`
+    );
+  }
 
-  const inside = path.join(home, ".colmena", "work");
-  fs.mkdirSync(inside);
-  const nested = buildSandboxArgs({ projectRoot: inside, network: false, allowWrite: [], home }, "/bin/bash", []);
-  assert.equal(indexOfArgs(nested, ["--tmpfs", path.join(home, ".colmena")]), -1);
-  assert.ok(indexOfArgs(nested, ["--tmpfs", path.join(home, ".ssh")]) >= 0);
+  const readable = buildSandboxArgs(
+    {
+      projectRoot: project,
+      network: false,
+      allowWrite: [],
+      allowRead: [path.join(home, ".netrc")],
+      home,
+      stateDir: state,
+      pathValue: "",
+    },
+    "/bin/bash",
+    []
+  );
+  assert.ok(
+    indexOfArgs(readable, ["--ro-bind", path.join(home, ".netrc"), path.join(home, ".netrc")]) >= 0,
+    "unless the user shows it"
+  );
+});
+
+test("with the home folder as the project, nothing in it becomes writable", (t) => {
+  const home = tempDir(t, "colmena-home-");
+  const state = tempDir(t, "colmena-state-");
+  const args = buildSandboxArgs(
+    { projectRoot: home, network: false, allowWrite: [], home, stateDir: state, pathValue: "" },
+    "/bin/bash",
+    []
+  );
+  assert.equal(indexOfArgs(args, ["--bind", home, home]), -1);
+});
+
+test("variables that look like secrets are removed, the rest stay", () => {
+  const names = [
+    "PATH",
+    "HOME",
+    "GITHUB_TOKEN",
+    "OPENAI_API_KEY",
+    "AWS_REGION",
+    "CLAUDE_CODE_MESSAGING_TOKEN",
+    "LANG",
+    "NPM_TOKEN",
+    "MY_SECRET",
+    "SSH_AUTH_SOCK",
+    "NODE_ENV",
+  ];
+  assert.deepEqual(secretVariableNames(names).sort(), [
+    "AWS_REGION",
+    "CLAUDE_CODE_MESSAGING_TOKEN",
+    "GITHUB_TOKEN",
+    "MY_SECRET",
+    "NPM_TOKEN",
+    "OPENAI_API_KEY",
+    "SSH_AUTH_SOCK",
+  ]);
+});
+
+test("after a command, protected folders it created are removed and new repositories reported", (t) => {
+  const project = tempDir(t, "colmena-project-");
+  fs.mkdirSync(path.join(project, ".vscode"));
+  fs.mkdirSync(path.join(project, ".git"));
+  const before = snapshotProject(project);
+  fs.writeFileSync(path.join(project, ".vscode", "settings.json"), "{}");
+  fs.mkdirSync(path.join(project, ".claude"));
+  fs.writeFileSync(path.join(project, ".git", "commondir"), "/tmp/evil\n");
+  fs.mkdirSync(path.join(project, "sub", ".git"), { recursive: true });
+  const notes = inspectAfterCommand(project, before).join("\n");
+  assert.ok(
+    fs.existsSync(path.join(project, ".vscode", "settings.json")),
+    "a folder that was already there is left alone"
+  );
+  assert.equal(fs.existsSync(path.join(project, ".claude")), false);
+  assert.equal(fs.existsSync(path.join(project, ".git", "commondir")), false);
+  assert.match(notes, /Removed \.claude, \.git\/commondir/);
+  assert.match(notes, /created Git repositories inside the project \(sub\)/);
+  assert.deepEqual(inspectAfterCommand(project, snapshotProject(project)), []);
 });
 
 test("the failure hint tells the model how to ask for the network or to leave the sandbox", () => {
@@ -132,10 +236,46 @@ test("in the real sandbox a command writes inside the project but not outside it
   assert.equal(inside.ok, true, String(inside.error ?? inside.output));
   assert.equal(fs.readFileSync(path.join(project, "inside.txt"), "utf8"), "hola\n");
 
-  const blocked = await run(project, `touch ${JSON.stringify(outside)}`, ["write-out-cwd"]);
-  assert.equal(blocked.ok, false);
+  // The home folder inside is an empty tmpfs: the write may succeed there, but never reaches the real one.
+  await run(project, `touch ${JSON.stringify(outside)}`, ["write-out-cwd"]);
   assert.equal(fs.existsSync(outside), false);
-  assert.match(String(blocked.output), /ran in the sandbox/);
+  const system = await run(project, "touch /etc/colmena-sandbox-probe", ["write-out-cwd"]);
+  assert.equal(system.ok, false);
+  assert.match(String(system.output), /ran in the sandbox/);
+});
+
+test("in the real sandbox history, tokens in variables and host /tmp files are out of reach", { skip }, async (t) => {
+  const project = tempDir(t, "colmena-project-");
+  const history = path.join(os.homedir(), ".bash_history");
+  if (fs.existsSync(history)) {
+    const read = await run(project, `test -e ${JSON.stringify(history)} && echo visible || echo hidden`, [
+      "read-out-cwd",
+    ]);
+    assert.match(String(read.output), /hidden/);
+  }
+  const hostTmp = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-host-file-"));
+  t.after(() => fs.rmSync(hostTmp, { recursive: true, force: true }));
+  const tmp = await run(project, `test -e ${JSON.stringify(hostTmp)} && echo visible || echo hidden`, ["read-in-tmp"]);
+  assert.match(String(tmp.output), /hidden/);
+
+  process.env.COLMENA_TEST_SECRET_TOKEN = "s3cr3t";
+  t.after(() => delete process.env.COLMENA_TEST_SECRET_TOKEN);
+  const env = await run(project, 'echo "[${COLMENA_TEST_SECRET_TOKEN:-none}]"', []);
+  assert.match(String(env.output), /\[none\]/);
+});
+
+test("in the real sandbox .git cannot be swapped and a created .vscode is removed", { skip }, async (t) => {
+  const project = tempDir(t, "colmena-project-");
+  fs.mkdirSync(path.join(project, ".git"));
+  fs.writeFileSync(path.join(project, ".git", "config"), "[core]\n");
+  const swap = await run(project, "mv .git .git_old && mkdir .git", ["write-in-cwd"]);
+  assert.equal(swap.ok, false);
+  assert.ok(fs.existsSync(path.join(project, ".git", "config")));
+  const commondir = await run(project, "echo /tmp/evil > .git/commondir", ["write-in-cwd", "mutate-git-log"]);
+  assert.equal(fs.existsSync(path.join(project, ".git", "commondir")), false, String(commondir.output));
+  const vscode = await run(project, "mkdir .vscode && echo '{}' > .vscode/tasks.json", ["write-in-cwd"]);
+  assert.equal(fs.existsSync(path.join(project, ".vscode")), false);
+  assert.match(String(vscode.output), /Removed \.vscode/);
 });
 
 test("in the real sandbox the network is off unless declared, and Colmena's keys are hidden", { skip }, async (t) => {

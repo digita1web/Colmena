@@ -57,9 +57,10 @@ Estos son todos los campos de primer nivel, seguidos de los que van dentro de `e
 | `toolOutputPruning` | booleano | Quita las salidas viejas de las herramientas de las peticiones al modelo, sin gastar otra llamada (por defecto `true`) |
 | `pricing` | objeto | Precios por modelo (USD por millón de tokens) que reemplazan los de DeepSeek que trae Colmena |
 | `qualityGate` | objeto | Revisión estática y de seguridad de las líneas que cambió el agente, al final de cada turno (ver [calidad.md](./calidad.md)) |
-| `verificationGate` | objeto | Exige que pasen las comprobaciones del proyecto después de que el agente edita código (ver [calidad.md](./calidad.md)) |
+| `verificationGate` | objeto | Exige que pasen las comprobaciones del proyecto después de que el agente edita código, y con `checkOnEdit` revisa los tipos de cada archivo TypeScript justo después de editarlo (ver [calidad.md](./calidad.md)) |
+| `sandbox` | objeto | Aislamiento de los comandos del agente en Linux: `enabled` (por defecto `true`), `allowWrite` y `allowRead` para sumar carpetas o archivos; solo desde tu configuración personal (ver [permission.md](./permission.md#aislamiento-de-comandos)) |
 | `qualityReport` | objeto | Guarda un informe de calidad al terminar cada tarea que cambió archivos (ver [calidad.md](./calidad.md)) |
-| `subagents` | objeto | Subagentes de solo lectura para revisar, planear, depurar o explorar: `enabled`, `reviewModel`, `planModel`, `debugModel`, `exploreModel`, `autoReview` (`enabled`, `minFiles`, `minLines`) para revisar solos los cambios grandes, y `autoDebug` para una comprobación que sigue fallando (ver [calidad.md](./calidad.md)) |
+| `subagents` | objeto | Subagentes de solo lectura para revisar, planear, depurar o explorar: `enabled`, `reviewModel`, `planModel`, `debugModel`, `exploreModel`, `autoReview` (`enabled`, `minFiles`, `minLines`) para revisar solos los cambios grandes, `autoDebug` para una comprobación que sigue fallando y `autoPlan` para pedir un plan antes de una tarea grande (apagado por defecto) (ver [calidad.md](./calidad.md)) |
 
 #### Campos de `env`
 

@@ -78,6 +78,12 @@ Para compilar desde el código, ver [Desarrollo](#desarrollo).
 
 **Revisa la seguridad de cada cambio.** Busca claves escritas en el código, comandos de terminal armados con texto variable en seis lenguajes y dependencias con vulnerabilidades conocidas, y obliga al agente a corregirlos.
 
+**Comprueba en vez de inventar.** Antes de usar una librería, el agente puede consultar lo que tu proyecto tiene instalado: la versión exacta, qué funciones existen y cómo se usan, en JavaScript, TypeScript y Python. Si pregunta por una función que no existe, Colmena se lo dice y le sugiere las parecidas. Y cada vez que edita un archivo de TypeScript, recibe en el mismo paso los errores de tipos que esa edición introdujo, para corregirlos antes de seguir. Desde la 0.9.4.
+
+**Comandos aislados.** En Linux, cada comando del agente corre dentro de un espacio aislado: no ve tus claves ni tus tokens, solo escribe en el proyecto y no tiene internet salvo que lo pida. Si algo engaña al agente para que lea una clave y la mande afuera, no tiene cómo. Salir del aislamiento siempre te pregunta. Desde la 0.9.4.
+
+**Un proyecto ajeno no ejecuta nada sin tu permiso.** Un repositorio que clonas puede traer su propia configuración, pero los servidores, scripts y variables que arrancarían programas esperan a que confíes en él, y Colmena nunca carga ni ejecuta por su cuenta código de la carpeta abierta.
+
 **Un segundo par de ojos con un modelo más fuerte.** Los cambios grandes los revisa otro agente que no vio la conversación, con `deepseek-v4-pro`. El mismo modelo planea las tareas grandes cuando el agente lo pide y busca la causa de una prueba que sigue fallando. Esos subagentes son de solo lectura, y Colmena deshace lo que intenten cambiar.
 
 **Evidencia, no promesas.** Cada tarea deja un informe en Markdown y JSON con lo que se comprobó, lo que encontraron las revisiones y un veredicto, ordenado según la norma ISO/IEC 25010:2023. Es evidencia automática, no una certificación.
