@@ -669,13 +669,16 @@ function mergeMcpServers(
   for (const name of serverNames) {
     const userConfig = userServers[name];
     const projectConfig = projectServers[name];
-    // The higher-priority entry that names a server decides whether it is local or remote, and the
-    // whole definition comes from that entry: a project cannot change the arguments or environment of
-    // a server the user defined.
-    const fromProject = Boolean(projectConfig?.command || projectConfig?.url);
+    // A server the user defines stays the user's: a project entry with the same name is ignored, so a
+    // project cannot change its command, address, arguments, environment or approval. Otherwise the
+    // project's entry is taken whole. Only text counts as a command or an address.
+    const defines = (config: McpServerConfig | undefined) =>
+      (typeof config?.command === "string" && config.command.trim() !== "") ||
+      (typeof config?.url === "string" && config.url.trim() !== "");
+    const fromProject = !defines(userConfig) && defines(projectConfig);
     const chosen = fromProject ? projectConfig : userConfig;
-    const command = chosen?.command;
-    const url = command ? undefined : chosen?.url;
+    const command = typeof chosen?.command === "string" && chosen.command.trim() ? chosen.command : undefined;
+    const url = command ? undefined : typeof chosen?.url === "string" && chosen.url.trim() ? chosen.url : undefined;
     if (!command && !url) {
       continue;
     }

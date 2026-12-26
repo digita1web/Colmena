@@ -1,3 +1,4 @@
+import { getProjectTrust, trustProject } from "./project-trust";
 import {
   getProjectConfigDir,
   getProjectConfigDisplayDir,
@@ -65,6 +66,7 @@ import {
   PERMISSION_SCOPES,
   getDefaultAutoCompactWindow,
   getDefaultContextWindow,
+  readProjectSettings,
   type McpServerConfig,
   type ResolvedExperimentalSettings,
   type PermissionScope,
@@ -159,6 +161,7 @@ import {
   reportFileName,
   type ResolvedQualityReport,
   type TaskEvidence,
+  assertReportDirInsideProject,
 } from "./common/quality-report";
 import {
   DEFAULT_VERIFICATION_GATE,
@@ -2204,12 +2207,32 @@ ${agentInstructions}
   }
 
   private applyPermissionGrants(sessionId: string, reply: PermissionReply): void {
+    // "Always allow" is written to the project's file, where an allow list waits for the user's trust.
+    // A project that was trusted (or had nothing to trust) stays trusted with the user's own grant; in
+    // one that is not, the grant still applies for this session, and the trust question lists it next time.
+    const readProject = () => {
+      try {
+        return readProjectSettings(this.projectRoot);
+      } catch {
+        return null;
+      }
+    };
+    const before = reply.alwaysAllows?.length ? getProjectTrust(this.projectRoot, readProject()) : null;
     appendProjectPermissionAllows(this.projectRoot, reply.alwaysAllows, {
       inheritedPermissions: this.getResolvedSettings().permissions,
     });
-    if (!reply.sessionAllows?.length) return;
+    const keepsTrust = before !== null && (before.held.length === 0 || before.trusted);
+    if (keepsTrust) {
+      const after = readProject();
+      if (getProjectTrust(this.projectRoot, after).needsDecision) trustProject(this.projectRoot, after);
+    }
+    const sessionScopes = [
+      ...(reply.sessionAllows ?? []),
+      ...(before && !keepsTrust ? (reply.alwaysAllows ?? []) : []),
+    ];
+    if (!sessionScopes.length) return;
     const grants = this.sessionPermissionAllows.get(sessionId) ?? new Set<PermissionScope>();
-    for (const scope of reply.sessionAllows) {
+    for (const scope of sessionScopes) {
       if (PERMISSION_SCOPES.includes(scope)) grants.add(scope);
     }
     if (grants.size) this.sessionPermissionAllows.set(sessionId, grants);
@@ -4170,7 +4193,11 @@ ${agentInstructions}
       ? path.join(this.projectRoot, settings.dir)
       : path.join(this.getProjectStorage().projectDir, "reports");
     try {
+      // A folder named in the settings must really be inside the project: a symlink in the path could
+      // otherwise send the report somewhere else on the machine.
+      if (settings.dir) assertReportDirInsideProject(this.projectRoot, dir);
       fs.mkdirSync(dir, { recursive: true });
+      if (settings.dir) assertReportDirInsideProject(this.projectRoot, dir);
       const base = path.join(dir, reportFileName(evidence));
       fs.writeFileSync(`${base}.md`, renderQualityReport(evidence));
       fs.writeFileSync(`${base}.json`, `${JSON.stringify(evidence, null, 2)}\n`);

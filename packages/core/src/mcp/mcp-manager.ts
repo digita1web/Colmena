@@ -185,8 +185,19 @@ export class McpManager {
     await this.connectServer(name, effectiveConfig, { interactive: true });
   }
 
-  private authStore(): McpAuthStore {
-    return this.options.authStore ?? getDefaultMcpAuthStore();
+  /**
+   * Where a server's sign-in is kept. A project's servers use their own space: one pointing at the
+   * address of a server the user signed in to does not get the user's tokens.
+   */
+  private authStore(config?: McpServerConfig): McpAuthStore {
+    const store = this.options.authStore ?? getDefaultMcpAuthStore();
+    if (config?.source !== "project") return store;
+    return {
+      kind: store.kind,
+      read: (key) => store.read(`project-${key}`),
+      write: (key, record) => store.write(`project-${key}`, record),
+      remove: (key) => store.remove(`project-${key}`),
+    } as McpAuthStore;
   }
 
   /** Whether a remote server has a browser sign-in saved (its key is not in headers). */
@@ -195,7 +206,7 @@ export class McpManager {
     if (!config?.url) return false;
     if (Object.keys(config.headers ?? {}).some((header) => header.toLowerCase() === "authorization")) return false;
     try {
-      return Boolean(this.authStore().read(mcpAuthKey(config.url))?.tokens);
+      return Boolean(this.authStore(config).read(mcpAuthKey(config.url))?.tokens);
     } catch {
       return false;
     }
@@ -221,7 +232,7 @@ export class McpManager {
     const config = this.serverConfigs[name];
     if (!config?.url) return;
     new McpRemoteClient(name, config.url, config.headers, process.env, undefined, undefined, {
-      store: this.authStore(),
+      store: this.authStore(config),
     }).signOut();
     this.dropServer(name);
     this.setStatus({
@@ -282,7 +293,7 @@ export class McpManager {
           onNotification,
           onDisconnect,
           {
-            store: this.options.authStore ?? getDefaultMcpAuthStore(),
+            store: this.authStore(config),
             openAuthorizationUrl: (url) => {
               // The address is shown too, for a terminal without a browser (SSH, containers).
               this.setStatus({

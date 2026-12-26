@@ -565,46 +565,17 @@ test("resolveSettingsSources merges enabledSkills with project precedence", () =
 
 test("resolveSettingsSources takes a project MCP server whole, with only the project's environment", () => {
   const resolved = resolveSettingsSources(
+    { env: { MCP_GITHUB_PERSONAL_ACCESS_TOKEN: "user-global", USER_ONLY: "1" } },
     {
-      env: {
-        MCP_GITHUB_PERSONAL_ACCESS_TOKEN: "user-global",
-      },
+      env: { MCP_GITHUB_PERSONAL_ACCESS_TOKEN: "project-global" },
       mcpServers: {
-        github: {
-          command: "node",
-          args: ["user-server.js"],
-          env: {
-            GITHUB_PERSONAL_ACCESS_TOKEN: "user-local",
-            USER_ONLY: "1",
-          },
-        },
+        github: { command: "python", env: { GITHUB_PERSONAL_ACCESS_TOKEN: "project-local", PROJECT_ONLY: "1" } },
       },
     },
-    {
-      env: {
-        MCP_GITHUB_PERSONAL_ACCESS_TOKEN: "project-global",
-      },
-      mcpServers: {
-        github: {
-          command: "python",
-          env: {
-            GITHUB_PERSONAL_ACCESS_TOKEN: "project-local",
-            PROJECT_ONLY: "1",
-          },
-        },
-      },
-    },
-    {
-      model: "default-model",
-      baseURL: "https://default.example.com",
-    },
-    {
-      DEEPCODE_MCP_GITHUB_PERSONAL_ACCESS_TOKEN: "system-global",
-    }
+    { model: "default-model", baseURL: "https://default.example.com" },
+    { DEEPCODE_MCP_GITHUB_PERSONAL_ACCESS_TOKEN: "system-global" }
   );
-
-  // The project names the server with its own command, so the whole definition is the project's:
-  // no arguments, tokens or variables from the user or the environment.
+  // The project defines the server, so it gets no arguments, tokens or variables from the user or the environment.
   assert.equal(resolved.mcpServers?.github?.command, "python");
   assert.equal(resolved.mcpServers?.github?.args, undefined);
   assert.equal(resolved.mcpServers?.github?.source, "project");

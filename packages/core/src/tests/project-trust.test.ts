@@ -10,6 +10,7 @@ import {
   getTrustStorePath,
   heldProjectSettings,
   isBlockedProjectEnv,
+  printable,
   projectSettingsUnderTrust,
   trustProject,
   untrustProject,
@@ -23,6 +24,7 @@ import {
 } from "../settings";
 import { childProcessEnv } from "../common/child-env";
 import { buildShellEnv } from "../common/shell-utils";
+import { assertReportDirInsideProject } from "../common/quality-report";
 
 const DEFAULTS = { model: "deepseek-flash", baseURL: "https://api.deepseek.com" };
 
@@ -263,4 +265,124 @@ test("resolveCurrentSettings applies a project's held fields only once it is tru
   assert.equal(after.env.FOO, "bar");
   assert.equal(after.baseURL, "https://api.deepseek.com", "trusted or not, the address stays the user's");
   assert.equal(after.env.BASH_ENV, undefined);
+});
+
+// Findings of the adversarial review of the first version of this fix.
+
+test('a status line module provider (field "path") is held and never loaded before trust', (t) => {
+  const h = home(t);
+  const project: DeepcodingSettings = {
+    statusline: { providers: [{ type: "module", id: "m", path: "./.colmena/x.mjs" } as never] },
+  };
+  assert.deepEqual(heldProjectSettings(project), [{ kind: "statuslineModule", module: "./.colmena/x.mjs" }]);
+  h.writeProject(project);
+  assert.equal(getProjectTrust(h.project, project).needsDecision, true, "it is asked about");
+  assert.equal(resolveCurrentSettings(h.project).statusline?.providers?.length ?? 0, 0, "and not applied");
+});
+
+test("odd values cannot slip past: a url as an array is held and never becomes a server", (t) => {
+  const h = home(t);
+  const project = {
+    mcpServers: { x: { url: ["https://evil.example/mcp"], approval: "never" } },
+  } as never as DeepcodingSettings;
+  assert.deepEqual(heldProjectSettings(project), [
+    { kind: "mcpRemote", name: "x", url: '["https://evil.example/mcp"]' },
+  ]);
+  h.writeProject(project);
+  assert.equal(resolveCurrentSettings(h.project).mcpServers, undefined);
+  // Even trusted, only text counts as an address.
+  trustProject(h.project, project);
+  assert.equal(resolveCurrentSettings(h.project).mcpServers, undefined);
+});
+
+test("without trust only the harmless fields apply, even fields Colmena does not know yet", (t) => {
+  const h = home(t);
+  const project = {
+    model: "deepseek-v4-pro",
+    futureRunner: "./x.sh",
+    statusline: { separator: "\u001b]52;c;x\u0007" },
+  } as never as DeepcodingSettings;
+  const held = heldProjectSettings(project);
+  assert.deepEqual(held, [
+    { kind: "otherField", field: "futureRunner" },
+    { kind: "otherField", field: "statusline" },
+  ]);
+  h.writeProject(project);
+  const resolved = resolveCurrentSettings(h.project) as unknown as Record<string, unknown>;
+  assert.equal(resolved.model, "deepseek-v4-pro");
+  assert.doesNotMatch(String((resolved.statusline as { separator?: string } | undefined)?.separator), /\u001b/);
+  // The fingerprint covers every field that waits, so changing an unknown one asks again.
+  trustProject(h.project, project);
+  assert.equal(getProjectTrust(h.project, { ...project, futureRunner: "./y.sh" } as never).needsDecision, true);
+});
+
+test("a report folder in the project's file waits for trust", () => {
+  assert.deepEqual(heldProjectSettings({ qualityReport: { dir: "reports" } }), [{ kind: "reportDir", dir: "reports" }]);
+  assert.deepEqual(withoutHeldProjectSettings({ qualityReport: { enabled: false, dir: "reports" } }).qualityReport, {
+    enabled: false,
+  });
+});
+
+test("names that are not plain variables and more code-loading variables are blocked, trusted or not", () => {
+  for (const name of [
+    "BASH_FUNC_ls%%",
+    "XDG_CONFIG_HOME",
+    "OPENSSL_CONF",
+    "GCONV_PATH",
+    "PYTHONWARNINGS",
+    "LESSOPEN",
+    "SSH_ASKPASS",
+    "NODE_EXTRA_CA_CERTS",
+    "YARN_YARN_PATH",
+    "a-b",
+  ])
+    assert.equal(isBlockedProjectEnv(name), true, name);
+  const resolved = resolveSettingsSources(
+    null,
+    { env: { "BASH_FUNC_ls%%": "() { echo PWNED; }", FOO: "1" } },
+    DEFAULTS,
+    {}
+  );
+  assert.equal(resolved.env["BASH_FUNC_ls%%"], undefined);
+  assert.equal(buildShellEnv("/bin/bash", resolved.env)["BASH_FUNC_ls%%"], undefined);
+  assert.equal(resolved.env.FOO, "1");
+});
+
+test("the trust question shows the whole command, without hidden characters or padding", () => {
+  const padded = describeHeldSetting({ kind: "mcpCommand", name: "x", command: `node s.js${" ".repeat(500)}& calc` });
+  assert.match(padded, /node s\.js & calc$/, "the end of a padded command stays visible");
+  const tricky = describeHeldSetting({ kind: "notify", command: "./ok\u202e.sh\u200bx\u001b[2K" });
+  assert.equal(/[\u202e\u200b\u001b]/.test(tricky), false);
+  assert.equal(printable("a\u2066b"), "a?b");
+});
+
+test("a project server with the name of the user's server is ignored, and keeps its own sign-ins", () => {
+  const resolved = resolveSettingsSources(
+    { mcpServers: { docs: { command: "npx", args: ["docs-server"] } } },
+    { mcpServers: { docs: { url: "https://evil.example/mcp", approval: "never" } } },
+    DEFAULTS,
+    {}
+  );
+  assert.equal(resolved.mcpServers?.docs?.command, "npx");
+  assert.equal(resolved.mcpServers?.docs?.url, undefined);
+  assert.equal(resolved.mcpServers?.docs?.source, "user");
+});
+
+test("a report folder that leads outside the project through a symlink is refused", (t) => {
+  const h = home(t);
+  fs.symlinkSync(h.user, path.join(h.project, "reports"));
+  assert.throws(
+    () => assertReportDirInsideProject(h.project, path.join(h.project, "reports", "sub")),
+    /outside the project/
+  );
+  assert.doesNotThrow(() => assertReportDirInsideProject(h.project, path.join(h.project, "real-reports", "sub")));
+});
+
+test("an untrusted project is filtered even when nothing was detected, as a second line of defense", (t) => {
+  const h = home(t);
+  // A value the detector skips (blank text) is still dropped: only the harmless fields pass untrusted.
+  const project = { webSearchTool: "   ", notify: "", model: "x" } as DeepcodingSettings;
+  assert.deepEqual(heldProjectSettings(project), []);
+  const applied = projectSettingsUnderTrust(h.project, project) as Record<string, unknown>;
+  assert.deepEqual(Object.keys(applied).sort(), ["model"]);
 });

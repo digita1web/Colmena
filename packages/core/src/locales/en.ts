@@ -531,6 +531,10 @@ export const en = {
     incomplete: "The task list still has {{count}} step(s) not done; sending the agent back to finish them.",
   },
   projectTrust: {
+    reportDir: "Folder for quality reports: {{dir}}",
+    otherField: "Other setting: {{field}}",
+    statuslineOther: 'Status line: a provider "{{id}}" Colmena would load',
+    mcpOther: 'Remote or local connector "{{name}}" with an unusual definition',
     title: "This project's settings can run programs",
     intro: "{{path}} has these settings. Colmena does not use them until you trust this project:",
     mcpCommand: 'Connector "{{name}}": runs {{command}}',

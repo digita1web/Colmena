@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Box, Text, useApp, useWindowSize } from "ink";
-import { describeHeldSetting, t, type HeldProjectSetting } from "colmena-core";
+import { describeHeldSetting, printable, t, type HeldProjectSetting } from "colmena-core";
 import { DropdownMenu } from "../components";
 import { useTerminalInput } from "../hooks";
 
@@ -39,7 +39,7 @@ export function ProjectTrustPrompt({
         <Text color="yellow" bold>
           {t("projectTrust.title")}
         </Text>
-        <Text>{t("projectTrust.intro", { path: settingsPath })}</Text>
+        <Text>{t("projectTrust.intro", { path: printable(settingsPath) })}</Text>
         {held.map((item, index) => (
           <Text key={index}>• {describeHeldSetting(item)}</Text>
         ))}

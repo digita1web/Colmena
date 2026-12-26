@@ -1,3 +1,4 @@
+import fs from "fs";
 /**
  * Quality report: after a task that changed files, Colmena records what was checked, with which
  * command and what came out, and maps that evidence onto the ISO/IEC 25010:2023 product quality
@@ -365,4 +366,17 @@ export function renderQualityReport(evidence: TaskEvidence): string {
 export function reportFileName(evidence: TaskEvidence): string {
   const stamp = (evidence.finishedAt ?? evidence.startedAt).replace(/[:.]/g, "-");
   return `${stamp}-${evidence.sessionId.slice(0, 8)}`;
+}
+
+/**
+ * Throws unless `target`, or the deepest part of it that exists, resolves inside the project: a
+ * symlink in a report folder named in the settings must not send the report elsewhere.
+ */
+export function assertReportDirInsideProject(projectRoot: string, target: string): void {
+  const root = fs.realpathSync(projectRoot);
+  let existing = path.resolve(target);
+  while (!fs.existsSync(existing) && path.dirname(existing) !== existing) existing = path.dirname(existing);
+  const real = fs.realpathSync(existing);
+  if (real !== root && !real.startsWith(root + path.sep))
+    throw new Error(`the report folder ${target} resolves outside the project (${real})`);
 }

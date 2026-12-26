@@ -124,16 +124,18 @@ With this configuration:
 
 Any folder can ship its own `.colmena/settings.json`, including a repository cloned from a stranger. Some parts of that file make Colmena start programs or change what the agent's commands run with: MCP servers (`mcpServers`), status line commands (`statusline`), the `notify` and `webSearchTool` scripts, `env` variables and the permissions the project adds (`permissions.allow` and `permissions.addWorkingDirs`).
 
-Colmena does not use those parts until you trust the project. The first time you open the folder it shows what each one would run, with the full command or address, and asks. In the terminal the default answer is "No"; in VS Code a VS Code dialog appears when the panel opens. Until you trust it, the project still opens with the harmless parts: model, thinking, language, skills, history, subagents, quality gates, and in permissions only what makes the agent ask or refuse more (`deny`, `ask` and `"defaultMode": "askAll"`). Without a terminal, as in `colmena -x`, nobody can answer, so those parts stay off.
+Colmena does not use those parts, or any other field outside the list of harmless ones (including the quality report folder), until you trust the project. The first time you open the folder it shows what each one would run, with the full command or address, and asks. In the terminal the default answer is "No"; in VS Code a VS Code dialog appears when the panel opens. Until you trust it, the project still opens with the harmless parts: model, thinking, language, skills, history, subagents, quality gates, and in permissions only what makes the agent ask or refuse more (`deny`, `ask` and `"defaultMode": "askAll"`). Without a terminal, as in `colmena -x`, nobody can answer, so those parts stay off.
 
 Trust is stored per folder in `~/.colmena/trusted-projects.json`, with a fingerprint of those parts. If they change later, say a `git pull` that adds a server or changes an argument, Colmena asks again. A file you name with `--settings` counts as yours and applies in full. `colmena --doctor` says whether the project has parts waiting for your trust.
 
 Some things are never taken from a project, even a trusted one:
 
 - The API address (`BASE_URL`) and the keys (`API_KEY`, `PLUS_API_KEY`): your key only goes to the server you set.
-- Variables that make a shell, a runtime or Git run code in every command: `BASH_ENV`, `ENV`, `ZDOTDIR`, `PATH`, `NODE_OPTIONS`, `PYTHONSTARTUP`, `PERL5OPT`, `RUBYOPT`, `LD_*`, `DYLD_*`, `GIT_*`, `NPM_CONFIG_*` and similar ones.
+- Variables that make a shell, a runtime or a tool run code or read other configuration: `BASH_ENV`, `ENV`, `ZDOTDIR`, `PATH`, `NODE_OPTIONS`, `LD_*`, `DYLD_*`, `GIT_*`, `XDG_*`, `NPM_CONFIG_*`, `PYTHON*`, `PERL*`, `RUBY*`, `JAVA*`, `SSH_*`, `OPENSSL_*` and similar ones, and any name that is not a plain variable (such as `BASH_FUNC_ls%%`).
 - A `defaultMode` looser than yours: a project can switch to `askAll`, never to `allowAll`.
-- Changes to an MCP server you defined: a server is taken whole from the file that names it with its command or address.
+- Changes to an MCP server you defined: a project server with the same name is ignored. A project's server keeps its sign-in apart, so even at the address of one of yours it does not use your session.
+
+Nor are `~/.colmena` (your settings, keys and list of trusted projects) or the project's `.colmena` written without asking: writing or editing there always asks, even if your permissions say "allow all". And a command the model declares read-only, or without effects, that Colmena does not recognize as read-only counts as having unknown effects: with `askAll` or in Ask mode you are asked before it runs.
 
 Also, no program Colmena starts (the agent's commands, MCP servers, `notify` and `webSearchTool`) gets your Colmena keys in its environment, and a project's MCP server gets none of your variables and cannot use `${VAR}` from your environment in its headers.
 

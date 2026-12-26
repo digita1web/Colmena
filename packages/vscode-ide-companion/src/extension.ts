@@ -30,6 +30,7 @@ import {
   type MessageKey,
   writeModelConfigSelection,
   describeHeldSetting,
+  printable,
   getProjectTrust,
   projectSettingsUnderTrust,
   trustProject,
@@ -765,7 +766,7 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
       {
         modal: true,
         detail: [
-          t("projectTrust.intro", { path: path.join(getProjectConfigDir(root), "settings.json") }),
+          t("projectTrust.intro", { path: printable(path.join(getProjectConfigDir(root), "settings.json")) }),
           ...trust.held.map((item) => `• ${describeHeldSetting(item)}`),
           "",
           t("projectTrust.never"),

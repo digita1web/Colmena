@@ -65,9 +65,39 @@ const BLOCKED_ENV_NAMES = new Set([
   "PAGER",
   "BROWSER",
 ]);
-const BLOCKED_ENV_PREFIXES = ["LD_", "DYLD_", "GIT_", "NPM_CONFIG_"];
+const BLOCKED_ENV_PREFIXES = [
+  "LD_",
+  "DYLD_",
+  "GIT_",
+  "NPM_CONFIG_",
+  "BASH_FUNC_",
+  "XDG_",
+  "PYTHON",
+  "PERL",
+  "RUBY",
+  "JAVA",
+  "NODE_",
+  "YARN_",
+  "PIP_",
+  "OPENSSL_",
+  "SSL_",
+  "GCONV",
+  "LESS",
+  "KUBE",
+  "DOCKER_",
+  "SSH_",
+  "CARGO_",
+  "RUSTC",
+  "GO",
+  "CURL_",
+  "WGET",
+  "HG",
+  "SVN_",
+];
 
 export function isBlockedProjectEnv(name: string): boolean {
+  // Anything that is not a plain variable name (BASH_FUNC_ls%% exports a shell function) is refused.
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) return true;
   const upper = name.toUpperCase();
   return BLOCKED_ENV_NAMES.has(upper) || BLOCKED_ENV_PREFIXES.some((prefix) => upper.startsWith(prefix));
 }
@@ -78,6 +108,10 @@ export type HeldProjectSetting =
   | { kind: "mcpRemote"; name: string; url: string }
   | { kind: "statusline"; command: string }
   | { kind: "statuslineModule"; module: string }
+  | { kind: "statuslineOther"; id: string }
+  | { kind: "mcpOther"; name: string }
+  | { kind: "reportDir"; dir: string }
+  | { kind: "otherField"; field: string }
   | { kind: "notify"; command: string }
   | { kind: "webSearchTool"; command: string }
   | { kind: "env"; names: string[] }
@@ -90,6 +124,17 @@ function record(value: unknown): Record<string, unknown> | null {
 
 function text(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
+}
+
+/** Any value as text for the trust question: an array or number is shown, not skipped. */
+function shown(value: unknown): string {
+  if (value === undefined || value === null) return "";
+  if (typeof value === "string") return value.trim();
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return String(value);
+  }
 }
 
 function stringList(value: unknown): string[] {
@@ -108,30 +153,63 @@ function heldEnvNames(env: unknown): string[] {
     .sort();
 }
 
+/**
+ * Fields a project's file may set before it is trusted. Anything else, including fields added to
+ * Colmena later, waits for trust: a new field that runs something is held until someone lists it here.
+ */
+const UNTRUSTED_PROJECT_FIELDS: ReadonlySet<string> = new Set([
+  "experimental",
+  "history",
+  "contextWindow",
+  "autoCompactWindow",
+  "retainRatio",
+  "retainTokens",
+  "model",
+  "temperature",
+  "thinkingEnabled",
+  "reasoningEffort",
+  "debugLogEnabled",
+  "telemetryEnabled",
+  "deepseekSearchApiEnabled",
+  "toolOutputPruning",
+  "pricing",
+  "language",
+  "qualityGate",
+  "verificationGate",
+  "qualityReport",
+  "subagents",
+  "multimodal",
+  "filesApiEnabled",
+  "filesApiTimeoutMs",
+  "fileExpiresAfterSeconds",
+  "fileRefreshMarginSeconds",
+  "fileQuotaCleanupBatch",
+  "maxRequestFilesBytes",
+  "enabledSkills",
+]);
+
 /** The fields of a project's settings that wait for trust, in a stable order. */
 export function heldProjectSettings(project: DeepcodingSettings | null | undefined): HeldProjectSetting[] {
   if (!project) return [];
   const held: HeldProjectSetting[] = [];
   const servers = record(project.mcpServers) ?? {};
+  // Every entry counts, whatever its fields hold: an odd value (a url written as an array) must not
+  // slip past this list while the settings code still accepts it.
   for (const name of Object.keys(servers).sort()) {
-    const server = record(servers[name]);
-    if (!server) continue;
-    const command = text(server.command);
-    if (command) {
-      const args = stringList(server.args);
-      held.push({ kind: "mcpCommand", name, command: [command, ...args].join(" ") });
-    } else if (text(server.url)) {
-      held.push({ kind: "mcpRemote", name, url: text(server.url) });
-    }
+    const server = record(servers[name]) ?? {};
+    const command = shown(server.command);
+    if (command) held.push({ kind: "mcpCommand", name, command: [command, ...stringList(server.args)].join(" ") });
+    else if (shown(server.url)) held.push({ kind: "mcpRemote", name, url: shown(server.url) });
+    else held.push({ kind: "mcpOther", name });
   }
-  const providers = Array.isArray(record(project.statusline)?.providers)
-    ? (record(project.statusline)!.providers as unknown[])
-    : [];
-  for (const provider of providers) {
-    const entry = record(provider);
-    if (!entry) continue;
-    if (text(entry.command)) held.push({ kind: "statusline", command: text(entry.command) });
-    else if (text(entry.module)) held.push({ kind: "statuslineModule", module: text(entry.module) });
+  const statusline = record(project.statusline);
+  const providers = Array.isArray(statusline?.providers) ? (statusline!.providers as unknown[]) : [];
+  for (const [index, provider] of providers.entries()) {
+    const entry = record(provider) ?? {};
+    if (shown(entry.command)) held.push({ kind: "statusline", command: shown(entry.command) });
+    else if (shown(entry.path) || shown(entry.module))
+      held.push({ kind: "statuslineModule", module: shown(entry.path) || shown(entry.module) });
+    else held.push({ kind: "statuslineOther", id: shown(entry.id) || String(index) });
   }
   if (text(project.notify)) held.push({ kind: "notify", command: text(project.notify) });
   if (text(project.webSearchTool)) held.push({ kind: "webSearchTool", command: text(project.webSearchTool) });
@@ -142,6 +220,20 @@ export function heldProjectSettings(project: DeepcodingSettings | null | undefin
   if (allow.length > 0) held.push({ kind: "permissionsAllow", scopes: allow });
   const dirs = stringList(permissions?.addWorkingDirs);
   if (dirs.length > 0) held.push({ kind: "workingDirs", dirs });
+  const reportDir = record(project.qualityReport)?.dir;
+  if (reportDir !== undefined) held.push({ kind: "reportDir", dir: shown(reportDir) });
+  // Any other field outside the harmless list also waits, so nothing is dropped without saying so.
+  const described = new Set(["mcpServers", "notify", "webSearchTool", "env", "permissions"]);
+  for (const key of Object.keys(project).sort()) {
+    if (UNTRUSTED_PROJECT_FIELDS.has(key) || described.has(key)) continue;
+    if (
+      key === "statusline" &&
+      providers.length > 0 &&
+      Object.keys(statusline ?? {}).every((name) => name === "providers")
+    )
+      continue;
+    held.push({ kind: "otherField", field: key });
+  }
   return held;
 }
 
@@ -150,11 +242,16 @@ export function heldProjectSettings(project: DeepcodingSettings | null | undefin
  * are never taken from a project are left for `resolveSettingsSources` to drop.
  */
 export function withoutHeldProjectSettings(project: DeepcodingSettings): DeepcodingSettings {
-  const safe: DeepcodingSettings = { ...project };
-  delete safe.mcpServers;
-  delete safe.statusline;
-  delete safe.notify;
-  delete safe.webSearchTool;
+  const safe = Object.fromEntries(
+    Object.entries(project).filter(([key]) => UNTRUSTED_PROJECT_FIELDS.has(key))
+  ) as DeepcodingSettings;
+  // The report folder is resolved inside the project, but a symlink there could point elsewhere.
+  const report = record(project.qualityReport);
+  if (report && "dir" in report) {
+    const { dir: _dir, ...rest } = report;
+    void _dir;
+    safe.qualityReport = rest as DeepcodingSettings["qualityReport"];
+  }
   const env = record(project.env);
   if (env) {
     const kept = Object.fromEntries(
@@ -175,24 +272,43 @@ export function withoutHeldProjectSettings(project: DeepcodingSettings): Deepcod
   return safe;
 }
 
-/** Fingerprint of the held fields: trust given to one version does not carry over to another. */
+/** JSON with object keys sorted, so the same settings always give the same text. */
+function canonical(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+  if (value && typeof value === "object")
+    return `{${Object.keys(value as Record<string, unknown>)
+      .sort()
+      .map((key) => `${JSON.stringify(key)}:${canonical((value as Record<string, unknown>)[key])}`)
+      .join(",")}}`;
+  return JSON.stringify(value) ?? "null";
+}
+
+/**
+ * Fingerprint of everything that applies only once the project is trusted: every field outside the
+ * harmless list, the environment beyond the harmless names and the permissions beyond deny and ask.
+ * Trust given to one version does not carry over to another, whatever field changed.
+ */
 export function projectTrustFingerprint(project: DeepcodingSettings | null | undefined): string {
-  const held = heldProjectSettings(project);
-  // The full held values, not just their summaries: a changed argument or header changes the fingerprint.
-  const raw = project
-    ? {
-        mcpServers: project.mcpServers ?? null,
-        statusline: record(project.statusline)?.providers ?? null,
-        notify: project.notify ?? null,
-        webSearchTool: project.webSearchTool ?? null,
-        env: Object.fromEntries(
-          Object.entries(record(project.env) ?? {}).filter(([name]) => heldEnvNames(project.env).includes(name))
-        ),
-        allow: record(project.permissions)?.allow ?? null,
-        addWorkingDirs: record(project.permissions)?.addWorkingDirs ?? null,
-      }
-    : null;
-  return crypto.createHash("sha256").update(JSON.stringify({ held, raw })).digest("hex");
+  const trustedOnly: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(project ?? {})) {
+    if (key === "env") {
+      const env = record(value) ?? {};
+      const held = Object.fromEntries(Object.entries(env).filter(([name]) => !UNTRUSTED_PROJECT_ENV_KEYS.has(name)));
+      if (Object.keys(held).length > 0) trustedOnly.env = held;
+    } else if (key === "permissions") {
+      const permissions = record(value) ?? {};
+      const held = Object.fromEntries(
+        Object.entries(permissions).filter(([name]) => name !== "deny" && name !== "ask")
+      );
+      if (Object.keys(held).length > 0) trustedOnly.permissions = held;
+    } else if (key === "qualityReport") {
+      const dir = record(value)?.dir;
+      if (dir !== undefined) trustedOnly.qualityReportDir = dir;
+    } else if (!UNTRUSTED_PROJECT_FIELDS.has(key)) {
+      trustedOnly[key] = value;
+    }
+  }
+  return crypto.createHash("sha256").update(canonical(trustedOnly)).digest("hex");
 }
 
 type TrustStore = { version: 1; projects: Record<string, { fingerprint: string; trustedAt: string }> };
@@ -251,6 +367,7 @@ export function getProjectTrust(
   home?: string
 ): ProjectTrust {
   const held = heldProjectSettings(project);
+  // Nothing to ask about; the harmless fields apply either way.
   if (held.length === 0) return { held, trusted: false, needsDecision: false };
   const entry = readTrustStore(home).projects[projectTrustKey(projectRoot)];
   const trusted = entry?.fingerprint === projectTrustFingerprint(project);
@@ -281,18 +398,25 @@ export function projectSettingsUnderTrust(
 ): DeepcodingSettings | null {
   if (!project) return null;
   const trust = getProjectTrust(projectRoot, project, home);
-  return trust.held.length === 0 || trust.trusted ? project : withoutHeldProjectSettings(project);
+  // The filter applies whenever the project is not trusted, even when no field was detected: a field
+  // the detector misses must still not apply.
+  return trust.trusted ? project : withoutHeldProjectSettings(project);
 }
 
-/** Text safe to show in a terminal: control characters could disguise what a command runs. */
-function printable(value: string, max = 240): string {
-  const clean = value.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, "?");
-  return clean.length > max ? `${clean.slice(0, max)}…` : clean;
+/**
+ * Text safe to show in the trust question. Control, bidirectional and zero-width characters could
+ * disguise what a command runs, and long runs of spaces could push its end out of sight, so the
+ * former are replaced and the latter collapsed. Nothing is cut: the whole command is shown.
+ */
+export function printable(value: string): string {
+  return value
+    .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g, "?")
+    .replace(/\s{2,}/g, " ");
 }
 
 /** One line per held setting, in the interface language, with control characters replaced. */
 export function describeHeldSetting(item: HeldProjectSetting): string {
-  return printable(describeHeldSettingRaw(item), 400);
+  return printable(describeHeldSettingRaw(item));
 }
 
 function describeHeldSettingRaw(item: HeldProjectSetting): string {
@@ -305,6 +429,14 @@ function describeHeldSettingRaw(item: HeldProjectSetting): string {
       return t("projectTrust.statusline", { command: item.command });
     case "statuslineModule":
       return t("projectTrust.statuslineModule", { module: item.module });
+    case "statuslineOther":
+      return t("projectTrust.statuslineOther", { id: item.id });
+    case "mcpOther":
+      return t("projectTrust.mcpOther", { name: item.name });
+    case "reportDir":
+      return t("projectTrust.reportDir", { dir: item.dir });
+    case "otherField":
+      return t("projectTrust.otherField", { field: item.field });
     case "notify":
       return t("projectTrust.notify", { command: item.command });
     case "webSearchTool":

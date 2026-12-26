@@ -533,6 +533,10 @@ export const es: Messages = {
     incomplete: "La lista de pasos tiene {{count}} sin terminar; Colmena le pide al agente que los complete.",
   },
   projectTrust: {
+    reportDir: "Carpeta para los informes de calidad: {{dir}}",
+    otherField: "Otra configuración: {{field}}",
+    statuslineOther: "Barra de estado: un proveedor «{{id}}» que Colmena cargaría",
+    mcpOther: "Conector «{{name}}» con una definición poco común",
     title: "La configuración de este proyecto puede ejecutar programas",
     intro: "{{path}} trae estas partes. Colmena no las usa hasta que confíes en el proyecto:",
     mcpCommand: "Conector «{{name}}»: ejecuta {{command}}",

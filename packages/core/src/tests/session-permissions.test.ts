@@ -187,3 +187,43 @@ test("ask-before-changes mode asks for writes the settings allow, applies on the
   assert.notEqual(manager.getSession(id)?.status, "ask_permission");
   assert.equal(fs.existsSync(path.join(f.workspace, "denied.txt")), false);
 });
+
+test('"always allow" keeps a project trusted, and in an untrusted one applies for the session', async (t) => {
+  const { getProjectTrust } = await import("../project-trust");
+  const projectFile = (f: ReturnType<typeof fixture>) => path.join(f.workspace, ".colmena", "settings.json");
+  const read = (f: ReturnType<typeof fixture>) => JSON.parse(fs.readFileSync(projectFile(f), "utf8"));
+
+  // A project with nothing waiting for trust stays that way after the user's own grant.
+  const plain = fixture(t);
+  fs.mkdirSync(path.dirname(projectFile(plain)), { recursive: true });
+  fs.writeFileSync(projectFile(plain), JSON.stringify({ model: "test" }));
+  const a = plain.create();
+  a.write("first");
+  const id = await a.manager.createSession({});
+  assert.equal(a.manager.getSession(id)?.status, "ask_permission");
+  await a.manager.replySession(id, {
+    text: "/continue",
+    permissions: [{ toolCallId: "first", permission: "allow" }],
+    alwaysAllows: ["write-in-cwd"],
+  });
+  assert.ok(read(plain).permissions.allow.includes("write-in-cwd"));
+  assert.equal(getProjectTrust(plain.workspace, read(plain)).trusted, true, "the user's grant does not cost the trust");
+
+  // In a project whose settings wait for trust, the grant is not trusted by itself but works now.
+  const held = fixture(t);
+  fs.mkdirSync(path.dirname(projectFile(held)), { recursive: true });
+  fs.writeFileSync(projectFile(held), JSON.stringify({ notify: "./notify.sh" }));
+  const b = held.create();
+  b.write("one");
+  const heldId = await b.manager.createSession({});
+  await b.manager.replySession(heldId, {
+    text: "/continue",
+    permissions: [{ toolCallId: "one", permission: "allow" }],
+    alwaysAllows: ["write-in-cwd"],
+  });
+  assert.equal(getProjectTrust(held.workspace, read(held)).trusted, false, "notify still waits for the user");
+  b.write("two");
+  await b.manager.replySession(heldId, { text: "again" });
+  assert.equal(b.manager.getSession(heldId)?.status, "completed", "the grant applies for the rest of the session");
+  assert.equal(fs.readFileSync(path.join(held.workspace, "two.txt"), "utf8"), "two");
+});

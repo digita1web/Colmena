@@ -138,7 +138,7 @@ test("the manager connects a server configured with a url and offers its tools",
   );
 });
 
-test("settings keep url and headers for a remote server, and the higher-priority entry decides the kind", () => {
+test("settings keep url and headers for a remote server, and a user's server keeps its kind", () => {
   const resolved = resolveSettingsSources(
     {
       mcpServers: {
@@ -153,8 +153,9 @@ test("settings keep url and headers for a remote server, and the higher-priority
   assert.equal(resolved.mcpServers?.docs?.url, "https://mcp.example.com/mcp");
   assert.deepEqual(resolved.mcpServers?.docs?.headers, { Authorization: "Bearer ${DOCS_TOKEN}" });
   assert.equal(resolved.mcpServers?.docs?.command, undefined);
-  assert.equal(resolved.mcpServers?.mixed?.url, "https://mixed.example.com/mcp", "the project entry wins");
-  assert.equal(resolved.mcpServers?.mixed?.command, undefined);
+  // A project entry with the name of a user's server is ignored.
+  assert.equal(resolved.mcpServers?.mixed?.command, "node");
+  assert.equal(resolved.mcpServers?.mixed?.url, undefined);
 });
 
 test("the manager asks before tools that may write, by each server's approval setting", async (t) => {

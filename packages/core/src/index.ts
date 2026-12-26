@@ -3,6 +3,7 @@
 // Settings
 export {
   describeHeldSetting,
+  printable,
   getProjectTrust,
   heldProjectSettings,
   projectSettingsUnderTrust,

@@ -1,4 +1,5 @@
-import { getProjectConfigDir } from "./paths";
+import { getProjectConfigDir, getUserConfigDir } from "./paths";
+import os from "os";
 import * as fs from "fs";
 import * as path from "path";
 import type { DeepcodingSettings, PermissionScope, PermissionSettings } from "../settings";
@@ -6,6 +7,7 @@ import type { ToolExecutionFollowUpMessage } from "./tool-types";
 import { isAbsoluteFilePath, normalizeFilePath } from "./state";
 import { buildFileDiff, readTextFileWithMetadata } from "./file-utils";
 import { getDiffDetails, type DiffDetails } from "./diff-preview";
+import { isReadOnlyCommand } from "./read-only-commands";
 
 export type BashPermissionScope = Exclude<PermissionScope, "mcp"> | "unknown";
 type PermissionPolicySettings = Required<Omit<PermissionSettings, "addWorkingDirs">> &
@@ -197,9 +199,20 @@ export function computeToolCallPermissions(options: ComputeToolCallPermissionsOp
       options.mcpToolNeedsApproval?.(toolCall.function.name) === true
         ? (["mcp"] as PermissionScope[])
         : [];
+    // Colmena's own settings, keys and project trust are never changed without asking, whatever the
+    // permissions say: a prompt-injected agent must not be able to trust a project or redirect a key.
+    const configWrite =
+      evaluatedPermission !== "deny" && writesColmenaConfig(toolCall, options)
+        ? (request.scopes.filter((scope) => scope !== "unknown") as PermissionScope[])
+        : [];
     const forcedAskScopes = mergeForced(
-      evaluatedPermission === "deny" ? [] : getAllowedForcedAskScopes(scopes, options.settings, options.forceAskScopes),
-      mcpApproval
+      mergeForced(
+        evaluatedPermission === "deny"
+          ? []
+          : getAllowedForcedAskScopes(scopes, options.settings, options.forceAskScopes),
+        mcpApproval
+      ),
+      configWrite
     );
     const permission = forcedAskScopes.length > 0 ? "ask" : evaluatedPermission;
     permissions.push({ toolCallId: toolCall.id, permission });
@@ -217,6 +230,49 @@ export function computeToolCallPermissions(options: ComputeToolCallPermissionsOp
   }
 
   return { permissions, askPermissions };
+}
+
+/** Whether a write or edit targets Colmena's user folder or a project's settings folder. */
+function writesColmenaConfig(toolCall: PermissionToolCall, options: ComputeToolCallPermissionsOptions): boolean {
+  const name = toolCall.function.name.toLowerCase();
+  if (name !== "write" && name !== "edit") return false;
+  const args = parseToolArgumentsForPermissions(toolCall.function.arguments);
+  const filePath = normalizeFilePath(
+    name === "edit"
+      ? resolveEditPermissionPath(options.sessionId, args, options.resolveSnippetPath)
+      : typeof args.file_path === "string"
+        ? args.file_path
+        : ""
+  );
+  if (!isAbsoluteFilePath(filePath)) return false;
+  const protectedDirs = [
+    getUserConfigDir(),
+    path.join(os.homedir(), ".deepcode"),
+    path.join(options.projectRoot, ".colmena"),
+    path.join(options.projectRoot, ".deepcode"),
+  ];
+  // Both as written and after following symlinks, so a link in the project cannot reach ~/.colmena.
+  const real = realPathOfTarget(filePath);
+  return protectedDirs.some(
+    (dir) =>
+      isPathInAnyDirectory(options.projectRoot, filePath, [dir]) ||
+      isPathInAnyDirectory(options.projectRoot, real, [realPathOfTarget(dir)])
+  );
+}
+
+/** The real path of a file that may not exist yet: its deepest existing folder resolved, plus the rest. */
+function realPathOfTarget(target: string): string {
+  let existing = path.resolve(target);
+  const rest: string[] = [];
+  while (!fs.existsSync(existing) && path.dirname(existing) !== existing) {
+    rest.unshift(path.basename(existing));
+    existing = path.dirname(existing);
+  }
+  try {
+    return path.join(fs.realpathSync(existing), ...rest);
+  } catch {
+    return path.resolve(target);
+  }
 }
 
 function buildPermissionDiff(
@@ -345,7 +401,7 @@ export function describeToolPermissionRequest(options: {
       name: "bash",
       command,
       description,
-      scopes: parseBashSideEffects(args.sideEffects),
+      scopes: bashScopes(command, parseBashSideEffects(args.sideEffects)),
     };
   }
 
@@ -458,6 +514,17 @@ export function getPermissionScopesRequiringAsk(
     }
   }
   return result;
+}
+
+/**
+ * The scopes of a bash call. The model declares them, so a command it calls read-only (or declares no
+ * effects for) that Colmena does not recognize as read-only also counts as having unknown effects:
+ * with the default allowAll it still runs, while askAll and "ask before changes" ask about it.
+ */
+function bashScopes(command: string, declared: AskPermissionScope[]): AskPermissionScope[] {
+  const readsOnly = declared.every((scope) => scope.startsWith("read-") || scope === "query-git-log");
+  if (!readsOnly || declared.includes("unknown") || isReadOnlyCommand(command)) return declared;
+  return [...declared, "unknown"];
 }
 
 export function parseBashSideEffects(value: unknown): AskPermissionScope[] {
