@@ -2737,7 +2737,7 @@
           if (currentThinkingBubble && currentThinkingBubble !== lastThinkingBubble) {
             setThinkingBubbleExpanded(currentThinkingBubble, false);
           }
-          setThinkingBubbleExpanded(lastThinkingBubble, true);
+          setThinkingBubbleExpanded(lastThinkingBubble, false);
           currentThinkingBubble = lastThinkingBubble;
         }
         scrollMessages(messages.scrollHeight);
@@ -3654,7 +3654,8 @@
               if (currentThinkingBubble && currentThinkingBubble !== lastThinkingBubble) {
                 setThinkingBubbleExpanded(currentThinkingBubble, false);
               }
-              setThinkingBubbleExpanded(lastThinkingBubble, true);
+              // Reasoning stays collapsed; the user opens it when they want to read it.
+              setThinkingBubbleExpanded(lastThinkingBubble, false);
               currentThinkingBubble = lastThinkingBubble;
             }
           }
