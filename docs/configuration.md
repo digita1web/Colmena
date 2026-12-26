@@ -59,7 +59,7 @@ Estos son todos los campos de primer nivel, seguidos de los que van dentro de `e
 | `qualityGate` | objeto | Revisión estática y de seguridad de las líneas que cambió el agente, al final de cada turno (ver [calidad.md](./calidad.md)) |
 | `verificationGate` | objeto | Exige que pasen las comprobaciones del proyecto después de que el agente edita código (ver [calidad.md](./calidad.md)) |
 | `qualityReport` | objeto | Guarda un informe de calidad al terminar cada tarea que cambió archivos (ver [calidad.md](./calidad.md)) |
-| `subagents` | objeto | Subagentes de solo lectura para revisar, planear, depurar o explorar: `enabled`, `reviewModel`, `planModel`, `debugModel`, `exploreModel`, `autoReview` (`enabled`, `minFiles`, `minLines`) para revisar solos los cambios grandes, `autoDebug` para una comprobación que sigue fallando y `autoPlan` para pedir un plan antes de una tarea grande (ver [calidad.md](./calidad.md)) |
+| `subagents` | objeto | Subagentes de solo lectura para revisar, planear, depurar o explorar: `enabled`, `reviewModel`, `planModel`, `debugModel`, `exploreModel`, `autoReview` (`enabled`, `minFiles`, `minLines`) para revisar solos los cambios grandes, `autoDebug` para una comprobación que sigue fallando y `autoPlan` para pedir un plan antes de una tarea grande (apagado por defecto) (ver [calidad.md](./calidad.md)) |
 
 #### Campos de `env`
 

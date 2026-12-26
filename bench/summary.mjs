@@ -78,6 +78,7 @@ const ARM_LABELS = {
   "review-pro": "revisión con pro",
   nodebug: "sin depuración automática",
   noplan: "sin plan automático",
+  plan: "con plan automático",
 };
 const label = (arm) => ARM_LABELS[arm] ?? arm;
 const overall = arms.map((arm) => row(`TOTAL ${label(arm)}`, records.filter((r) => r.arm === arm)));

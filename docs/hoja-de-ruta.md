@@ -25,7 +25,7 @@ La aprobamos el 23 de diciembre de 2026 y avanzamos en este orden.
 ## En curso
 
 - Modelo para cada tarea: planear, depurar y revisar corren en `deepseek-v4-pro` y el resto en el modelo principal. Si una comprobación falla tres veces seguidas, o sigue fallando después de que la puerta devolvió al agente, Colmena le pide la causa a un subagente de depuración. Medido el 25 de diciembre (`bench/results/2026-12-25-debug/ANALISIS.md`): la depuración no se activó porque flash resolvió solo las tareas de depuración, y flash no pidió un plan en ninguna tarea difícil, así que el plan tiene que pedirlo Colmena.
-- Plan automático en las tareas grandes: una consulta corta decide si el pedido necesita un plan, un subagente con `deepseek-v4-pro` lo escribe antes del primer paso y Colmena revisa al final que no queden pasos sin hacer. Falta medirlo con tareas donde flash falle (`T16-coupons`, la primera).
+- Plan automático en las tareas grandes, hecho y apagado por defecto: en la medición del 26 de diciembre flash resolvió bien `T11`, `T12` y la nueva `T16-coupons` con y sin plan, y el plan costó un 60 % más. Para saber si ayuda hacen falta tareas donde flash de verdad se equivoque.
 - Registrar la página en Google Search Console y enviar el sitemap.
 
 ## Siguiente

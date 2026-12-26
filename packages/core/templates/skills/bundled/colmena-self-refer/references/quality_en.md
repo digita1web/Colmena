@@ -40,7 +40,7 @@ For a large change Colmena starts the review itself, once per task and only afte
 
 Debugging can start by itself too, in two cases: when a check fails three times in a row within one turn, each time after an attempted fix, and when the verification gate already sent the agent back once and the check still fails. Either way Colmena asks a `debug` subagent for the cause and hands the diagnosis to the agent before its next step. A stuck model tends to try variations of the same wrong idea; a fresh look on a stronger model breaks that loop. It happens once per task, only when the check actually failed (not when the agent did not run it), and the quality report records it. Turn it off with `"autoDebug": false`. In the December 25 run (`bench/results/2026-12-25-debug/ANALISIS.md`) flash solved both debugging tasks alone and the net never fired; until it fires, it costs nothing.
 
-Large tasks start with a plan. Flash does not ask for a plan on its own, not even on hard tasks (December 25 run), so Colmena asks for it: when a new request of four words or more arrives, a short request to the main model, without reasoning, decides whether it needs a plan. It does for a new feature across several files, a module, a refactor or a request with several requirements; it does not for a question, a one-line fix or a rename. If it does, a `plan` subagent on `deepseek-v4-pro` reads the code and writes the approach, the steps with their files and how to check each one, and the edge cases a hurried implementation would miss. The agent gets the plan before its first step and turns it into a task list with `UpdatePlan`. Before it finishes, if that list still has unchecked steps, Colmena asks it once to finish them or say why it dropped them. It does not happen in plan mode, where the agent writes the plan itself, and `"autoPlan": false` turns it off. The quality report records it.
+Large tasks start with a plan. Flash does not ask for a plan on its own, not even on hard tasks (December 25 run), so Colmena asks for it: when a new request of four words or more arrives, a short request to the main model, without reasoning, decides whether it needs a plan. It does for a new feature across several files, a module, a refactor or a request with several requirements; it does not for a question, a one-line fix or a rename. If it does, a `plan` subagent on `deepseek-v4-pro` reads the code and writes the approach, the steps with their files and how to check each one, and the edge cases a hurried implementation would miss. The agent gets the plan before its first step and turns it into a task list with `UpdatePlan`. Before it finishes, if that list still has unchecked steps, Colmena asks it once to finish them or say why it dropped them. It does not happen in plan mode, where the agent writes the plan itself. **It is off by default** and `"autoPlan": true` turns it on: in the December 26 run (`bench/results/2026-12-26-plan/ANALISIS.md`) flash solved the hard tasks correctly with and without a plan, and the plan only added cost, about 60% more per task. It stays available for projects where flash gets large tasks wrong. The quality report records it.
 
 ```json
 {
@@ -52,7 +52,7 @@ Large tasks start with a plan. Flash does not ask for a plan on its own, not eve
     "debugModel": "deepseek-v4-pro",
     "autoReview": { "enabled": true, "minFiles": 3, "minLines": 80 },
     "autoDebug": true,
-    "autoPlan": true
+    "autoPlan": false
   }
 }
 ```

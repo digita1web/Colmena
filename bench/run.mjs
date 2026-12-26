@@ -49,6 +49,7 @@ const ARM_SETTINGS = {
   "review-pro": { subagents: { reviewModel: "deepseek-v4-pro", autoReview: REVIEW_ALWAYS } },
   nodebug: { subagents: { autoDebug: false } },
   noplan: { subagents: { autoPlan: false } },
+  plan: { subagents: { autoPlan: true } },
 };
 
 // Subagent calls the agent made through the Agent tool, by mode, read from its session files.

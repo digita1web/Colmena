@@ -92,7 +92,8 @@ async function fixture(
     getResolvedSettings: () => ({
       model: "deepseek-flash",
       history: { persistence: "none", maxBytes: 0 },
-      subagents: { ...DEFAULT_SUBAGENTS, ...options.subagents },
+      // The plan is off by default; these tests turn it on unless they say otherwise.
+      subagents: { ...DEFAULT_SUBAGENTS, autoPlan: true, ...options.subagents },
       qualityGate: { ...DEFAULT_QUALITY_GATE, enabled: false },
     }),
     renderMarkdown: (text) => text,

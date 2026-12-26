@@ -28,7 +28,7 @@ export type SubagentsConfig = {
   autoReview?: { enabled?: boolean; minFiles?: number; minLines?: number };
   /** Hand a check that keeps failing to a debugging subagent. */
   autoDebug?: boolean;
-  /** Ask a planning subagent for a plan before the agent starts a large task. */
+  /** Ask a planning subagent for a plan before the agent starts a large task. Off by default. */
   autoPlan?: boolean;
 };
 
@@ -51,7 +51,8 @@ export const DEFAULT_SUBAGENTS: ResolvedSubagents = {
   debugModel: null,
   autoReview: DEFAULT_AUTO_REVIEW,
   autoDebug: true,
-  autoPlan: true,
+  // Off by default: on 2026-12-26 a plan made no task more correct and cost about 60% more.
+  autoPlan: false,
 };
 
 function positiveInteger(value: unknown, max: number): number | undefined {

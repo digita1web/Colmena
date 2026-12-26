@@ -1,0 +1,62 @@
+{
+  "sessionId": "edc9fbe6-e3c6-45ac-8b7e-86cf045477ee",
+  "model": "deepseek-flash",
+  "projectRoot": "/tmp/claude-29999/-home-oem/7c854c11-ac98-42dd-9055-7490c3048dbd/scratchpad/bench-plan/bench-T16-coupons-on-3",
+  "request": "Agrega cupones de descuento a la tienda. Un cupón es un objeto { codigo, tipo, valor, minimo, vence }: tipo es \"porcentaje\" o \"fijo\", minimo es el subtotal mínimo para usarlo y vence es una fecha \"AAAA-MM-DD\" (vale hasta ese día inclusive). Agrega a Carrito el método aplicarCupon(cupon, hoy), donde hoy también es \"AAAA-MM-DD\", que lanza un error si el cupón está vencido o si el subtotal no llega al mínimo, y el método descuento(), que devuelve el monto descontado. Reglas: solo un cupón a la vez,",
+  "startedAt": "2026-12-26T16:29:56.881Z",
+  "files": {
+    "src/carrito.js": {
+      "created": false
+    },
+    "test/tienda.test.js": {
+      "created": false
+    },
+    "src/pedido.js": {
+      "created": false
+    }
+  },
+  "staticReview": {
+    "status": "ran",
+    "checker": "aislop",
+    "rounds": 0,
+    "sentBack": [],
+    "remaining": []
+  },
+  "verification": {
+    "enabled": true,
+    "required": true,
+    "rounds": 0,
+    "checks": [
+      {
+        "command": "npm test",
+        "runs": 4,
+        "lastOk": true,
+        "afterLastEdit": true
+      }
+    ]
+  },
+  "tests": {
+    "required": true,
+    "hasTestCheck": true,
+    "sourceFiles": [
+      "src/carrito.js",
+      "src/pedido.js"
+    ],
+    "testFiles": [
+      "test/tienda.test.js"
+    ],
+    "requested": false
+  },
+  "plan": {
+    "automatic": true,
+    "model": "deepseek-v4-pro",
+    "made": true
+  },
+  "review": {
+    "automatic": true,
+    "model": "deepseek-v4-pro",
+    "verdict": "approve"
+  },
+  "finishedAt": "2026-12-26T16:38:07.598Z",
+  "answer": "Implementado.\n\n- `src/carrito.js`: `Carrito` guarda el cupón vigente y expone `aplicarCupon(cupon, hoy)` y `descuento()`. La fecha de vencimiento es inclusiva (`hoy > cupon.vence`), el mínimo se valida al aplicar y se recalcula en cada llamada a `descuento()`, y un cupón inválido no reemplaza al vigente. El descuento se limita al subtotal antes de redondear.\n- `src/pedido.js`: `crearPedido` incluye `descuento`, calcula el impuesto sobre `subtotal - descuento`, y redondea descuento, impuesto y total a dos decimales.\n- `test/tienda.test.js`: casos para porcentaje, fijo, vencimiento inclusivo, mínimo, reemplazo, tope del descuento, reactivación dinámica y pedidos con y sin cupón.\n\n`npm test` pasa los 15 tests. El proyecto no tiene linter ni verificador de tipos configurados."
+}
