@@ -1,6 +1,6 @@
 # Cambios
 
-## Sin publicar
+## 0.9.3 (26 de diciembre de 2026)
 
 ### Seguridad: proyectos de confianza
 
