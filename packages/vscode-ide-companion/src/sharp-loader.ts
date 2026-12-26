@@ -2,7 +2,8 @@ import { execFileSync, spawn } from "node:child_process";
 import * as fs from "node:fs";
 import { createRequire } from "node:module";
 import * as path from "node:path";
-import { TENCENT_MIRROR_REGISTRY, type SharpLoader } from "colmena-core";
+import * as os from "node:os";
+import { quoteForCmd, resolveExecutable, type SharpLoader } from "colmena-core";
 import type sharp from "sharp";
 
 type SharpModule = typeof sharp;
@@ -73,13 +74,26 @@ export function createSharpLoader(
   }
 }
 
+/** The official registry: Sharp is a native module, and a mirror could serve a different build. */
+export const SHARP_REGISTRY = "https://registry.npmjs.org/";
+
+function isInside(root: string, target: string): boolean {
+  const relative = path.relative(root, target);
+  return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
+}
+
+/**
+ * Where an installed Colmena CLI keeps a Sharp to reuse. Never the workspace: loading a module from
+ * the open folder would run code from whatever repository the user opened, in the extension host.
+ */
 function findCliAnchors(workspaceRoot: string): string[] {
-  const anchors = [path.join(workspaceRoot, "node_modules", "@vegamo", "deepcode-cli", "package.json")];
+  const anchors: string[] = [];
   const executableNames =
     process.platform === "win32"
       ? ["colmena.cmd", "colmena.exe", "colmena.bat", "deepcode.cmd", "deepcode.exe", "deepcode.bat"]
       : ["colmena", "deepcode"];
   for (const directory of (process.env.PATH ?? "").split(path.delimiter).filter(Boolean)) {
+    if (!path.isAbsolute(directory) || isInside(path.resolve(workspaceRoot), path.resolve(directory))) continue;
     for (const executableName of executableNames) {
       const executable = path.join(directory, executableName);
       if (!fs.existsSync(executable)) {
@@ -99,6 +113,7 @@ function findCliAnchors(workspaceRoot: string): string[] {
   try {
     const npm = buildNpmInvocation(["root", "-g"]);
     const globalRoot = execFileSync(npm.command, npm.args, {
+      cwd: os.homedir(),
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
       timeout: 5_000,
@@ -139,7 +154,7 @@ export function buildSharpInstallArgs(installRoot: string, version: string): str
     "--omit=dev",
     "--loglevel=http",
     "--registry",
-    TENCENT_MIRROR_REGISTRY,
+    SHARP_REGISTRY,
     "--prefix",
     installRoot,
     `sharp@${version}`,
@@ -158,12 +173,20 @@ export type NpmInvocation = {
  * Arguments are folded into the command string because shell mode concatenates them unescaped
  * (Node DEP0190) — quoting each one keeps paths with spaces, such as the VS Code storage root, intact.
  */
-export function buildNpmInvocation(args: string[], platform: NodeJS.Platform = process.platform): NpmInvocation {
+export function buildNpmInvocation(
+  args: string[],
+  platform: NodeJS.Platform = process.platform,
+  // Resolved to an absolute path outside the workspace, so an npm planted there cannot run instead.
+  program: string = resolveExecutable(platform === "win32" ? "npm.cmd" : "npm", os.homedir())
+): NpmInvocation {
   if (platform !== "win32") {
-    return { command: "npm", args, shell: false };
+    return { command: program, args, shell: false };
   }
   return {
-    command: ["npm.cmd", ...args.map((arg) => `"${arg}"`)].join(" "),
+    command: [
+      program.includes("\\") || program.includes("/") ? quoteForCmd(program) : program,
+      ...args.map((arg) => `"${arg}"`),
+    ].join(" "),
     args: [],
     shell: true,
   };
@@ -172,6 +195,7 @@ export function buildNpmInvocation(args: string[], platform: NodeJS.Platform = p
 function spawnNpm(npm: NpmInvocation) {
   try {
     return spawn(npm.command, npm.args, {
+      cwd: os.homedir(),
       stdio: ["ignore", "pipe", "pipe"],
       windowsHide: true,
       shell: npm.shell,

@@ -63,7 +63,8 @@ async function harness(
   };
   const copies: { text: string }[] = [];
   t.mock.method(childProcess, "spawn", (command: string) => {
-    assert.equal(command, "pbcopy");
+    // The absolute path Colmena resolved, or the bare name where pbcopy does not exist (Linux CI).
+    assert.match(command, /(^|[\\/]|colmena-not-found-)pbcopy$/);
     if (outcome === "throw") throw new Error("Clipboard unavailable");
     const copy = { text: "" };
     copies.push(copy);

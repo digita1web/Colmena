@@ -6,6 +6,7 @@
 import { spawnSync } from "child_process";
 import fs from "fs";
 import path from "path";
+import { resolveExecutable } from "./executable";
 
 /** Folders that are generated or too large to restore; changes there are neither tracked nor undone. */
 const EXCLUDED = [
@@ -48,7 +49,7 @@ export class WorkspaceGuard {
 
   private git(args: string[]): { ok: boolean; stdout: string } {
     const result = spawnSync(
-      "git",
+      resolveExecutable("git", this.projectRoot),
       [
         `--git-dir=${this.gitDir}`,
         `--work-tree=${this.projectRoot}`,

@@ -10,6 +10,7 @@ import { createServer, type Server } from "http";
 import type { AddressInfo } from "net";
 import type { OAuthClientMetadata, OAuthClientProvider } from "@modelcontextprotocol/client";
 import { mcpAuthKey, type McpAuthRecord, type McpAuthStore } from "./mcp-auth-store";
+import { resolveExecutable } from "../common/executable";
 
 type Tokens = Parameters<OAuthClientProvider["saveTokens"]>[0];
 type ClientInformation = NonNullable<Parameters<NonNullable<OAuthClientProvider["saveClientInformation"]>>[0]>;
@@ -254,7 +255,7 @@ export function openInBrowser(url: URL): void {
         ? ["rundll32", ["url.dll,FileProtocolHandler", target]]
         : ["xdg-open", [target]];
   try {
-    const child = spawn(command, args, { detached: true, stdio: "ignore", windowsHide: true });
+    const child = spawn(resolveExecutable(command), args, { detached: true, stdio: "ignore", windowsHide: true });
     child.on("error", () => {});
     child.unref();
   } catch {

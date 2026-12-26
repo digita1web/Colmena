@@ -1,7 +1,5 @@
-import fs from "fs";
-import os from "os";
-import path from "path";
 import crossSpawn from "cross-spawn";
+import { resolveExecutable } from "./executable";
 import { killProcessTree } from "./process-tree";
 import { parseAislopReport, type QualityFinding } from "./quality-gate";
 
@@ -27,31 +25,9 @@ export type QualityCheckRequest = {
  * Starts the checker like child_process.spawn, but also on Windows, where npm installs it as a
  * .cmd shim that spawn without a shell cannot run; arguments are still escaped, never interpreted.
  */
-/**
- * The checker's absolute path, found only in PATH folders outside the working directory. On Windows a
- * plain program name is otherwise looked up in the current folder first, which here is the project:
- * an `aislop.cmd` in a cloned repository would run. A name with a folder in it is used as written.
- * Returns a path that does not exist when nothing is found, so the spawn fails with ENOENT as before.
- */
+/** The checker's absolute path, never one planted in the project (see resolveExecutable). */
 export function resolveChecker(command: string, cwd: string | undefined, env: NodeJS.ProcessEnv = process.env): string {
-  if (command.includes("/") || command.includes("\\")) return command;
-  const here = path.resolve(cwd ?? process.cwd());
-  const isWindows = process.platform === "win32";
-  const extensions = isWindows ? (env.PATHEXT ?? ".COM;.EXE;.BAT;.CMD").split(";").filter(Boolean) : [""];
-  for (const dir of (env.PATH ?? env.Path ?? "").split(path.delimiter)) {
-    if (!dir || dir === ".") continue;
-    const full = path.resolve(dir);
-    if (full === here || full.startsWith(here + path.sep)) continue;
-    for (const extension of ["", ...extensions]) {
-      const candidate = path.join(full, command + extension);
-      try {
-        if (fs.statSync(candidate).isFile()) return candidate;
-      } catch {
-        // Not here.
-      }
-    }
-  }
-  return path.join(os.tmpdir(), `colmena-not-found-${command}`);
+  return resolveExecutable(command, cwd, env);
 }
 
 export const spawnChecker = ((command: string, args: string[], options: Parameters<typeof crossSpawn>[2] = {}) =>

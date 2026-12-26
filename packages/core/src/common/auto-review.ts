@@ -7,6 +7,8 @@ import { spawnSync } from "child_process";
 import { readFileSync } from "fs";
 import { join } from "path";
 import { needsVerification } from "./verification-gate";
+import { resolveExecutable } from "./executable";
+import { buildFileDiff } from "./file-utils";
 
 export type AutoReviewSettings = { enabled: boolean; minFiles: number; minLines: number };
 
@@ -71,35 +73,63 @@ export function formatAutoReviewFeedback(answer: string, size: { files: number; 
 export const MAX_REVIEW_DIFF_CHARS = 20_000;
 
 /**
- * The change as a diff, so the reviewer does not spend requests finding it: `git diff` against HEAD
- * for tracked files and the content of new ones. Null outside a Git repository or when too large.
+ * The change as a diff, so the reviewer does not spend requests finding it: each changed file against
+ * its version in HEAD, and new files in full. Null outside a Git repository or when too large.
+ *
+ * The project's repository is not trusted. `git diff` would run the clean filters and textconv
+ * programs its config and .gitattributes name, and a repository that arrived with its .git folder,
+ * or one an agent command rewrote, can name any program. So git only reads objects here (cat-file
+ * runs no filter), every transport is refused so a partial clone cannot fetch through a configured
+ * command, and the diff itself is computed in Colmena.
  */
 export function collectChangeDiff(projectRoot: string, files: readonly string[]): string | null {
   if (files.length === 0) return null;
   const git = (args: string[]) =>
-    // The project's .git/config cannot run code through fsmonitor or hooks.
-    spawnSync("git", ["-C", projectRoot, "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", ...args], {
-      encoding: "utf8",
-      maxBuffer: 16 * 1024 * 1024,
-    });
+    spawnSync(
+      resolveExecutable("git", projectRoot),
+      [
+        "-C",
+        projectRoot,
+        "-c",
+        "core.fsmonitor=false",
+        "-c",
+        "core.hooksPath=/dev/null",
+        "-c",
+        "protocol.allow=never",
+        ...args,
+      ],
+      {
+        encoding: "utf8",
+        maxBuffer: 16 * 1024 * 1024,
+        env: { ...process.env, GIT_NO_LAZY_FETCH: "1", GIT_CONFIG_NOSYSTEM: "1", GIT_TERMINAL_PROMPT: "0" },
+      }
+    );
   const inside = git(["rev-parse", "--is-inside-work-tree"]);
   if (inside.status !== 0 || inside.stdout.trim() !== "true") return null;
-  const tracked = git(["diff", "--no-color", "--no-ext-diff", "HEAD", "--", ...files]);
-  const hasHead = tracked.status === 0;
-  const untracked = git(["ls-files", "--others", "--exclude-standard", "--", ...files]);
-  let diff = hasHead ? tracked.stdout : "";
-  const newFiles = untracked.status === 0 ? untracked.stdout.split("\n").filter(Boolean) : [];
-  for (const file of newFiles) {
-    let content: string;
+  let diff = "";
+  for (const file of files) {
+    let current: string | null;
     try {
-      content = readFileSync(join(projectRoot, file), "utf8");
+      current = readFileSync(join(projectRoot, file), "utf8");
     } catch {
+      current = null;
+    }
+    const committed = git(["cat-file", "-p", `HEAD:./${file.replace(/\\/g, "/")}`]);
+    const before = committed.status === 0 ? committed.stdout : null;
+    if (before === null && current === null) continue;
+    if (current === null) {
+      diff += `\n--- a/${file}\n+++ /dev/null (deleted)\n`;
       continue;
     }
-    diff += `\n--- /dev/null\n+++ b/${file} (new file)\n${content
-      .split("\n")
-      .map((line) => `+${line}`)
-      .join("\n")}\n`;
+    if (before === null) {
+      diff += `\n--- /dev/null\n+++ b/${file} (new file)\n${current
+        .split("\n")
+        .map((line) => `+${line}`)
+        .join("\n")}\n`;
+    } else {
+      const preview = buildFileDiff(file, before, current, Number.MAX_SAFE_INTEGER).preview;
+      if (preview) diff += `\n${preview}\n`;
+    }
     if (diff.length > MAX_REVIEW_DIFF_CHARS) return null;
   }
   diff = diff.trim();

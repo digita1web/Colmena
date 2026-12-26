@@ -4,6 +4,7 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import * as pathWin32 from "path/win32";
+import { resolveExecutable } from "./executable";
 
 const WINDOWS_GIT_LOCATIONS = ["C:\\Program Files\\Git\\cmd\\git.exe", "C:\\Program Files (x86)\\Git\\cmd\\git.exe"];
 const WINDOWS_BASH_LOCATIONS = ["C:\\Program Files\\Git\\bin\\bash.exe", "C:\\Program Files (x86)\\Git\\bin\\bash.exe"];
@@ -176,7 +177,7 @@ function findAllWindowsExecutableCandidates(executable: string): string[] {
     executable === "git" ? WINDOWS_GIT_LOCATIONS : executable === "bash" ? WINDOWS_BASH_LOCATIONS : [];
 
   try {
-    const output = execFileSync("where.exe", [executable], {
+    const output = execFileSync(resolveExecutable("where.exe"), [executable], {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
       windowsHide: true,
@@ -199,7 +200,7 @@ function findAllWindowsExecutableCandidates(executable: string): string[] {
 
 function findGitExecPath(): string | null {
   try {
-    const output = execFileSync("git", ["--exec-path"], {
+    const output = execFileSync(resolveExecutable("git"), ["--exec-path"], {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
       windowsHide: true,

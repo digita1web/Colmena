@@ -4,6 +4,7 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import type { FileState, FileLineEnding } from "./state";
+import { resolveExecutable } from "./executable";
 
 export type FileReadMetadata = {
   content: string;
@@ -31,7 +32,7 @@ export function newFileLineEnding(filePath: string, eol: string = os.EOL): FileL
     // directory so nested attributes, worktrees, and files outside the session's
     // project root use the correct repository and Git's own matching rules.
     const output = childProcess.execFileSync(
-      "git",
+      resolveExecutable("git", path.dirname(filePath)),
       // A repository that arrived with its .git folder cannot run code through fsmonitor or hooks.
       [
         "-c",

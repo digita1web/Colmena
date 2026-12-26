@@ -10,6 +10,7 @@ import { TENCENT_MIRROR_REGISTRY } from "colmena-core/common/npm-registry";
 import { killProcessTree } from "colmena-core/common/process-tree";
 import { describeNetworkError } from "colmena-core/common/doctor-api";
 import { inspectJsonFile, type DiagnosticCheck } from "colmena-core/settings-diagnostics";
+import { resolveExecutable } from "colmena-core";
 
 export type CommandResult = { code: number | null; stdout: string; stderr: string; error?: string };
 export type CommandRunner = (command: string, args: string[]) => Promise<CommandResult>;
@@ -46,7 +47,7 @@ export const runDoctorCommand: CommandRunner = (command, args) =>
       command = process.execPath;
       args = [npm, ...args];
     }
-    const child = spawn(command, args, {
+    const child = spawn(resolveExecutable(command), args, {
       shell: false,
       windowsHide: true,
       detached: process.platform !== "win32",

@@ -5,9 +5,9 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { createRequire } from "node:module";
 import sharp from "sharp";
-import { TENCENT_MIRROR_REGISTRY } from "colmena-core";
 import {
   buildNpmInvocation,
+  SHARP_REGISTRY,
   buildSharpInstallArgs,
   createSharpLoader,
   type SharpInstallProgress,
@@ -123,20 +123,14 @@ test("Sharp loader retries installation after a failure", async () => {
   assert.equal(installCount, 2);
 });
 
-test("Sharp install uses the npm mirror", () => {
+test("Sharp installs from the official npm registry", () => {
   const args = buildSharpInstallArgs("/tmp/sharp", SHARP_VERSION);
 
-  assert.deepEqual(args.slice(-5), [
-    "--registry",
-    TENCENT_MIRROR_REGISTRY,
-    "--prefix",
-    "/tmp/sharp",
-    `sharp@${SHARP_VERSION}`,
-  ]);
+  assert.deepEqual(args.slice(-5), ["--registry", SHARP_REGISTRY, "--prefix", "/tmp/sharp", `sharp@${SHARP_VERSION}`]);
 });
 
 test("Windows npm invocation runs npm.cmd through the shell", () => {
-  const invocation = buildNpmInvocation(["root", "-g"], "win32");
+  const invocation = buildNpmInvocation(["root", "-g"], "win32", "npm.cmd");
 
   assert.equal(invocation.shell, true);
   assert.deepEqual(invocation.args, []);
@@ -146,14 +140,15 @@ test("Windows npm invocation runs npm.cmd through the shell", () => {
 test("Windows npm invocation quotes arguments so paths with spaces survive the shell", () => {
   const invocation = buildNpmInvocation(
     buildSharpInstallArgs("C:\\Users\\Some User\\AppData\\Roaming\\Code\\User\\globalStorage\\sharp", SHARP_VERSION),
-    "win32"
+    "win32",
+    "npm.cmd"
   );
 
   assert.match(invocation.command, /--prefix" "C:\\Users\\Some User\\/);
 });
 
 test("Posix npm invocation keeps an argv list without a shell", () => {
-  const invocation = buildNpmInvocation(["root", "-g"], "darwin");
+  const invocation = buildNpmInvocation(["root", "-g"], "darwin", "npm");
 
   assert.deepEqual(invocation, { command: "npm", args: ["root", "-g"], shell: false });
 });
@@ -167,3 +162,36 @@ function createTempDir(prefix: string): string {
   tempDirs.push(dir);
   return dir;
 }
+
+test("Sharp is never loaded from the open workspace, and npm is resolved outside it", () => {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-ws-"));
+  try {
+    fs.mkdirSync(path.join(workspace, "node_modules", "@vegamo", "deepcode-cli"), { recursive: true });
+    fs.writeFileSync(path.join(workspace, "node_modules", "@vegamo", "deepcode-cli", "package.json"), "{}");
+    const anchors: string[] = [];
+    const loader = createSharpLoader(
+      {
+        workspaceRoot: workspace,
+        storageRoot: workspace,
+        sharpVersion: SHARP_VERSION,
+        notifyInstalling: async (task) => task(() => {}),
+      },
+      {
+        loadSharpFromAnchor: (anchor) => {
+          anchors.push(anchor);
+          return sharp;
+        },
+      }
+    );
+    return loader().then(() => {
+      assert.ok(anchors.length > 0);
+      assert.ok(
+        anchors.every((anchor) => !anchor.startsWith(path.join(workspace, "node_modules"))),
+        `no anchor in the workspace: ${anchors.join(", ")}`
+      );
+    });
+  } finally {
+    // The loader resolves synchronously up to the first anchor; cleanup after the assertion runs.
+    setTimeout(() => fs.rmSync(workspace, { recursive: true, force: true }), 1000).unref();
+  }
+});

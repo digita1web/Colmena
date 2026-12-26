@@ -190,6 +190,7 @@ export { normalizeFilePath, getSnippet, clearSessionState, recordFileState, getF
 export { GitFileHistory } from "./common/file-history";
 export { killProcessTree } from "./common/process-tree";
 export { TENCENT_MIRROR_REGISTRY } from "./common/npm-registry";
+export { resolveExecutable, quoteForCmd } from "./common/executable";
 export { launchNotifyScript } from "./common/notify";
 export { DEEPSEEK_V4_MODELS, supportsMultimodal, defaultsToThinkingMode } from "./common/model-capabilities";
 export type { MultimodalMode } from "./common/model-capabilities";

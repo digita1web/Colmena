@@ -2,6 +2,7 @@ import * as childProcess from "child_process";
 import * as crypto from "crypto";
 import * as fs from "fs";
 import * as path from "path";
+import { resolveExecutable } from "./executable";
 
 const FILE_HISTORY_AUTHOR_NAME = "DeepCode Checkpoint";
 const FILE_HISTORY_AUTHOR_EMAIL = "deepcode-checkpoint@localhost";
@@ -335,7 +336,7 @@ export class GitFileHistory {
     encoding: BufferEncoding | "buffer"
   ): string | Buffer {
     const gitArgs = ["-c", "core.autocrlf=false", "-c", "core.eol=lf", `--git-dir=${this.gitDir}`, ...args];
-    const result = childProcess.spawnSync("git", gitArgs, {
+    const result = childProcess.spawnSync(resolveExecutable("git"), gitArgs, {
       encoding,
       input: options.input,
       env: options.env,

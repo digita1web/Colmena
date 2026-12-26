@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { resolveExecutable } from "colmena-core";
 
 /** Edit a prompt with vim. An unchanged file preserves the original text exactly. */
 export async function editInExternalEditor(
@@ -16,7 +17,12 @@ export async function editInExternalEditor(
     await withTerminal(
       () =>
         new Promise<void>((resolve, reject) => {
-          const child = spawn("vim", [file], { cwd, stdio: "inherit", shell: false });
+          const child = // Only Windows looks up a bare program name in the current folder, here the project.
+            spawn(process.platform === "win32" ? resolveExecutable("vim") : "vim", [file], {
+              cwd,
+              stdio: "inherit",
+              shell: false,
+            });
           child.once("error", reject);
           child.once("exit", (code, signal) => {
             if (code === 0 && !signal) resolve();

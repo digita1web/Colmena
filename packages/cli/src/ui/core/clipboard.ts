@@ -3,6 +3,7 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import { isSshSession } from "../../utils/ssh";
+import { resolveExecutable } from "colmena-core";
 
 export type ClipboardImage = {
   dataUrl: string;
@@ -12,7 +13,7 @@ export type ClipboardImage = {
 function writeClipboardCommand(command: string, args: string[], text: string): Promise<boolean> {
   return new Promise((resolve) => {
     try {
-      const child = spawn(command, args, { stdio: ["pipe", "ignore", "ignore"], windowsHide: true });
+      const child = spawn(resolveExecutable(command), args, { stdio: ["pipe", "ignore", "ignore"], windowsHide: true });
       let settled = false;
       const timer = setTimeout(() => finish(false), 3000);
       function finish(success: boolean): void {
@@ -81,7 +82,7 @@ function readClipboardHtmlCommand(command: string, args: string[]): Promise<stri
   return new Promise((resolve) => {
     try {
       execFile(
-        command,
+        resolveExecutable(command),
         args,
         { encoding: "utf8", timeout: 3000, maxBuffer: 32 * 1024 * 1024, windowsHide: true },
         (error, stdout) => resolve(error || !stdout.trim() ? null : stdout)
@@ -182,7 +183,7 @@ function mimeTypeForPath(value: string): string {
 
 function tryRun(command: string, args: string[]): Buffer | null {
   try {
-    const result = spawnSync(command, args, { encoding: "buffer", maxBuffer: 32 * 1024 * 1024 });
+    const result = spawnSync(resolveExecutable(command), args, { encoding: "buffer", maxBuffer: 32 * 1024 * 1024 });
     if (result.status !== 0 || !result.stdout || result.stdout.length === 0) {
       return null;
     }
@@ -194,7 +195,7 @@ function tryRun(command: string, args: string[]): Buffer | null {
 
 function tryRunStatus(command: string, args: string[]): boolean {
   try {
-    const result = spawnSync(command, args, { encoding: "buffer", maxBuffer: 32 * 1024 * 1024 });
+    const result = spawnSync(resolveExecutable(command), args, { encoding: "buffer", maxBuffer: 32 * 1024 * 1024 });
     return result.status === 0;
   } catch {
     return false;

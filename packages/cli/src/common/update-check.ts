@@ -6,7 +6,8 @@ import * as fs from "fs";
 import * as path from "path";
 import { render, type Instance } from "ink";
 import { UpdatePrompt, type UpdatePromptChoice } from "../ui";
-import { killProcessTree, TENCENT_MIRROR_REGISTRY, t } from "colmena-core";
+import { killProcessTree, quoteForCmd, resolveExecutable, t } from "colmena-core";
+import os from "os";
 import type { PackageJson } from "../utils/package";
 
 type UpdateState = {
@@ -185,14 +186,8 @@ async function runNpmInstallGlobal(installSpec: string): Promise<boolean> {
 }
 
 async function fetchLatestNpmVersion(packageName: string): Promise<string | null> {
-  // Try Tencent mirror first for faster access in mainland China.
-  const mirrorResult = await runNpmViewLatestVersion(packageName, TENCENT_MIRROR_REGISTRY, NPM_VIEW_TIMEOUT_MS);
-  if (mirrorResult.ok) {
-    return parseNpmViewVersion(mirrorResult.stdout);
-  }
-
-  // Fall back to the official npm registry.
-  const result = await runNpmViewLatestVersion(packageName, undefined, NPM_VIEW_TIMEOUT_MS);
+  // The official registry: a mirror could announce a version that does not exist upstream.
+  const result = await runNpmViewLatestVersion(packageName, OFFICIAL_NPM_REGISTRY, NPM_VIEW_TIMEOUT_MS);
   if (!result.ok) {
     return null;
   }
@@ -248,16 +243,27 @@ function runNpmViewLatestVersion(
   });
 }
 
+const OFFICIAL_NPM_REGISTRY = "https://registry.npmjs.org/";
+
+/**
+ * Runs npm from the home folder, never the project: npm reads the .npmrc of the folder it runs in,
+ * and a project's could point the update at another registry. The program is resolved to its
+ * absolute path so an npm.cmd planted in the project cannot run instead (see resolveExecutable).
+ */
 function spawnNpm(args: string[], options: SpawnOptions): ChildProcess {
+  const cwd = os.homedir();
+  const npm = resolveExecutable("npm", process.cwd());
   if (process.platform === "win32") {
-    return spawn(["npm", ...args.map(quoteCmdArg)].join(" "), [], {
+    return spawn([quoteForCmd(npm), ...args.map(quoteCmdArg)].join(" "), [], {
       ...options,
+      cwd,
       shell: true,
     });
   }
 
-  return spawn("npm", args, {
+  return spawn(npm, args, {
     ...options,
+    cwd,
     shell: false,
   });
 }

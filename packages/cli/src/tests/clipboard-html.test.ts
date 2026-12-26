@@ -4,6 +4,15 @@ import { syncBuiltinESMExports } from "node:module";
 import { test, type TestContext } from "node:test";
 import { readClipboardHtmlAsync } from "../ui/core/clipboard";
 
+/** The program's name, whether Colmena passed a bare name or the absolute path it resolved. */
+function programName(command: string): string {
+  return command
+    .split(/[\\/]/)
+    .pop()!
+    .replace(/^colmena-not-found-/, "")
+    .replace(/\.(exe|cmd|bat|com)$/i, "");
+}
+
 function mockReader(t: TestContext, platform: NodeJS.Platform, outputs: (string | Error)[]) {
   const descriptor = Object.getOwnPropertyDescriptor(process, "platform")!;
   Object.defineProperty(process, "platform", { value: platform });
@@ -18,7 +27,7 @@ function mockReader(t: TestContext, platform: NodeJS.Platform, outputs: (string 
       callback: (error: Error | null, stdout: string) => void
     ) => {
       const output = outputs[calls.length] ?? new Error("missing helper");
-      calls.push({ command, args, options });
+      calls.push({ command: programName(command), args, options });
       queueMicrotask(() => callback(output instanceof Error ? output : null, typeof output === "string" ? output : ""));
     }
   );

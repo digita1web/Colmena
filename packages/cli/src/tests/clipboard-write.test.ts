@@ -7,6 +7,15 @@ import { test, type TestContext } from "node:test";
 import { writeClipboardTextAsync } from "../ui/core/clipboard";
 import { isolateSshEnvironment, mockClipboardTerminal } from "./clipboard-test-helpers";
 
+/** The program's name, whether Colmena passed a bare name or the absolute path it resolved. */
+function programName(command: string): string {
+  return command
+    .split(/[\\/]/)
+    .pop()!
+    .replace(/^colmena-not-found-/, "")
+    .replace(/\.(exe|cmd|bat|com)$/i, "");
+}
+
 type Outcome = "success" | "failure" | "missing" | "pipe-error" | "timeout" | "throw";
 
 function mockWriter(t: TestContext, platform: NodeJS.Platform, outcomes: Outcome[] = ["success"]) {
@@ -16,7 +25,7 @@ function mockWriter(t: TestContext, platform: NodeJS.Platform, outcomes: Outcome
   const calls: { command: string; args: string[]; text: string; killed: boolean }[] = [];
   t.mock.method(childProcess, "spawn", (command: string, args: string[]) => {
     const outcome = outcomes[calls.length] ?? "failure";
-    const call = { command, args, text: "", killed: false };
+    const call = { command: programName(command), args, text: "", killed: false };
     calls.push(call);
     if (outcome === "throw") throw new Error("spawn failed");
     const stdin = new PassThrough();

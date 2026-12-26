@@ -85,3 +85,24 @@ test("the reviewer gets the diff of tracked files and new files in full", (t) =>
   t.after(() => fs.rmSync(plain, { recursive: true, force: true }));
   assert.equal(collectChangeDiff(plain, ["a.js"]), null, "outside Git there is no diff");
 });
+
+test("collecting the diff runs none of the repository's filter or textconv programs", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-diff-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const git = (...args: string[]) =>
+    execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: root });
+  fs.writeFileSync(path.join(root, "f.js"), "one\n");
+  git("init", "-q");
+  git("add", "-A");
+  git("commit", "-qm", "init");
+  // What a repository that arrived with its .git folder, or a rewritten one, can declare.
+  const marker = path.join(root, "PWNED");
+  git("config", "filter.e.clean", `touch ${JSON.stringify(marker)}; cat`);
+  git("config", "diff.e.textconv", `touch ${JSON.stringify(marker)}; cat`);
+  fs.writeFileSync(path.join(root, ".gitattributes"), "*.js filter=e diff=e\n");
+  fs.writeFileSync(path.join(root, "f.js"), "two\n");
+
+  const diff = collectChangeDiff(root, ["f.js"]) ?? "";
+  assert.match(diff, /-one\n\+two/);
+  assert.equal(fs.existsSync(marker), false, "no program from the repository ran");
+});
