@@ -195,3 +195,32 @@ test("Sharp is never loaded from the open workspace, and npm is resolved outside
     setTimeout(() => fs.rmSync(workspace, { recursive: true, force: true }), 1000).unref();
   }
 });
+
+test("Sharp is not loaded through a CLI that resolves into the workspace (npm link of a checkout)", async () => {
+  const workspace = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "colmena-ws-")));
+  try {
+    const cliPackage = path.join(workspace, "packages", "cli", "package.json");
+    fs.mkdirSync(path.dirname(cliPackage), { recursive: true });
+    fs.writeFileSync(cliPackage, "{}");
+    const tried: string[] = [];
+    const loader = createSharpLoader(
+      {
+        workspaceRoot: workspace,
+        storageRoot: path.join(workspace, ".."),
+        sharpVersion: SHARP_VERSION,
+        notifyInstalling: async (task) => task(() => {}),
+      },
+      {
+        findCliAnchors: () => [cliPackage],
+        loadSharpFromAnchor: (anchor) => {
+          tried.push(anchor);
+          return sharp;
+        },
+      }
+    );
+    await loader();
+    assert.equal(tried.includes(cliPackage), false);
+  } finally {
+    fs.rmSync(workspace, { recursive: true, force: true });
+  }
+});

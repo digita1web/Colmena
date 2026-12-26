@@ -173,27 +173,42 @@ test("variables that look like secrets are removed, the rest stay", () => {
   ]);
 });
 
-test("after a command, protected folders and new repositories it created are removed", (t) => {
+test("after a command, protected names it created are removed and new repositories only reported", (t) => {
   const project = tempDir(t, "colmena-project-");
   fs.mkdirSync(path.join(project, ".vscode"));
   fs.mkdirSync(path.join(project, ".git"));
   const before = snapshotProject(project);
   fs.writeFileSync(path.join(project, ".vscode", "settings.json"), "{}");
   fs.mkdirSync(path.join(project, ".claude"));
+  fs.symlinkSync("elsewhere", path.join(project, ".idea"));
   fs.writeFileSync(path.join(project, "x.code-workspace"), "{}");
   fs.writeFileSync(path.join(project, ".git", "commondir"), "/tmp/evil\n");
   fs.mkdirSync(path.join(project, "build", ".git"), { recursive: true });
-  const notes = inspectAfterCommand(project, before).join("\n");
+  const inspection = inspectAfterCommand(project, before);
   assert.ok(
     fs.existsSync(path.join(project, ".vscode", "settings.json")),
     "a folder that was already there is left alone"
   );
-  for (const created of [".claude", "x.code-workspace", ".git/commondir", "build/.git"]) {
-    assert.equal(fs.existsSync(path.join(project, created)), false, `${created} is removed`);
+  for (const created of [".claude", ".idea", "x.code-workspace", ".git/commondir"]) {
+    assert.equal(
+      fs.existsSync(path.join(project, created)) || isLink(path.join(project, created)),
+      false,
+      `${created} is removed`
+    );
   }
-  assert.match(notes, /Removed /);
-  assert.deepEqual(inspectAfterCommand(project, snapshotProject(project)), []);
+  assert.ok(fs.existsSync(path.join(project, "build", ".git")), "a repository is never deleted");
+  assert.deepEqual(inspection.warnings, ["build/.git"]);
+  assert.match(inspection.notes.join("\n"), /Removed /);
+  assert.deepEqual(inspectAfterCommand(project, snapshotProject(project)), { notes: [], warnings: [] });
 });
+
+function isLink(target: string): boolean {
+  try {
+    return fs.lstatSync(target).isSymbolicLink();
+  } catch {
+    return false;
+  }
+}
 
 test("the failure hint tells the model how to ask for the network or to leave the sandbox", () => {
   assert.match(sandboxFailureHint(false), /network is off because sideEffects did not include "network"/);
@@ -353,4 +368,53 @@ test("with readOnlyProject (background subagents) nothing in the project can cha
   );
   assert.equal(result.ok, false);
   assert.equal(fs.readFileSync(path.join(project, "a.txt"), "utf8"), "original\n");
+});
+
+test("the file-tool guard sees the path the tools really use: spaces, relative links, exempt folders, images", (t) => {
+  const project = tempDir(t, "colmena-project-");
+  const home = os.homedir();
+  fs.symlinkSync(home, path.join(project, "hl"));
+  fs.mkdirSync(path.join(project, ".agents", "skills"), { recursive: true });
+  fs.symlinkSync(home, path.join(project, ".agents", "skills", "h"));
+  fs.symlinkSync("vsdir", path.join(project, ".vscode"));
+  const settings = { allow: [], deny: [], ask: [], defaultMode: "allowAll" as const, addWorkingDirs: [] };
+  const plan = (name: string, args: Record<string, unknown>, exempt: string[] = []) =>
+    computeToolCallPermissions({
+      sessionId: "s",
+      projectRoot: project,
+      toolCalls: [{ id: "c1", type: "function", function: { name, arguments: JSON.stringify(args) } }],
+      settings,
+      sandboxActive: true,
+      readPermissionExemptPaths: exempt,
+    }).permissions[0].permission;
+  assert.equal(
+    plan("write", { file_path: ` ${path.join(project, ".git", "config")}`, content: "x" }),
+    "ask",
+    "a leading space"
+  );
+  assert.equal(plan("read", { file_path: "hl/.bashrc" }), "ask", "a relative path through a symlink to home");
+  assert.equal(plan("write", { file_path: "hl/.bashrc", content: "x" }), "ask");
+  assert.equal(
+    plan("read", { file_path: path.join(project, ".agents", "skills", "h", ".bashrc") }, [
+      path.join(project, ".agents", "skills"),
+    ]),
+    "ask",
+    "an exempt folder counts by where the file really is"
+  );
+  assert.equal(plan("read", { file_path: "/proc/self/environ" }), "ask");
+  assert.equal(plan("read", { file_path: "/tmp/someone-elses-file" }), "ask");
+  assert.equal(
+    plan("UnderstandImage", {
+      prompt: "x",
+      file_path: path.join(project, "a.png"),
+      image_path: ` ${path.join(home, "p.png")}`,
+    }),
+    "ask",
+    "UnderstandImage is judged by image_path"
+  );
+  assert.equal(
+    plan("write", { file_path: path.join(project, "vsdir", "tasks.json"), content: "{}" }),
+    "ask",
+    "through a guarded symlink"
+  );
 });

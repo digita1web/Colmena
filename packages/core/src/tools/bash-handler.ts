@@ -89,7 +89,8 @@ export async function handleBashTool(
 
   const before = launch.sandboxed ? snapshotProject(context.projectRoot) : null;
   const execution = await executeShellCommand(shellPath, launch, startCwd, command, context);
-  const sandboxNotes = before ? inspectAfterCommand(context.projectRoot, before) : [];
+  const inspection = before ? inspectAfterCommand(context.projectRoot, before) : { notes: [], warnings: [] };
+  const sandboxNotes = inspection.notes;
   context.signal?.throwIfAborted();
   const result = buildToolCommandResult(
     execution.stdout,
@@ -116,10 +117,32 @@ export async function handleBashTool(
       result.output = `${result.output}${result.output && !result.output.endsWith("\n") ? "\n" : ""}${sandboxFailureHint(launch.network)}`;
     }
     const errorMessage = buildErrorMessage(result.exitCode, result.signal, execution.error, execution.timedOut);
-    return formatResult({ ...result, ok: false }, "bash", errorMessage);
+    return withSandboxWarnings(formatResult({ ...result, ok: false }, "bash", errorMessage), inspection.warnings);
   }
 
-  return formatResult(result, "bash");
+  return withSandboxWarnings(formatResult(result, "bash"), inspection.warnings);
+}
+
+/** Paths a sandboxed command created that the user must hear about; the session shows them. */
+function withSandboxWarnings(result: ToolExecutionResult, warnings: string[]): ToolExecutionResult {
+  return warnings.length > 0 ? { ...result, metadata: { ...result.metadata, sandbox_warnings: warnings } } : result;
+}
+
+/** Background commands still running, so what they leave can be checked when Colmena closes. */
+const unfinishedBackground = new Map<string, { projectRoot: string; before: ReturnType<typeof snapshotProject> }>();
+
+/**
+ * Checks what background commands that are still running have left so far, as their own close
+ * handler would. Called when a session is disposed: the commands die with Colmena (bwrap's
+ * --die-with-parent) and would otherwise never be inspected. Returns the paths to warn about.
+ */
+export function inspectUnfinishedBackgroundCommands(): string[] {
+  const warnings: string[] = [];
+  for (const [id, pending] of unfinishedBackground) {
+    warnings.push(...inspectAfterCommand(pending.projectRoot, pending.before).warnings);
+    unfinishedBackground.delete(id);
+  }
+  return warnings;
 }
 
 type Launch = { file: string; args: string[]; sandboxed: boolean; network: boolean };
@@ -438,6 +461,7 @@ function startBackgroundShellCommand(
   const detached = process.platform !== "win32";
   const configuredEnv = context.createOpenAIClient?.().env ?? {};
   const before = launch.sandboxed ? snapshotProject(context.projectRoot) : null;
+  if (before) unfinishedBackground.set(taskId, { projectRoot: context.projectRoot, before });
   const child = spawn(launch.file, launch.args, {
     cwd,
     env: buildShellEnv(shellPath, configuredEnv),
@@ -489,8 +513,9 @@ function startBackgroundShellCommand(
 
   child.on("close", (code, signal) => {
     const markerResult = stripMarker(stdout, marker);
-    const notes = before ? inspectAfterCommand(context.projectRoot, before) : [];
-    const finalOutput = [joinOutput(markerResult.output, stderr), ...notes].filter(Boolean).join("\n");
+    unfinishedBackground.delete(taskId);
+    const inspection = before ? inspectAfterCommand(context.projectRoot, before) : { notes: [], warnings: [] };
+    const finalOutput = [joinOutput(markerResult.output, stderr), ...inspection.notes].filter(Boolean).join("\n");
     const result = buildToolCommandResult(
       stdout,
       stderr,
@@ -519,6 +544,7 @@ function startBackgroundShellCommand(
       shellPath,
       startedAtMs,
       completedAtMs: Date.now(),
+      ...(inspection.warnings.length > 0 ? { sandboxWarnings: inspection.warnings } : {}),
     });
   });
 

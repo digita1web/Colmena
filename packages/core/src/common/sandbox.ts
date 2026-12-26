@@ -238,9 +238,12 @@ export const PROTECTED_PROJECT_PATHS = [
 
 /** Variables passed to commands whose names look like credentials, removed in the sandbox. */
 const SECRET_VARIABLE =
-  /(TOKEN|SECRET|PASSWORD|PASSWD|PASSPHRASE|API_?KEY|ACCESS_?KEY|PRIVATE_?KEY|CREDENTIAL|COOKIE|SESSION|AUTH|KEY$|_KEY_|_PASS$|_PASS_|^(?!OLD)\w*PWD$|DSN|WEBHOOK|LICENSE|LOGIN|SIGNING|_SK$|^SK_|MASTER|KUBECONFIG|DOCKER_HOST|VAULT_)/i;
+  /(TOKEN|SECRET|PASSWORD|PASSWD|PASSPHRASE|API_?KEY|ACCESS_?KEY|PRIVATE_?KEY|CREDENTIAL|COOKIE|SESSION|AUTH|KEY$|_KEY_|_PASS$|_PASS_|^(?!OLD)\w*PWD$|DSN|WEBHOOK|LICENSE|LOGIN|SIGNING|_SK$|^SK_|MASTER|KUBECONFIG|DOCKER_HOST|VAULT_|JWT|_PAT$|^PAT_|MNEMONIC|SEED|SALT|CONNECTION_?STRING)/i;
 /** user:password@ inside a URL (DATABASE_URL, REDIS_URL, a proxy with credentials). */
-const CREDENTIALS_IN_URL = /:\/\/[^/\s:@]+:[^/\s@]+@/;
+const CREDENTIALS_IN_URL = /:\/\/[^/\s@]*:[^/\s@]+@/;
+/** Secrets carried in a value whatever the name: query passwords, Azure account keys, JWTs. */
+const SECRET_VALUE =
+  /([?&;](password|passwd|pwd|secret|token|key)=)|AccountKey=|SharedAccessKey=|\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\./i;
 const SECRET_PREFIX =
   /^(AWS_|AZURE_|GOOGLE_|GCLOUD_|GH_|GITHUB_|GITLAB_|NPM_|CLAUDE_CODE_|ANTHROPIC_|OPENAI_|DEEPSEEK_|VSCODE_IPC|GNOME_KEYRING|KDE_|SSH_|GPG_|DBUS_)/;
 const ALWAYS_UNSET = ["DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "XDG_RUNTIME_DIR"];
@@ -250,7 +253,10 @@ export function secretVariableNames(names: Iterable<string>, env: NodeJS.Process
   return [...names].filter(
     (name) =>
       name !== "PWD" &&
-      (SECRET_VARIABLE.test(name) || SECRET_PREFIX.test(name) || CREDENTIALS_IN_URL.test(env[name] ?? ""))
+      (SECRET_VARIABLE.test(name) ||
+        SECRET_PREFIX.test(name) ||
+        CREDENTIALS_IN_URL.test(env[name] ?? "") ||
+        SECRET_VALUE.test(env[name] ?? ""))
   );
 }
 
@@ -265,6 +271,16 @@ function exists(target: string): fs.Stats | null {
 function isInside(root: string, target: string): boolean {
   const relative = path.relative(root, target);
   return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
+}
+
+/** Whether the path exists itself, even as a dangling symlink. */
+function lexists(target: string): boolean {
+  try {
+    fs.lstatSync(target);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function isSymlink(target: string): boolean {
@@ -435,7 +451,9 @@ export function buildSandboxArgs(options: SandboxCommand, shellPath: string, she
   protectGit(args, project, options.gitWrite === true);
   for (const relative of PROTECTED_PROJECT_PATHS) {
     const target = path.join(project, relative);
-    if (exists(target)) args.push("--ro-bind", target, target);
+    // bwrap cannot mount onto a symlink, and trying would make every command fail; a symlinked
+    // name is left to the write guard, which follows it.
+    if (exists(target) && !isSymlink(target)) args.push("--ro-bind", target, target);
   }
   for (const entry of safeReaddir(project)) {
     if (entry.endsWith(".code-workspace")) args.push("--ro-bind", path.join(project, entry), path.join(project, entry));
@@ -597,6 +615,9 @@ function protectGit(args: string[], project: string, gitWrite: boolean): void {
         }
       }
       args.push("--bind", gitPath, gitPath);
+      // A mount point cannot be renamed, so .git/modules cannot be swapped for a planted copy.
+      const modules = path.join(gitPath, "modules");
+      if (exists(modules)?.isDirectory() && !isSymlink(modules)) args.push("--bind", modules, modules);
       for (const name of ["config", "hooks", "config.worktree", "info"]) {
         const target = path.join(gitPath, name);
         if (exists(target)) args.push("--ro-bind", target, target);
@@ -610,11 +631,20 @@ function protectGit(args: string[], project: string, gitWrite: boolean): void {
     args.push("--ro-bind", target, target);
   }
   const { includes, hooks } = gitConfigTargets(project);
+  const realProject = realOrSelf(project);
+  // Only targets that really are inside the project, reached without a symlink: otherwise creating
+  // them would write outside it, and a symlink mount point would make every command fail.
+  const safe = (target: string) => {
+    let existing = target;
+    while (!fs.existsSync(existing) && path.dirname(existing) !== existing) existing = path.dirname(existing);
+    return isInside(realProject, realOrSelf(existing)) && !isSymlink(target);
+  };
   for (const target of includes) {
-    if (target === path.join(gitPath, "config")) continue;
+    if (target === path.join(gitPath, "config") || !safe(target)) continue;
     // A missing included file is created empty so it can be protected; git treats both the same.
     if (!exists(target)) {
       try {
+        fs.mkdirSync(path.dirname(target), { recursive: true });
         fs.writeFileSync(target, "", { flag: "wx" });
       } catch {
         continue;
@@ -623,6 +653,7 @@ function protectGit(args: string[], project: string, gitWrite: boolean): void {
     args.push("--ro-bind", target, target);
   }
   for (const target of hooks) {
+    if (!safe(target)) continue;
     if (!exists(target)) {
       try {
         fs.mkdirSync(target, { recursive: true });
@@ -669,7 +700,7 @@ export type ProjectSnapshot = {
 function protectedNamesPresent(project: string): Set<string> {
   const present = new Set<string>();
   for (const relative of [...PROTECTED_PROJECT_PATHS, ".git/commondir", ".git/config.worktree"]) {
-    if (fs.existsSync(path.join(project, relative))) present.add(relative);
+    if (lexists(path.join(project, relative))) present.add(relative);
   }
   for (const entry of safeReaddir(project)) if (entry.endsWith(".code-workspace")) present.add(entry);
   return present;
@@ -687,46 +718,49 @@ export function snapshotProject(projectRoot: string): ProjectSnapshot {
   };
 }
 
+/** What a command left behind: notes for the model, and warnings the user must see. */
+export type CommandInspection = { notes: string[]; warnings: string[] };
+
 /**
- * After a sandboxed command, foreground or background: removes what it created that would run
- * programs outside the sandbox. That is a protected folder or file (a .vscode task that runs on
- * folder open, a .git/commondir that points git at another config, a .code-workspace) and any new
- * .git, nested or at the root, whose config git would obey. Returns notes for the model, empty when
- * nothing changed. Written for the model, so they stay in English.
+ * After a sandboxed command, foreground or background. Protected folders and files it created at the
+ * project root (a .vscode task that runs on folder open, a .git/commondir that points git at another
+ * config, a .code-workspace) are removed: they did not exist before, so nothing of the user's is lost.
+ * New Git repositories are never deleted, since one could hold real history; they are reported to
+ * the user, whose git would obey their config. Notes are written for the model, in English.
  */
-export function inspectAfterCommand(projectRoot: string, before: ProjectSnapshot): string[] {
+export function inspectAfterCommand(projectRoot: string, before: ProjectSnapshot): CommandInspection {
   const project = path.resolve(projectRoot);
   const notes: string[] = [];
+  const warnings: string[] = [];
   const removed: string[] = [];
-  const remove = (relative: string) => {
-    if (writtenByFileTool(path.join(project, relative), before.takenAt)) return;
+  for (const relative of protectedNamesPresent(project)) {
+    if (before.existing.has(relative) || writtenByFileTool(path.join(project, relative), before.takenAt)) continue;
     try {
       fs.rmSync(path.join(project, relative), { recursive: true, force: true });
       removed.push(relative);
     } catch {
-      notes.push(
-        `[colmena] ${relative} was created by this command and could not be removed; tell the user to delete it.`
-      );
+      warnings.push(relative);
     }
-  };
-  for (const relative of protectedNamesPresent(project)) if (!before.existing.has(relative)) remove(relative);
-  const after = gitEntries(project);
-  for (const relative of after.paths) if (!before.repositories.has(relative)) remove(relative);
+  }
   if (removed.length > 0) {
     notes.push(
-      `[colmena] Removed ${removed.join(", ")}: sandboxed commands may not create these, because git, editors or other tools would run programs from them outside the sandbox. If the user asked for one, create it with the write tool, which asks the user first, or ask the user to run the command themselves.`
+      `[colmena] Removed ${removed.join(", ")}: sandboxed commands may not create these, because git, editors or other tools would run programs from them outside the sandbox. If the user asked for one, create it with the write tool, which asks the user first.`
+    );
+  }
+  const after = gitEntries(project);
+  const added = [...after.paths].filter((relative) => !before.repositories.has(relative));
+  if (added.length > 0) {
+    warnings.push(...added);
+    notes.push(
+      `[colmena] This command created Git metadata inside the project (${added.slice(0, 5).join(", ")}). The user has been warned, because their git would obey its config; explain why it was needed.`
     );
   }
   const inode = exists(path.join(project, ".git"))?.ino ?? null;
   if (before.gitInode !== null && inode !== before.gitInode) {
-    notes.push(
-      "[colmena] The project's .git was replaced during this command. Tell the user to check it before running git."
-    );
+    warnings.push(".git");
+    notes.push("[colmena] The project's .git was replaced during this command. The user has been warned.");
   }
-  if (!before.complete || !after.complete) {
-    notes.push("[colmena] The project is too large to check fully for new Git repositories after this command.");
-  }
-  return notes;
+  return { notes, warnings };
 }
 
 /** Added to a failed sandboxed command's output. Written for the model, so it stays in English. */

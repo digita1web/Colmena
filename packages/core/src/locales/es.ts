@@ -1113,6 +1113,8 @@ export const es: Messages = {
     kQuit: "Sale",
   },
   sandbox: {
+    createdWarning:
+      "Aislamiento: un comando del agente creó {{paths}} dentro del proyecto. Git o tu editor podrían ejecutar programas desde ahí: revísalo antes de usar git en esa carpeta o de abrirla en el editor.",
     unavailableMissing:
       "Aislamiento: bubblewrap no está instalado, así que los comandos del agente corren sin aislar. Instálalo con sudo apt install bubblewrap, o apaga este aviso con sandbox.enabled en false.",
     unavailableBlocked:

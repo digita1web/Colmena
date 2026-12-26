@@ -1105,6 +1105,8 @@ export const en = {
     kQuit: "Quit",
   },
   sandbox: {
+    createdWarning:
+      "Sandbox: an agent command created {{paths}} inside the project. Git or your editor could run programs from there: check it before using git in that folder or opening it in the editor.",
     unavailableMissing:
       "Sandbox: bubblewrap is not installed, so the agent's commands run unsandboxed. Install it with sudo apt install bubblewrap, or turn this notice off with sandbox.enabled set to false.",
     unavailableBlocked:

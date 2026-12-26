@@ -59,6 +59,7 @@ import {
 } from "./tools/executor";
 import { formatEditCheckFeedback, isCheckableFile } from "./common/code-intel";
 import { getCodeIntelClient } from "./common/code-intel-client";
+import { inspectUnfinishedBackgroundCommands } from "./tools/bash-handler";
 import { detectSandboxSupport, type ResolvedSandbox } from "./common/sandbox";
 import { McpManager } from "./mcp/mcp-manager";
 import { removeConnectorFromUserSettings } from "./mcp/connector-catalog";
@@ -762,6 +763,8 @@ export class SessionManager {
     for (const controller of this.titleControllers.values()) controller.abort();
     this.titleControllers.clear();
     this.killLiveProcesses();
+    // Background commands die with Colmena; what they left in the project is checked now.
+    if (!this.isSubagent) inspectUnfinishedBackgroundCommands();
     this.sessionPermissionAllows.clear();
     this.processTimeoutControls.clear();
     this.mcpManager.disconnect();
@@ -4987,6 +4990,10 @@ ${agentInstructions}
         await this.addEditCheck(execution, textBeforeEdit);
         if (this.isInterrupted(sessionId)) return { waitingForUser: false };
         if (execution.result.awaitUserResponse === true) waitingForUser = true;
+        const sandboxWarnings = execution.result.metadata?.sandbox_warnings;
+        if (Array.isArray(sandboxWarnings) && sandboxWarnings.length > 0) {
+          this.warnSandboxCreated(sessionId, sandboxWarnings.map(String));
+        }
         if (execution.result.name === "bash" && execution.result.metadata?.backgroundTaskId === undefined) {
           this.recordVerificationCommand(sessionId, readBashCommand(toolCall), execution.result.ok);
         }
@@ -5010,6 +5017,11 @@ ${agentInstructions}
       this.appendSessionMessage(sessionId, followUpMessage);
     }
     return { waitingForUser };
+  }
+
+  /** Tells the user what a sandboxed command created that their git or editor would act on. */
+  private warnSandboxCreated(sessionId: string, paths: string[]): void {
+    this.showQualityNotice(sessionId, t("sandbox.createdWarning", { paths: listFiles(paths) }), true);
   }
 
   private sandboxNoticeShown = false;
@@ -5311,8 +5323,10 @@ ${agentInstructions}
       error?: string;
       completedAtMs: number;
       startedAtMs: number;
+      sandboxWarnings?: string[];
     }
   ): void {
+    if (completion.sandboxWarnings?.length) this.warnSandboxCreated(sessionId, completion.sandboxWarnings);
     const status = completion.ok ? "completed" : "failed";
     const exitText =
       completion.exitCode !== null

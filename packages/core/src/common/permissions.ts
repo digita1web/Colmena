@@ -264,6 +264,7 @@ const GUARDED_PROJECT_NAMES = new Set([
   ".yarnrc.yml",
   ".mcp.json",
   ".gemini",
+  ".agents",
 ]);
 
 function guardedProjectPath(projectRoot: string, filePath: string): boolean {
@@ -273,38 +274,101 @@ function guardedProjectPath(projectRoot: string, filePath: string): boolean {
   return GUARDED_PROJECT_NAMES.has(parts[0]) || parts.includes(".git") || /\.code-workspace$/.test(parts[0]);
 }
 
+/** The path a file tool will use: trimmed like the handlers trim it, relative paths taken from the project. */
+function fileToolTarget(raw: unknown, projectRoot: string): string | null {
+  if (typeof raw !== "string" || !raw.trim()) return null;
+  const normalized = normalizeFilePath(raw.trim());
+  return isAbsoluteFilePath(normalized) ? path.resolve(normalized) : path.resolve(projectRoot, normalized);
+}
+
+function realProjectRoot(projectRoot: string): string {
+  try {
+    return fs.realpathSync(projectRoot);
+  } catch {
+    return path.resolve(projectRoot);
+  }
+}
+
+function inside(root: string, target: string): boolean {
+  const relative = path.relative(root, target);
+  return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
+}
+
+/** A guarded name at the project root that is a symlink, followed to where it really points. */
+function guardedSymlinkTargets(projectRoot: string): string[] {
+  const targets: string[] = [];
+  for (const name of GUARDED_PROJECT_NAMES) {
+    const entry = path.join(projectRoot, name);
+    try {
+      // Read the link itself: it may point at a folder that does not exist yet.
+      if (fs.lstatSync(entry).isSymbolicLink()) {
+        targets.push(realPathOfTarget(path.resolve(path.dirname(entry), fs.readlinkSync(entry))));
+      }
+    } catch {
+      // Not there.
+    }
+  }
+  return targets;
+}
+
+/** Folders outside home whose files are the system's or other programs' secrets: the environment, sockets, temp files. */
+const SENSITIVE_SYSTEM_ROOTS = [
+  "/proc",
+  "/sys",
+  "/run",
+  "/var/run",
+  "/dev",
+  "/tmp",
+  "/var/tmp",
+  "/var/lib",
+  "/root",
+  "/home",
+];
+
 function sandboxFileGuard(toolCall: PermissionToolCall, options: ComputeToolCallPermissionsOptions): PermissionScope[] {
   const name = toolCall.function.name.toLowerCase();
   const args = parseToolArgumentsForPermissions(toolCall.function.arguments);
+  const project = path.resolve(options.projectRoot);
+  const realProject = realProjectRoot(project);
+  const inProject = (real: string) => inside(realProject, real) || inside(project, real);
+
   if (name === "write" || name === "edit") {
-    const filePath = normalizeFilePath(
-      name === "edit"
-        ? resolveEditPermissionPath(options.sessionId, args, options.resolveSnippetPath)
-        : typeof args.file_path === "string"
-          ? args.file_path
-          : ""
-    );
-    if (!isAbsoluteFilePath(filePath)) return [];
-    const real = realPathOfTarget(filePath);
-    if (
-      !isPathInProject(options.projectRoot, real) &&
-      !isPathInAnyDirectory(options.projectRoot, real, ["/tmp", "/private/tmp"])
-    )
-      return ["write-out-cwd"];
-    return guardedProjectPath(options.projectRoot, filePath) || guardedProjectPath(options.projectRoot, real)
-      ? ["write-in-cwd"]
-      : [];
+    const targets = [fileToolTarget(args.file_path, project)];
+    if (name === "edit" && typeof args.snippet_id === "string") {
+      const snippetPath = options.resolveSnippetPath?.(options.sessionId, args.snippet_id.trim());
+      if (snippetPath) targets.push(fileToolTarget(snippetPath, project));
+    }
+    const scopes = new Set<PermissionScope>();
+    for (const target of targets) {
+      if (!target) continue;
+      const real = realPathOfTarget(target);
+      if (!inProject(real)) {
+        scopes.add("write-out-cwd");
+        continue;
+      }
+      const viaGuardedLink = guardedSymlinkTargets(project).some((linked) => inside(linked, real));
+      if (guardedProjectPath(project, target) || guardedProjectPath(realProject, real) || viaGuardedLink) {
+        scopes.add("write-in-cwd");
+      }
+    }
+    return [...scopes];
   }
+
   if (name === "read" || name === "readimage" || name === "understandimage") {
-    const raw =
-      typeof args.file_path === "string" ? args.file_path : typeof args.image_path === "string" ? args.image_path : "";
-    const filePath = normalizeFilePath(raw);
-    if (!isAbsoluteFilePath(filePath)) return [];
-    const real = realPathOfTarget(filePath);
-    if (isPathInProject(options.projectRoot, real)) return [];
-    if (isPathInAnyDirectory(options.projectRoot, filePath, options.readPermissionExemptPaths)) return [];
-    // Outside the home folder (system headers, /usr/lib) there is nothing of the user's to protect.
-    return isPathInAnyDirectory(options.projectRoot, real, [os.homedir()]) ? ["read-out-cwd"] : [];
+    // Each tool's own argument: UnderstandImage reads image_path, the others file_path.
+    const target = fileToolTarget(name === "understandimage" ? args.image_path : args.file_path, project);
+    if (!target) return [];
+    const real = realPathOfTarget(target);
+    if (inProject(real)) return [];
+    // Exempt folders (skill folders) count only by where the file really is.
+    const exempt = (options.readPermissionExemptPaths ?? []).map((dir) => realPathOfTarget(path.resolve(project, dir)));
+    if (exempt.some((dir) => !inProject(dir) && inside(dir, real))) return [];
+    // Colmena's own output files for commands whose output was too long to show in full.
+    const own = [path.join(os.tmpdir(), "colmena-output"), path.join(os.tmpdir(), "colmena-background")];
+    if (own.some((dir) => inside(realPathOfTarget(dir), real))) return [];
+    const home = realPathOfTarget(os.homedir());
+    if (inside(home, real) || SENSITIVE_SYSTEM_ROOTS.some((root) => inside(root, real))) return ["read-out-cwd"];
+    return [];
   }
   return [];
 }

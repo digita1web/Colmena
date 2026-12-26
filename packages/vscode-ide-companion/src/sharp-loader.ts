@@ -53,7 +53,11 @@ export function createSharpLoader(
   };
 
   async function loadSharp(): ReturnType<SharpLoader> {
+    const workspace = realOrSelf(options.workspaceRoot);
     for (const anchor of [...dependencies.findCliAnchors(options.workspaceRoot), cacheAnchor]) {
+      // A CLI installed from a checkout of the open folder (npm link) resolves into the workspace,
+      // where a project could have planted its own sharp: such anchors are never used.
+      if (resolvesInto(workspace, anchor)) continue;
       const sharp = dependencies.loadSharpFromAnchor(anchor);
       if (sharp) {
         return sharp;
@@ -130,6 +134,25 @@ function findCliAnchors(workspaceRoot: string): string[] {
   }
 
   return [...new Set(anchors)];
+}
+
+function realOrSelf(target: string): string {
+  try {
+    return fs.realpathSync(target);
+  } catch {
+    return path.resolve(target);
+  }
+}
+
+/** Whether an anchor, or the sharp it would load, really lives inside the workspace. */
+function resolvesInto(workspace: string, anchor: string): boolean {
+  if (!path.isAbsolute(anchor)) return false;
+  if (isInside(workspace, realOrSelf(anchor))) return true;
+  try {
+    return isInside(workspace, realOrSelf(createRequire(anchor).resolve("sharp")));
+  } catch {
+    return false;
+  }
 }
 
 function loadSharpFromAnchor(anchor: string): SharpModule | null {

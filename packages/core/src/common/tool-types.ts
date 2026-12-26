@@ -107,6 +107,8 @@ export type BackgroundProcessCompletion = {
   shellPath: string;
   startedAtMs: number;
   completedAtMs: number;
+  /** Paths the command created inside the project that the user must hear about (sandbox). */
+  sandboxWarnings?: string[];
 };
 
 export type ProcessTimeoutInfo = {
