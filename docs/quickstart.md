@@ -29,6 +29,8 @@ Para comprobar que quedó instalado:
 colmena --version
 ```
 
+La extensión de VS Code está en el [Marketplace](https://marketplace.visualstudio.com/items?itemName=digita1web.colmena): en VS Code abre Extensiones y busca "Colmena". En Cursor, VSCodium y otros editores compatibles se instala desde [Open VSX](https://open-vsx.org/extension/digita1web/colmena). Usa la misma configuración que el comando.
+
 ## Configurar DeepSeek
 
 Crea el archivo `~/.colmena/settings.json` con tu clave:
@@ -175,7 +177,7 @@ Con MCP, Colmena se conecta a GitHub, navegadores, bases de datos u otros servic
 
 Colmena puede leer archivos, editar código y correr comandos. Tú decides qué hace sin preguntar, qué necesita tu confirmación y qué tiene prohibido.
 
-Por defecto trabaja sin pedir permiso para cada paso, así puede leer, escribir y correr comandos de corrido. Si prefieres más cuidado, configura permisos estrictos y te preguntará antes de lo más riesgoso. Detalles en [permission.md](permission.md).
+Por defecto trabaja sin pedir permiso para cada paso, así puede leer, escribir y correr comandos de corrido. Si prefieres más cuidado, configura permisos estrictos y te preguntará antes de lo más riesgoso; en VS Code, el modo Preguntar lo hace desde el panel. Detalles en [permission.md](permission.md).
 
 Pase lo que pase con los permisos, Colmena revisa cada cambio antes de entregarlo: pruebas, lint, tipos, claves escritas en el código, comandos inseguros y dependencias vulnerables. Eso se explica en [calidad.md](calidad.md).
 

@@ -68,7 +68,7 @@ Crea `~/.colmena/settings.json` con tu clave:
 
 Entra a la carpeta de tu proyecto y escribe `colmena`. Para revisar que todo quedó bien configurado: `colmena --doctor`.
 
-**VS Code:** instálala desde el [Marketplace](https://marketplace.visualstudio.com/items?itemName=digita1web.colmena) (en VS Code, busca "Colmena" en Extensiones) o desde la terminal con `code --install-extension digita1web.colmena`. El chat aparece con el ícono de la abeja y usa la misma configuración. También está el `.vsix` de cada [versión](https://github.com/digita1web/Colmena/releases/latest).
+**VS Code:** instálala desde el [Marketplace](https://marketplace.visualstudio.com/items?itemName=digita1web.colmena) (en VS Code, busca "Colmena" en Extensiones) o desde la terminal con `code --install-extension digita1web.colmena`. En Cursor, VSCodium y otros editores compatibles está en [Open VSX](https://open-vsx.org/extension/digita1web/colmena). El chat aparece con el ícono de la abeja y usa la misma configuración. También está el `.vsix` de cada [versión](https://github.com/digita1web/Colmena/releases/latest).
 
 Para compilar desde el código, ver [Desarrollo](#desarrollo).
 

@@ -1,6 +1,6 @@
 # Quickstart
 
-Colmena is an open-source terminal AI coding assistant for the DeepSeek-V4 model, supporting deep thinking, reasoning effort control, and extend its capabilities with Skills and MCP.
+Colmena is an AI coding agent for DeepSeek models. It works in the terminal and in VS Code, reads your project, edits files and runs commands, and does not call a change done until the project's tests, lint and type checks pass. Skills and MCP servers extend it.
 
 ## Prerequisites
 
@@ -11,7 +11,13 @@ Before you start, make sure you have:
 
 ## Install
 
-Install Colmena globally with npm:
+Install it from npm:
+
+```bash
+npm install -g @digita1web/colmena
+```
+
+To build it from source instead:
 
 ```bash
 git clone https://github.com/digita1web/Colmena.git
@@ -19,44 +25,43 @@ cd Colmena && npm ci && npm run generate && npm run build
 cd packages/cli && npm link
 ```
 
-Check the installed version:
+Check that it is installed:
 
 ```bash
 colmena --version
 ```
 
-## Configure DeepSeek-V4
+The VS Code extension is on the [Marketplace](https://marketplace.visualstudio.com/items?itemName=digita1web.colmena): in VS Code open Extensions and search for "Colmena". In Cursor, VSCodium and other compatible editors, install it from [Open VSX](https://open-vsx.org/extension/digita1web/colmena). It uses the same configuration as the command.
 
-Colmena recommends `deepseek-v4-pro` and also supports `deepseek-v4-flash`. Create `~/.colmena/settings.json` and add your DeepSeek model configuration:
+## Configure DeepSeek
+
+Create `~/.colmena/settings.json` with your key:
 
 ```json
 {
   "env": {
-    "MODEL": "deepseek-v4-pro",
+    "MODEL": "deepseek-flash",
     "BASE_URL": "https://api.deepseek.com",
     "API_KEY": "sk-..."
   },
   "thinkingEnabled": true,
-  "reasoningEffort": "max"
+  "reasoningEffort": "high"
 }
 ```
 
-Replace `API_KEY` with your DeepSeek API key.
+Replace `sk-...` with your key. `deepseek-flash` is fast and cheap, and fine for everyday work. Colmena switches to `deepseek-v4-pro` on its own where a mistake costs more: to review large changes, to plan a large task and to find the cause of a test that keeps failing. To use pro for everything, set `"MODEL": "deepseek-v4-pro"`.
 
 Common fields:
 
 | Field | Description |
 | ----- | ----------- |
-| `env.MODEL` | DeepSeek model name, recommended `deepseek-v4-pro` |
-| `env.BASE_URL` | DeepSeek API endpoint, default `https://api.deepseek.com` |
-| `env.API_KEY` | DeepSeek API key |
-| `thinkingEnabled` | Whether to enable thinking mode |
-| `reasoningEffort` | Reasoning effort: `"low"`, `"high"`, or `"max"` |
+| `env.MODEL` | The main model, for example `deepseek-flash` or `deepseek-v4-pro` |
+| `env.BASE_URL` | The API endpoint, default `https://api.deepseek.com` |
+| `env.API_KEY` | Your DeepSeek key |
+| `thinkingEnabled` | Whether the model thinks before answering |
+| `reasoningEffort` | How much it thinks: `"low"`, `"high"` or `"max"` |
 
-You can also create `.colmena/settings.json` inside a project to customize the model, permissions, or MCP settings for that project only.
-
-
-For all configuration options, see [configuration_en.md](configuration_en.md).
+A project can have its own `.colmena/settings.json` to change the model, permissions or MCP servers for that project only. For all configuration options, see [configuration_en.md](configuration_en.md).
 
 ## Start
 
@@ -123,12 +128,18 @@ Type `/` in the input box to open the command menu.
 | `/resume` | Choose a previous conversation to continue |
 | `/fork` | Fork the current conversation |
 | `/continue` | Continue the current conversation or resume the latest one |
+| `/plan` | Turn plan mode on or off: the agent plans without editing |
+| `/compact` | Summarize the conversation to free up context |
+| `/consumo` | Tokens, cache and cost of the session |
+| `/contexto` | What takes up the model's context |
+| `/ajustes` | Settings in a menu |
 | `/copy` | Copy the last assistant response's text to the clipboard |
 | `/model` | Switch model, thinking mode, and reasoning effort |
 | `/permissions` | Configure tool permissions interactively |
 | `/init` | Create an `AGENTS.md` instruction file for the current project |
 | `/skills` | Show available Agent Skills |
-| `/mcp` | Show MCP server status and available tools |
+| `/mcp` | Show MCP servers and their tools, and sign in |
+| `/conectores` | Add official connectors: GitHub, Supabase, Cloudflare and more |
 | `/undo` | Restore code and/or conversation to an earlier point |
 | `/raw` | Change the display mode |
 | `/exit` | Quit Colmena |
@@ -166,7 +177,7 @@ For more details, see [agent-skills_en.md](agent-skills_en.md).
 
 ## Connect External Tools
 
-Use MCP to connect Colmena to GitHub, browsers, databases, or other services.
+Use MCP to connect Colmena to GitHub, browsers, databases, or other services. `/conectores` adds verified official connectors with Enter.
 
 After configuring MCP, run:
 
@@ -182,13 +193,13 @@ For setup instructions, see [mcp_en.md](mcp_en.md).
 
 Colmena may read files, edit code, or run commands. You can configure which actions are allowed automatically, which require confirmation, and which are denied.
 
-Colmena supports YOLO mode by default, so it can smoothly read and write files, run commands, and continue common coding tasks. If you prefer a more cautious setup, use strict permissions so Colmena asks before higher-risk actions.
+By default it works without asking for each step, so it can read, write and run commands in one go. For more caution, set strict permissions and it asks before the riskier actions; in VS Code, the Ask mode does that from the panel. For details, see [permission_en.md](permission_en.md).
 
-For details, see [permission_en.md](permission_en.md).
+Whatever the permissions, Colmena checks every change before handing it over: tests, lint, type checks, keys written in the code, unsafe commands and vulnerable dependencies. See [quality_en.md](quality_en.md).
 
 ## Task Completion Notifications
 
-Colmena can run a notification script when a task finishes, such as sending a Slack message, Feishu message, system notification, or terminal alert.
+Colmena can run a notification script when a task finishes, such as sending a Slack or Telegram message or a system notification.
 
 For examples, see [notify_en.md](notify_en.md).
 

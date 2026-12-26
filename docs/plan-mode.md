@@ -18,6 +18,7 @@ El modo plan separa pensar de hacer. Primero se explora, se pregunta y se llega 
 | ----- | --------- |
 | Atajo | `Shift+Tab` en el cuadro de texto alterna entre el modo plan y el normal |
 | Comando | Escribe `/plan`, o abre el menú con `/` y elige `/plan` |
+| VS Code | En el botón de modo, al lado de `/`, elige **Plan**; `Shift+Tab` en la caja de texto recorre Preguntar, Automático y Plan |
 
 Con el modo plan activo aparece el indicador amarillo `💡 Modo plan` en la esquina superior derecha del cuadro de texto.
 

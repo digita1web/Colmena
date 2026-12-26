@@ -19,6 +19,7 @@ You can enter Plan Mode in two ways:
 | Method | Action |
 | ------ | ------ |
 | Keyboard shortcut | Press `Shift+Tab` in the input box to toggle between Plan Mode and Default Mode |
+| VS Code | In the mode button next to `/`, choose **Plan**; `Shift+Tab` in the text box cycles through Ask, Auto and Plan |
 | Slash command | Type `/plan`, or type `/` to open the command menu and select `/plan` |
 
 Once active, a yellow `💡 Plan mode` indicator appears in the top-right corner of the input area.
