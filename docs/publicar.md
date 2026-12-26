@@ -35,8 +35,12 @@ El flujo publica con `vsce publish --oidc` desde un trabajo aparte que solo desc
 ### Open VSX
 
 1. Entra a https://open-vsx.org con tu cuenta de GitHub y firma el **Publisher Agreement** de la Eclipse Foundation (te pide una cuenta de Eclipse, que es gratis).
-2. Crea el namespace `digita1web` y, en su configuración, agrega un trusted publisher de GitHub Actions con el repositorio `digita1web/Colmena` y el flujo `release.yml`.
-3. En GitHub crea la variable `OPENVSX_TRUSTED_PUBLISHING` con el valor `true`.
+2. Crea el namespace `digita1web` y reclama su propiedad con un issue en https://github.com/EclipseFdn/open-vsx.org (se aprobó el 26 de diciembre de 2026).
+3. El trusted publisher se registra por extensión, y la extensión tiene que existir: la primera versión se publica una sola vez con un token de acceso, desde la terminal propia (`read -s OVSX_PAT; export OVSX_PAT; npx ovsx@1.4.0 publish colmena-<versión>.vsix`). Después se borra el token.
+4. En **Settings → Trusted Publishers** registra la extensión `colmena` con GitHub Actions, organización `digita1web`, repositorio `Colmena`, flujo `release.yml` y sin entorno.
+5. En GitHub crea la variable `OPENVSX_TRUSTED_PUBLISHING` con el valor `true`. No guardes un secreto `OVSX_PAT`: le ganaría al trusted publishing.
+
+Estado: hecho. La 0.9.2 se subió a mano el 26 de diciembre de 2026; desde la 0.9.3 publica el flujo.
 
 El flujo publica con `ovsx publish --trusted-publishing`.
 
