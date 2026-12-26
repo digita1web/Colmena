@@ -85,6 +85,8 @@ export type ComputeToolCallPermissionsOptions = {
    * a tool not declared read-only). An explicit allow of the "mcp" scope still lets it through.
    */
   mcpToolNeedsApproval?: (toolName: string) => boolean;
+  /** Bash commands run in a sandbox; one that asks to run outside it (`"sandbox": false`) always needs approval. */
+  sandboxActive?: boolean;
 };
 
 export function parseToolCallForPermissions(toolCall: unknown): PermissionToolCall | null {
@@ -205,6 +207,13 @@ export function computeToolCallPermissions(options: ComputeToolCallPermissionsOp
       evaluatedPermission !== "deny" && writesColmenaConfig(toolCall, options)
         ? (request.scopes.filter((scope) => scope !== "unknown") as PermissionScope[])
         : [];
+    // Leaving the sandbox is the one way past its protection, so it is never automatic.
+    const sandboxEscape =
+      evaluatedPermission !== "deny" && options.sandboxActive === true && asksToLeaveSandbox(toolCall)
+        ? (request.scopes.filter((scope) => scope !== "unknown") as PermissionScope[]).length > 0
+          ? (request.scopes.filter((scope) => scope !== "unknown") as PermissionScope[])
+          : (["write-out-cwd"] as PermissionScope[])
+        : [];
     const forcedAskScopes = mergeForced(
       mergeForced(
         evaluatedPermission === "deny"
@@ -212,7 +221,7 @@ export function computeToolCallPermissions(options: ComputeToolCallPermissionsOp
           : getAllowedForcedAskScopes(scopes, options.settings, options.forceAskScopes),
         mcpApproval
       ),
-      configWrite
+      mergeForced(configWrite, sandboxEscape)
     );
     const permission = forcedAskScopes.length > 0 ? "ask" : evaluatedPermission;
     permissions.push({ toolCallId: toolCall.id, permission });
@@ -230,6 +239,13 @@ export function computeToolCallPermissions(options: ComputeToolCallPermissionsOp
   }
 
   return { permissions, askPermissions };
+}
+
+function asksToLeaveSandbox(toolCall: PermissionToolCall): boolean {
+  const name = toolCall.function.name.toLowerCase();
+  if (name !== "bash") return false;
+  const value = parseToolArgumentsForPermissions(toolCall.function.arguments).sandbox;
+  return value === false || value === "false";
 }
 
 /** Whether a write or edit targets Colmena's user folder or a project's settings folder. */

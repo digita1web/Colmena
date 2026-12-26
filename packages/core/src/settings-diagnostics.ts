@@ -189,6 +189,7 @@ export function inspectSettings(options: {
       "language",
       "qualityGate",
       "verificationGate",
+      "sandbox",
       "qualityReport",
       "subagents",
       "multimodal",

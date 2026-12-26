@@ -748,6 +748,15 @@ export const en = {
       "{{command}} is not installed, so the agent's edits are not reviewed. Install it with: npm install -g aislop",
     qualityVersionFailed: "{{command}} --version did not succeed.",
     qualityOk: "{{command}} {{version}} reviews the lines the agent changes after each turn (telemetry off).",
+    sandbox: "Command sandbox",
+    sandboxOff: "Disabled by sandbox.enabled. The agent's commands run unsandboxed.",
+    sandboxOk:
+      "The agent's commands run in bubblewrap: they write only to the project, /tmp and package caches, cannot see your keys, and have no network unless they ask for it.",
+    sandboxMissing:
+      "bubblewrap is not installed, so the agent's commands run unsandboxed. Install it with: sudo apt install bubblewrap (or your system's package manager).",
+    sandboxBlocked:
+      "bubblewrap is installed, but the system does not let it create sandboxes (unprivileged namespaces are blocked). The agent's commands run unsandboxed.",
+    sandboxPlatform: "The sandbox exists only on Linux for now. On this system the agent's commands run unsandboxed.",
     verificationGate: "Verification gate",
     verificationOff: "Disabled by the verificationGate.enabled setting.",
     verificationNone:
@@ -1093,6 +1102,12 @@ export const en = {
     cRaw: "Toggle display mode for viewing or collapsing reasoning content",
     cExit: "Quit",
     kQuit: "Quit",
+  },
+  sandbox: {
+    unavailableMissing:
+      "Sandbox: bubblewrap is not installed, so the agent's commands run unsandboxed. Install it with sudo apt install bubblewrap, or turn this notice off with sandbox.enabled set to false.",
+    unavailableBlocked:
+      "Sandbox: the system does not let bubblewrap create sandboxes, so the agent's commands run unsandboxed. See colmena --doctor.",
   },
   verificationGate: {
     notice:

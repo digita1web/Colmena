@@ -50,6 +50,10 @@
     "./common/process-tree": {
       "types": "./dist/common/process-tree.d.ts",
       "import": "./dist/common/process-tree.js"
+    },
+    "./common/sandbox": {
+      "types": "./dist/common/sandbox.d.ts",
+      "import": "./dist/common/sandbox.js"
     }
   },
   "files": [

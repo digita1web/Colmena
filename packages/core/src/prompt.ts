@@ -477,6 +477,11 @@ export function getTools(_options: PromptToolOptions = {}, externalTools: ToolDe
               },
               uniqueItems: true,
             },
+            sandbox: {
+              type: "boolean",
+              description:
+                'Leave out to run in the sandbox (when the user has one): writes only inside the project, /tmp and package caches, credential files hidden, and no network unless sideEffects includes "network". Set to false only when the command truly needs what the sandbox blocks, such as git push with SSH keys; the user is asked first.',
+            },
             run_in_background: {
               type: "boolean",
               description:

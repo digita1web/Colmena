@@ -139,6 +139,20 @@ Tampoco se escriben sin preguntarte `~/.colmena` (tu configuración, tus claves 
 
 Además, ningún programa que Colmena arranca (los comandos del agente, los servidores MCP, `notify` y `webSearchTool`) recibe tus claves de Colmena en su entorno, y un servidor MCP del proyecto no recibe tus variables ni puede usar `${VAR}` de tu entorno en sus encabezados.
 
+## Aislamiento de comandos
+
+En Linux, cada comando que corre el agente va dentro de un espacio aislado hecho con bubblewrap (`bwrap`). Ahí el comando puede escribir solo en el proyecto, en `/tmp` y en las cachés de los gestores de paquetes, como `~/.npm` o `~/.cache`. Tus credenciales no están a la vista: `~/.ssh`, las sesiones de la nube y de GitHub, los perfiles del navegador y `~/.colmena` aparecen vacíos. Tampoco ve los demás procesos del equipo ni puede usar tu agente SSH. Y no tiene red, salvo que el agente haya declarado `"network"` para ese comando, como hace con `npm install` o `curl`.
+
+El aislamiento piensa sobre todo en un agente engañado, por ejemplo por un README, una página o la respuesta de una herramienta que le pide leer una clave y mandarla a otro lado. Adentro, la clave no está para leerla, y un comando que no pidió red no tiene adónde mandarla. También protege `.git/hooks`, `.git/config`, `.vscode` y el `.colmena` del proyecto, porque un cambio ahí podría ejecutar algo la próxima vez que uses git o abras la carpeta.
+
+Cuando un comando necesita de verdad algo que el aislamiento bloquea, como un `git push` con tus claves SSH, el agente lo pide con `"sandbox": false`. Eso siempre te pregunta antes, aunque tus permisos digan "permitir todo".
+
+Viene encendido. Si el equipo no tiene bubblewrap, Colmena te avisa una vez y los comandos corren sin aislar como antes; `colmena --doctor` dice en qué estado está. Por ahora solo existe en Linux. Un proyecto puede encenderlo, pero nunca apagarlo. Desde tu configuración personal puedes apagarlo o sumar carpetas donde los comandos puedan escribir:
+
+```json
+{ "sandbox": { "enabled": true, "allowWrite": ["~/otra-carpeta"] } }
+```
+
 ## Cuánto dura un permiso
 
 **Sí, y permitir siempre…** guarda el alcance en `.colmena/settings.json` del proyecto. Las sesiones nuevas y los reinicios lo siguen usando y no vuelven a preguntar por ese tipo de acción.

@@ -176,6 +176,7 @@ const UNTRUSTED_PROJECT_FIELDS: ReadonlySet<string> = new Set([
   "language",
   "qualityGate",
   "verificationGate",
+  "sandbox",
   "qualityReport",
   "subagents",
   "multimodal",

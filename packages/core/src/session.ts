@@ -59,6 +59,7 @@ import {
 } from "./tools/executor";
 import { formatEditCheckFeedback, isCheckableFile } from "./common/code-intel";
 import { getCodeIntelClient } from "./common/code-intel-client";
+import { detectSandboxSupport, type ResolvedSandbox } from "./common/sandbox";
 import { McpManager } from "./mcp/mcp-manager";
 import { removeConnectorFromUserSettings } from "./mcp/connector-catalog";
 import {
@@ -574,6 +575,7 @@ export type SessionManagerOptions = {
     pricing?: Record<string, ModelPrice>;
     qualityGate?: ResolvedQualityGate;
     verificationGate?: ResolvedVerificationGate;
+    sandbox?: ResolvedSandbox;
     qualityReport?: ResolvedQualityReport;
     subagents?: ResolvedSubagents;
     webSearchTool?: string;
@@ -640,6 +642,7 @@ export class SessionManager {
     pricing?: Record<string, ModelPrice>;
     qualityGate?: ResolvedQualityGate;
     verificationGate?: ResolvedVerificationGate;
+    sandbox?: ResolvedSandbox;
     qualityReport?: ResolvedQualityReport;
     subagents?: ResolvedSubagents;
     webSearchTool?: string;
@@ -2261,6 +2264,7 @@ ${agentInstructions}
       sessionAllows: this.sessionPermissionAllows.get(sessionId),
       readPermissionExemptPaths: this.getReadPermissionExemptPaths(sessionId),
       resolveSnippetPath: (id, snippetId) => getSnippet(id, snippetId)?.filePath,
+      sandboxActive: this.sandboxPolicy() !== undefined && detectSandboxSupport().available,
     });
     const answeredIds = new Set(replies.map((reply) => reply.toolCallId));
     return {
@@ -4887,6 +4891,7 @@ ${agentInstructions}
       onPluginRateLimitExceeded: (tool) => this.recordPluginRateLimitExceeded(sessionId, tool),
       onLoadSkill: (skillName) => this.loadSkillForToolBatch(sessionId, skillName, loadedSkillNames),
       onRunSubagent: (request) => this.runSubagent(sessionId, request),
+      sandbox: this.sandboxPolicy(),
       shouldStop: () => this.isInterrupted(sessionId),
     };
     const parsedToolCalls = toolCalls
@@ -4896,6 +4901,7 @@ ${agentInstructions}
     const followUpMessages: SessionMessage[] = [];
     for (const toolCall of parsedToolCalls) {
       if (hooks.shouldStop?.()) break;
+      if (toolCall.function.name.toLowerCase() === "bash") this.noticeSandboxUnavailable(sessionId);
       const blockedResult = buildPermissionToolExecution(toolCall, options) ?? this.blockWritingCommand(toolCall);
       const executions = blockedResult
         ? [blockedResult]
@@ -4933,6 +4939,29 @@ ${agentInstructions}
       this.appendSessionMessage(sessionId, followUpMessage);
     }
     return { waitingForUser };
+  }
+
+  private sandboxNoticeShown = false;
+
+  /**
+   * Tells the user once per process that the sandbox is on but cannot run here (bubblewrap missing
+   * or blocked), so commands are not silently unprotected. Other systems simply have no sandbox yet.
+   */
+  private noticeSandboxUnavailable(sessionId: string): void {
+    if (this.sandboxNoticeShown || this.isSubagent || !this.sandboxPolicy()) return;
+    const support = detectSandboxSupport();
+    if (support.available || support.reason === "platform") return;
+    this.sandboxNoticeShown = true;
+    this.showQualityNotice(
+      sessionId,
+      t(support.reason === "missing" ? "sandbox.unavailableMissing" : "sandbox.unavailableBlocked")
+    );
+  }
+
+  /** The sandbox for bash commands, or undefined when it is off. Hand-built settings without it (tests) mean off. */
+  private sandboxPolicy(): ResolvedSandbox | undefined {
+    const sandbox = this.getResolvedSettings().sandbox;
+    return sandbox?.enabled ? sandbox : undefined;
   }
 
   private editCheckEnabled(): boolean {

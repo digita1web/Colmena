@@ -1,3 +1,4 @@
+import type { ResolvedSandbox } from "./sandbox";
 import type OpenAI from "openai";
 import type sharp from "sharp";
 import type { ReasoningEffort } from "../settings";
@@ -57,6 +58,8 @@ export type ToolExecutionContext = {
   onPluginRateLimitExceeded?: (tool: PluginRateLimitedTool) => void;
   onLoadSkill?: (skillName: string) => Promise<ToolExecutionResult>;
   onRunSubagent?: (request: SubagentRequest) => Promise<ToolExecutionResult>;
+  /** Sandbox for bash commands; absent means no sandbox (subagent runs and tests set their own). */
+  sandbox?: ResolvedSandbox;
   bashTimeoutMs?: number;
   bashMinTimeoutMs?: number;
 };
@@ -73,6 +76,7 @@ export type ToolExecutionHooks = {
   onPluginRateLimitExceeded?: (tool: PluginRateLimitedTool) => void;
   onLoadSkill?: (skillName: string) => Promise<ToolExecutionResult>;
   onRunSubagent?: (request: SubagentRequest) => Promise<ToolExecutionResult>;
+  sandbox?: ResolvedSandbox;
   shouldStop?: () => boolean;
 };
 

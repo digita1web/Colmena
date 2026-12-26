@@ -2,6 +2,10 @@
 
 ## Sin publicar
 
+### Comandos aislados en Linux
+
+Los comandos que corre el agente ahora van dentro de un espacio aislado con bubblewrap. Ahí solo pueden escribir en el proyecto, en `/tmp` y en las cachés de paquetes; tus claves, las de SSH, las de la nube y las de Colmena, no están a la vista; y no tienen internet salvo que el agente lo pida para ese comando. Así, aunque algo engañe al agente para que lea una clave y la mande afuera, no tiene cómo. git, las pruebas y `npm install` siguen funcionando igual. Si un comando necesita salir del aislamiento, como un `git push` con tus claves SSH, Colmena te pregunta siempre. Viene encendido; si el equipo no tiene bubblewrap, avisa una vez y sigue como antes. El detalle está en [permisos](docs/permission.md#aislamiento-de-comandos).
+
 ### Que el agente no invente
 
 El agente ahora puede comprobar una librería en vez de recordarla. Con la herramienta nueva `LookupLibrary` consulta lo que tu proyecto tiene instalado: la versión exacta, qué exporta, y la declaración y la documentación de una función o clase. Lee los paquetes de `node_modules` con el comprobador de TypeScript y los de Python desde el entorno virtual del proyecto. Si pregunta por un nombre que no existe, la respuesta se lo dice y le sugiere los parecidos; si la librería no está instalada, le pide que no escriba código contra una API que solo recuerda.

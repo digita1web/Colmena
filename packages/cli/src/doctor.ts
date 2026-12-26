@@ -10,6 +10,7 @@ import {
   detectVerificationChecks,
   type ResolvedVerificationGate,
 } from "colmena-core/common/verification-gate";
+import { detectSandboxSupport, type ResolvedSandbox, type SandboxSupport } from "colmena-core/common/sandbox";
 import {
   resolveOpenAIConnection,
   resolvePlusLlmHost,
@@ -291,6 +292,23 @@ export function inspectQualityGate(
   ];
 }
 
+/** Whether the agent's shell commands run in the sandbox here, and why not when they do not. */
+export function inspectSandbox(
+  settings: { sandbox?: ResolvedSandbox } | null | undefined,
+  support: SandboxSupport = detectSandboxSupport()
+): DiagnosticCheck[] {
+  const name = t("doctor.sandbox");
+  if (settings?.sandbox && !settings.sandbox.enabled) return [{ status: "SKIP", name, detail: t("doctor.sandboxOff") }];
+  if (support.available) return [{ status: "PASS", name, detail: t("doctor.sandboxOk") }];
+  const detail =
+    support.reason === "missing"
+      ? t("doctor.sandboxMissing")
+      : support.reason === "blocked"
+        ? t("doctor.sandboxBlocked")
+        : t("doctor.sandboxPlatform");
+  return [{ status: support.reason === "platform" ? "SKIP" : "WARN", name, detail }];
+}
+
 /** Which project checks the agent must pass after editing code in this project. */
 export function inspectVerificationGate(
   settings: { verificationGate?: ResolvedVerificationGate } | null | undefined,
@@ -448,6 +466,7 @@ export async function runDoctor(options: DoctorOptions = {}): Promise<number> {
       checks: [
         ...inspectQualityGate(inspection.settings),
         ...inspectVerificationGate(inspection.settings, projectRoot),
+        ...inspectSandbox(inspection.settings),
       ],
     },
     updates,

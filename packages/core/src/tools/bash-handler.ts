@@ -6,6 +6,8 @@ import * as os from "os";
 import * as path from "path";
 import { DEFAULT_BASH_TIMEOUT_MS, clampBashTimeoutMs } from "../common/bash-timeout";
 import { killProcessTree } from "../common/process-tree";
+import { buildSandboxArgs, detectSandboxSupport, sandboxFailureHint } from "../common/sandbox";
+import { parseBashSideEffects } from "../common/permissions";
 import type { ProcessTimeoutControl, ProcessTimeoutInfo, ToolExecutionContext, ToolExecutionResult } from "./executor";
 import {
   buildDisableExtglobCommand,
@@ -73,12 +75,13 @@ export async function handleBashTool(
 
   const startCwd = getSessionCwd(context.sessionId, context.projectRoot);
   const { shellPath, shellArgs, marker } = buildShellCommand(command);
+  const launch = planLaunch(shellPath, shellArgs, args, context);
 
   if (runInBackground) {
-    return startBackgroundShellCommand(shellPath, shellArgs, startCwd, command, marker, context);
+    return startBackgroundShellCommand(shellPath, launch, startCwd, command, marker, context);
   }
 
-  const execution = await executeShellCommand(shellPath, shellArgs, startCwd, command, context);
+  const execution = await executeShellCommand(shellPath, launch, startCwd, command, context);
   context.signal?.throwIfAborted();
   const result = buildToolCommandResult(
     execution.stdout,
@@ -98,11 +101,41 @@ export async function handleBashTool(
   updateSessionCwd(context.sessionId, startCwd, result.cwd);
 
   if (execution.timedOut || execution.error || result.exitCode !== 0 || result.signal !== null) {
+    if (launch.sandboxed && !execution.timedOut) {
+      result.output = `${result.output}${result.output && !result.output.endsWith("\n") ? "\n" : ""}${sandboxFailureHint(launch.network)}`;
+    }
     const errorMessage = buildErrorMessage(result.exitCode, result.signal, execution.error, execution.timedOut);
     return formatResult({ ...result, ok: false }, "bash", errorMessage);
   }
 
   return formatResult(result, "bash");
+}
+
+type Launch = { file: string; args: string[]; sandboxed: boolean; network: boolean };
+
+/**
+ * The program to start: the shell itself, or bwrap running the shell when the sandbox is on and
+ * available. The command gets the network only when it declared "network" (or unknown effects)
+ * in sideEffects; `"sandbox": false` runs it outside, which the permission check asks the user about.
+ */
+function planLaunch(
+  shellPath: string,
+  shellArgs: string[],
+  args: Record<string, unknown>,
+  context: ToolExecutionContext
+): Launch {
+  const policy = context.sandbox;
+  const outside = { file: shellPath, args: shellArgs, sandboxed: false, network: true };
+  if (!policy?.enabled || args.sandbox === false || args.sandbox === "false") return outside;
+  if (!detectSandboxSupport().available) return outside;
+  const declared = parseBashSideEffects(args.sideEffects);
+  const network = declared.includes("network") || declared.includes("unknown");
+  const sandboxArgs = buildSandboxArgs(
+    { projectRoot: context.projectRoot, network, allowWrite: policy.allowWrite },
+    shellPath,
+    shellArgs
+  );
+  return { file: "bwrap", args: sandboxArgs, sandboxed: true, network };
 }
 
 function isTrue(value: unknown): boolean {
@@ -180,7 +213,7 @@ function buildShellCommand(command: string): {
 
 async function executeShellCommand(
   shellPath: string,
-  shellArgs: string[],
+  launch: Launch,
   cwd: string,
   command: string,
   context: ToolExecutionContext
@@ -212,7 +245,7 @@ async function executeShellCommand(
     let error: string | undefined;
     let timeoutControlRegistered = false;
     let timeoutTimer: ReturnType<typeof setTimeout> | null = null;
-    const child = spawn(shellPath, shellArgs, {
+    const child = spawn(launch.file, launch.args, {
       cwd,
       env: buildShellEnv(shellPath, configuredEnv),
       detached,
@@ -366,7 +399,7 @@ async function executeShellCommand(
 
 function startBackgroundShellCommand(
   shellPath: string,
-  shellArgs: string[],
+  launch: Launch,
   cwd: string,
   command: string,
   marker: string,
@@ -379,7 +412,7 @@ function startBackgroundShellCommand(
   const startedAtMs = Date.now();
   const detached = process.platform !== "win32";
   const configuredEnv = context.createOpenAIClient?.().env ?? {};
-  const child = spawn(shellPath, shellArgs, {
+  const child = spawn(launch.file, launch.args, {
     cwd,
     env: buildShellEnv(shellPath, configuredEnv),
     detached,

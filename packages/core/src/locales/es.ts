@@ -753,6 +753,16 @@ export const es: Messages = {
     qualityVersionFailed: "{{command}} --version falló.",
     qualityOk:
       "{{command}} {{version}} revisa las líneas que cambia el agente al final de cada turno (sin telemetría).",
+    sandbox: "Aislamiento de comandos",
+    sandboxOff: "Apagado con sandbox.enabled. Los comandos del agente corren sin aislar.",
+    sandboxOk:
+      "Los comandos del agente corren con bubblewrap: solo escriben en el proyecto, /tmp y las cachés de paquetes, no ven tus claves y no tienen red salvo que la pidan.",
+    sandboxMissing:
+      "bubblewrap no está instalado, así que los comandos del agente corren sin aislar. Instálalo con: sudo apt install bubblewrap (o el gestor de paquetes de tu sistema).",
+    sandboxBlocked:
+      "bubblewrap está instalado, pero el sistema no le deja crear espacios aislados (namespaces sin privilegios bloqueados). Los comandos del agente corren sin aislar.",
+    sandboxPlatform:
+      "Por ahora el aislamiento solo existe en Linux. En este sistema los comandos del agente corren sin aislar.",
     verificationGate: "Puerta de verificación",
     verificationOff: "Desactivada con verificationGate.enabled.",
     verificationNone:
@@ -1100,6 +1110,12 @@ export const es: Messages = {
     cRaw: "Cambia el modo de visualización para ver u ocultar el razonamiento",
     cExit: "Sale",
     kQuit: "Sale",
+  },
+  sandbox: {
+    unavailableMissing:
+      "Aislamiento: bubblewrap no está instalado, así que los comandos del agente corren sin aislar. Instálalo con sudo apt install bubblewrap, o apaga este aviso con sandbox.enabled en false.",
+    unavailableBlocked:
+      "Aislamiento: el sistema no deja a bubblewrap crear espacios aislados, así que los comandos del agente corren sin aislar. Revisa colmena --doctor.",
   },
   verificationGate: {
     notice:

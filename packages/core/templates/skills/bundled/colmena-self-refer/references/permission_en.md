@@ -139,6 +139,20 @@ Nor are `~/.colmena` (your settings, keys and list of trusted projects) or the p
 
 Also, no program Colmena starts (the agent's commands, MCP servers, `notify` and `webSearchTool`) gets your Colmena keys in its environment, and a project's MCP server gets none of your variables and cannot use `${VAR}` from your environment in its headers.
 
+## Command sandbox
+
+On Linux, every command the agent runs goes inside a sandbox made with bubblewrap (`bwrap`). There it can write only to the project, `/tmp` and package manager caches such as `~/.npm` or `~/.cache`. Your credentials are out of sight: `~/.ssh`, cloud and GitHub logins, browser profiles and `~/.colmena` appear empty. It cannot see the machine's other processes or use your SSH agent. And it has no network unless the agent declared `"network"` for that command, as it does for `npm install` or `curl`.
+
+The sandbox is meant above all for a deceived agent: a README, a web page or a tool result that tells it to read a key and send it somewhere. Inside, the key is not there to read, and a command that did not ask for the network has nowhere to send it. It also protects `.git/hooks`, `.git/config`, `.vscode` and the project's `.colmena`, since a change there could run something the next time you use git or open the folder.
+
+When a command truly needs something the sandbox blocks, such as `git push` with your SSH keys, the agent asks for it with `"sandbox": false`. That always asks you first, even if your permissions say "allow all".
+
+It is on by default. If the machine has no bubblewrap, Colmena tells you once and commands run unsandboxed as before; `colmena --doctor` shows the state. It exists only on Linux for now. A project can turn it on, never off. From your user settings you can turn it off or add folders commands may write to:
+
+```json
+{ "sandbox": { "enabled": true, "allowWrite": ["~/other-folder"] } }
+```
+
 ## Authorization Duration
 
 Selecting **Yes, and always allow** saves the scope to the current project's `.colmena/settings.json`. New sessions and future restarts keep using that choice and do not prompt again for the same kind of operation.

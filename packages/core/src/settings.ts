@@ -15,6 +15,7 @@ import {
   type ResolvedVerificationGate,
   type VerificationGateConfig,
 } from "./common/verification-gate";
+import { resolveSandbox, type ResolvedSandbox, type SandboxConfig } from "./common/sandbox";
 import { normalizePlusApiKey } from "./common/plus-subscription";
 
 export type DeepcodingEnv = Record<string, string | undefined> & {
@@ -151,6 +152,8 @@ export type DeepcodingSettings = {
   qualityGate?: QualityGateConfig;
   /** Require the project's checks to pass after the agent edits files. */
   verificationGate?: VerificationGateConfig;
+  /** Run the agent's shell commands in a sandbox (Linux, bubblewrap). */
+  sandbox?: SandboxConfig;
   /** Save a quality report after each task that changed files. */
   qualityReport?: QualityReportConfig;
   /** Read-only subagents the agent can start to review or explore. */
@@ -196,6 +199,7 @@ export type ResolvedDeepcodingSettings = {
   /** Optional so hand-built settings keep compiling; undefined means the defaults. */
   qualityGate?: ResolvedQualityGate;
   verificationGate?: ResolvedVerificationGate;
+  sandbox?: ResolvedSandbox;
   qualityReport?: ResolvedQualityReport;
   subagents?: ResolvedSubagents;
   multimodal: MultimodalMode;
@@ -1241,6 +1245,7 @@ export function resolveSettingsSources(
     language,
     qualityGate: resolveQualityGate(userSettings?.qualityGate, projectSettings?.qualityGate),
     verificationGate: resolveVerificationGate(userSettings?.verificationGate, projectSettings?.verificationGate),
+    sandbox: resolveSandbox(userSettings?.sandbox, projectSettings?.sandbox),
     qualityReport: resolveQualityReport(userSettings?.qualityReport, projectSettings?.qualityReport),
     subagents: resolveSubagents(userSettings?.subagents, projectSettings?.subagents),
     ...(pricing ? { pricing } : {}),
