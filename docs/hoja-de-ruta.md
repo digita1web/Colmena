@@ -14,26 +14,23 @@ La aprobamos el 23 de diciembre de 2026 y avanzamos en este orden.
 - Reglas para que la documentación, los comentarios y los commits que escribe Colmena se lean como escritos por una persona.
 - Subagentes de solo lectura de verdad: solo pueden correr comandos de lectura y Colmena deshace cualquier cambio que hagan.
 - Detector de inyección de shell en JavaScript, TypeScript, Python, Go, PHP y Ruby.
-
 - Medición del revisor: se queda en `deepseek-v4-pro` y solo revisa los cambios grandes (3 archivos u 80 líneas).
 - Versión 0.8.0 publicada en GitHub (24 de diciembre de 2026), con la extensión y el instalador del comando adjuntos.
 - Página web en https://digita1web.github.io/Colmena/.
 - Publicado en npm (`@digita1web/colmena`), en el Marketplace de VS Code y en Open VSX, sin claves guardadas: cada tienda confía en el flujo de GitHub y cada versión de npm la aprueba un mantenedor (0.9.2, 26 de diciembre de 2026).
 - Conectores sobre el estándar MCP: remotos, con inicio de sesión por navegador, catálogo `/conectores` y permiso antes de escribir (ver `docs/mcp.md`).
 - Panel de VS Code con modos Preguntar, Automático y Plan, borrar conversaciones y la interfaz en español.
-
-## En curso
-
-- Modelo para cada tarea: planear, depurar y revisar corren en `deepseek-v4-pro` y el resto en el modelo principal. Si una comprobación falla tres veces seguidas, o sigue fallando después de que la puerta devolvió al agente, Colmena le pide la causa a un subagente de depuración. Medido el 25 de diciembre (`bench/results/2026-12-25-debug/ANALISIS.md`): la depuración no se activó porque flash resolvió solo las tareas de depuración, y flash no pidió un plan en ninguna tarea difícil, así que el plan tiene que pedirlo Colmena.
-- Plan automático en las tareas grandes, hecho y apagado por defecto: en la medición del 26 de diciembre flash resolvió bien `T11`, `T12` y la nueva `T16-coupons` con y sin plan, y el plan costó un 60 % más. Para saber si ayuda hacen falta tareas donde flash de verdad se equivoque.
-- Registrar la página en Google Search Console y enviar el sitemap.
+- Modelo para cada tarea: planear, depurar y revisar corren en `deepseek-v4-pro` y el resto en el modelo principal. Si una comprobación falla tres veces seguidas, o sigue fallando después de que la puerta devolvió al agente, Colmena le pide la causa a un subagente de depuración. En la medición del 25 de diciembre (`bench/results/2026-12-25-debug/ANALISIS.md`) flash resolvió solo las tareas de depuración y no pidió un plan en ninguna tarea difícil.
+- Plan automático antes de las tareas grandes, apagado por defecto: en la medición del 26 de diciembre (`bench/results/2026-12-26-plan/ANALISIS.md`) flash resolvió igual de bien con y sin plan, y el plan costó un 60 % más. Se enciende con `"subagents": { "autoPlan": true }`.
+- Proyectos de confianza (0.9.3): un repositorio ajeno ya no puede ejecutar programas ni llevarse tu clave con solo abrir Colmena en su carpeta (ver [permisos](permission.md#proyectos-de-confianza)).
+- En VS Code cada herramienta muestra lo que entró y lo que salió, las ediciones en rojo y verde, y al tocarla se abre en una pestaña. La terminal pasó a los colores miel de Colmena.
 
 ## Siguiente
 
 1. Dar al modelo herramientas para buscar en el código, en vez de que lo haga todo con comandos de terminal, para que no se pierda en proyectos grandes.
 2. Hacer más sólido el trabajo con imágenes. Pegarlas ya funciona; falta la vista previa y confirmar que el modelo de verdad las vio, en la terminal y en VS Code.
 3. Subagentes que puedan editar y que trabajen en paralelo.
-4. Agregar al banco tareas más difíciles, para medir cada uno de estos pasos.
+4. Agregar al banco tareas más difíciles, donde flash se equivoque de verdad, para medir cada uno de estos pasos y saber si el plan automático ayuda.
 
 ## Después
 
