@@ -13,6 +13,7 @@ import {
   isPathInAnyDirectory,
   normalizeAskPermissions,
   parseBashSideEffects,
+  type AskPermissionScope,
 } from "../common/permissions";
 import type { PermissionScope, PermissionSettings } from "../settings";
 import { buildFileDiff } from "../common/file-utils";
@@ -897,4 +898,37 @@ test("an MCP tool that may write asks first, unless the user allowed mcp or it i
     ["allow", "allow"],
     "no approval needed, no question"
   );
+});
+
+test("computeToolCallPermissions can force approval for commands with undeclared effects", () => {
+  const projectRoot = createTempDir("deepcode-permissions-force-unknown-");
+  const bash = (id: string, sideEffects?: string[]) => ({
+    id,
+    type: "function",
+    function: {
+      name: "bash",
+      arguments: JSON.stringify({ command: "make thing", ...(sideEffects ? { sideEffects } : {}) }),
+    },
+  });
+  const settings = (defaultMode: "allowAll" | "askAll", deny: PermissionScope[] = []) => ({
+    allow: [] as PermissionScope[],
+    deny,
+    ask: [] as PermissionScope[],
+    defaultMode,
+  });
+  const run = (forceAskScopes: AskPermissionScope[] | undefined, s = settings("allowAll"), calls = [bash("unknown")]) =>
+    computeToolCallPermissions({ sessionId: "session-1", projectRoot, forceAskScopes, settings: s, toolCalls: calls });
+
+  // Without forcing, allowAll runs a command with undeclared effects.
+  assert.equal(run(undefined).permissions[0].permission, "allow");
+  // Forcing "unknown" asks, and the request names that scope.
+  const forced = run(["unknown"]);
+  assert.equal(forced.permissions[0].permission, "ask");
+  assert.deepEqual(forced.askPermissions[0].scopes, ["unknown"]);
+  // askAll already asks; forcing adds nothing twice.
+  assert.deepEqual(run(["unknown"], settings("askAll")).askPermissions[0].scopes, ["unknown"]);
+  // Forcing never turns a deny into a question.
+  const denied = run(["write-in-cwd"], settings("allowAll", ["write-in-cwd"]), [bash("write", ["write-in-cwd"])]);
+  assert.equal(denied.permissions[0].permission, "deny");
+  assert.deepEqual(denied.askPermissions, []);
 });

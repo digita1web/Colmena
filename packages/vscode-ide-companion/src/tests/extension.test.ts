@@ -30,6 +30,7 @@ function createMockSessionManager(options?: { sessions?: any[]; messages?: any[]
   const messages = options?.messages ?? [];
   const skills = options?.skills ?? [];
   let activeSessionId: string | null = sessions[0]?.id ?? null;
+  let askBeforeChanges = false;
 
   const queue = new PromptQueue("session-1");
   return {
@@ -67,6 +68,10 @@ function createMockSessionManager(options?: { sessions?: any[]; messages?: any[]
       return "forked-session";
     },
     compactSession: () => Promise.resolve(true),
+    setAskBeforeChanges: (value: boolean) => {
+      askBeforeChanges = value;
+    },
+    getAskBeforeChanges: () => askBeforeChanges,
     deleteSession: (id: string) => {
       const index = sessions.findIndex((s: any) => s.id === id);
       if (index < 0) return false;
@@ -272,6 +277,44 @@ test("deleteSession refuses a conversation that is running", async () => {
   assert.equal(asked, false);
   assert.equal(notices.length, 1);
   assert.equal(deps.sessionManager.listSessions().length, 2);
+});
+
+test("setPermissionMode turns ask-before-changes on and off, saves it and echoes the mode in effect", async () => {
+  const deps = createDeps();
+  const saved: string[] = [];
+  deps.savePermissionMode = (mode) => saved.push(mode);
+  await handleWebviewMessage({ type: "setPermissionMode", mode: "ask" }, deps);
+  assert.equal(deps.sessionManager.getAskBeforeChanges(), true);
+  await handleWebviewMessage({ type: "setPermissionMode", mode: "auto" }, deps);
+  assert.equal(deps.sessionManager.getAskBeforeChanges(), false);
+  assert.deepEqual(saved, ["ask", "auto"]);
+  assert.deepEqual(
+    deps.messages.filter((m: any) => m.type === "permissionMode").map((m: any) => m.mode),
+    ["ask", "auto"]
+  );
+});
+
+test("setPermissionMode ignores unknown modes and reports the one in effect", async () => {
+  const deps = createDeps();
+  const saved: string[] = [];
+  deps.savePermissionMode = (mode) => saved.push(mode);
+  deps.sessionManager.setAskBeforeChanges(true);
+  for (const mode of ["plan", "bypass", undefined, 1]) {
+    await handleWebviewMessage({ type: "setPermissionMode", mode }, deps);
+  }
+  assert.equal(deps.sessionManager.getAskBeforeChanges(), true);
+  assert.deepEqual(saved, []);
+  assert.ok(deps.messages.every((m: any) => m.type === "permissionMode" && m.mode === "ask"));
+});
+
+test("ready tells the panel the permission mode in effect", async () => {
+  const deps = createDeps();
+  deps.sessionManager.setAskBeforeChanges(true);
+  await handleWebviewMessage({ type: "ready" }, deps);
+  assert.deepEqual(
+    deps.messages.find((m: any) => m.type === "permissionMode"),
+    { type: "permissionMode", mode: "ask" }
+  );
 });
 
 test("createNewSession clears active session and sends initializeEmpty", async () => {

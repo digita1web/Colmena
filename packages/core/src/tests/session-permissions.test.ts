@@ -146,3 +146,44 @@ test("deleting a session releases its grants even if its ID is reused", async (t
   assert.equal(manager.getSession(id)?.status, "ask_permission");
   assert.equal(fs.existsSync(path.join(f.workspace, "reused-id.txt")), false);
 });
+
+test("ask-before-changes mode asks for writes the settings allow, applies on the next tool call and never loosens a deny", async (t) => {
+  const f = fixture(t);
+  f.settings.defaultMode = "allowAll";
+  const { manager, write } = f.create();
+  assert.equal(manager.getAskBeforeChanges(), false);
+
+  // allowAll without the mode: the write runs.
+  write("auto");
+  const id = await manager.createSession({});
+  assert.equal(manager.getSession(id)?.status, "completed");
+  assert.equal(fs.readFileSync(path.join(f.workspace, "auto.txt"), "utf8"), "auto");
+
+  // With the mode on, the same write waits for approval and the file is not written.
+  manager.setAskBeforeChanges(true);
+  write("asked");
+  await manager.replySession(id, { text: "write again" });
+  assert.equal(manager.getSession(id)?.status, "ask_permission");
+  assert.deepEqual(manager.getSession(id)?.askPermissions?.[0]?.scopes, ["write-in-cwd"]);
+  assert.equal(fs.existsSync(path.join(f.workspace, "asked.txt")), false);
+
+  // Approving it runs it.
+  await manager.replySession(id, { text: "/continue", permissions: [{ toolCallId: "asked", permission: "allow" }] });
+  assert.equal(manager.getSession(id)?.status, "completed");
+  assert.equal(fs.readFileSync(path.join(f.workspace, "asked.txt"), "utf8"), "asked");
+
+  // Turning it off applies to the next tool call.
+  manager.setAskBeforeChanges(false);
+  write("auto-again");
+  await manager.replySession(id, { text: "one more" });
+  assert.equal(manager.getSession(id)?.status, "completed");
+  assert.equal(fs.existsSync(path.join(f.workspace, "auto-again.txt")), true);
+
+  // A denied scope stays denied in the mode: no question, no file.
+  manager.setAskBeforeChanges(true);
+  f.settings.deny.push("write-in-cwd");
+  write("denied");
+  await manager.replySession(id, { text: "and this" });
+  assert.notEqual(manager.getSession(id)?.status, "ask_permission");
+  assert.equal(fs.existsSync(path.join(f.workspace, "denied.txt")), false);
+});

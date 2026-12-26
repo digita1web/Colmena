@@ -52,6 +52,8 @@ export interface ProviderDeps {
     | "removeQueuedMessage"
     | "isSessionRunning"
     | "deleteSession"
+    | "setAskBeforeChanges"
+    | "getAskBeforeChanges"
   >;
   postMessage: PostMessageFn;
   renderMarkdown: (text: string) => string;
@@ -59,6 +61,14 @@ export interface ProviderDeps {
   /** Asks the user to confirm deleting a conversation; without it nothing is deleted. */
   confirmDelete?: (title: string) => Promise<boolean>;
   notify?: (text: string) => void;
+  /** Remembers the permission mode across restarts. */
+  savePermissionMode?: (mode: PermissionMode) => void;
+}
+
+export type PermissionMode = "ask" | "auto";
+
+function postPermissionMode(sessionManager: ProviderDeps["sessionManager"], postMessage: PostMessageFn): void {
+  postMessage({ type: "permissionMode", mode: sessionManager.getAskBeforeChanges() ? "ask" : "auto" });
 }
 
 const compactions = new WeakMap<ProviderDeps["sessionManager"], AbortController>();
@@ -124,7 +134,18 @@ export async function handleWebviewMessage(message: unknown, deps: ProviderDeps)
 
   const msg = message as Record<string, unknown>;
 
+  if (msg.type === "setPermissionMode") {
+    if (msg.mode === "ask" || msg.mode === "auto") {
+      sessionManager.setAskBeforeChanges(msg.mode === "ask");
+      deps.savePermissionMode?.(msg.mode);
+    }
+    // Echo the mode in effect, so the panel always shows what the session manager enforces.
+    postPermissionMode(sessionManager, postMessage);
+    return true;
+  }
+
   if (msg.type === "ready") {
+    postPermissionMode(sessionManager, postMessage);
     releaseQueueEdit(sessionManager);
     const activeSessionId = sessionManager.getActiveSessionId();
     if (isBusy(sessionManager) && activeSessionId && sessionManager.getSession(activeSessionId)) {

@@ -32,7 +32,7 @@ Colmena distingue 12 alcances, según el riesgo de cada acción:
 | `network` | Salir a la red (`curl`, `npm install`) |
 | `mcp` | Usar herramientas de servidores MCP |
 
-Hay un alcance especial, `unknown`, para cuando el modelo no sabe clasificar lo que hace un comando. **`unknown` siempre pregunta.**
+Hay un alcance especial, `unknown`, para cuando el modelo no sabe clasificar lo que hace un comando. Con `askAll`, `unknown` pregunta; con `allowAll` (el modo por defecto) se permite, salvo que actives el modo **Preguntar** en VS Code.
 
 ## Configurar los permisos
 
@@ -43,6 +43,18 @@ También puedes escribir `/permissions` en la interfaz para abrir el editor de p
 - Elegir el modo por defecto, `allowAll` (permitir todo) o `askAll` (preguntar todo), y volver al menú principal.
 - Poner cada alcance en permitir, prohibir, preguntar o seguir el modo por defecto.
 - Ver la configuración que de verdad se aplica en este proyecto. Los cambios se guardan juntos con **Guardar** en el menú principal. `Esc` en un submenú vuelve atrás y conserva lo que cambiaste; `Esc` en el menú principal cierra el editor y descarta lo que no guardaste.
+
+## Modos en VS Code
+
+En el panel de VS Code, el botón de modo (al lado de `/`) abre un menú con tres opciones. `Shift+Tab` en la caja de texto pasa de una a otra.
+
+| Modo | Qué hace |
+| --- | --- |
+| **Preguntar** | Pide permiso antes de escribir o borrar archivos, cambiar el historial de Git, salir a la red, usar conectores o correr un comando de efecto desconocido (`write-*` salvo `write-in-tmp`, `delete-*` salvo `delete-in-tmp`, `mutate-git-log`, `network`, `mcp`, `unknown`). Leer sigue sin preguntar. |
+| **Automático** | Sigue tus permisos tal como están configurados. Por defecto no pregunta; los conectores igual piden permiso antes de escribir. |
+| **Plan** | Colmena explora y propone un plan antes de cambiar algo (ver [modo plan](plan-mode.md)). |
+
+**Preguntar** se suma a tu configuración, nunca la afloja: lo que está en `deny` sigue prohibido y lo que está en `ask` sigue preguntando. Se aplica a todas las conversaciones de esa ventana, se recuerda al reiniciar VS Code y, si lo cambias mientras Colmena trabaja, vale desde la siguiente acción. Si respondes "permitir en esta sesión" a una pregunta, ese alcance ya no se vuelve a preguntar en esa conversación. Los subagentes no pueden escribir en ningún modo.
 
 A mano, se usa el campo `permissions`:
 

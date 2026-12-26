@@ -73,7 +73,8 @@ export type ComputeToolCallPermissionsOptions = {
   projectRoot: string;
   toolCalls: unknown[];
   settings?: PermissionPolicySettings;
-  forceAskScopes?: readonly PermissionScope[];
+  /** Scopes that need approval even when the settings allow them; "unknown" covers commands with undeclared effects. */
+  forceAskScopes?: readonly AskPermissionScope[];
   sessionAllows?: ReadonlySet<PermissionScope>;
   readPermissionExemptPaths?: string[];
   resolveSnippetPath?: (sessionId: string, snippetId: string) => string | null | undefined;
@@ -268,23 +269,23 @@ function buildPermissionDiff(
 function getAllowedForcedAskScopes(
   scopes: AskPermissionScope[],
   settings: PermissionPolicySettings | undefined,
-  forceAskScopes: readonly PermissionScope[] | undefined
-): PermissionScope[] {
+  forceAskScopes: readonly AskPermissionScope[] | undefined
+): AskPermissionScope[] {
   if (!forceAskScopes?.length) {
     return [];
   }
 
+  // Only scopes the settings would allow are upgraded; denied ones stay denied and asked ones are asked anyway.
   return scopes.filter(
-    (scope): scope is PermissionScope =>
-      scope !== "unknown" && forceAskScopes.includes(scope) && evaluatePermissionScopes([scope], settings) === "allow"
+    (scope) => forceAskScopes.includes(scope) && evaluatePermissionScopes([scope], settings) === "allow"
   );
 }
 
-function mergeForced(first: PermissionScope[], second: PermissionScope[]): PermissionScope[] {
+function mergeForced(first: AskPermissionScope[], second: AskPermissionScope[]): AskPermissionScope[] {
   return [...first, ...second.filter((scope) => !first.includes(scope))];
 }
 
-function mergeAskScopes(existing: AskPermissionScope[], forced: PermissionScope[]): AskPermissionScope[] {
+function mergeAskScopes(existing: AskPermissionScope[], forced: AskPermissionScope[]): AskPermissionScope[] {
   return [...existing, ...forced.filter((scope) => !existing.includes(scope))];
 }
 

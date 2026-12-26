@@ -2042,40 +2042,6 @@ textarea::placeholder {
   font-weight: 600;
 }
 
-.mode-toggle {
-  display: inline-flex;
-  flex-shrink: 0;
-  margin-left: 2px;
-  padding: 2px;
-  border-radius: 8px;
-  background: var(--vscode-editorWidget-background, rgba(127, 127, 127, 0.12));
-  border: 1px solid var(--vscode-editorWidget-border, var(--vscode-panel-border, transparent));
-}
-
-.mode-toggle button {
-  border: none;
-  border-radius: 6px;
-  padding: 2px 8px;
-  font: inherit;
-  font-size: 11px;
-  line-height: 16px;
-  background: transparent;
-  color: var(--vscode-descriptionForeground);
-  cursor: pointer;
-}
-
-.mode-toggle button[aria-pressed="true"] {
-  background: var(--vscode-input-background);
-  color: var(--vscode-foreground);
-  box-shadow: 0 0 0 1px var(--vscode-editorWidget-border, transparent);
-}
-
-#modePlan[aria-pressed="true"] {
-  background: rgba(245, 163, 11, 0.18);
-  color: var(--vscode-foreground);
-  box-shadow: 0 0 0 1px rgba(245, 163, 11, 0.55);
-}
-
 .session-info {
   font-size: 11px;
   color: var(--vscode-descriptionForeground);
@@ -2153,4 +2119,146 @@ textarea::placeholder {
 
 .send-icon.empty {
   opacity: 0.55;
+}
+
+/* Mode menu: Ask, Auto and Plan. */
+.mode-picker {
+  position: static;
+  flex-shrink: 0;
+  margin-left: 2px;
+}
+
+.mode-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--vscode-editorWidget-border, var(--vscode-panel-border, transparent));
+  background: transparent;
+  color: var(--vscode-descriptionForeground);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mode-button:hover,
+.mode-button:focus-visible,
+.mode-button[aria-expanded="true"] {
+  color: var(--vscode-foreground);
+  background: var(--vscode-toolbar-hoverBackground, rgba(127, 127, 127, 0.15));
+}
+
+.mode-button[data-mode="ask"] {
+  color: var(--vscode-foreground);
+  border-color: rgba(245, 163, 11, 0.55);
+}
+
+.mode-button[data-mode="plan"] {
+  color: var(--vscode-foreground);
+  background: rgba(245, 163, 11, 0.18);
+  border-color: rgba(245, 163, 11, 0.55);
+}
+
+.mode-button-icon,
+.mode-menu-icon {
+  display: inline-grid;
+  place-items: center;
+}
+
+.mode-button-icon svg,
+.mode-menu-icon svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mode-menu {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 8px;
+  width: min(300px, calc(100% - 16px));
+  padding: 4px;
+  border-radius: 8px;
+  border: 1px solid var(--vscode-editorWidget-border, var(--border-color));
+  background: var(--vscode-dropdown-background, var(--vscode-editorWidget-background));
+  box-shadow: 0 4px 16px var(--shadow, rgba(0, 0, 0, 0.35));
+  z-index: 10003;
+}
+
+.mode-menu-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px 6px;
+  font-size: 11px;
+  color: var(--vscode-descriptionForeground);
+}
+
+.mode-menu-shortcut {
+  opacity: 0.8;
+}
+
+.mode-menu-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--vscode-foreground);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mode-menu-item:hover,
+.mode-menu-item:focus-visible {
+  background: var(--vscode-list-hoverBackground);
+  outline: none;
+}
+
+.mode-menu-item[aria-checked="true"] {
+  background: var(--vscode-list-inactiveSelectionBackground, rgba(127, 127, 127, 0.18));
+}
+
+.mode-menu-icon {
+  margin-top: 2px;
+  color: var(--vscode-descriptionForeground);
+}
+
+.mode-menu-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.mode-menu-name {
+  font-size: 12px;
+}
+
+.mode-menu-hint {
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--vscode-descriptionForeground);
+}
+
+.mode-menu-check {
+  visibility: hidden;
+  color: #f5a30b;
+  font-size: 12px;
+}
+
+.mode-menu-item[aria-checked="true"] .mode-menu-check {
+  visibility: visible;
 }

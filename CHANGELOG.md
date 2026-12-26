@@ -4,7 +4,11 @@
 
 ### Nueva barra de escritura en VS Code
 
-La caja donde escribes en el panel de VS Code tiene ahora todo a mano: `+` adjunta imágenes desde el disco, `/` abre los comandos y las skills, y un interruptor Normal/Plan queda siempre visible. A la derecha se ven el tiempo y el costo aproximado de la sesión, el anillo de contexto en color miel y el modelo con su modo de pensamiento (por ejemplo, `deepseek-flash · alto`); al tocarlo eliges otro modelo y otro modo, y queda guardado como con `/model`. El botón de enviar es color miel.
+La caja donde escribes en el panel de VS Code tiene ahora todo a mano: `+` adjunta imágenes desde el disco, `/` abre los comandos y las skills, y el modo queda siempre visible. A la derecha se ven el tiempo y el costo aproximado de la sesión, el anillo de contexto en color miel y el modelo con su modo de pensamiento (por ejemplo, `deepseek-flash · alto`); al tocarlo eliges otro modelo y otro modo, y queda guardado como con `/model`. El botón de enviar es color miel.
+
+### Menú de modos en VS Code
+
+Al lado de `/` hay un menú con tres modos, que también se recorren con `Shift+Tab`: **Preguntar** pide permiso antes de cambiar archivos, salir a la red, usar conectores o correr comandos de efecto desconocido; **Automático** sigue tus permisos como hasta ahora; **Plan** propone un plan antes de cambiar algo. Preguntar se suma a tu configuración y nunca la afloja, se recuerda al reiniciar VS Code y, si lo cambias mientras Colmena trabaja, vale desde la siguiente acción. Detalles en [permisos](docs/permission.md#modos-en-vs-code).
 
 ### Borrar conversaciones
 

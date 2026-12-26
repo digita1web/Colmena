@@ -32,7 +32,7 @@ Colmena defines the following 12 permission scopes, covering various risk scenar
 | `network` | Access the network (e.g., `curl`, `npm install`) |
 | `mcp` | Invoke MCP external tools |
 
-There is also a special `unknown` scope used when the LLM cannot classify a command's side effects — **`unknown` always triggers a prompt**.
+There is also a special `unknown` scope used when the LLM cannot classify a command's side effects. With `askAll`, `unknown` asks; with `allowAll` (the default) it is allowed, unless the **Ask** mode is on in VS Code.
 
 ## Permission Configuration
 
@@ -43,6 +43,18 @@ You can also enter `/permissions` in the interactive UI to open the permission e
 - Setting the default mode to `allowAll` or `askAll`, then returning to the home menu.
 - Setting each permission scope to allow, deny, ask, or follow the default configuration.
 - Previewing the configuration that actually applies to the current project. All changes are saved together by selecting **Save** on the home menu. Pressing `Esc` in a submenu returns to the previous page and keeps your changes; pressing `Esc` on the home menu closes the editor and discards unsaved changes.
+
+## Modes in VS Code
+
+In the VS Code panel, the mode button (next to `/`) opens a menu with three options. `Shift+Tab` in the text box cycles through them.
+
+| Mode | What it does |
+| --- | --- |
+| **Ask** | Asks before writing or deleting files, changing Git history, reaching the network, using connectors or running a command with unknown effects (`write-*` except `write-in-tmp`, `delete-*` except `delete-in-tmp`, `mutate-git-log`, `network`, `mcp`, `unknown`). Reading never asks. |
+| **Auto** | Follows your permissions as configured. By default it doesn't ask; connectors still ask before writing. |
+| **Plan** | Colmena explores and proposes a plan before changing anything (see [plan mode](plan-mode_en.md)). |
+
+**Ask** adds to your settings and never loosens them: what is in `deny` stays denied and what is in `ask` still asks. It applies to every conversation in that window, is remembered when VS Code restarts and, if you switch while Colmena works, applies from the next action. Answering "allow for this session" to a question stops that scope from being asked again in that conversation. Subagents can't write in any mode.
 
 For manual configuration, use the `permissions` field:
 

@@ -76,6 +76,7 @@ import {
   normalizeAskPermissions,
   parseToolCallForPermissions,
   type AskPermissionRequest,
+  type AskPermissionScope,
   type MessageToolPermission,
   type PermissionReply,
   type PermissionPlan,
@@ -236,6 +237,22 @@ const PLAN_MODE_FORCE_ASK_SCOPES = [
   "delete-out-cwd",
   "mutate-git-log",
 ] as const satisfies readonly PermissionScope[];
+
+/**
+ * "Ask before changes" mode: on top of the user's permissions, anything that changes files or Git
+ * history, reaches the network, uses a connector or runs a command with undeclared effects needs
+ * approval. It never allows something the settings deny or ask about.
+ */
+export const ASK_MODE_FORCE_ASK_SCOPES = [
+  "write-in-cwd",
+  "write-out-cwd",
+  "delete-in-cwd",
+  "delete-out-cwd",
+  "mutate-git-log",
+  "network",
+  "mcp",
+  "unknown",
+] as const satisfies readonly AskPermissionScope[];
 
 type ChatCompletionDebugOptions = {
   enabled?: boolean;
@@ -624,6 +641,8 @@ export class SessionManager {
   private readonly runtimeListeners = new Set<() => void>();
   private disposed = false;
   private readonly sessionPermissionAllows = new Map<string, Set<PermissionScope>>();
+  /** Ask before changes in every session of this manager; checked on each tool call, so a switch applies to the next one. */
+  private askBeforeChanges = false;
   private readonly processTimeoutControls = new Map<string, ProcessTimeoutControl>();
   private readonly liveProcessKeys = new Set<string>();
   private readonly toolExecutor: ToolExecutor;
@@ -2052,7 +2071,7 @@ ${agentInstructions}
       projectRoot: this.projectRoot,
       toolCalls,
       settings: this.getResolvedSettings().permissions,
-      forceAskScopes: this.getSession(sessionId)?.planMode ? PLAN_MODE_FORCE_ASK_SCOPES : undefined,
+      forceAskScopes: this.getForceAskScopes(sessionId),
       mcpToolNeedsApproval: (name) => this.mcpManager.toolNeedsApproval(name),
       sessionAllows: this.sessionPermissionAllows.get(sessionId),
       readPermissionExemptPaths: this.getReadPermissionExemptPaths(sessionId),
@@ -2063,6 +2082,24 @@ ${agentInstructions}
       ...plan,
       askPermissions: plan.askPermissions.filter((request) => !answeredIds.has(request.toolCallId)),
     };
+  }
+
+  private getForceAskScopes(sessionId: string): AskPermissionScope[] | undefined {
+    const scopes: AskPermissionScope[] = [];
+    if (this.getSession(sessionId)?.planMode) scopes.push(...PLAN_MODE_FORCE_ASK_SCOPES);
+    if (this.askBeforeChanges) {
+      for (const scope of ASK_MODE_FORCE_ASK_SCOPES) if (!scopes.includes(scope)) scopes.push(scope);
+    }
+    return scopes.length > 0 ? scopes : undefined;
+  }
+
+  /** Turns "ask before changes" on or off for every session of this manager. */
+  setAskBeforeChanges(value: boolean): void {
+    this.askBeforeChanges = value === true;
+  }
+
+  getAskBeforeChanges(): boolean {
+    return this.askBeforeChanges;
   }
 
   private isContinuePrompt(userPrompt: UserPromptContent): boolean {

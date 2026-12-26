@@ -274,13 +274,77 @@
                     />
                   </svg>
                 </button>
-                <div class="mode-toggle" id="modeToggle" role="group" aria-label="{{t:webview.modeLabel}}">
-                  <button type="button" id="modeNormal" aria-pressed="true" title="{{t:webview.modeNormalHint}}">
-                    {{t:webview.modeNormal}}
+                <div class="mode-picker" id="modePicker">
+                  <button
+                    type="button"
+                    class="mode-button"
+                    id="modeButton"
+                    aria-haspopup="menu"
+                    aria-expanded="false"
+                    aria-controls="modeMenu"
+                    title="{{t:webview.modeButtonHint}}"
+                  >
+                    <span class="mode-button-icon" id="modeButtonIcon"></span>
+                    <span id="modeButtonLabel">{{t:webview.modeAuto}}</span>
                   </button>
-                  <button type="button" id="modePlan" aria-pressed="false" title="{{t:webview.modePlanHint}}">
-                    {{t:webview.modePlan}}
-                  </button>
+                  <div class="mode-menu" id="modeMenu" role="menu" aria-label="{{t:webview.modeLabel}}" hidden>
+                    <div class="mode-menu-header">
+                      <span>{{t:webview.modeLabel}}</span
+                      ><span class="mode-menu-shortcut">{{t:webview.modeCycleHint}}</span>
+                    </div>
+                    <button
+                      type="button"
+                      class="mode-menu-item"
+                      role="menuitemradio"
+                      data-mode="ask"
+                      aria-checked="false"
+                    >
+                      <span class="mode-menu-icon"
+                        ><svg viewBox="0 0 16 16" aria-hidden="true">
+                          <path d="M8 1.8 3 3.8v3.6c0 3.2 2.1 5.6 5 6.8 2.9-1.2 5-3.6 5-6.8V3.8z" />
+                          <path d="M8 5.2v3.2M8 10.6v.2" /></svg
+                      ></span>
+                      <span class="mode-menu-text"
+                        ><span class="mode-menu-name">{{t:webview.modeAsk}}</span
+                        ><span class="mode-menu-hint">{{t:webview.modeAskHint}}</span></span
+                      >
+                      <span class="mode-menu-check" aria-hidden="true">✓</span>
+                    </button>
+                    <button
+                      type="button"
+                      class="mode-menu-item"
+                      role="menuitemradio"
+                      data-mode="auto"
+                      aria-checked="false"
+                    >
+                      <span class="mode-menu-icon"
+                        ><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9 1.5 3.5 9H8l-1 5.5L12.5 7H8z" /></svg
+                      ></span>
+                      <span class="mode-menu-text"
+                        ><span class="mode-menu-name">{{t:webview.modeAuto}}</span
+                        ><span class="mode-menu-hint">{{t:webview.modeAutoHint}}</span></span
+                      >
+                      <span class="mode-menu-check" aria-hidden="true">✓</span>
+                    </button>
+                    <button
+                      type="button"
+                      class="mode-menu-item"
+                      role="menuitemradio"
+                      data-mode="plan"
+                      aria-checked="false"
+                    >
+                      <span class="mode-menu-icon"
+                        ><svg viewBox="0 0 16 16" aria-hidden="true">
+                          <path d="M4 2.5h8v11H4z" />
+                          <path d="M6 5.5h4M6 8h4M6 10.5h2.5" /></svg
+                      ></span>
+                      <span class="mode-menu-text"
+                        ><span class="mode-menu-name">{{t:webview.modePlan}}</span
+                        ><span class="mode-menu-hint">{{t:webview.modePlanHint}}</span></span
+                      >
+                      <span class="mode-menu-check" aria-hidden="true">✓</span>
+                    </button>
+                  </div>
                 </div>
                 <div class="plan-mode-tag" id="planModeTag" hidden>
                   <button
@@ -705,15 +769,64 @@
         vscode.setState({ sessionId: composerState.sessionId, drafts: composerState.save(promptInput.value), queueDraft: savedQueueDraft });
       }
 
-      const modeNormalButton = document.getElementById("modeNormal");
-      const modePlanButton = document.getElementById("modePlan");
+      // Mode menu: Ask and Auto are the permission mode the extension keeps for this window;
+      // Plan is the composer's plan mode. The old plan tag stays hidden in the markup.
+      const MODES = ["ask", "auto", "plan"];
+      const MODE_LABELS = { ask: "webview.modeAsk", auto: "webview.modeAuto", plan: "webview.modePlan" };
+      const modeButton = document.getElementById("modeButton");
+      const modeButtonIcon = document.getElementById("modeButtonIcon");
+      const modeButtonLabel = document.getElementById("modeButtonLabel");
+      const modeMenu = document.getElementById("modeMenu");
+      const modeItems = Array.from(modeMenu.querySelectorAll(".mode-menu-item"));
+      let permissionMode = "auto";
 
-      // The Normal/Plan toggle is always visible; the old plan tag stays hidden in the markup.
+      function currentMode() {
+        return composerState.planMode === true ? "plan" : permissionMode;
+      }
+
       function renderPlanMode() {
         planModeTag.hidden = true;
-        const planOn = composerState.planMode === true;
-        modePlanButton.setAttribute("aria-pressed", String(planOn));
-        modeNormalButton.setAttribute("aria-pressed", String(!planOn));
+        const mode = currentMode();
+        modeButton.dataset.mode = mode;
+        modeButtonLabel.textContent = T(MODE_LABELS[mode]);
+        modeButtonIcon.innerHTML = modeMenu.querySelector(`[data-mode="${mode}"] .mode-menu-icon`).innerHTML;
+        modeButton.setAttribute("aria-label", T("webview.modeButtonAria", { mode: T(MODE_LABELS[mode]) }));
+        for (const item of modeItems) item.setAttribute("aria-checked", String(item.dataset.mode === mode));
+      }
+
+      function closeModeMenu(focusButton = false) {
+        if (modeMenu.hidden) return;
+        modeMenu.hidden = true;
+        modeButton.setAttribute("aria-expanded", "false");
+        if (focusButton) modeButton.focus();
+      }
+
+      function openModeMenu() {
+        closeSlashMenu();
+        hideSkillsPopup();
+        modeMenu.hidden = false;
+        modeButton.setAttribute("aria-expanded", "true");
+        (modeItems.find((item) => item.dataset.mode === currentMode()) || modeItems[0]).focus();
+      }
+
+      function setPermissionMode(mode) {
+        if (mode !== "ask" && mode !== "auto") return;
+        permissionMode = mode;
+        vscode.postMessage({ type: "setPermissionMode", mode });
+      }
+
+      function selectMode(mode) {
+        if (!MODES.includes(mode) || editingQueue) return;
+        if (mode === "plan") {
+          if (!composerState.planMode) {
+            composerState.planMode = true;
+            saveComposerState();
+          }
+        } else {
+          if (composerState.planMode) leavePlanMode();
+          if (mode !== permissionMode) setPermissionMode(mode);
+        }
+        renderPlanMode();
       }
 
       function leavePlanMode() {
@@ -728,15 +841,35 @@
       }
 
       document.getElementById("cancelPlanMode").addEventListener("click", leavePlanMode);
-      modeNormalButton.addEventListener("click", () => {
-        if (composerState.planMode) leavePlanMode();
+      modeButton.addEventListener("click", (event) => {
+        event.stopPropagation();
+        if (modeMenu.hidden) openModeMenu();
+        else closeModeMenu(true);
       });
-      modePlanButton.addEventListener("click", () => {
-        if (editingQueue || composerState.planMode) return;
-        composerState.planMode = true;
-        renderPlanMode();
-        saveComposerState();
-        promptInput.focus();
+      for (const item of modeItems) {
+        item.addEventListener("click", (event) => {
+          event.stopPropagation();
+          selectMode(item.dataset.mode);
+          closeModeMenu();
+          promptInput.focus();
+        });
+      }
+      modeMenu.addEventListener("keydown", (event) => {
+        const index = modeItems.indexOf(document.activeElement);
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          event.preventDefault();
+          const step = event.key === "ArrowDown" ? 1 : -1;
+          modeItems[(index + step + modeItems.length) % modeItems.length].focus();
+        } else if (event.key === "Escape") {
+          event.preventDefault();
+          event.stopPropagation();
+          closeModeMenu(true);
+        } else if (event.key === "Tab") {
+          closeModeMenu();
+        }
+      });
+      document.addEventListener("click", (event) => {
+        if (!modeMenu.hidden && !modeMenu.contains(event.target) && !modeButton.contains(event.target)) closeModeMenu();
       });
 
       // "/" opens the menu with every command and skill.
@@ -1446,7 +1579,7 @@
             header.innerHTML = `
               <span class="${dotClass}"></span>
               <span class="bubble-title">
-                <span class="bubble-title-text">Thinking</span>
+                <span class="bubble-title-text">${escapeHtml(T("webview.thinkingTitle"))}</span>
                 <span class="bubble-toggle">
                   <svg viewBox="0 0 1024 1024" aria-hidden="true">
                     <path d="M884 256h-75c-5.1 0-9.9 2.5-12.9 6.6L512 654.2 227.9 262.6c-3-4.1-7.8-6.6-12.9-6.6h-75c-6.5 0-10.3 7.4-6.5 12.7l352.6 486.1c12.8 17.6 39 17.6 51.7 0l352.6-486.1c3.9-5.3.1-12.7-6.4-12.7z"></path>
@@ -2383,7 +2516,7 @@
         }
 
         if (currentLlmRetry) {
-          return `Reconnecting... ${currentLlmRetry.attempt}/${currentLlmRetry.maxRetries} (esc to interrupt)`;
+          return T("webview.reconnecting", { attempt: currentLlmRetry.attempt, max: currentLlmRetry.maxRetries });
         }
 
         if (currentLlmStreamProgress && currentLlmStreamProgress.startedAt) {
@@ -2395,7 +2528,7 @@
           }
         }
 
-        return "Processing...";
+        return T("webview.processing");
       }
 
       function updateThinkingBubbleContent() {
@@ -2450,7 +2583,7 @@
         header.innerHTML = `
           <span class="${dotClass}"></span>
           <span class="bubble-title">
-            <span class="bubble-title-text"><b>Thinking</b> <span class="thinking-status">${escapeHtml(statusText)}</span><span class="thinking-preview" hidden></span></span>
+            <span class="bubble-title-text"><b>${escapeHtml(T("webview.thinkingTitle"))}</b> <span class="thinking-status">${escapeHtml(statusText)}</span><span class="thinking-preview" hidden></span></span>
           </span>
         `;
 
@@ -3017,6 +3150,13 @@
       sendButton.addEventListener("click", sendPrompt);
       promptInput.addEventListener("keydown", (event) => {
         if (event.isComposing) return;
+        // Shift+Tab cycles Ask, Auto and Plan, like the mode menu.
+        if (event.key === "Tab" && event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey && !editingQueue) {
+          event.preventDefault();
+          const mode = currentMode();
+          selectMode(MODES[(MODES.indexOf(mode) + 1) % MODES.length]);
+          return;
+        }
         if (slashPopup.classList.contains("show") && !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey) {
           if (event.key === "Escape") {
             event.preventDefault();
@@ -3162,6 +3302,13 @@
           const bubble = Array.from(messages.children).find((item) => item.dataset.messageId === message.optimisticId);
           if (bubble) bubble.dataset.messageId = message.message.id;
           renderUndo();
+          return;
+        }
+        if (message.type === "permissionMode") {
+          if (message.mode === "ask" || message.mode === "auto") {
+            permissionMode = message.mode;
+            renderPlanMode();
+          }
           return;
         }
         if (message.type === "tokenTelemetry") {

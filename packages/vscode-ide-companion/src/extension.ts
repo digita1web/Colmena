@@ -32,6 +32,8 @@ import {
   getDefaultSettingsTarget,
 } from "colmena-core";
 import { getNonce, isAllowedExternalUrl } from "./utils.js";
+
+const PERMISSION_MODE_KEY = "colmena.permissionMode";
 import { ApiKeySetupController } from "./api-key-setup.js";
 import { AttachmentPreviews } from "./attachment-previews.js";
 import { handleWebviewMessage, postUndoState, releaseQueueEdit, refreshSessionHistory } from "./provider.js";
@@ -191,6 +193,8 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
       this.trajectory.invalidate();
       if (this.webviewView) postUndoState(this.sessionManager, (message) => this.sendMessage(message));
     });
+    // The permission mode chosen in the panel survives restarts.
+    this.sessionManager.setAskBeforeChanges(this.context.globalState.get(PERMISSION_MODE_KEY) === "ask");
     void this.initializeMcpServers();
   }
 
@@ -281,6 +285,7 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
           return choice === confirm;
         },
         notify: (text) => void vscode.window.showInformationMessage(text),
+        savePermissionMode: (mode) => void this.context.globalState.update(PERMISSION_MODE_KEY, mode),
       });
 
       if (!handled) {
