@@ -249,6 +249,10 @@ export const es: Messages = {
     rateLimitEnd: " para más detalles.",
   },
   webview: {
+    answerAbove: "Responde arriba o escribe otra cosa…",
+    answerQuestion: "Responde la pregunta {{number}}.",
+    questionNumber: "Pregunta {{number}}",
+    optionNumber: "Opción {{number}}",
     toolChange: "Cambio",
     toolIn: "Entrada",
     toolOut: "Salida",

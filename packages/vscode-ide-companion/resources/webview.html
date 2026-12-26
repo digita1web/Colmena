@@ -1400,6 +1400,9 @@
         forms.forEach((form) => {
           setAskUserQuestionFormState(form, interactive);
         });
+        // While a question waits, the composer says where to answer.
+        const asking = interactive && forms.length > 0;
+        promptInput.placeholder = asking ? T("webview.answerAbove") : T("webview.promptPlaceholder");
       }
 
       function buildAskUserQuestionReply(questions, form) {
@@ -1416,7 +1419,7 @@
           if (selectedOptions.length === 0 && !otherText) {
             return {
               ok: false,
-              error: `Please answer question ${index + 1}.`
+              error: T("webview.answerQuestion", { number: index + 1 })
             };
           }
 
@@ -1484,7 +1487,7 @@
 
           const legend = document.createElement("legend");
           legend.className = "ask-user-question-title";
-          legend.textContent = item.question || `Question ${index + 1}`;
+          legend.textContent = item.question || T("webview.questionNumber", { number: index + 1 });
           block.appendChild(legend);
 
           const options = Array.isArray(item.options) ? item.options : [];
@@ -1495,14 +1498,14 @@
             const input = document.createElement("input");
             input.type = item.multiSelect ? "checkbox" : "radio";
             input.name = `askq-${index}-option`;
-            input.value = option.label || `Option ${optionIndex + 1}`;
+            input.value = option.label || T("webview.optionNumber", { number: optionIndex + 1 });
 
             const textWrap = document.createElement("span");
             textWrap.className = "ask-user-question-option-text";
 
             const label = document.createElement("span");
             label.className = "ask-user-question-option-label";
-            label.textContent = option.label || `Option ${optionIndex + 1}`;
+            label.textContent = option.label || T("webview.optionNumber", { number: optionIndex + 1 });
             textWrap.appendChild(label);
 
             if (option.description) {

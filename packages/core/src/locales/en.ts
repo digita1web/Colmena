@@ -250,6 +250,10 @@ export const en = {
     rateLimitEnd: " for more details.",
   },
   webview: {
+    answerAbove: "Answer above, or type something else…",
+    answerQuestion: "Answer question {{number}}.",
+    questionNumber: "Question {{number}}",
+    optionNumber: "Option {{number}}",
     toolChange: "Change",
     toolIn: "In",
     toolOut: "Out",
