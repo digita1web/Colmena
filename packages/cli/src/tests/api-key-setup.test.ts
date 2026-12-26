@@ -111,6 +111,9 @@ test("--prompt waits for setup and submits only the original request once", asyn
   await h.send("sk-example");
   assert.equal(requests.length, 0);
   await h.send("\r");
+  // Saving the key and submitting run asynchronously; slow Windows runners need more than one flush.
+  for (let waited = 0; requests.length === 0 && waited < 5000; waited += 20)
+    await new Promise((resolve) => setTimeout(resolve, 20));
   assert.equal(requests.length, 1);
   assert.equal(requests[0].prompt.text, "hello");
   assert.equal(requests[0].configured, true);
