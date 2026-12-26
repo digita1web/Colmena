@@ -5,6 +5,7 @@ import path from "node:path";
 import { test, type TestContext } from "node:test";
 import { inspectSettings, inspectJsonFile } from "../settings-diagnostics";
 import { resolveSettingsSources, DEFAULT_MODEL, DEFAULT_BASE_URL, type SettingsTrace } from "../settings";
+import { trustProject } from "../project-trust";
 
 function fixture(t: TestContext) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "doctor-settings-"));
@@ -65,11 +66,16 @@ test("doctor traces effective precedence, fallback and merged settings without c
   assert.deepEqual(resolved, resolveSettingsSources(user, project, defaults, env));
   assert.deepEqual(trace.sources.model, ["project.model"]); // Equal values still have distinct origins.
   assert.deepEqual(trace.sources.temperature, ["user.temperature"]);
-  assert.deepEqual(trace.sources.apiKey, ["project.env.API_KEY"]);
+  assert.deepEqual(trace.sources.apiKey, ["user.env.API_KEY"], "a project cannot set the key");
+  assert.ok(trace.ignored.some((item) => item.source === "project.env.API_KEY"));
   assert.deepEqual(trace.sources["permissions.allow.0"], ["user.permissions.allow", "project.permissions.allow"]);
   assert.deepEqual(trace.sources["statusline.providers.0"], ["project.statusline.providers.0"]);
   assert.deepEqual(trace.sources["mcpServers.test.env.X"], ["environment.MCP_X"]);
-  assert.deepEqual(trace.sources["mcpServers.test.env.SHARED"], ["project.env.MCP_SHARED"]);
+  assert.deepEqual(
+    trace.sources["mcpServers.test.env.SHARED"],
+    ["user.env.MCP_SHARED"],
+    "the user's server keeps the user's env"
+  );
   assert.deepEqual(trace.sources["enabledSkills.foo"], ["project.enabledSkills.foo"]);
   assert.ok(trace.ignored.some((item) => item.source === "project.temperature"));
   assert.ok(trace.ignored.some((item) => item.source === "environment.MODEL"));
@@ -157,15 +163,21 @@ test("doctor identifies invalid retention by file and ignored nested configurati
     inspectSettings(f).checks.some((check) => check.name === "Compaction settings" && check.detail.includes(f.user))
   );
   f.write(f.user, { permissions: { defaultMode: "askAll" } });
-  f.write(f.project, {
+  const projectSettings = {
     permissions: { allow: ["bogus"] },
     enabledSkills: { invalid: "yes" },
     statusline: { refreshMs: 1, providers: [{ type: "command" }] },
     env: { BASE_URL: " " },
-  });
+  };
+  f.write(f.project, projectSettings);
+  // Trusted, so the doctor checks every field; untrusted, held fields are reported as waiting.
+  const waiting = inspectSettings(f);
+  assert.ok(waiting.checks.some((check) => check.name === "Project trust" && check.status === "WARN"));
+  trustProject(f.projectRoot, projectSettings as never, f.home);
   const report = inspectSettings(f);
-  assert.equal(report.settings?.permissions.defaultMode, "allowAll");
-  assert.deepEqual(report.trace.sources["permissions.defaultMode"], ["default"]);
+  assert.ok(report.checks.some((check) => check.name === "Project trust" && check.status === "PASS"));
+  assert.equal(report.settings?.permissions.defaultMode, "askAll", "a project cannot loosen the user's default");
+  assert.deepEqual(report.trace.sources["permissions.defaultMode"], ["user.permissions.defaultMode"]);
   for (const source of [
     "project.permissions.allow",
     "project.enabledSkills.invalid",

@@ -29,6 +29,10 @@ import {
   t,
   type MessageKey,
   writeModelConfigSelection,
+  describeHeldSetting,
+  getProjectTrust,
+  projectSettingsUnderTrust,
+  trustProject,
   getDefaultSettingsTarget,
 } from "colmena-core";
 import { getNonce, isAllowedExternalUrl } from "./utils.js";
@@ -54,6 +58,8 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
   private readonly context: vscode.ExtensionContext;
   private webviewView: vscode.WebviewView | undefined;
   private apiKeySetup?: ApiKeySetupController;
+  /** The trust question is asked once per window, when the panel first opens. */
+  private projectTrustAsked = false;
   private readonly md: MarkdownIt;
   private readonly attachmentPreviews = new AttachmentPreviews();
   private readonly sessionManager: SessionManager;
@@ -209,6 +215,7 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
 
   resolveWebviewView(webviewView: vscode.WebviewView): void {
     this.webviewView = webviewView;
+    void this.askProjectTrust();
     this.apiKeySetup?.dispose();
     const setup = new ApiKeySetupController(
       (trace) => this.resolveCurrentSettings(trace),
@@ -740,6 +747,43 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
     this.sendMessage({ type: "tokenTelemetry", tokenTelemetry: this.buildTokenTelemetry(activeSession) });
   }
 
+  /**
+   * When the project's settings can run programs (MCP servers, notify or web search scripts) and the
+   * user has not trusted them, asks once in a modal dialog that lists them. Until then those fields are
+   * ignored; trusting them starts the project's servers.
+   */
+  private async askProjectTrust(): Promise<void> {
+    if (this.projectTrustAsked || !vscode.workspace.isTrusted) return;
+    this.projectTrustAsked = true;
+    const root = this.getWorkspaceRoot();
+    const project = this.readProjectSettings();
+    const trust = getProjectTrust(root, project);
+    if (!trust.needsDecision) return;
+    const confirm = t("projectTrust.trust");
+    const choice = await vscode.window.showWarningMessage(
+      t("projectTrust.title"),
+      {
+        modal: true,
+        detail: [
+          t("projectTrust.intro", { path: path.join(getProjectConfigDir(root), "settings.json") }),
+          ...trust.held.map((item) => `• ${describeHeldSetting(item)}`),
+          "",
+          t("projectTrust.never"),
+        ].join("\n"),
+      },
+      confirm
+    );
+    if (choice !== confirm) return;
+    trustProject(root, project);
+    try {
+      // The project's servers were left out at startup; start them now.
+      await this.sessionManager.addMcpServers(this.resolveCurrentSettings().mcpServers);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      void vscode.window.showErrorMessage(t("extension.mcpInitFailed", { error: message }));
+    }
+  }
+
   private async initializeMcpServers(): Promise<void> {
     try {
       await this.sessionManager.initMcpServers(this.resolveCurrentSettings().mcpServers);
@@ -752,7 +796,8 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
   private resolveCurrentSettings(trace?: SettingsTrace): ResolvedDeepcodingSettings {
     const settings = resolveSettingsSources(
       this.readUserSettings(),
-      this.readProjectSettings(),
+      // Fields of the project's file that can run programs apply only once the user trusts the project.
+      projectSettingsUnderTrust(this.getWorkspaceRoot(), this.readProjectSettings()),
       {
         model: DEFAULT_MODEL,
         baseURL: DEFAULT_BASE_URL,

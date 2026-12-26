@@ -1,3 +1,4 @@
+import { childProcessEnv } from "../common/child-env";
 import { spawn, type ChildProcess } from "child_process";
 import { createInterface, type Interface } from "readline";
 import * as path from "path";
@@ -126,10 +127,7 @@ export class McpClient {
   async connect(timeoutMs: number): Promise<void> {
     return new Promise((resolve, reject) => {
       this.intentionallyDisconnected = false;
-      const childEnv = {
-        ...process.env,
-        ...this.env,
-      };
+      const childEnv = childProcessEnv(process.env, this.env);
       const args = this.withNpxYesArg(this.command, this.args);
       const spawnSpec = createMcpSpawnSpec(this.command, args);
 

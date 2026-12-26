@@ -1,3 +1,4 @@
+import { childProcessEnv } from "../common/child-env";
 import { DEFAULT_BASE_URL } from "../settings";
 import { executeDeepSeekWebSearch } from "./deepseek-search";
 import { resolvePlusHost } from "../common/plus-subscription";
@@ -191,7 +192,7 @@ async function runWebSearchScript(
     const child = spawn(scriptPath, [query], {
       cwd: context.projectRoot,
       detached: process.platform !== "win32",
-      env: { ...process.env, ...configuredEnv },
+      env: childProcessEnv(process.env, configuredEnv),
       stdio: ["ignore", "pipe", "pipe"],
     });
     bindProcessAbort(child, context.signal);

@@ -77,7 +77,11 @@ export const MAX_REVIEW_DIFF_CHARS = 20_000;
 export function collectChangeDiff(projectRoot: string, files: readonly string[]): string | null {
   if (files.length === 0) return null;
   const git = (args: string[]) =>
-    spawnSync("git", ["-C", projectRoot, ...args], { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
+    // The project's .git/config cannot run code through fsmonitor or hooks.
+    spawnSync("git", ["-C", projectRoot, "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", ...args], {
+      encoding: "utf8",
+      maxBuffer: 16 * 1024 * 1024,
+    });
   const inside = git(["rev-parse", "--is-inside-work-tree"]);
   if (inside.status !== 0 || inside.stdout.trim() !== "true") return null;
   const tracked = git(["diff", "--no-color", "--no-ext-diff", "HEAD", "--", ...files]);

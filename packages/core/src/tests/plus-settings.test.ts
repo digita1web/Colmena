@@ -18,7 +18,7 @@ const projectKey = `sk-${"b".repeat(26)}`;
 const systemKey = `sk-${"c".repeat(24)}`;
 const defaults = { model: "deepseek-v4-pro", baseURL: "https://regular.test" };
 
-test("PLUS key follows environment, project, user, then independent settings precedence", () => {
+test("PLUS key follows environment, user, then independent settings; a project's key is never used", () => {
   const user = { env: { PLUS_API_KEY: userKey } };
   const project = { env: { PLUS_API_KEY: ` ${projectKey}\n` } };
   const system = { DEEPCODE_PLUS_API_KEY: systemKey };
@@ -26,7 +26,7 @@ test("PLUS key follows environment, project, user, then independent settings pre
     const fallback = () => ({ apiKey: userKey, subscriptionPlan: plan });
     for (const [u, p, e, expected] of [
       [user, project, system, systemKey],
-      [user, project, {}, projectKey],
+      [user, project, {}, userKey],
       [user, null, {}, userKey],
     ] as const) {
       assert.deepEqual(resolveEffectivePlusSettings(resolveSettingsSources(u, p, defaults, e), fallback), {
@@ -45,9 +45,10 @@ test("invalid selected keys fail without falling back; overridden invalid keys a
   const valid = { env: { PLUS_API_KEY: userKey } };
   for (const value of ["", " ", "invalid", null, 123, {}, []]) {
     const invalid = { env: { PLUS_API_KEY: value } } as unknown as DeepcodingSettings;
-    assert.throws(() => resolveSettingsSources(valid, invalid, defaults, {}), /Invalid PLUS_API_KEY/);
+    // A project's key, valid or not, is ignored; the user's is the one checked.
+    assert.equal(resolveSettingsSources(valid, invalid, defaults, {}).env.PLUS_API_KEY, userKey);
     assert.throws(() => resolveSettingsSources(invalid, null, defaults, {}), /Invalid PLUS_API_KEY/);
-    assert.equal(resolveSettingsSources(invalid, valid, defaults, {}).env.PLUS_API_KEY, userKey);
+    assert.throws(() => resolveSettingsSources(invalid, valid, defaults, {}), /Invalid PLUS_API_KEY/);
     assert.equal(
       resolveSettingsSources(invalid, invalid, defaults, { DEEPCODE_PLUS_API_KEY: systemKey }).env.PLUS_API_KEY,
       systemKey
@@ -92,7 +93,7 @@ test("factory probes the overriding key and retains it for the turn", async () =
   assert.equal(factory().baseURL, "https://chat.deepcodeplus.com/plugin/openai");
 });
 
-test("direct client creation respects the supplied project directory", (t) => {
+test("direct client creation reads the supplied project directory but never its Plus key", (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "plus-project-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   fs.mkdirSync(path.join(dir, ".deepcode"));
@@ -116,7 +117,7 @@ test("direct client creation respects the supplied project directory", (t) => {
     process.env = originalEnv;
   });
   const result = createOpenAIClient(dir);
-  assert.equal(result.plusApiKey, projectKey);
+  assert.notEqual(result.plusApiKey, projectKey, "the project's key is not used");
   assert.equal(result.usingPlus, false);
   assert.equal(result.apiKey, "regular");
 });

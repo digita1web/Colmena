@@ -32,7 +32,19 @@ export function newFileLineEnding(filePath: string, eol: string = os.EOL): FileL
     // project root use the correct repository and Git's own matching rules.
     const output = childProcess.execFileSync(
       "git",
-      ["check-attr", "-z", "text", "eol", "--", path.basename(filePath)],
+      // A repository that arrived with its .git folder cannot run code through fsmonitor or hooks.
+      [
+        "-c",
+        "core.fsmonitor=false",
+        "-c",
+        "core.hooksPath=/dev/null",
+        "check-attr",
+        "-z",
+        "text",
+        "eol",
+        "--",
+        path.basename(filePath),
+      ],
       {
         cwd: path.dirname(filePath),
         encoding: "utf8",

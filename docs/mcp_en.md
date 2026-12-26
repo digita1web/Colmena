@@ -55,6 +55,8 @@ Edit `~/.colmena/settings.json` and add the `mcpServers` field:
 
 Each server has either `command` (local) or `url` (remote). When the project and user settings name the same server, the project entry decides its kind.
 
+Servers defined in a project's `.colmena/settings.json` do not start until you trust the project; see [trusted projects](permission_en.md#trusted-projects).
+
 ## Remote Servers
 
 Many services run their MCP server on the internet: nothing to install, only the address. Colmena connects over Streamable HTTP, the standard's remote transport.

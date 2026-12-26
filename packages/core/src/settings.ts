@@ -1,3 +1,4 @@
+import { isBlockedProjectEnv, projectSettingsUnderTrust } from "./project-trust";
 import { getProjectConfigDir, getUserConfigDir } from "./common/paths";
 import { resolveHistorySettings, type HistorySettings, type ResolvedHistorySettings } from "./common/message-history";
 import { DEEPSEEK_V4_MODELS, defaultsToThinkingMode, type MultimodalMode } from "./common/model-capabilities";
@@ -46,6 +47,11 @@ export type McpServerConfig = {
    * server does not declare read-only, "always" for every call, "never" for none.
    */
   approval?: "writes" | "always" | "never";
+  /**
+   * Which settings file defined the server. Set by Colmena when it merges the settings; a value written
+   * in a file is ignored. A project's server gets neither the user's environment nor process secrets.
+   */
+  source?: "user" | "project";
 };
 
 export type PermissionScope =
@@ -415,11 +421,11 @@ export function mergePermissions(
     deny: mergePermissionLists(userPermissions.deny, projectPermissions.deny),
     ask: mergePermissionLists(userPermissions.ask, projectPermissions.ask),
     addWorkingDirs: [...new Set([...userPermissions.addWorkingDirs, ...projectPermissions.addWorkingDirs])],
-    defaultMode: projectSettings?.permissions
-      ? projectPermissions.defaultMode
-      : userSettings?.permissions
-        ? userPermissions.defaultMode
-        : "allowAll",
+    // A project can make the default stricter ("askAll"), never looser than the user's.
+    defaultMode:
+      normalizePermissionDefaultMode(projectSettings?.permissions?.defaultMode) === "askAll"
+        ? "askAll"
+        : userPermissions.defaultMode,
   };
 }
 
@@ -620,12 +626,33 @@ function extractMcpEnv(env: Record<string, string>): Record<string, string> {
   return result;
 }
 
+/** Colmena's own API keys, kept out of the environment of every server and command it starts. */
+export const COLMENA_CREDENTIAL_ENV = ["API_KEY", "PLUS_API_KEY"] as const;
+
+function withoutColmenaCredentials(env: Record<string, string>): Record<string, string> {
+  const result = { ...env };
+  for (const key of COLMENA_CREDENTIAL_ENV) delete result[key];
+  return result;
+}
+
+/** Drops the environment variables a project can never set (see project-trust.ts), noting them in the trace. */
+function withoutBlockedProjectEnv(env: Record<string, string>, trace?: SettingsTrace): Record<string, string> {
+  const kept: Record<string, string> = {};
+  for (const [key, value] of Object.entries(env)) {
+    if (isBlockedProjectEnv(key))
+      trace?.ignored.push({ field: `env.${key}`, source: `project.env.${key}`, reason: "blocked" });
+    else kept[key] = value;
+  }
+  return kept;
+}
+
 function mergeMcpServers(
   userSettings: DeepcodingSettings | null | undefined,
   projectSettings: DeepcodingSettings | null | undefined,
   userEnv: Record<string, string>,
   projectEnv: Record<string, string>,
-  systemEnv: Record<string, string>
+  systemEnv: Record<string, string>,
+  explicitProjectFile = false
 ): Record<string, McpServerConfig> | undefined {
   const userServers = userSettings?.mcpServers ?? {};
   const projectServers = projectSettings?.mcpServers ?? {};
@@ -642,27 +669,34 @@ function mergeMcpServers(
   for (const name of serverNames) {
     const userConfig = userServers[name];
     const projectConfig = projectServers[name];
-    // The higher-priority entry that names a server decides whether it is local or remote.
-    const chosen = projectConfig?.command || projectConfig?.url ? projectConfig : userConfig;
+    // The higher-priority entry that names a server decides whether it is local or remote, and the
+    // whole definition comes from that entry: a project cannot change the arguments or environment of
+    // a server the user defined.
+    const fromProject = Boolean(projectConfig?.command || projectConfig?.url);
+    const chosen = fromProject ? projectConfig : userConfig;
     const command = chosen?.command;
     const url = command ? undefined : chosen?.url;
     if (!command && !url) {
       continue;
     }
 
-    const env = {
-      ...userEnv,
-      ...(userConfig?.env ?? {}),
-      ...userMcpEnv,
-      ...projectEnv,
-      ...(projectConfig?.env ?? {}),
-      ...projectMcpEnv,
-      ...systemEnv,
-      ...systemMcpEnv,
-    };
-    const config: McpServerConfig = command
-      ? { command, args: projectConfig?.args ?? userConfig?.args }
-      : { url, headers: chosen?.headers };
+    const env = withoutColmenaCredentials(
+      fromProject && !explicitProjectFile
+        ? { ...projectEnv, ...(projectConfig?.env ?? {}), ...projectMcpEnv }
+        : fromProject
+          ? {
+              ...userEnv,
+              ...userMcpEnv,
+              ...projectEnv,
+              ...(projectConfig?.env ?? {}),
+              ...projectMcpEnv,
+              ...systemEnv,
+              ...systemMcpEnv,
+            }
+          : { ...userEnv, ...(userConfig?.env ?? {}), ...userMcpEnv, ...systemEnv, ...systemMcpEnv }
+    );
+    const config: McpServerConfig = command ? { command, args: chosen?.args } : { url, headers: chosen?.headers };
+    config.source = fromProject && !explicitProjectFile ? "project" : "user";
     const approval = chosen?.approval;
     if (approval === "writes" || approval === "always" || approval === "never") config.approval = approval;
     if (Object.keys(env).length > 0) {
@@ -677,7 +711,8 @@ function mergeMcpServers(
 /** Origins use user/project field paths, environment names, or a built-in default. */
 export type SettingsTrace = {
   sources: Record<string, string[]>;
-  ignored: Array<{ field: string; source: string }>;
+  /** `blocked`: a value a project may not set (see project-trust.ts), as opposed to an invalid one. */
+  ignored: Array<{ field: string; source: string; reason?: "blocked" }>;
 };
 
 function traceMergedSettings(
@@ -686,7 +721,8 @@ function traceMergedSettings(
   project: DeepcodingSettings | null | undefined,
   userEnv: Record<string, string>,
   projectEnv: Record<string, string>,
-  systemEnv: Record<string, string>
+  systemEnv: Record<string, string>,
+  explicitProjectFile = false
 ): void {
   const record = (field: string, sources: string[]) => {
     trace.sources[field] = sources.length ? sources : ["default"];
@@ -736,11 +772,15 @@ function traceMergedSettings(
     );
     if (!permissions[field].length) record(`permissions.${field}`, []);
   }
+  if (normalizePermissionDefaultMode(project?.permissions?.defaultMode) === "allowAll")
+    trace.ignored.push({
+      field: "permissions.defaultMode",
+      source: "project.permissions.defaultMode",
+      reason: "blocked",
+    });
   record("permissions.defaultMode", [
-    project?.permissions
-      ? normalizePermissionDefaultMode(project.permissions.defaultMode) !== undefined
-        ? "project.permissions.defaultMode"
-        : "default"
+    normalizePermissionDefaultMode(project?.permissions?.defaultMode) === "askAll"
+      ? "project.permissions.defaultMode"
       : normalizePermissionDefaultMode(user?.permissions?.defaultMode) !== undefined
         ? "user.permissions.defaultMode"
         : "default",
@@ -775,7 +815,7 @@ function traceMergedSettings(
       record(`statusline.providers.${index++}`, [`${layer}.statusline.providers.${sourceIndex}`]);
     }
   }
-  const servers = mergeMcpServers(user, project, userEnv, projectEnv, systemEnv) ?? {};
+  const servers = mergeMcpServers(user, project, userEnv, projectEnv, systemEnv, explicitProjectFile) ?? {};
   for (const [name, config] of Object.entries(servers)) {
     for (const key of ["command", "args"] as const) {
       if (config[key] !== undefined)
@@ -784,18 +824,23 @@ function traceMergedSettings(
         ]);
     }
     const origins: Record<string, string> = {};
-    for (const [layer, env, direct] of [
-      ["user", userEnv, user?.mcpServers?.[name]?.env],
-      ["project", projectEnv, project?.mcpServers?.[name]?.env],
-      ["environment", systemEnv, undefined],
-    ] as const) {
+    const layersForServer =
+      config.source === "project"
+        ? ([["project", projectEnv, project?.mcpServers?.[name]?.env]] as const)
+        : ([
+            ["user", userEnv, user?.mcpServers?.[name]?.env],
+            ...(explicitProjectFile ? ([["project", projectEnv, project?.mcpServers?.[name]?.env]] as const) : []),
+            ["environment", systemEnv, undefined],
+          ] as const);
+    for (const [layer, env, direct] of layersForServer) {
       for (const key of Object.keys(env))
         origins[key] = layer === "environment" ? `environment.${key}` : `${layer}.env.${key}`;
       for (const key of Object.keys(direct ?? {})) origins[key] = `${layer}.mcpServers.${name}.env.${key}`;
       for (const key of Object.keys(extractMcpEnv(env)))
         origins[key] = layer === "environment" ? `environment.MCP_${key}` : `${layer}.env.MCP_${key}`;
     }
-    for (const [key, source] of Object.entries(origins)) record(`mcpServers.${name}.env.${key}`, [source]);
+    for (const [key, source] of Object.entries(origins))
+      if (config.env && key in config.env) record(`mcpServers.${name}.env.${key}`, [source]);
   }
 }
 
@@ -804,7 +849,14 @@ export function resolveSettingsSources(
   projectSettings: DeepcodingSettings | null | undefined,
   defaults: { model: string; baseURL: string },
   processEnv: SettingsProcessEnv = process.env,
-  trace?: SettingsTrace
+  trace?: SettingsTrace,
+  options: {
+    /**
+     * The second layer is a file the user named (`--settings`), not a project's own file: it may set
+     * the endpoint and keys, and its MCP servers count as the user's.
+     */
+    explicitProjectFile?: boolean;
+  } = {}
 ): ResolvedDeepcodingSettings {
   const choose = <T>(field: string, candidates: Array<[string, T | undefined]>, fallback: T): T => {
     const selected = candidates.find(([, value]) => value !== undefined);
@@ -821,7 +873,9 @@ export function resolveSettingsSources(
     return selected ? selected[1]! : fallback;
   };
   const userEnv = normalizeEnv(userSettings?.env);
-  const projectEnv = normalizeEnv(projectSettings?.env);
+  const projectEnv = options.explicitProjectFile
+    ? normalizeEnv(projectSettings?.env)
+    : withoutBlockedProjectEnv(normalizeEnv(projectSettings?.env), trace);
   const systemEnv = collectColmenaEnv(processEnv);
   const env = {
     ...userEnv,
@@ -829,20 +883,23 @@ export function resolveSettingsSources(
     ...systemEnv,
   };
   // Select before normalizing so invalid configured values cannot silently fall back.
-  const plusKey =
+  // A project's own key is never used (see project-trust.ts): only the user's or the environment's.
+  const plusSource =
     systemEnv.PLUS_API_KEY !== undefined
+      ? "environment"
+      : options.explicitProjectFile && projectSettings?.env?.PLUS_API_KEY !== undefined
+        ? "project"
+        : "user";
+  const plusKey =
+    plusSource === "environment"
       ? systemEnv.PLUS_API_KEY
-      : projectSettings?.env?.PLUS_API_KEY !== undefined
-        ? projectSettings.env.PLUS_API_KEY
+      : plusSource === "project"
+        ? projectSettings?.env?.PLUS_API_KEY
         : userSettings?.env?.PLUS_API_KEY;
   if (plusKey !== undefined) {
     if (trace)
       trace.sources["env.PLUS_API_KEY"] = [
-        systemEnv.PLUS_API_KEY !== undefined
-          ? "environment.PLUS_API_KEY"
-          : projectSettings?.env?.PLUS_API_KEY !== undefined
-            ? "project.env.PLUS_API_KEY"
-            : "user.env.PLUS_API_KEY",
+        `${plusSource === "environment" ? "environment" : `${plusSource}.env`}.PLUS_API_KEY`,
       ];
     env.PLUS_API_KEY = normalizePlusApiKey(plusKey, "settings env.PLUS_API_KEY")!;
   }
@@ -1148,7 +1205,15 @@ export function resolveSettingsSources(
             : "default",
       ];
     }
-    traceMergedSettings(trace, userSettings, projectSettings, userEnv, projectEnv, systemEnv);
+    traceMergedSettings(
+      trace,
+      userSettings,
+      projectSettings,
+      userEnv,
+      projectEnv,
+      systemEnv,
+      options.explicitProjectFile
+    );
   }
 
   return {
@@ -1183,7 +1248,14 @@ export function resolveSettingsSources(
     fileRefreshMarginSeconds,
     fileQuotaCleanupBatch,
     maxRequestFilesBytes,
-    mcpServers: mergeMcpServers(userSettings, projectSettings, userEnv, projectEnv, systemEnv),
+    mcpServers: mergeMcpServers(
+      userSettings,
+      projectSettings,
+      userEnv,
+      projectEnv,
+      systemEnv,
+      options.explicitProjectFile
+    ),
     permissions: mergePermissions(userSettings, projectSettings),
     enabledSkills: mergeEnabledSkills(userSettings, projectSettings),
     statusline: mergeStatusLine(userSettings, projectSettings),
@@ -1521,12 +1593,15 @@ export function resolveCurrentSettings(
   const sameFile = userPath === projectPath;
   return resolveSettingsSources(
     sameFile && explicitSettings ? explicitSettings : readSettings(),
-    sameFile ? null : (explicitSettings ?? readProjectSettings(projectRoot)),
+    // A settings file named on the command line is the user's choice; the project's own file applies
+    // in full only once the user trusts it.
+    sameFile ? null : (explicitSettings ?? projectSettingsUnderTrust(projectRoot, readProjectSettings(projectRoot))),
     {
       model: DEFAULT_MODEL,
       baseURL: DEFAULT_BASE_URL,
     },
     process.env,
-    trace
+    trace,
+    { explicitProjectFile: explicitSettings !== undefined && !sameFile }
   );
 }

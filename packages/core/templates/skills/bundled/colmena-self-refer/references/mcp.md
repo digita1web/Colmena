@@ -75,6 +75,8 @@ Agrega el campo `mcpServers` a `~/.colmena/settings.json`:
 
 Cada servidor lleva `command` (local) o `url` (remoto). Si la configuración del proyecto y la del usuario nombran el mismo servidor, la del proyecto decide de qué tipo es.
 
+Los servidores que define el `.colmena/settings.json` de un proyecto no arrancan hasta que confías en el proyecto; ver [proyectos de confianza](permission.md#proyectos-de-confianza).
+
 ## Servidores remotos
 
 Muchos servicios ofrecen su servidor MCP en internet: no hay que instalar nada, solo poner su dirección. Colmena se conecta por Streamable HTTP, el transporte remoto del estándar.

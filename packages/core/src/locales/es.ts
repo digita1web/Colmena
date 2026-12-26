@@ -532,6 +532,31 @@ export const es: Messages = {
     failed: "Plan omitido: {{reason}}",
     incomplete: "La lista de pasos tiene {{count}} sin terminar; Colmena le pide al agente que los complete.",
   },
+  projectTrust: {
+    title: "La configuración de este proyecto puede ejecutar programas",
+    intro: "{{path}} trae estas partes. Colmena no las usa hasta que confíes en el proyecto:",
+    mcpCommand: "Conector «{{name}}»: ejecuta {{command}}",
+    mcpRemote: "Conector remoto «{{name}}»: {{url}}",
+    statusline: "Barra de estado: ejecuta {{command}}",
+    statuslineModule: "Barra de estado: carga el código de {{module}}",
+    notify: "Aviso al terminar una tarea: ejecuta {{command}}",
+    webSearchTool: "Búsqueda web: ejecuta {{command}}",
+    env: "Variables para los comandos del agente: {{names}}",
+    permissionsAllow: "Permitido sin preguntar: {{scopes}}",
+    workingDirs: "Carpetas extra que el agente puede cambiar: {{dirs}}",
+    never:
+      "Aunque confíes, Colmena nunca toma de un proyecto la dirección del servidor, tus claves ni variables que cargan código.",
+    question: "¿Confías en este proyecto?",
+    trust: "Sí, confío en este proyecto",
+    distrust: "No, abrir sin esa configuración",
+    help: "↑/↓ elegir · Enter confirma",
+    distrusted:
+      "Se abrió sin la configuración del proyecto que ejecuta programas. Colmena vuelve a preguntar la próxima vez.",
+    doctorName: "Confianza del proyecto",
+    doctorHeld:
+      "{{count}} parte(s) de la configuración del proyecto esperan tu confianza y no se aplican: {{items}}. Abre colmena en esta carpeta para decidir.",
+    doctorTrusted: "Proyecto de confianza: su configuración se aplica completa.",
+  },
   cliUi: {
     noItems: "No se encontró nada",
     experimentalFailed: "No se pudo guardar la configuración experimental: {{error}}",
@@ -821,6 +846,8 @@ export const es: Messages = {
     invalidPlusKeyAt: "PLUS_API_KEY inválida en {{sources}}.",
     cannotResolve: "No se pudo resolver la configuración. Revisa los tipos de los campos en los archivos de arriba.",
     ignoredValue: "Valor ignorado",
+    blockedValueDetail:
+      "{{source}}: un proyecto no puede fijar {{field}}, por seguridad; se usa tu valor o el de por defecto.",
     ignoredValueDetail:
       "{{source}}: {{field}} vacío o inválido; se usa un valor de menor prioridad o el de por defecto.",
     plusPlan: "subscriptionPlan de Plus",

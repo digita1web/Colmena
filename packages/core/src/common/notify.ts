@@ -1,3 +1,4 @@
+import { childProcessEnv } from "./child-env";
 import { spawn, type SpawnOptions } from "child_process";
 import { findGitBashPath, windowsPathToPosixPath } from "./shell-utils";
 
@@ -79,7 +80,7 @@ export function launchNotifyScript(
   const options = {
     cwd: workingDirectory,
     detached: !isWindows,
-    env: buildNotifyEnv(durationMs, { ...process.env, ...configuredEnv }, context),
+    env: buildNotifyEnv(durationMs, childProcessEnv(process.env, configuredEnv), context),
     stdio: "ignore" as const,
     ...(isWindows ? { windowsHide: true } : {}),
   };

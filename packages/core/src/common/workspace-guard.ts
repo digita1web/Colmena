@@ -49,7 +49,15 @@ export class WorkspaceGuard {
   private git(args: string[]): { ok: boolean; stdout: string } {
     const result = spawnSync(
       "git",
-      [`--git-dir=${this.gitDir}`, `--work-tree=${this.projectRoot}`, "-c", "core.autocrlf=false", ...args],
+      [
+        `--git-dir=${this.gitDir}`,
+        `--work-tree=${this.projectRoot}`,
+        "-c",
+        "core.autocrlf=false",
+        "-c",
+        "core.fsmonitor=false",
+        ...args,
+      ],
       {
         cwd: this.projectRoot,
         encoding: "utf8",

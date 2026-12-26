@@ -714,6 +714,12 @@ export class SessionManager {
     return this.mcpManager.getStatus();
   }
 
+  /** Starts MCP servers that were not configured yet, such as a project's once the user trusts it. */
+  async addMcpServers(servers?: Record<string, McpServerConfig>): Promise<void> {
+    await this.mcpManager.addServers(servers);
+    this.mcpToolDefinitions = this.mcpManager.getMcpToolDefinitions();
+  }
+
   async reconnectMcpServer(name: string, config?: McpServerConfig): Promise<void> {
     await this.mcpManager.reconnect(name, config);
     this.mcpToolDefinitions = this.mcpManager.getMcpToolDefinitions();

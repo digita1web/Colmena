@@ -120,6 +120,23 @@ With this configuration:
 - Reading/writing inside the workspace and querying Git history → auto-allowed
 - All other operations → require user confirmation
 
+## Trusted projects
+
+Any folder can ship its own `.colmena/settings.json`, including a repository cloned from a stranger. Some parts of that file make Colmena start programs or change what the agent's commands run with: MCP servers (`mcpServers`), status line commands (`statusline`), the `notify` and `webSearchTool` scripts, `env` variables and the permissions the project adds (`permissions.allow` and `permissions.addWorkingDirs`).
+
+Colmena does not use those parts until you trust the project. The first time you open the folder it shows what each one would run, with the full command or address, and asks. In the terminal the default answer is "No"; in VS Code a VS Code dialog appears when the panel opens. Until you trust it, the project still opens with the harmless parts: model, thinking, language, skills, history, subagents, quality gates, and in permissions only what makes the agent ask or refuse more (`deny`, `ask` and `"defaultMode": "askAll"`). Without a terminal, as in `colmena -x`, nobody can answer, so those parts stay off.
+
+Trust is stored per folder in `~/.colmena/trusted-projects.json`, with a fingerprint of those parts. If they change later, say a `git pull` that adds a server or changes an argument, Colmena asks again. A file you name with `--settings` counts as yours and applies in full. `colmena --doctor` says whether the project has parts waiting for your trust.
+
+Some things are never taken from a project, even a trusted one:
+
+- The API address (`BASE_URL`) and the keys (`API_KEY`, `PLUS_API_KEY`): your key only goes to the server you set.
+- Variables that make a shell, a runtime or Git run code in every command: `BASH_ENV`, `ENV`, `ZDOTDIR`, `PATH`, `NODE_OPTIONS`, `PYTHONSTARTUP`, `PERL5OPT`, `RUBYOPT`, `LD_*`, `DYLD_*`, `GIT_*`, `NPM_CONFIG_*` and similar ones.
+- A `defaultMode` looser than yours: a project can switch to `askAll`, never to `allowAll`.
+- Changes to an MCP server you defined: a server is taken whole from the file that names it with its command or address.
+
+Also, no program Colmena starts (the agent's commands, MCP servers, `notify` and `webSearchTool`) gets your Colmena keys in its environment, and a project's MCP server gets none of your variables and cannot use `${VAR}` from your environment in its headers.
+
 ## Authorization Duration
 
 Selecting **Yes, and always allow** saves the scope to the current project's `.colmena/settings.json`. New sessions and future restarts keep using that choice and do not prompt again for the same kind of operation.

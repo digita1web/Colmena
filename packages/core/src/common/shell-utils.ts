@@ -1,3 +1,4 @@
+import { childProcessEnv } from "./child-env";
 import { execFileSync } from "child_process";
 import * as fs from "fs";
 import * as os from "os";
@@ -156,8 +157,7 @@ export function toNativeCwd(shellCwd: string): string {
 
 export function buildShellEnv(shellPath: string, extraEnv: Record<string, string> = {}): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {
-    ...process.env,
-    ...extraEnv,
+    ...childProcessEnv(process.env, extraEnv),
     SHELL: shellPath,
     GIT_EDITOR: "true",
   };

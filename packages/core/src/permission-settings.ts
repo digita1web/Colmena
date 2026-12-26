@@ -1,3 +1,4 @@
+import { getProjectTrust, trustProject, withoutHeldProjectSettings } from "./project-trust";
 import * as path from "path";
 import {
   getDefaultSettingsTarget,
@@ -27,6 +28,8 @@ export type PermissionSettingsEdit = {
   sameFile?: boolean;
   permissions?: PermissionSettings;
   otherPermissions?: PermissionSettings;
+  /** False when the project's file has fields waiting for trust: its extra permissions do not apply yet. */
+  projectTrusted?: boolean;
 };
 
 /** Editing must not mistake an unreadable or malformed file for an empty one. */
@@ -66,7 +69,14 @@ function readPermissionSettingsTarget(
   return {
     settings,
     otherSettings,
-    edit: { target, permissions: settings.permissions, otherPermissions: otherSettings.permissions, sameFile },
+    edit: {
+      target,
+      permissions: settings.permissions,
+      otherPermissions: otherSettings.permissions,
+      sameFile,
+      projectTrusted:
+        sameFile || !getProjectTrust(projectRoot, target === "project" ? settings : otherSettings).needsDecision,
+    },
   };
 }
 
@@ -125,8 +135,13 @@ export function previewPermissionSettings(
     permissions:
       edit.target === "user" ? clearProjectPermissionOverrides(edit.otherPermissions, changes) : edit.otherPermissions,
   };
+  // The preview shows what will apply: an untrusted project's allow list and extra folders do not.
+  const asProject = (settings: DeepcodingSettings) =>
+    edit.projectTrusted === false ? withoutHeldProjectSettings(settings) : settings;
   const merge = (settings: DeepcodingSettings) =>
-    edit.target === "project" ? mergePermissions(other, settings) : mergePermissions(settings, other);
+    edit.target === "project"
+      ? mergePermissions(other, asProject(settings))
+      : mergePermissions(settings, asProject(other));
   const currentDefaultMode = edit.target === "user" ? mergePermissions(own, null).defaultMode : merge(own).defaultMode;
   const settings = applyPermissionSettingsChanges(own, changes, currentDefaultMode);
   return { permissions: settings.permissions, effective: merge(settings) };
@@ -162,10 +177,19 @@ export function writePermissionSettingsChanges(
     target === "user" ? clearProjectPermissionOverrides(otherSettings.permissions, changes) : undefined;
   const projectChanged =
     target === "user" && JSON.stringify(projectPermissions) !== JSON.stringify(otherSettings.permissions);
+  // A change the user makes from Colmena keeps the project trusted, but only if it already was (or had
+  // nothing to trust): editing a permission must not approve servers or scripts nobody looked at.
+  const projectBefore = target === "project" ? settings : otherSettings;
+  const before = getProjectTrust(projectRoot, projectBefore);
+  const keepTrust = before.held.length === 0 || before.trusted;
   if (next !== settings) {
     if (target === "project") writeProjectSettings(next, projectRoot);
     else writeSettings(next);
   }
   if (projectChanged) writeProjectSettings({ ...otherSettings, permissions: projectPermissions }, projectRoot);
+  const projectAfter =
+    target === "project" ? next : projectChanged ? { ...otherSettings, permissions: projectPermissions } : null;
+  if (projectAfter && keepTrust && getProjectTrust(projectRoot, projectAfter).needsDecision)
+    trustProject(projectRoot, projectAfter);
   return { changed: next !== settings || projectChanged };
 }

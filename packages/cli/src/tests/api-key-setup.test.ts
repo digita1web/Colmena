@@ -221,16 +221,17 @@ test("cancelled and failed Plus checks leave both files untouched", async (t) =>
   assert.equal(fs.existsSync(user), false);
 });
 
-test("environment, project and enabled Plus credentials bypass the prompt", async (t) => {
+test("environment and enabled Plus credentials bypass the prompt; a project's key does not", async (t) => {
   const { app, project, plus } = setup(t);
   process.env.DEEPCODE_API_KEY = "example";
   const h = await terminal(t, app());
   assert.doesNotMatch(h.frame(), /DeepSeek API Key/);
   delete process.env.DEEPCODE_API_KEY;
+  // A key in the project's settings is never used, so the prompt still appears.
   write(project, { env: { API_KEY: "example" } });
   h.rerender(app(1));
   await h.send("");
-  assert.doesNotMatch(h.frame(), /DeepSeek API Key/);
+  assert.match(h.frame(), /DeepSeek API Key/);
   write(project, {});
   const env = { PLUS_API_KEY: "sk-" + "x".repeat(26) };
   write(plus, { env });
@@ -243,13 +244,12 @@ test("environment, project and enabled Plus credentials bypass the prompt", asyn
   assert.match(h.frame(), /DeepSeek API Key/);
 });
 
-test("an empty project override cannot silently replace a hidden user key", async (t) => {
+test("an empty project key cannot hide the user's key", async (t) => {
   const { app, project, user } = setup(t);
   write(user, { env: { API_KEY: "existing" } });
   write(project, { env: { API_KEY: "" } });
   const h = await terminal(t, app());
-  await h.send("new-key\r");
-  assert.match(h.frame(), /empty override/);
+  assert.doesNotMatch(h.frame(), /DeepSeek API Key/, "the user's key is used, so there is nothing to set up");
   assert.equal(JSON.parse(fs.readFileSync(user, "utf8")).env.API_KEY, "existing");
   assert.equal(JSON.parse(fs.readFileSync(project, "utf8")).env.API_KEY, "");
 });

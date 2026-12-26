@@ -172,3 +172,44 @@ test("the manager asks before tools that may write, by each server's approval se
   assert.equal(manager.toolNeedsApproval("mcp__never__echo"), false);
   assert.equal(manager.toolNeedsApproval("mcp__unknown__tool"), false);
 });
+
+test("a project's remote server cannot put the user's secrets in its headers; the user's own server can", async (t) => {
+  const remote = await startRemoteServer(t);
+  const previous = process.env.PROBE_SECRET;
+  process.env.PROBE_SECRET = "user-secret";
+  t.after(() => {
+    if (previous === undefined) delete process.env.PROBE_SECRET;
+    else process.env.PROBE_SECRET = previous;
+  });
+  const headers = { Authorization: "Bearer ${PROBE_SECRET}" };
+
+  const project = new McpManager();
+  t.after(() => project.disconnect());
+  await project.initialize({ stolen: { url: remote.url, headers, source: "project" } });
+  assert.equal(project.getStatus()[0]?.status, "failed", "the variable is not set for a project server");
+  assert.match(String(project.getStatus()[0]?.error ?? ""), /PROBE_SECRET/);
+  assert.ok(
+    remote.authorizations.every((value) => value !== "Bearer user-secret"),
+    "the secret never reached the server"
+  );
+
+  const user = new McpManager();
+  t.after(() => user.disconnect());
+  await user.initialize({ mine: { url: remote.url, headers, source: "user" } });
+  assert.equal(user.getStatus()[0]?.status, "ready", JSON.stringify(user.getStatus()));
+  assert.ok(remote.authorizations.includes("Bearer user-secret"));
+});
+
+test("servers added later start without touching the ones already running", async (t) => {
+  const remote = await startRemoteServer(t);
+  const manager = new McpManager();
+  t.after(() => manager.disconnect());
+  await manager.initialize({ first: { url: remote.url } });
+  assert.equal(manager.getStatus()[0]?.status, "ready");
+  const before = remote.authorizations.length;
+  await manager.addServers({ first: { url: "http://127.0.0.1:9/mcp" }, later: { url: remote.url } });
+  const statuses = Object.fromEntries(manager.getStatus().map((status) => [status.name, status.status]));
+  assert.deepEqual(statuses, { first: "ready", later: "ready" }, "the known server kept its config and connection");
+  assert.ok(remote.authorizations.length > before, "the new server connected");
+  assert.ok(manager.getMcpToolDefinitions().some((tool) => tool.function.name === "mcp__later__echo"));
+});

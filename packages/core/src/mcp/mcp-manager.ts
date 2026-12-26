@@ -141,6 +141,23 @@ export class McpManager {
   }
 
   /**
+   * Starts servers that are not configured yet, such as a project's once the user trusts it. Servers
+   * already known keep running as they are, and no browser opens for a sign-in.
+   */
+  async addServers(servers?: Record<string, McpServerConfig>): Promise<void> {
+    if (this.disposed || !servers) return;
+    const added = Object.entries(servers).filter(([name]) => !(name in this.serverConfigs));
+    if (added.length === 0) return;
+    this.initialized = true;
+    for (const [name, config] of added) this.serverConfigs[name] = config;
+    this.prepare(Object.fromEntries(added));
+    for (const [name, config] of added) {
+      if (this.disposed) break;
+      await this.connectServer(name, config);
+    }
+  }
+
+  /**
    * Reconnects a server the user picked. For a remote server that needs a sign-in, this is the
    * moment the browser opens: a reconnect is always something the user asked for.
    */
@@ -260,7 +277,8 @@ export class McpManager {
           name,
           config.url,
           config.headers,
-          { ...process.env, ...config.env },
+          // A project server expands ${VAR} in its headers only from its own env: no user secrets.
+          config.source === "project" ? { ...config.env } : { ...process.env, ...config.env },
           onNotification,
           onDisconnect,
           {

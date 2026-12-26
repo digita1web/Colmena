@@ -2,6 +2,16 @@
 
 // Settings
 export {
+  describeHeldSetting,
+  getProjectTrust,
+  heldProjectSettings,
+  projectSettingsUnderTrust,
+  trustProject,
+  untrustProject,
+  type HeldProjectSetting,
+  type ProjectTrust,
+} from "./project-trust";
+export {
   resolveApiKeySetup,
   submitApiKey,
   verifyAndSavePlusKey,

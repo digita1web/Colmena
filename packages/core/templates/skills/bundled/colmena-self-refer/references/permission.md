@@ -32,7 +32,7 @@ Colmena distingue 12 alcances, según el riesgo de cada acción:
 | `network` | Salir a la red (`curl`, `npm install`) |
 | `mcp` | Usar herramientas de servidores MCP |
 
-Hay un alcance especial, `unknown`, para cuando el modelo no sabe clasificar lo que hace un comando. **`unknown` siempre pregunta.**
+Hay un alcance especial, `unknown`, para cuando el modelo no sabe clasificar lo que hace un comando. Con `askAll`, `unknown` pregunta; con `allowAll` (el modo por defecto) se permite, salvo que actives el modo **Preguntar** en VS Code.
 
 ## Configurar los permisos
 
@@ -43,6 +43,18 @@ También puedes escribir `/permissions` en la interfaz para abrir el editor de p
 - Elegir el modo por defecto, `allowAll` (permitir todo) o `askAll` (preguntar todo), y volver al menú principal.
 - Poner cada alcance en permitir, prohibir, preguntar o seguir el modo por defecto.
 - Ver la configuración que de verdad se aplica en este proyecto. Los cambios se guardan juntos con **Guardar** en el menú principal. `Esc` en un submenú vuelve atrás y conserva lo que cambiaste; `Esc` en el menú principal cierra el editor y descarta lo que no guardaste.
+
+## Modos en VS Code
+
+En el panel de VS Code, el botón de modo (al lado de `/`) abre un menú con tres opciones. `Shift+Tab` en la caja de texto pasa de una a otra.
+
+| Modo | Qué hace |
+| --- | --- |
+| **Preguntar** | Pide permiso antes de escribir o borrar archivos, cambiar el historial de Git, salir a la red, usar conectores o correr un comando de efecto desconocido (`write-*` salvo `write-in-tmp`, `delete-*` salvo `delete-in-tmp`, `mutate-git-log`, `network`, `mcp`, `unknown`). Leer sigue sin preguntar. |
+| **Automático** | Sigue tus permisos tal como están configurados. Por defecto no pregunta; los conectores igual piden permiso antes de escribir. |
+| **Plan** | Colmena explora y propone un plan antes de cambiar algo (ver [modo plan](plan-mode.md)). |
+
+**Preguntar** se suma a tu configuración, nunca la afloja: lo que está en `deny` sigue prohibido y lo que está en `ask` sigue preguntando. Se aplica a todas las conversaciones de esa ventana, se recuerda al reiniciar VS Code y, si lo cambias mientras Colmena trabaja, vale desde la siguiente acción. Si respondes "permitir en esta sesión" a una pregunta, ese alcance ya no se vuelve a preguntar en esa conversación. Los subagentes no pueden escribir en ningún modo.
 
 A mano, se usa el campo `permissions`:
 
@@ -107,6 +119,23 @@ Todo se permite sin preguntar.
 Con esto:
 - Leer y escribir dentro del proyecto y consultar el historial de Git se permite.
 - Todo lo demás pregunta.
+
+## Proyectos de confianza
+
+Cualquier carpeta puede traer su propio `.colmena/settings.json`, también un repositorio clonado de un desconocido. Algunas partes de ese archivo hacen que Colmena arranque programas o cambie con qué corren los comandos del agente: los servidores MCP (`mcpServers`), los comandos de la barra de estado (`statusline`), los scripts de `notify` y `webSearchTool`, las variables de `env` y los permisos que el proyecto suma (`permissions.allow` y `permissions.addWorkingDirs`).
+
+Colmena no usa esas partes hasta que confíes en el proyecto. La primera vez que abres la carpeta te muestra qué ejecutaría cada una, con el comando o la dirección completos, y te pregunta. En la terminal la respuesta por defecto es "No"; en VS Code aparece un aviso de VS Code al abrir el panel. Mientras no confíes, el proyecto se abre igual con lo inofensivo: el modelo, el pensamiento, el idioma, las skills, el historial, los subagentes, las puertas de calidad, y en los permisos solo lo que hace preguntar o prohibir más (`deny`, `ask` y `"defaultMode": "askAll"`). Sin terminal, como en `colmena -x`, nadie puede responder, así que esas partes quedan apagadas.
+
+La confianza se guarda por carpeta en `~/.colmena/trusted-projects.json`, con una huella de esas partes. Si después cambian, por ejemplo un `git pull` que suma un servidor o cambia un argumento, Colmena vuelve a preguntar. Un archivo que nombras con `--settings` cuenta como tuyo y se aplica completo. `colmena --doctor` dice si el proyecto tiene partes esperando tu confianza.
+
+Algunas cosas nunca se toman del proyecto, aunque confíes en él:
+
+- La dirección de la API (`BASE_URL`) y las claves (`API_KEY`, `PLUS_API_KEY`): tu clave solo va al servidor que pusiste tú.
+- Variables que hacen que una shell, un lenguaje o Git ejecuten código en cada comando: `BASH_ENV`, `ENV`, `ZDOTDIR`, `PATH`, `NODE_OPTIONS`, `PYTHONSTARTUP`, `PERL5OPT`, `RUBYOPT`, `LD_*`, `DYLD_*`, `GIT_*`, `NPM_CONFIG_*` y otras parecidas.
+- Un `defaultMode` más permisivo que el tuyo: el proyecto puede pasar a `askAll`, nunca a `allowAll`.
+- Cambios a un servidor MCP que definiste tú: un servidor se toma entero del archivo que lo nombra con su comando o dirección.
+
+Además, ningún programa que Colmena arranca (los comandos del agente, los servidores MCP, `notify` y `webSearchTool`) recibe tus claves de Colmena en su entorno, y un servidor MCP del proyecto no recibe tus variables ni puede usar `${VAR}` de tu entorno en sus encabezados.
 
 ## Cuánto dura un permiso
 

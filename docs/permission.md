@@ -120,6 +120,23 @@ Con esto:
 - Leer y escribir dentro del proyecto y consultar el historial de Git se permite.
 - Todo lo demás pregunta.
 
+## Proyectos de confianza
+
+Cualquier carpeta puede traer su propio `.colmena/settings.json`, también un repositorio clonado de un desconocido. Algunas partes de ese archivo hacen que Colmena arranque programas o cambie con qué corren los comandos del agente: los servidores MCP (`mcpServers`), los comandos de la barra de estado (`statusline`), los scripts de `notify` y `webSearchTool`, las variables de `env` y los permisos que el proyecto suma (`permissions.allow` y `permissions.addWorkingDirs`).
+
+Colmena no usa esas partes hasta que confíes en el proyecto. La primera vez que abres la carpeta te muestra qué ejecutaría cada una, con el comando o la dirección completos, y te pregunta. En la terminal la respuesta por defecto es "No"; en VS Code aparece un aviso de VS Code al abrir el panel. Mientras no confíes, el proyecto se abre igual con lo inofensivo: el modelo, el pensamiento, el idioma, las skills, el historial, los subagentes, las puertas de calidad, y en los permisos solo lo que hace preguntar o prohibir más (`deny`, `ask` y `"defaultMode": "askAll"`). Sin terminal, como en `colmena -x`, nadie puede responder, así que esas partes quedan apagadas.
+
+La confianza se guarda por carpeta en `~/.colmena/trusted-projects.json`, con una huella de esas partes. Si después cambian, por ejemplo un `git pull` que suma un servidor o cambia un argumento, Colmena vuelve a preguntar. Un archivo que nombras con `--settings` cuenta como tuyo y se aplica completo. `colmena --doctor` dice si el proyecto tiene partes esperando tu confianza.
+
+Algunas cosas nunca se toman del proyecto, aunque confíes en él:
+
+- La dirección de la API (`BASE_URL`) y las claves (`API_KEY`, `PLUS_API_KEY`): tu clave solo va al servidor que pusiste tú.
+- Variables que hacen que una shell, un lenguaje o Git ejecuten código en cada comando: `BASH_ENV`, `ENV`, `ZDOTDIR`, `PATH`, `NODE_OPTIONS`, `PYTHONSTARTUP`, `PERL5OPT`, `RUBYOPT`, `LD_*`, `DYLD_*`, `GIT_*`, `NPM_CONFIG_*` y otras parecidas.
+- Un `defaultMode` más permisivo que el tuyo: el proyecto puede pasar a `askAll`, nunca a `allowAll`.
+- Cambios a un servidor MCP que definiste tú: un servidor se toma entero del archivo que lo nombra con su comando o dirección.
+
+Además, ningún programa que Colmena arranca (los comandos del agente, los servidores MCP, `notify` y `webSearchTool`) recibe tus claves de Colmena en su entorno, y un servidor MCP del proyecto no recibe tus variables ni puede usar `${VAR}` de tu entorno en sus encabezados.
+
 ## Cuánto dura un permiso
 
 **Sí, y permitir siempre…** guarda el alcance en `.colmena/settings.json` del proyecto. Las sesiones nuevas y los reinicios lo siguen usando y no vuelven a preguntar por ese tipo de acción.

@@ -2,6 +2,12 @@
 
 ## Sin publicar
 
+### Seguridad: proyectos de confianza
+
+Un repositorio ajeno podía ejecutar programas en tu equipo con solo abrir Colmena en su carpeta, y mandar tu clave de la API a otro servidor. Su `.colmena/settings.json` podía declarar servidores MCP, comandos de la barra de estado o scripts de aviso que arrancaban solos, colar variables como `BASH_ENV` o `NODE_OPTIONS` en cada comando del agente, cambiar `BASE_URL` (en la terminal la clave salía al abrir, antes de escribir nada), pedir tus secretos en los encabezados de un servidor MCP y aflojar tus permisos. Venía del Deep Code original.
+
+Ahora esas partes de la configuración del proyecto esperan tu confianza: la primera vez Colmena muestra qué ejecutaría cada una y pregunta (en la terminal, "No" por defecto; en VS Code, al abrir el panel). La dirección de la API, las claves y las variables que cargan código nunca se toman de un proyecto, un proyecto solo puede endurecer los permisos, y ningún programa que Colmena arranca recibe tus claves. Detalles en [permisos](docs/permission.md#proyectos-de-confianza).
+
 - **Plan automático en las tareas grandes.** Antes del primer paso, una consulta corta al modelo principal decide si el pedido necesita un plan; si lo necesita, un subagente con `deepseek-v4-pro` lee el código y escribe los pasos, cómo comprobar cada uno y los casos límite. El agente lo sigue con una lista de tareas y, antes de cerrar, Colmena le pide terminar los pasos que quedaron sin marcar. Se apaga con `"subagents": { "autoPlan": false }`. El banco suma la tarea `T16-coupons` y el brazo `noplan` para medirlo.
 - **README con capturas.** El README y la página del Marketplace muestran la terminal y el panel de VS Code, tomados de una sesión real sobre un proyecto de ejemplo. La instalación en VS Code apunta al Marketplace.
 - **Barra inferior de la terminal en español:** "enter envía · shift+enter nueva línea · / comandos…", "enter encola · esc interrumpe" y la ayuda del menú `/`. La bienvenida muestra el esfuerzo como "alto" en vez de "high".

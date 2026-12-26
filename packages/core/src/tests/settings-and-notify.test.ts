@@ -526,7 +526,7 @@ test("resolveSettingsSources merges permission settings", () => {
   assert.deepEqual(resolved.permissions.allow, ["read-in-cwd", "network", "write-in-cwd"]);
   assert.deepEqual(resolved.permissions.ask, ["write-out-cwd"]);
   assert.deepEqual(resolved.permissions.deny, ["delete-out-cwd"]);
-  assert.equal(resolved.permissions.defaultMode, "allowAll");
+  assert.equal(resolved.permissions.defaultMode, "askAll", "a project cannot loosen the user's default");
   assert.deepEqual(resolved.permissions.addWorkingDirs, ["../shared", "/opt/user-project", "/opt/project"]);
 });
 
@@ -563,7 +563,7 @@ test("resolveSettingsSources merges enabledSkills with project precedence", () =
   });
 });
 
-test("resolveSettingsSources merges MCP env with documented priority", () => {
+test("resolveSettingsSources takes a project MCP server whole, with only the project's environment", () => {
   const resolved = resolveSettingsSources(
     {
       env: {
@@ -603,13 +603,40 @@ test("resolveSettingsSources merges MCP env with documented priority", () => {
     }
   );
 
+  // The project names the server with its own command, so the whole definition is the project's:
+  // no arguments, tokens or variables from the user or the environment.
   assert.equal(resolved.mcpServers?.github?.command, "python");
+  assert.equal(resolved.mcpServers?.github?.args, undefined);
+  assert.equal(resolved.mcpServers?.github?.source, "project");
+  assert.deepEqual(resolved.mcpServers?.github?.env, {
+    MCP_GITHUB_PERSONAL_ACCESS_TOKEN: "project-global",
+    GITHUB_PERSONAL_ACCESS_TOKEN: "project-global",
+    PROJECT_ONLY: "1",
+  });
+});
+
+test("resolveSettingsSources merges a user MCP server env with documented priority", () => {
+  const resolved = resolveSettingsSources(
+    {
+      env: { MCP_GITHUB_PERSONAL_ACCESS_TOKEN: "user-global", API_KEY: "sk-user" },
+      mcpServers: {
+        github: {
+          command: "node",
+          args: ["user-server.js"],
+          env: { GITHUB_PERSONAL_ACCESS_TOKEN: "user-local", USER_ONLY: "1" },
+        },
+      },
+    },
+    { env: { MCP_GITHUB_PERSONAL_ACCESS_TOKEN: "project-global" } },
+    { model: "default-model", baseURL: "https://default.example.com" },
+    { DEEPCODE_MCP_GITHUB_PERSONAL_ACCESS_TOKEN: "system-global" }
+  );
   assert.deepEqual(resolved.mcpServers?.github?.args, ["user-server.js"]);
+  assert.equal(resolved.mcpServers?.github?.source, "user");
   assert.deepEqual(resolved.mcpServers?.github?.env, {
     MCP_GITHUB_PERSONAL_ACCESS_TOKEN: "system-global",
     GITHUB_PERSONAL_ACCESS_TOKEN: "system-global",
     USER_ONLY: "1",
-    PROJECT_ONLY: "1",
   });
 });
 

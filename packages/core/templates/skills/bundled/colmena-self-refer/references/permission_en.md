@@ -32,7 +32,7 @@ Colmena defines the following 12 permission scopes, covering various risk scenar
 | `network` | Access the network (e.g., `curl`, `npm install`) |
 | `mcp` | Invoke MCP external tools |
 
-There is also a special `unknown` scope used when the LLM cannot classify a command's side effects — **`unknown` always triggers a prompt**.
+There is also a special `unknown` scope used when the LLM cannot classify a command's side effects. With `askAll`, `unknown` asks; with `allowAll` (the default) it is allowed, unless the **Ask** mode is on in VS Code.
 
 ## Permission Configuration
 
@@ -43,6 +43,18 @@ You can also enter `/permissions` in the interactive UI to open the permission e
 - Setting the default mode to `allowAll` or `askAll`, then returning to the home menu.
 - Setting each permission scope to allow, deny, ask, or follow the default configuration.
 - Previewing the configuration that actually applies to the current project. All changes are saved together by selecting **Save** on the home menu. Pressing `Esc` in a submenu returns to the previous page and keeps your changes; pressing `Esc` on the home menu closes the editor and discards unsaved changes.
+
+## Modes in VS Code
+
+In the VS Code panel, the mode button (next to `/`) opens a menu with three options. `Shift+Tab` in the text box cycles through them.
+
+| Mode | What it does |
+| --- | --- |
+| **Ask** | Asks before writing or deleting files, changing Git history, reaching the network, using connectors or running a command with unknown effects (`write-*` except `write-in-tmp`, `delete-*` except `delete-in-tmp`, `mutate-git-log`, `network`, `mcp`, `unknown`). Reading never asks. |
+| **Auto** | Follows your permissions as configured. By default it doesn't ask; connectors still ask before writing. |
+| **Plan** | Colmena explores and proposes a plan before changing anything (see [plan mode](plan-mode_en.md)). |
+
+**Ask** adds to your settings and never loosens them: what is in `deny` stays denied and what is in `ask` still asks. It applies to every conversation in that window, is remembered when VS Code restarts and, if you switch while Colmena works, applies from the next action. Answering "allow for this session" to a question stops that scope from being asked again in that conversation. Subagents can't write in any mode.
 
 For manual configuration, use the `permissions` field:
 
@@ -107,6 +119,23 @@ Default behavior: all operations are auto-allowed with no confirmation required.
 With this configuration:
 - Reading/writing inside the workspace and querying Git history → auto-allowed
 - All other operations → require user confirmation
+
+## Trusted projects
+
+Any folder can ship its own `.colmena/settings.json`, including a repository cloned from a stranger. Some parts of that file make Colmena start programs or change what the agent's commands run with: MCP servers (`mcpServers`), status line commands (`statusline`), the `notify` and `webSearchTool` scripts, `env` variables and the permissions the project adds (`permissions.allow` and `permissions.addWorkingDirs`).
+
+Colmena does not use those parts until you trust the project. The first time you open the folder it shows what each one would run, with the full command or address, and asks. In the terminal the default answer is "No"; in VS Code a VS Code dialog appears when the panel opens. Until you trust it, the project still opens with the harmless parts: model, thinking, language, skills, history, subagents, quality gates, and in permissions only what makes the agent ask or refuse more (`deny`, `ask` and `"defaultMode": "askAll"`). Without a terminal, as in `colmena -x`, nobody can answer, so those parts stay off.
+
+Trust is stored per folder in `~/.colmena/trusted-projects.json`, with a fingerprint of those parts. If they change later, say a `git pull` that adds a server or changes an argument, Colmena asks again. A file you name with `--settings` counts as yours and applies in full. `colmena --doctor` says whether the project has parts waiting for your trust.
+
+Some things are never taken from a project, even a trusted one:
+
+- The API address (`BASE_URL`) and the keys (`API_KEY`, `PLUS_API_KEY`): your key only goes to the server you set.
+- Variables that make a shell, a runtime or Git run code in every command: `BASH_ENV`, `ENV`, `ZDOTDIR`, `PATH`, `NODE_OPTIONS`, `PYTHONSTARTUP`, `PERL5OPT`, `RUBYOPT`, `LD_*`, `DYLD_*`, `GIT_*`, `NPM_CONFIG_*` and similar ones.
+- A `defaultMode` looser than yours: a project can switch to `askAll`, never to `allowAll`.
+- Changes to an MCP server you defined: a server is taken whole from the file that names it with its command or address.
+
+Also, no program Colmena starts (the agent's commands, MCP servers, `notify` and `webSearchTool`) gets your Colmena keys in its environment, and a project's MCP server gets none of your variables and cannot use `${VAR}` from your environment in its headers.
 
 ## Authorization Duration
 

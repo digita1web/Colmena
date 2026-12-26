@@ -1,3 +1,4 @@
+import { describeHeldSetting, getProjectTrust, projectSettingsUnderTrust } from "./project-trust";
 import { t } from "./common/i18n";
 import { getProjectConfigDir, getUserConfigDir } from "./common/paths";
 import { resolveHistorySettings, type HistorySettings } from "./common/message-history";
@@ -294,10 +295,14 @@ export function inspectSettings(options: {
     try {
       settings = resolveSettingsSources(
         user.value as DeepcodingSettings | undefined,
-        project?.value as DeepcodingSettings | undefined,
+        options.settingsFile === undefined
+          ? (projectSettingsUnderTrust(options.projectRoot, project?.value as DeepcodingSettings | undefined, home) ??
+              undefined)
+          : (project?.value as DeepcodingSettings | undefined),
         { model: DEFAULT_MODEL, baseURL: DEFAULT_BASE_URL },
         processEnv,
-        trace
+        trace,
+        { explicitProjectFile: options.settingsFile !== undefined }
       );
     } catch (error) {
       const message = error instanceof Error ? error.message : t("settingsDoctor.resolutionFailed");
@@ -314,11 +319,31 @@ export function inspectSettings(options: {
       });
     }
   }
+  if (options.settingsFile === undefined && project?.value) {
+    const trust = getProjectTrust(options.projectRoot, project.value as DeepcodingSettings, home);
+    if (trust.needsDecision)
+      checks.push({
+        status: "WARN",
+        name: t("projectTrust.doctorName"),
+        detail: t("projectTrust.doctorHeld", {
+          count: trust.held.length,
+          items: trust.held.map(describeHeldSetting).join("; "),
+        }),
+      });
+    else if (trust.trusted)
+      checks.push({ status: "PASS", name: t("projectTrust.doctorName"), detail: t("projectTrust.doctorTrusted") });
+  }
   for (const ignored of trace.ignored)
     checks.push({
       status: "WARN",
       name: t("settingsDoctor.ignoredValue"),
-      detail: t("settingsDoctor.ignoredValueDetail", { source: sourceName(ignored.source), field: ignored.field }),
+      detail: t(
+        ignored.reason === "blocked" ? "settingsDoctor.blockedValueDetail" : "settingsDoctor.ignoredValueDetail",
+        {
+          source: sourceName(ignored.source),
+          field: ignored.field,
+        }
+      ),
     });
   let plusSettings: DeepcodePlusSettings | undefined;
   const override = settings?.env.PLUS_API_KEY;

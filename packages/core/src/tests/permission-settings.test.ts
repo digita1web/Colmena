@@ -129,7 +129,9 @@ test("global permission saving clears only edited project scopes and matches its
     target: "user" as const,
     permissions: projectEdit.otherPermissions,
     otherPermissions: projectEdit.permissions,
+    projectTrusted: projectEdit.projectTrusted,
   };
+  assert.equal(projectEdit.projectTrusted, false, "the project file arrived with an allow list and extra folders");
   const changes = { scopes: { network: "allow" as const } };
   const preview = previewPermissionSettings(edit, changes);
   assert.equal(evaluatePermissionScopes(["network"], preview.effective), "allow");
