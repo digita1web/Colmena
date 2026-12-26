@@ -151,6 +151,7 @@ function planLaunch(
       allowWrite: policy.allowWrite,
       allowRead: policy.allowRead,
       envNames: Object.keys(env),
+      env,
       pathValue: env.PATH ?? "",
     },
     shellPath,
@@ -433,6 +434,7 @@ function startBackgroundShellCommand(
   const startedAtMs = Date.now();
   const detached = process.platform !== "win32";
   const configuredEnv = context.createOpenAIClient?.().env ?? {};
+  const before = launch.sandboxed ? snapshotProject(context.projectRoot) : null;
   const child = spawn(launch.file, launch.args, {
     cwd,
     env: buildShellEnv(shellPath, configuredEnv),
@@ -484,7 +486,8 @@ function startBackgroundShellCommand(
 
   child.on("close", (code, signal) => {
     const markerResult = stripMarker(stdout, marker);
-    const finalOutput = joinOutput(markerResult.output, stderr);
+    const notes = before ? inspectAfterCommand(context.projectRoot, before) : [];
+    const finalOutput = [joinOutput(markerResult.output, stderr), ...notes].filter(Boolean).join("\n");
     const result = buildToolCommandResult(
       stdout,
       stderr,

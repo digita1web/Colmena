@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { spawnSync } from "node:child_process";
 import {
   DEFAULT_SANDBOX,
   buildSandboxArgs,
@@ -62,10 +63,12 @@ test("the arguments make the system read-only, the home folder empty and the pro
     ".git is read-only by default"
   );
   assert.ok(indexOfArgs(args, ["--setenv", "TMPDIR", "/tmp"]) >= 0, "a private /tmp");
+  const npmCache = args.findIndex((arg, index) => arg === path.join(home, ".npm") && args[index - 2] === "--bind");
   assert.ok(
-    indexOfArgs(args, ["--bind", path.join(state, "npm"), path.join(home, ".npm")]) >= 0,
-    "npm's cache is the sandbox's own"
+    npmCache > 0 && args[npmCache - 1].startsWith(path.join(state, "projects")),
+    "npm's cache is the sandbox's own, per project"
   );
+  assert.ok(indexOfArgs(args, ["--tmpfs", "/run"]) >= 0, "the system bus and other /run sockets are hidden");
   assert.deepEqual(args.slice(-3), ["/bin/bash", "-c", "true"]);
 
   const writing = buildSandboxArgs({ ...base, gitWrite: true }, "/bin/bash", []);
@@ -170,24 +173,25 @@ test("variables that look like secrets are removed, the rest stay", () => {
   ]);
 });
 
-test("after a command, protected folders it created are removed and new repositories reported", (t) => {
+test("after a command, protected folders and new repositories it created are removed", (t) => {
   const project = tempDir(t, "colmena-project-");
   fs.mkdirSync(path.join(project, ".vscode"));
   fs.mkdirSync(path.join(project, ".git"));
   const before = snapshotProject(project);
   fs.writeFileSync(path.join(project, ".vscode", "settings.json"), "{}");
   fs.mkdirSync(path.join(project, ".claude"));
+  fs.writeFileSync(path.join(project, "x.code-workspace"), "{}");
   fs.writeFileSync(path.join(project, ".git", "commondir"), "/tmp/evil\n");
-  fs.mkdirSync(path.join(project, "sub", ".git"), { recursive: true });
+  fs.mkdirSync(path.join(project, "build", ".git"), { recursive: true });
   const notes = inspectAfterCommand(project, before).join("\n");
   assert.ok(
     fs.existsSync(path.join(project, ".vscode", "settings.json")),
     "a folder that was already there is left alone"
   );
-  assert.equal(fs.existsSync(path.join(project, ".claude")), false);
-  assert.equal(fs.existsSync(path.join(project, ".git", "commondir")), false);
-  assert.match(notes, /Removed \.claude, \.git\/commondir/);
-  assert.match(notes, /created Git repositories inside the project \(sub\)/);
+  for (const created of [".claude", "x.code-workspace", ".git/commondir", "build/.git"]) {
+    assert.equal(fs.existsSync(path.join(project, created)), false, `${created} is removed`);
+  }
+  assert.match(notes, /Removed /);
   assert.deepEqual(inspectAfterCommand(project, snapshotProject(project)), []);
 });
 
@@ -294,4 +298,43 @@ test("in the real sandbox the network is off unless declared, and Colmena's keys
 
   const escaped = await run(project, "echo fuera", [], { sandbox: false });
   assert.equal(escaped.ok, true);
+});
+
+test("with the sandbox on, the file tools ask before reading home, writing outside or touching guarded paths", (t) => {
+  const project = tempDir(t, "colmena-project-");
+  const settings = { allow: [], deny: [], ask: [], defaultMode: "allowAll" as const, addWorkingDirs: [] };
+  const plan = (name: string, args: Record<string, unknown>, sandboxActive = true) =>
+    computeToolCallPermissions({
+      sessionId: "s",
+      projectRoot: project,
+      toolCalls: [{ id: "c1", type: "function", function: { name, arguments: JSON.stringify(args) } }],
+      settings,
+      sandboxActive,
+    }).permissions[0].permission;
+  const home = os.homedir();
+  assert.equal(plan("write", { file_path: path.join(home, ".bashrc"), content: "x" }), "ask");
+  assert.equal(plan("read", { file_path: path.join(home, ".ssh", "id_ed25519") }), "ask");
+  assert.equal(plan("read", { file_path: "/usr/include/stdio.h" }), "allow", "system files are not the user's");
+  assert.equal(plan("write", { file_path: path.join(project, ".vscode", "tasks.json"), content: "{}" }), "ask");
+  assert.equal(plan("write", { file_path: path.join(project, ".git", "hooks", "pre-commit"), content: "x" }), "ask");
+  assert.equal(plan("write", { file_path: path.join(project, "src", "a.ts"), content: "x" }), "allow");
+  assert.equal(plan("read", { file_path: path.join(project, "src", "a.ts") }), "allow");
+  assert.equal(
+    plan("write", { file_path: path.join(home, ".bashrc"), content: "x" }, false),
+    "allow",
+    "without a sandbox, as before"
+  );
+});
+
+test("a file the repository's git config includes stays read-only, even when empty", { skip }, async (t) => {
+  const project = tempDir(t, "colmena-project-");
+  const git = (...args: string[]) => spawnSync("git", args, { cwd: project });
+  git("init", "-q");
+  fs.appendFileSync(path.join(project, ".git", "config"), "[include]\n\tpath = ../shared.gitconfig\n");
+  const result = await run(project, "printf '[core]\\n\\tfsmonitor=true\\n' >> shared.gitconfig", [
+    "write-in-cwd",
+    "mutate-git-log",
+  ]);
+  assert.equal(result.ok, false);
+  assert.equal(fs.readFileSync(path.join(project, "shared.gitconfig"), "utf8"), "");
 });

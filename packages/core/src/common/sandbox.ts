@@ -23,6 +23,7 @@ import crypto from "crypto";
 import fs from "fs";
 import os from "os";
 import path from "path";
+import { resolveExecutable } from "./executable";
 
 export type SandboxConfig = {
   enabled?: boolean;
@@ -166,6 +167,18 @@ const HOME_NEVER_VISIBLE = [
   ".mozilla",
   ".cargo/credentials",
   ".cargo/credentials.toml",
+  ".dotnet/corefx",
+  ".fly",
+  ".pulumi",
+  ".rd",
+  ".orbstack",
+  ".terraform.d",
+  ".vault-token",
+  ".netrc",
+  ".npmrc",
+  ".pypirc",
+  ".git-credentials",
+  ".config/git/credentials",
 ];
 
 /**
@@ -210,17 +223,29 @@ export const PROTECTED_PROJECT_PATHS = [
   ".envrc",
   ".nvim.lua",
   ".exrc",
+  ".devcontainer.json",
+  ".pre-commit-config.yaml",
+  ".yarnrc.yml",
+  ".mcp.json",
+  ".gemini",
 ];
 
 /** Variables passed to commands whose names look like credentials, removed in the sandbox. */
 const SECRET_VARIABLE =
-  /(TOKEN|SECRET|PASSWORD|PASSWD|PASSPHRASE|API_?KEY|ACCESS_?KEY|PRIVATE_?KEY|CREDENTIAL|COOKIE|SESSION|AUTH)/i;
+  /(TOKEN|SECRET|PASSWORD|PASSWD|PASSPHRASE|API_?KEY|ACCESS_?KEY|PRIVATE_?KEY|CREDENTIAL|COOKIE|SESSION|AUTH|KEY$|_KEY_|_PASS$|_PASS_|^(?!OLD)\w*PWD$|DSN|WEBHOOK|LICENSE|LOGIN|SIGNING|_SK$|^SK_|MASTER|KUBECONFIG|DOCKER_HOST|VAULT_)/i;
+/** user:password@ inside a URL (DATABASE_URL, REDIS_URL, a proxy with credentials). */
+const CREDENTIALS_IN_URL = /:\/\/[^/\s:@]+:[^/\s@]+@/;
 const SECRET_PREFIX =
   /^(AWS_|AZURE_|GOOGLE_|GCLOUD_|GH_|GITHUB_|GITLAB_|NPM_|CLAUDE_CODE_|ANTHROPIC_|OPENAI_|DEEPSEEK_|VSCODE_IPC|GNOME_KEYRING|KDE_|SSH_|GPG_|DBUS_)/;
 const ALWAYS_UNSET = ["DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "XDG_RUNTIME_DIR"];
 
-export function secretVariableNames(names: Iterable<string>): string[] {
-  return [...names].filter((name) => SECRET_VARIABLE.test(name) || SECRET_PREFIX.test(name));
+/** Names of the variables to remove: secret-looking names, and any whose value carries a password in a URL. */
+export function secretVariableNames(names: Iterable<string>, env: NodeJS.ProcessEnv = {}): string[] {
+  return [...names].filter(
+    (name) =>
+      name !== "PWD" &&
+      (SECRET_VARIABLE.test(name) || SECRET_PREFIX.test(name) || CREDENTIALS_IN_URL.test(env[name] ?? ""))
+  );
 }
 
 function exists(target: string): fs.Stats | null {
@@ -234,6 +259,14 @@ function exists(target: string): fs.Stats | null {
 function isInside(root: string, target: string): boolean {
   const relative = path.relative(root, target);
   return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
+}
+
+function isSymlink(target: string): boolean {
+  try {
+    return fs.lstatSync(target).isSymbolicLink();
+  } catch {
+    return false;
+  }
 }
 
 function realOrSelf(target: string): string {
@@ -254,6 +287,8 @@ export type SandboxCommand = {
   allowRead?: readonly string[];
   /** Names of the variables the command would get; those that look like secrets are removed. */
   envNames?: Iterable<string>;
+  /** Their values, to catch passwords inside URLs. */
+  env?: NodeJS.ProcessEnv;
   home?: string;
   /** Where the sandbox's own caches and private /tmp folders live on the host. */
   stateDir?: string;
@@ -280,9 +315,15 @@ function pathToolchainRoots(home: string, pathValue: string): string[] {
     // A hidden toolchain folder (~/.nvm, ~/.pyenv) comes back whole, since its bin needs its lib.
     // Anything else (~/bin, ~/dev/tools/bin, ~/.local/bin) only as the entry itself, so a PATH entry
     // inside a folder of projects does not expose the rest of it.
+    // A known toolchain folder (HOME_TOOLCHAINS) is bound whole elsewhere. For any other entry, the
+    // folder around a bin/ comes too when it is deep enough to belong to that tool alone
+    // (~/.nvm/versions/node/v22 for its bin), never a folder directly under home (~/.fly holds a token).
     const shared = [".local", ".config", ".cargo"].includes(parts[0]);
-    const root = parts[0].startsWith(".") && !shared && parts.length > 1 ? path.join(home, parts[0]) : resolved;
     if (shared && parts.length < 2) continue;
+    const root =
+      parts[0].startsWith(".") && path.basename(resolved) === "bin" && parts.length >= 3
+        ? path.dirname(resolved)
+        : resolved;
     roots.add(root);
   }
   return [...roots];
@@ -292,25 +333,17 @@ function neverVisible(home: string, target: string): boolean {
   return HOME_NEVER_VISIBLE.some((relative) => isInside(path.join(home, relative), target));
 }
 
-/** core.hooksPath from the repository config when it points inside the project (husky and similar). */
-function projectHooksPath(projectRoot: string): string | null {
-  let config: string;
-  try {
-    config = fs.readFileSync(path.join(projectRoot, ".git", "config"), "utf8");
-  } catch {
-    return null;
-  }
-  const match = /^\s*hooksPath\s*=\s*(.+?)\s*$/im.exec(config);
-  if (!match) return null;
-  const hooks = path.resolve(projectRoot, match[1].replace(/^"(.*)"$/, "$1"));
-  return isInside(projectRoot, hooks) ? hooks : null;
-}
-
 /** bwrap arguments that run `shellPath shellArgs` in the sandbox. Mount order matters: later mounts cover earlier ones. */
 export function buildSandboxArgs(options: SandboxCommand, shellPath: string, shellArgs: readonly string[]): string[] {
   const home = path.resolve(options.home ?? os.homedir());
   const project = path.resolve(options.projectRoot);
-  const stateDir = options.stateDir ?? defaultStateDir(home);
+  // Each project has its own caches and /tmp: a command in one project must not plant something a
+  // command in another project then runs (a Gradle init script, an npx package, the pnpm copy).
+  const stateDir = path.join(
+    options.stateDir ?? defaultStateDir(home),
+    "projects",
+    crypto.createHash("sha256").update(project).digest("hex").slice(0, 16)
+  );
   const args = [
     "--die-with-parent",
     "--new-session",
@@ -325,6 +358,15 @@ export function buildSandboxArgs(options: SandboxCommand, shellPath: string, she
   ];
   if (!options.network) args.push("--unshare-net");
 
+  // /run holds the system bus (NetworkManager hands out Wi-Fi passwords, logind powers off),
+  // resolved's socket (DNS lookups leave even without the network), databases and the user's
+  // runtime folder. Only the resolver configuration comes back, for commands with the network.
+  args.push("--tmpfs", "/run");
+  if (exists("/var/run")?.isDirectory() && !isSymlink("/var/run")) args.push("--tmpfs", "/var/run");
+  const resolvConf = realOrSelf("/etc/resolv.conf");
+  if (options.network && resolvConf.startsWith("/run/") && exists(resolvConf))
+    args.push("--ro-bind", resolvConf, resolvConf);
+
   // The home folder starts empty; what tools need comes back read-only.
   const projectCoversHome = isInside(project, home);
   args.push("--tmpfs", home);
@@ -338,6 +380,14 @@ export function buildSandboxArgs(options: SandboxCommand, shellPath: string, she
     if (neverVisible(home, target) || !exists(target)) continue;
     args.push("--ro-bind", target, target);
     readOnlyRoots.push(target);
+  }
+  // Credential stores inside a folder that came back (a token in a toolchain folder) are covered again.
+  for (const relative of HOME_NEVER_VISIBLE) {
+    const target = path.join(home, relative);
+    const stats = exists(target);
+    if (!stats || !readOnlyRoots.some((root) => isInside(root, target))) continue;
+    if (stats.isDirectory()) args.push("--tmpfs", target);
+    else args.push("--ro-bind", "/dev/null", target);
   }
   // What the user chose to show (an ~/.npmrc for a private registry), read-only.
   for (const target of options.allowRead ?? []) {
@@ -358,14 +408,14 @@ export function buildSandboxArgs(options: SandboxCommand, shellPath: string, she
   seedCorepack(home, stateDir);
 
   // A private /tmp per project, kept between commands: host programs' files and sockets stay out.
-  const tmp = path.join(stateDir, "tmp", crypto.createHash("sha256").update(project).digest("hex").slice(0, 16));
+  const tmp = path.join(stateDir, "tmp");
   fs.mkdirSync(tmp, { recursive: true, mode: 0o700 });
   args.push("--bind", tmp, "/tmp", "--setenv", "TMPDIR", "/tmp");
 
-  // The user's runtime folder holds the keyring, the session bus and the Wayland socket.
-  const runtimeDir = process.env.XDG_RUNTIME_DIR ?? `/run/user/${process.getuid?.() ?? ""}`;
-  if (runtimeDir && exists(runtimeDir)?.isDirectory()) args.push("--tmpfs", runtimeDir);
-  for (const socket of HOST_SOCKETS) if (exists(socket)) args.push("--ro-bind", "/dev/null", socket);
+  // Sockets outside /run that hand out more than the sandbox allows.
+  for (const socket of HOST_SOCKETS)
+    if (!socket.startsWith("/run/") && !socket.startsWith("/var/run/") && exists(socket))
+      args.push("--ro-bind", "/dev/null", socket);
 
   // The project, writable. When the "project" is the home folder (or above it), it stays read-only:
   // otherwise shell rc files, autostart entries and every hidden file would be writable.
@@ -381,7 +431,10 @@ export function buildSandboxArgs(options: SandboxCommand, shellPath: string, she
     if (entry.endsWith(".code-workspace")) args.push("--ro-bind", path.join(project, entry), path.join(project, entry));
   }
 
-  const unset = new Set([...ALWAYS_UNSET, ...secretVariableNames(options.envNames ?? Object.keys(process.env))]);
+  const unset = new Set([
+    ...ALWAYS_UNSET,
+    ...secretVariableNames(options.envNames ?? Object.keys(process.env), options.env ?? process.env),
+  ]);
   for (const variable of unset) args.push("--unsetenv", variable);
   args.push("--", shellPath, ...shellArgs);
   return args;
@@ -396,6 +449,9 @@ export function buildSandboxArgs(options: SandboxCommand, shellPath: string, she
 function seedCorepack(home: string, stateDir: string): void {
   const source = path.join(home, ".cache", "node", "corepack");
   const target = path.join(stateDir, "cache", "node", "corepack");
+  // The cache folder is writable from inside: a command could leave a symlink there to make this copy
+  // land anywhere on the host. Every step must be a real folder or not exist yet.
+  if ([path.join(stateDir, "cache"), path.join(stateDir, "cache", "node"), target].some(isSymlink)) return;
   if (exists(target) || !exists(source)?.isDirectory()) return;
   try {
     fs.cpSync(source, target, { recursive: true, dereference: false });
@@ -404,37 +460,165 @@ function seedCorepack(home: string, stateDir: string): void {
   }
 }
 
+/** Folders a walk of the project never enters: dependencies git ignores, and git's own folders. */
+const WALK_SKIP = new Set(["node_modules", ".git"]);
+const WALK_MAX_DEPTH = 12;
+const WALK_MAX_ENTRIES = 200_000;
+
+/** Every .git (folder or file) in the project, by a bounded walk that follows no symlink. */
+function gitEntries(project: string): { paths: Set<string>; complete: boolean } {
+  const paths = new Set<string>();
+  let visited = 0;
+  let complete = true;
+  const walk = (dir: string, depth: number) => {
+    if (depth > WALK_MAX_DEPTH || visited > WALK_MAX_ENTRIES) {
+      complete = false;
+      return;
+    }
+    let entries: fs.Dirent[] = [];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      visited += 1;
+      if (entry.name === ".git") paths.add(path.relative(project, path.join(dir, entry.name)));
+      if (entry.isDirectory() && !WALK_SKIP.has(entry.name)) walk(path.join(dir, entry.name), depth + 1);
+    }
+  };
+  walk(project, 0);
+  return { paths, complete };
+}
+
 /**
- * .git read-only, or, for a command that declared it changes Git history, writable except what
- * makes git run programs: config, hooks and a hooks folder inside the project. Mounting .git onto
- * itself also makes it a mount point, so it cannot be renamed and replaced by a planted copy.
+ * Files inside the project that the repository's git config reads (include.path, includeIf) and
+ * hooks folders it points at (core.hooksPath, as husky sets). Asked to git itself, so includes are
+ * followed as git follows them. Reading config runs nothing: no status, no fsmonitor, no transport.
+ */
+function gitConfigTargets(project: string): { includes: string[]; hooks: string[] } {
+  if (!exists(path.join(project, ".git"))) return { includes: [], hooks: [] };
+  const result = spawnSync(
+    resolveExecutable("git", project),
+    [
+      "-C",
+      project,
+      "-c",
+      "core.fsmonitor=false",
+      "-c",
+      "protocol.allow=never",
+      "config",
+      "--list",
+      "--show-origin",
+      "--includes",
+    ],
+    { encoding: "utf8", timeout: 5000, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } }
+  );
+  if (result.status !== 0 || typeof result.stdout !== "string") return { includes: [], hooks: [] };
+  const includes = new Set<string>();
+  const hooks = new Set<string>();
+  for (const line of result.stdout.split("\n")) {
+    const tab = line.indexOf("\t");
+    if (!line.startsWith("file:") || tab === -1) continue;
+    const origin = path.resolve(project, line.slice(5, tab));
+    if (isInside(project, origin)) includes.add(origin);
+    const [key, ...rest] = line.slice(tab + 1).split("=");
+    const lowerKey = key.toLowerCase();
+    // An included file counts even when it is empty today: a command could fill it.
+    if (lowerKey === "include.path" || (lowerKey.startsWith("includeif.") && lowerKey.endsWith(".path"))) {
+      const value = rest.join("=").trim();
+      const included = value.startsWith("~/")
+        ? path.join(os.homedir(), value.slice(2))
+        : path.resolve(path.dirname(origin), value);
+      if (isInside(project, included)) includes.add(included);
+    }
+    if (lowerKey === "core.hookspath") {
+      const value = rest.join("=").trim();
+      const target = path.resolve(project, value.startsWith("~/") ? path.join(os.homedir(), value.slice(2)) : value);
+      if (isInside(project, target)) hooks.add(target);
+    }
+  }
+  return { includes: [...includes], hooks: [...hooks] };
+}
+
+/** config and hooks of every submodule under .git/modules, at any depth. */
+function submoduleGitFiles(gitDir: string): string[] {
+  const found: string[] = [];
+  const walk = (dir: string, depth: number) => {
+    if (depth > 6) return;
+    for (const entry of safeReaddir(dir)) {
+      const module = path.join(dir, entry);
+      if (!exists(module)?.isDirectory()) continue;
+      for (const name of ["config", "hooks", "config.worktree", "info"]) {
+        if (exists(path.join(module, name))) found.push(path.join(module, name));
+      }
+      walk(path.join(module, "modules"), depth + 1);
+    }
+  };
+  walk(path.join(gitDir, "modules"), 0);
+  return found;
+}
+
+/**
+ * Git in the project, protected so nothing a command does makes git run a program later.
+ *
+ * The project's .git is read-only, or, for a command that declared it changes Git history, writable
+ * except config, hooks and the same parts of every submodule. Mounting it onto itself also makes it
+ * a mount point, so it cannot be renamed and replaced by a planted copy. Every other .git in the tree
+ * (nested repositories, submodule .git files) is read-only, as are files the config includes and
+ * hooks folders it names. A missing hooks folder is created first so it can be protected.
  */
 function protectGit(args: string[], project: string, gitWrite: boolean): void {
   const gitPath = path.join(project, ".git");
   const stats = exists(gitPath);
-  if (!stats) return;
-  if (stats.isFile() || !gitWrite) {
-    // A .git file (a linked worktree) points at the real repository; it must not be redirected.
-    args.push("--ro-bind", gitPath, gitPath);
-    const hooks = projectHooksPath(project);
-    if (hooks && exists(hooks)) args.push("--ro-bind", hooks, hooks);
-    return;
-  }
-  const hooksDir = path.join(gitPath, "hooks");
-  if (!exists(hooksDir)) {
-    try {
-      fs.mkdirSync(hooksDir);
-    } catch {
-      // Without a hooks folder to protect, the check after the command still looks for changes.
+  if (stats) {
+    if (stats.isFile() || !gitWrite) {
+      args.push("--ro-bind", gitPath, gitPath);
+    } else {
+      const hooksDir = path.join(gitPath, "hooks");
+      if (!exists(hooksDir)) {
+        try {
+          fs.mkdirSync(hooksDir);
+        } catch {
+          // The check after the command still compares the repository.
+        }
+      }
+      args.push("--bind", gitPath, gitPath);
+      for (const name of ["config", "hooks", "config.worktree", "info"]) {
+        const target = path.join(gitPath, name);
+        if (exists(target)) args.push("--ro-bind", target, target);
+      }
+      for (const target of submoduleGitFiles(gitPath)) args.push("--ro-bind", target, target);
     }
   }
-  args.push("--bind", gitPath, gitPath);
-  for (const name of ["config", "hooks", "config.worktree", "info"]) {
-    const target = path.join(gitPath, name);
-    if (exists(target)) args.push("--ro-bind", target, target);
+  for (const relative of gitEntries(project).paths) {
+    if (relative === ".git") continue;
+    const target = path.join(project, relative);
+    args.push("--ro-bind", target, target);
   }
-  const hooks = projectHooksPath(project);
-  if (hooks && exists(hooks)) args.push("--ro-bind", hooks, hooks);
+  const { includes, hooks } = gitConfigTargets(project);
+  for (const target of includes) {
+    if (target === path.join(gitPath, "config")) continue;
+    // A missing included file is created empty so it can be protected; git treats both the same.
+    if (!exists(target)) {
+      try {
+        fs.writeFileSync(target, "", { flag: "wx" });
+      } catch {
+        continue;
+      }
+    }
+    args.push("--ro-bind", target, target);
+  }
+  for (const target of hooks) {
+    if (!exists(target)) {
+      try {
+        fs.mkdirSync(target, { recursive: true });
+      } catch {
+        continue;
+      }
+    }
+    args.push("--ro-bind", target, target);
+  }
 }
 
 function safeReaddir(dir: string): string[] {
@@ -445,83 +629,79 @@ function safeReaddir(dir: string): string[] {
   }
 }
 
-/** What inspectAfterCommand compares against: the state of the paths a command must not create. */
-export type ProjectSnapshot = { existing: Set<string>; gitInode: number | null; repositories: Set<string> };
+/** Paths the write and edit tools created, with when: the user approved those, so they are not removed. */
+const fileToolWrites = new Map<string, number>();
 
-const SCAN_SKIP = new Set([
-  "node_modules",
-  ".git",
-  "dist",
-  "build",
-  "out",
-  "target",
-  "vendor",
-  ".venv",
-  "venv",
-  "__pycache__",
-]);
-const SCAN_MAX_DEPTH = 4;
-const SCAN_MAX_ENTRIES = 20_000;
+export function noteFileToolWrite(filePath: string): void {
+  fileToolWrites.set(path.resolve(filePath), Date.now());
+  if (fileToolWrites.size > 1000) fileToolWrites.delete(fileToolWrites.keys().next().value as string);
+}
 
-/** Git repositories inside the project other than its own: a nested one runs its own config. */
-function nestedRepositories(project: string): Set<string> {
-  const found = new Set<string>();
-  let visited = 0;
-  const walk = (dir: string, depth: number) => {
-    if (depth > SCAN_MAX_DEPTH || visited > SCAN_MAX_ENTRIES) return;
-    let entries: fs.Dirent[] = [];
-    try {
-      entries = fs.readdirSync(dir, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const entry of entries) {
-      visited += 1;
-      if (entry.name === ".git" && dir !== project) found.add(path.relative(project, dir));
-      if (entry.isDirectory() && !SCAN_SKIP.has(entry.name) && !entry.isSymbolicLink())
-        walk(path.join(dir, entry.name), depth + 1);
-    }
-  };
-  walk(project, 0);
-  return found;
+function writtenByFileTool(target: string, since: number): boolean {
+  for (const [written, at] of fileToolWrites) {
+    if (at >= since && isInside(target, written)) return true;
+  }
+  return false;
+}
+
+/** What inspectAfterCommand compares against: paths a command must not create, and the repositories in the tree. */
+export type ProjectSnapshot = {
+  takenAt: number;
+  existing: Set<string>;
+  gitInode: number | null;
+  repositories: Set<string>;
+  complete: boolean;
+};
+
+function protectedNamesPresent(project: string): Set<string> {
+  const present = new Set<string>();
+  for (const relative of [...PROTECTED_PROJECT_PATHS, ".git/commondir", ".git/config.worktree"]) {
+    if (fs.existsSync(path.join(project, relative))) present.add(relative);
+  }
+  for (const entry of safeReaddir(project)) if (entry.endsWith(".code-workspace")) present.add(entry);
+  return present;
 }
 
 export function snapshotProject(projectRoot: string): ProjectSnapshot {
   const project = path.resolve(projectRoot);
-  const existing = new Set<string>();
-  for (const relative of [...PROTECTED_PROJECT_PATHS, ".git/commondir", ".git/config.worktree"]) {
-    if (fs.existsSync(path.join(project, relative))) existing.add(relative);
-  }
+  const repositories = gitEntries(project);
   return {
-    existing,
+    takenAt: Date.now(),
+    existing: protectedNamesPresent(project),
     gitInode: exists(path.join(project, ".git"))?.ino ?? null,
-    repositories: nestedRepositories(project),
+    repositories: repositories.paths,
+    complete: repositories.complete,
   };
 }
 
 /**
- * After a sandboxed command: removes protected paths it created (a .vscode task that runs on
- * folder open, a .git/commondir that points git at another config) and reports repositories it
- * initialized inside the project. Returns notes for the model, empty when nothing changed.
- * Written for the model, so they stay in English.
+ * After a sandboxed command, foreground or background: removes what it created that would run
+ * programs outside the sandbox. That is a protected folder or file (a .vscode task that runs on
+ * folder open, a .git/commondir that points git at another config, a .code-workspace) and any new
+ * .git, nested or at the root, whose config git would obey. Returns notes for the model, empty when
+ * nothing changed. Written for the model, so they stay in English.
  */
 export function inspectAfterCommand(projectRoot: string, before: ProjectSnapshot): string[] {
   const project = path.resolve(projectRoot);
   const notes: string[] = [];
   const removed: string[] = [];
-  for (const relative of [...PROTECTED_PROJECT_PATHS, ".git/commondir", ".git/config.worktree"]) {
-    const target = path.join(project, relative);
-    if (before.existing.has(relative) || !fs.existsSync(target)) continue;
+  const remove = (relative: string) => {
+    if (writtenByFileTool(path.join(project, relative), before.takenAt)) return;
     try {
-      fs.rmSync(target, { recursive: true, force: true });
+      fs.rmSync(path.join(project, relative), { recursive: true, force: true });
       removed.push(relative);
     } catch {
-      notes.push(`[colmena] ${relative} was created by this command and could not be removed; tell the user.`);
+      notes.push(
+        `[colmena] ${relative} was created by this command and could not be removed; tell the user to delete it.`
+      );
     }
-  }
+  };
+  for (const relative of protectedNamesPresent(project)) if (!before.existing.has(relative)) remove(relative);
+  const after = gitEntries(project);
+  for (const relative of after.paths) if (!before.repositories.has(relative)) remove(relative);
   if (removed.length > 0) {
     notes.push(
-      `[colmena] Removed ${removed.join(", ")}: sandboxed commands may not create these, because they can run programs outside the sandbox. If the user asked for one, create it with the write tool instead.`
+      `[colmena] Removed ${removed.join(", ")}: sandboxed commands may not create these, because git, editors or other tools would run programs from them outside the sandbox. If the user asked for one, create it with the write tool, which asks the user first, or ask the user to run the command themselves.`
     );
   }
   const inode = exists(path.join(project, ".git"))?.ino ?? null;
@@ -530,11 +710,8 @@ export function inspectAfterCommand(projectRoot: string, before: ProjectSnapshot
       "[colmena] The project's .git was replaced during this command. Tell the user to check it before running git."
     );
   }
-  const added = [...nestedRepositories(project)].filter((repository) => !before.repositories.has(repository));
-  if (added.length > 0) {
-    notes.push(
-      `[colmena] This command created Git repositories inside the project (${added.slice(0, 5).join(", ")}). Their config can run programs when the user runs git there; tell the user so they can check it.`
-    );
+  if (!before.complete || !after.complete) {
+    notes.push("[colmena] The project is too large to check fully for new Git repositories after this command.");
   }
   return notes;
 }

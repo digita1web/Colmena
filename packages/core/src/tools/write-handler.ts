@@ -19,6 +19,7 @@ import {
   normalizeFilePath,
   recordFileState,
 } from "../common/state";
+import { noteFileToolWrite } from "../common/sandbox";
 
 const writeSchema = z.strictObject({
   file_path: z.string().min(1, "file_path is required."),
@@ -111,6 +112,7 @@ export async function handleWriteTool(
         context.signal?.throwIfAborted();
         const bytes = writeTextFile(filePath, normalizedContent, encoding, lineEndings);
         context.onAfterFileMutation?.(filePath);
+        noteFileToolWrite(filePath);
         const freshMetadata = readTextFileWithMetadata(filePath);
 
         recordFileState(

@@ -207,6 +207,10 @@ export function computeToolCallPermissions(options: ComputeToolCallPermissionsOp
       evaluatedPermission !== "deny" && writesColmenaConfig(toolCall, options)
         ? (request.scopes.filter((scope) => scope !== "unknown") as PermissionScope[])
         : [];
+    // With the sandbox on, the file tools must not become the way around it: reading the home folder,
+    // writing outside the project, or changing what makes git and editors run programs always asks.
+    const fileGuard =
+      evaluatedPermission !== "deny" && options.sandboxActive === true ? sandboxFileGuard(toolCall, options) : [];
     // Leaving the sandbox is the one way past its protection, so it is never automatic.
     const sandboxEscape =
       evaluatedPermission !== "deny" && options.sandboxActive === true && asksToLeaveSandbox(toolCall)
@@ -221,7 +225,7 @@ export function computeToolCallPermissions(options: ComputeToolCallPermissionsOp
           : getAllowedForcedAskScopes(scopes, options.settings, options.forceAskScopes),
         mcpApproval
       ),
-      mergeForced(configWrite, sandboxEscape)
+      mergeForced(mergeForced(configWrite, sandboxEscape), fileGuard)
     );
     const permission = forcedAskScopes.length > 0 ? "ask" : evaluatedPermission;
     permissions.push({ toolCallId: toolCall.id, permission });
@@ -239,6 +243,70 @@ export function computeToolCallPermissions(options: ComputeToolCallPermissionsOp
   }
 
   return { permissions, askPermissions };
+}
+
+/** Project paths that make git, editors or other agents run programs; the sandbox keeps commands off them too. */
+const GUARDED_PROJECT_NAMES = new Set([
+  ".colmena",
+  ".deepcode",
+  ".vscode",
+  ".idea",
+  ".claude",
+  ".cursor",
+  ".zed",
+  ".devcontainer",
+  ".devcontainer.json",
+  ".husky",
+  ".envrc",
+  ".nvim.lua",
+  ".exrc",
+  ".pre-commit-config.yaml",
+  ".yarnrc.yml",
+  ".mcp.json",
+  ".gemini",
+]);
+
+function guardedProjectPath(projectRoot: string, filePath: string): boolean {
+  const relative = path.relative(path.resolve(projectRoot), path.resolve(filePath));
+  if (!relative || relative.startsWith("..") || path.isAbsolute(relative)) return false;
+  const parts = relative.split(/[\\/]/);
+  return GUARDED_PROJECT_NAMES.has(parts[0]) || parts.includes(".git") || /\.code-workspace$/.test(parts[0]);
+}
+
+function sandboxFileGuard(toolCall: PermissionToolCall, options: ComputeToolCallPermissionsOptions): PermissionScope[] {
+  const name = toolCall.function.name.toLowerCase();
+  const args = parseToolArgumentsForPermissions(toolCall.function.arguments);
+  if (name === "write" || name === "edit") {
+    const filePath = normalizeFilePath(
+      name === "edit"
+        ? resolveEditPermissionPath(options.sessionId, args, options.resolveSnippetPath)
+        : typeof args.file_path === "string"
+          ? args.file_path
+          : ""
+    );
+    if (!isAbsoluteFilePath(filePath)) return [];
+    const real = realPathOfTarget(filePath);
+    if (
+      !isPathInProject(options.projectRoot, real) &&
+      !isPathInAnyDirectory(options.projectRoot, real, ["/tmp", "/private/tmp"])
+    )
+      return ["write-out-cwd"];
+    return guardedProjectPath(options.projectRoot, filePath) || guardedProjectPath(options.projectRoot, real)
+      ? ["write-in-cwd"]
+      : [];
+  }
+  if (name === "read" || name === "readimage" || name === "understandimage") {
+    const raw =
+      typeof args.file_path === "string" ? args.file_path : typeof args.image_path === "string" ? args.image_path : "";
+    const filePath = normalizeFilePath(raw);
+    if (!isAbsoluteFilePath(filePath)) return [];
+    const real = realPathOfTarget(filePath);
+    if (isPathInProject(options.projectRoot, real)) return [];
+    if (isPathInAnyDirectory(options.projectRoot, filePath, options.readPermissionExemptPaths)) return [];
+    // Outside the home folder (system headers, /usr/lib) there is nothing of the user's to protect.
+    return isPathInAnyDirectory(options.projectRoot, real, [os.homedir()]) ? ["read-out-cwd"] : [];
+  }
+  return [];
 }
 
 function asksToLeaveSandbox(toolCall: PermissionToolCall): boolean {

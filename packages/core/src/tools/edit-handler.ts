@@ -14,6 +14,7 @@ import {
   normalizeFilePath,
   recordFileState,
 } from "../common/state";
+import { noteFileToolWrite } from "../common/sandbox";
 
 const MAX_CANDIDATE_COUNT = 5;
 const REPLACE_ALL_MATCH_THRESHOLD = 5;
@@ -309,6 +310,7 @@ export async function handleEditTool(
         context.signal?.throwIfAborted();
         writeTextFile(filePath, updated, metadata.encoding, metadata.lineEndings);
         context.onAfterFileMutation?.(filePath);
+        noteFileToolWrite(filePath);
         const freshMetadata = readTextFileWithMetadata(filePath);
         recordFileState(
           context.sessionId,
