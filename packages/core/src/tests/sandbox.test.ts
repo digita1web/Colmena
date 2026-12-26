@@ -11,6 +11,7 @@ import {
   inspectAfterCommand,
   resolveSandbox,
   sandboxFailureHint,
+  sandboxWriteViolation,
   secretVariableNames,
   snapshotProject,
 } from "../common/sandbox";
@@ -417,4 +418,83 @@ test("the file-tool guard sees the path the tools really use: spaces, relative l
     "ask",
     "through a guarded symlink"
   );
+});
+
+test("round four: symlinked exempt folders, dangling links and a swapped path cannot get past the guard", (t) => {
+  const project = tempDir(t, "colmena-project-");
+  const home = os.homedir();
+  fs.mkdirSync(path.join(project, ".agents"));
+  fs.symlinkSync(home, path.join(project, ".agents", "skills"));
+  fs.mkdirSync(path.join(project, ".git", "hooks"), { recursive: true });
+  fs.symlinkSync(path.join(home, ".config", "autostart", "colmena-test-x.desktop"), path.join(project, "link"));
+  fs.symlinkSync(path.join(project, ".git", "hooks", "post-checkout"), path.join(project, "hk"));
+  const settings = { allow: [], deny: [], ask: [], defaultMode: "allowAll" as const, addWorkingDirs: [] };
+  const plan = (name: string, args: Record<string, unknown>, exempt: string[] = []) =>
+    computeToolCallPermissions({
+      sessionId: "s",
+      projectRoot: project,
+      toolCalls: [{ id: "c1", type: "function", function: { name, arguments: JSON.stringify(args) } }],
+      settings,
+      sandboxActive: true,
+      readPermissionExemptPaths: exempt,
+    }).permissions[0].permission;
+  const exempt = [path.join(project, ".agents", "skills")];
+  assert.equal(
+    plan("read", { file_path: path.join(home, ".bashrc") }, exempt),
+    "ask",
+    "a symlinked skill folder exempts nothing"
+  );
+  assert.equal(
+    plan("write", { file_path: path.join(project, "link"), content: "x" }),
+    "ask",
+    "a dangling link out of the project"
+  );
+  assert.equal(
+    plan("write", { file_path: path.join(project, "hk"), content: "x" }),
+    "ask",
+    "a dangling link into .git/hooks"
+  );
+
+  fs.writeFileSync(path.join(project, "plain.txt"), "x");
+  assert.equal(sandboxWriteViolation(project, path.join(project, "plain.txt")), null);
+  fs.rmSync(path.join(project, "plain.txt"));
+  fs.symlinkSync("/etc/hostname", path.join(project, "plain.txt"));
+  assert.match(String(sandboxWriteViolation(project, path.join(project, "plain.txt"))), /outside the project/);
+  assert.match(String(sandboxWriteViolation(project, path.join(project, "hk"))), /into \.git or a protected folder/);
+});
+
+test("with a read-only project, .git stays read-only even for a command that declares it changes history", (t) => {
+  const project = tempDir(t, "colmena-project-");
+  fs.mkdirSync(path.join(project, ".git"));
+  const args = buildSandboxArgs(
+    {
+      projectRoot: project,
+      network: false,
+      gitWrite: true,
+      readOnlyProject: true,
+      allowWrite: [],
+      home: tempDir(t, "colmena-home-"),
+      stateDir: tempDir(t, "colmena-state-"),
+      pathValue: "",
+    },
+    "/bin/bash",
+    []
+  );
+  const gitDir = path.join(project, ".git");
+  assert.ok(indexOfArgs(args, ["--ro-bind", gitDir, gitDir]) >= 0);
+  assert.equal(indexOfArgs(args, ["--bind", gitDir, gitDir]), -1);
+});
+
+test("well-known secret formats are removed whatever the variable is called", () => {
+  const env = {
+    A: "sk_live_abcdef",
+    B: "xoxb-1234",
+    C: "ghp_abcdef",
+    D: "AKIAABCDEFGHIJKL",
+    E: "postgres://u:pa/ss@h/db",
+    F: "BlobEndpoint=x;sig=abc",
+    G: "-----BEGIN OPENSSH PRIVATE KEY-----",
+    H: "/usr/bin",
+  };
+  assert.deepEqual(secretVariableNames(Object.keys(env), env).sort(), ["A", "B", "C", "D", "E", "F", "G"]);
 });

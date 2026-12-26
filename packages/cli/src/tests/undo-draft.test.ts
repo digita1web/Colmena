@@ -334,7 +334,8 @@ for (const action of ["allow", "cancel"] as const) {
     const h = await harness(t);
     const started = new Promise<{ file: string; child: EventEmitter }>((resolve) => {
       t.mock.method(childProcess, "spawn", (command: string, args: string[]) => {
-        assert.equal(command, "vim");
+        // On Windows Colmena passes the absolute path it resolved (a vim.exe in the project must not run).
+        assert.match(command, /(^|[\\/])vim(\.exe)?$/i);
         const child = new EventEmitter();
         resolve({ file: args[0], child });
         return child;

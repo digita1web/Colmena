@@ -234,16 +234,17 @@ export const PROTECTED_PROJECT_PATHS = [
   ".yarnrc.yml",
   ".mcp.json",
   ".gemini",
+  ".agents",
 ];
 
 /** Variables passed to commands whose names look like credentials, removed in the sandbox. */
 const SECRET_VARIABLE =
   /(TOKEN|SECRET|PASSWORD|PASSWD|PASSPHRASE|API_?KEY|ACCESS_?KEY|PRIVATE_?KEY|CREDENTIAL|COOKIE|SESSION|AUTH|KEY$|_KEY_|_PASS$|_PASS_|^(?!OLD)\w*PWD$|DSN|WEBHOOK|LICENSE|LOGIN|SIGNING|_SK$|^SK_|MASTER|KUBECONFIG|DOCKER_HOST|VAULT_|JWT|_PAT$|^PAT_|MNEMONIC|SEED|SALT|CONNECTION_?STRING)/i;
 /** user:password@ inside a URL (DATABASE_URL, REDIS_URL, a proxy with credentials). */
-const CREDENTIALS_IN_URL = /:\/\/[^/\s@]*:[^/\s@]+@/;
+const CREDENTIALS_IN_URL = /:\/\/[^\s@/]*:[^\s@]+@/;
 /** Secrets carried in a value whatever the name: query passwords, Azure account keys, JWTs. */
 const SECRET_VALUE =
-  /([?&;](password|passwd|pwd|secret|token|key)=)|AccountKey=|SharedAccessKey=|\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\./i;
+  /((^|[?&;\s])(password|passwd|pwd|secret|token|key|sig)=)|AccountKey=|SharedAccessKey=|\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.|\b(sk_live_|sk_test_|rk_live_|xox[abpr]-|ghp_|gho_|ghs_|github_pat_|glpat-|sk-or-|sk-ant-|AKIA[0-9A-Z]{12}|hf_[A-Za-z]{10})|-----BEGIN [A-Z ]*PRIVATE KEY|^(Basic|Bearer) /i;
 const SECRET_PREFIX =
   /^(AWS_|AZURE_|GOOGLE_|GCLOUD_|GH_|GITHUB_|GITLAB_|NPM_|CLAUDE_CODE_|ANTHROPIC_|OPENAI_|DEEPSEEK_|VSCODE_IPC|GNOME_KEYRING|KDE_|SSH_|GPG_|DBUS_)/;
 const ALWAYS_UNSET = ["DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "XDG_RUNTIME_DIR"];
@@ -271,6 +272,64 @@ function exists(target: string): fs.Stats | null {
 function isInside(root: string, target: string): boolean {
   const relative = path.relative(root, target);
   return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
+}
+
+/**
+ * Where a path really leads, following every symlink along it, dangling ones included (realpath
+ * only resolves what exists, so a link to a file not created yet would look like it stays put).
+ * Components after the first missing one cannot be links, so they are kept as written.
+ */
+export function resolvePathFully(target: string): string {
+  let current = path.resolve(target);
+  for (let hops = 0; hops < 40; hops += 1) {
+    const root = path.parse(current).root;
+    const segments = path.relative(root, current).split(path.sep).filter(Boolean);
+    let resolved = root;
+    let followed = false;
+    for (let index = 0; index < segments.length; index += 1) {
+      const next = path.join(resolved, segments[index]);
+      let stats: fs.Stats;
+      try {
+        stats = fs.lstatSync(next);
+      } catch {
+        return path.join(next, ...segments.slice(index + 1));
+      }
+      if (stats.isSymbolicLink()) {
+        current = path.resolve(resolved, fs.readlinkSync(next), ...segments.slice(index + 1));
+        followed = true;
+        break;
+      }
+      resolved = next;
+    }
+    if (!followed) return resolved;
+  }
+  // A symlink loop: treat the path as leading nowhere safe.
+  return path.join(path.parse(current).root, "colmena-symlink-loop");
+}
+
+/**
+ * Checked again by the write and edit tools right before they write. The permission check looked at
+ * the path a moment earlier; a command running in the background could have swapped a folder or the
+ * file for a symlink since. A path inside the project must still lead inside it, and must not lead
+ * into .git or a protected name unless it names one itself (then the user was asked).
+ */
+export function sandboxWriteViolation(projectRoot: string, filePath: string): string | null {
+  const lexicalProject = path.resolve(projectRoot);
+  const realProject = realOrSelf(lexicalProject);
+  const lexical = path.resolve(filePath);
+  if (!isInside(lexicalProject, lexical) && !isInside(realProject, lexical)) return null;
+  const real = resolvePathFully(lexical);
+  if (!isInside(realProject, real) && !isInside(lexicalProject, real)) {
+    return "the path leads outside the project through a symlink";
+  }
+  const guarded = (root: string, target: string) => {
+    const parts = path.relative(root, target).split(path.sep);
+    return parts.includes(".git") || PROTECTED_PROJECT_PATHS.includes(parts[0]) || /\.code-workspace$/.test(parts[0]);
+  };
+  const names = isInside(lexicalProject, lexical) ? guarded(lexicalProject, lexical) : guarded(realProject, lexical);
+  const leads = isInside(realProject, real) ? guarded(realProject, real) : guarded(lexicalProject, real);
+  if (leads && !names) return "the path leads into .git or a protected folder through a symlink";
+  return null;
 }
 
 /** Whether the path exists itself, even as a dangling symlink. */
@@ -448,7 +507,8 @@ export function buildSandboxArgs(options: SandboxCommand, shellPath: string, she
   if (!projectCoversHome) args.push(options.readOnlyProject ? "--ro-bind" : "--bind", project, project);
   for (const dir of options.allowWrite) if (exists(dir)) args.push("--bind", dir, dir);
 
-  protectGit(args, project, options.gitWrite === true);
+  // A read-only project means .git too, whatever the command declared.
+  protectGit(args, project, options.gitWrite === true && !options.readOnlyProject);
   for (const relative of PROTECTED_PROJECT_PATHS) {
     const target = path.join(project, relative);
     // bwrap cannot mount onto a symlink, and trying would make every command fail; a symlinked

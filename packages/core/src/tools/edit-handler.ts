@@ -14,7 +14,7 @@ import {
   normalizeFilePath,
   recordFileState,
 } from "../common/state";
-import { noteFileToolWrite } from "../common/sandbox";
+import { detectSandboxSupport, noteFileToolWrite, sandboxWriteViolation } from "../common/sandbox";
 
 const MAX_CANDIDATE_COUNT = 5;
 const REPLACE_ALL_MATCH_THRESHOLD = 5;
@@ -306,6 +306,14 @@ export async function handleEditTool(
         const updated = applyReplacement(raw, replacementOldString, replacementNewString, matches, replaceAll);
         const diff = buildFileDiff(filePath, raw, updated);
         context.signal?.throwIfAborted();
+        // The permission check ran a moment ago; a background command could have swapped in a symlink since.
+        const swapped =
+          context.sandbox?.enabled && detectSandboxSupport().available
+            ? sandboxWriteViolation(context.projectRoot, filePath)
+            : null;
+        if (swapped) {
+          return { ok: false, name: "edit", error: `Refused: ${swapped}. Write to the real path instead.` };
+        }
         context.onBeforeFileMutation?.(filePath);
         context.signal?.throwIfAborted();
         writeTextFile(filePath, updated, metadata.encoding, metadata.lineEndings);

@@ -19,7 +19,7 @@ import {
   normalizeFilePath,
   recordFileState,
 } from "../common/state";
-import { noteFileToolWrite } from "../common/sandbox";
+import { detectSandboxSupport, noteFileToolWrite, sandboxWriteViolation } from "../common/sandbox";
 
 const writeSchema = z.strictObject({
   file_path: z.string().min(1, "file_path is required."),
@@ -108,6 +108,14 @@ export async function handleWriteTool(
         const lineEndings = existingMetadata?.lineEndings ?? newFileLineEnding(filePath);
         const diff = buildFileDiff(filePath, existingMetadata?.content ?? null, normalizedContent);
         context.signal?.throwIfAborted();
+        // The permission check ran a moment ago; a background command could have swapped in a symlink since.
+        const swapped =
+          context.sandbox?.enabled && detectSandboxSupport().available
+            ? sandboxWriteViolation(context.projectRoot, filePath)
+            : null;
+        if (swapped) {
+          return { ok: false, name: "write", error: `Refused: ${swapped}. Write to the real path instead.` };
+        }
         context.onBeforeFileMutation?.(filePath);
         context.signal?.throwIfAborted();
         const bytes = writeTextFile(filePath, normalizedContent, encoding, lineEndings);

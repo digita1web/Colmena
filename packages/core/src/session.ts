@@ -763,6 +763,7 @@ export class SessionManager {
     for (const controller of this.titleControllers.values()) controller.abort();
     this.titleControllers.clear();
     this.killLiveProcesses();
+    for (const sessionId of [...this.backgroundAgentControllers.keys()]) this.stopBackgroundAgents(sessionId);
     // Background commands die with Colmena; what they left in the project is checked now.
     if (!this.isSubagent) inspectUnfinishedBackgroundCommands();
     this.sessionPermissionAllows.clear();
@@ -3194,6 +3195,7 @@ ${agentInstructions}
   }
 
   interruptSession(sessionId: string): void {
+    this.stopBackgroundAgents(sessionId);
     this.getRuntime(sessionId).interrupt();
     const session = this.getSession(sessionId);
     const processIds = this.getProcessIds(session?.processes ?? null);
@@ -3369,6 +3371,7 @@ ${agentInstructions}
    * Returns true if the session was found and deleted, false otherwise.
    */
   deleteSession(sessionId: string): boolean {
+    this.stopBackgroundAgents(sessionId);
     const index = this.loadSessionsIndex();
     const targetEntry = index.entries.find((entry) => entry.id === sessionId) ?? null;
     const nextEntries = index.entries.filter((entry) => entry.id !== sessionId);
@@ -3985,6 +3988,26 @@ ${agentInstructions}
    */
   /** Background subagents running for each session, by id. */
   private readonly backgroundAgents = new Map<string, Map<string, Promise<void>>>();
+  /**
+   * One controller per session for its background subagents. A turn's own controller is gone once
+   * the turn pauses (for a permission, say), so Stop must reach them through this one.
+   */
+  private readonly backgroundAgentControllers = new Map<string, AbortController>();
+
+  private backgroundAgentSignal(sessionId: string): AbortSignal {
+    let controller = this.backgroundAgentControllers.get(sessionId);
+    if (!controller || controller.signal.aborted) {
+      controller = new AbortController();
+      this.backgroundAgentControllers.set(sessionId, controller);
+    }
+    return controller.signal;
+  }
+
+  /** Stops the session's background subagents: Stop, deleting the session and closing Colmena. */
+  private stopBackgroundAgents(sessionId: string): void {
+    this.backgroundAgentControllers.get(sessionId)?.abort();
+    this.backgroundAgentControllers.delete(sessionId);
+  }
 
   /**
    * Starts a subagent that runs while the agent keeps working, as Claude Code does. Its answer is
@@ -4009,6 +4032,7 @@ ${agentInstructions}
       return { ok: false, reason: `${MAX_BACKGROUND_AGENTS} background agents are already running` };
     }
     const id = `agent-${crypto.randomUUID().slice(0, 8)}`;
+    const stopped = this.backgroundAgentSignal(sessionId);
     const label = `${request.mode}: ${request.description}`;
     const finished = this.runSubagent(sessionId, { ...request, background: true })
       .then(
@@ -4021,7 +4045,8 @@ ${agentInstructions}
       )
       .then((content) => {
         // Written for the model; the user sees the agent's progress in the activity list instead.
-        this.addSessionSystemMessage(sessionId, content, false);
+        // A stopped agent's answer is not added to a conversation the user interrupted.
+        if (!stopped.aborted) this.addSessionSystemMessage(sessionId, content, false);
       })
       .finally(() => {
         running.delete(id);
@@ -4085,7 +4110,9 @@ ${agentInstructions}
       isSubagent: true,
       maxIterations: SUBAGENT_MAX_ITERATIONS,
     });
-    const signal = this.runtimes.get(sessionId)?.controller?.signal;
+    const signal = request.background
+      ? this.backgroundAgentSignal(sessionId)
+      : this.runtimes.get(sessionId)?.controller?.signal;
     const stop = () => child.interruptActiveSession();
     signal?.addEventListener("abort", stop, { once: true });
     // Whatever the subagent manages to change is put back afterwards. A background subagent runs

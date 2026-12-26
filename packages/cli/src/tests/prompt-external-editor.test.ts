@@ -37,7 +37,8 @@ async function harness(t: TestContext, busy = false, tty = true) {
   const edits: { seed: string; file: string; finish: (text?: string, code?: number) => void }[] = [];
   t.mock.method(os, "homedir", () => root);
   t.mock.method(childProcess, "spawn", (command: string, args: string[]) => {
-    assert.equal(command, "vim");
+    // On Windows Colmena passes the absolute path it resolved (a vim.exe in the project must not run).
+    assert.match(command, /(^|[\\/])vim(\.exe)?$/i);
     assert.equal(rawMode, false);
     assert.equal(input.listenerCount("data"), 0);
     assert.equal(input.listenerCount("readable"), 0);

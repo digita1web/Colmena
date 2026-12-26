@@ -22,7 +22,8 @@ async function fixture(t: TestContext, replies: Reply[], support: SandboxSupport
   const project = path.join(root, "project");
   fs.mkdirSync(project, { recursive: true });
   const requests: string[][] = [];
-  const childRuns: Array<{ options: SessionManagerOptions; prompt: string; finishedAt: number }> = [];
+  const childRuns: Array<{ options: SessionManagerOptions; prompt: string; finishedAt: number; interrupted: boolean }> =
+    [];
   const manager = new SessionManager({
     projectRoot: project,
     createOpenAIClient: () => ({ client: {} as any, model: "deepseek-flash", thinkingEnabled: false }),
@@ -49,17 +50,21 @@ async function fixture(t: TestContext, replies: Reply[], support: SandboxSupport
   internal.maybeGenerateSessionTitle = () => {};
   manager.listSkills = async () => [];
   internal.createSubagentManager = (options: SessionManagerOptions) => {
-    const run = { options, prompt: "", finishedAt: 0 };
+    const run = { options, prompt: "", finishedAt: 0, interrupted: false };
     childRuns.push(run);
     return {
       handleUserPrompt: async (prompt: { text: string }) => {
         run.prompt = prompt.text;
-        await new Promise((resolve) => setTimeout(resolve, 50));
+        const wait = /slow/.test(prompt.text) ? 3000 : 50;
+        for (let waited = 0; waited < wait && !run.interrupted; waited += 10)
+          await new Promise((resolve) => setTimeout(resolve, 10));
         run.finishedAt = Date.now();
       },
       getActiveSessionId: () => "child-session",
       getSession: () => ({ status: "completed", assistantReply: `answer for: ${run.prompt.slice(-20)}`, usage: null }),
-      interruptActiveSession: () => {},
+      interruptActiveSession: () => {
+        run.interrupted = true;
+      },
       dispose: () => {},
     };
   };
@@ -137,4 +142,28 @@ test("without the sandbox, a background request runs in the foreground and says 
   assert.match(toolResult, /answer for:/);
   assert.match(toolResult, /ran in the foreground because background agents need the command sandbox/);
   assert.equal(f.childRuns[0].options.getResolvedSettings().sandbox?.readOnlyProject, undefined);
+});
+
+test("Stop reaches background agents, and a stopped agent's answer is not added", async (t) => {
+  const f = await fixture(
+    t,
+    [{ calls: [background("slow look around")] }, { content: "done" }, { content: "summary" }],
+    {
+      available: true,
+      command: "bwrap",
+    }
+  );
+  const running = f.manager.activateSession(f.id);
+  for (let waited = 0; f.childRuns.length === 0 && waited < 2000; waited += 10)
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  f.manager.interruptSession(f.id);
+  await running;
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.equal(f.childRuns[0].interrupted, true);
+  const messages = f.manager
+    .listSessionMessages(f.id)
+    .map((message) => message.content ?? "")
+    .join("\n");
+  assert.doesNotMatch(messages, /Background agent .* finished/);
 });

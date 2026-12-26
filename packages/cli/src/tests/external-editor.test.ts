@@ -11,7 +11,8 @@ import { editInExternalEditor } from "../ui/core/external-editor";
 function mockVim(t: TestContext, action: (file: string, child: EventEmitter) => void) {
   const files: string[] = [];
   t.mock.method(childProcess, "spawn", (command: string, args: string[], options: unknown) => {
-    assert.equal(command, "vim");
+    // On Windows Colmena passes the absolute path it resolved (a vim.exe in the project must not run).
+    assert.match(command, /(^|[\\/])vim(\.exe)?$/i);
     assert.equal(args.length, 1);
     assert.deepEqual(options, { cwd: process.cwd(), stdio: "inherit", shell: false });
     const child = new EventEmitter();

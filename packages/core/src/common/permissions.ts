@@ -8,6 +8,7 @@ import { isAbsoluteFilePath, normalizeFilePath } from "./state";
 import { buildFileDiff, readTextFileWithMetadata } from "./file-utils";
 import { getDiffDetails, type DiffDetails } from "./diff-preview";
 import { isReadOnlyCommand } from "./read-only-commands";
+import { resolvePathFully } from "./sandbox";
 
 export type BashPermissionScope = Exclude<PermissionScope, "mcp"> | "unknown";
 type PermissionPolicySettings = Required<Omit<PermissionSettings, "addWorkingDirs">> &
@@ -360,14 +361,20 @@ function sandboxFileGuard(toolCall: PermissionToolCall, options: ComputeToolCall
     if (!target) return [];
     const real = realPathOfTarget(target);
     if (inProject(real)) return [];
-    // Exempt folders (skill folders) count only by where the file really is.
-    const exempt = (options.readPermissionExemptPaths ?? []).map((dir) => realPathOfTarget(path.resolve(project, dir)));
+    // Exempt folders (the user's skill folders) count only when they are what they say: a folder
+    // that is really a symlink elsewhere (a project could point .agents/skills at the home folder)
+    // exempts nothing, and neither does the home folder or anything above it.
+    const home = realPathOfTarget(os.homedir());
+    const exempt = (options.readPermissionExemptPaths ?? [])
+      .map((dir) => path.resolve(project, dir))
+      .filter((dir) => realPathOfTarget(dir) === dir && !inside(dir, home));
     if (exempt.some((dir) => !inProject(dir) && inside(dir, real))) return [];
     // Colmena's own output files for commands whose output was too long to show in full.
     const own = [path.join(os.tmpdir(), "colmena-output"), path.join(os.tmpdir(), "colmena-background")];
     if (own.some((dir) => inside(realPathOfTarget(dir), real))) return [];
-    const home = realPathOfTarget(os.homedir());
-    if (inside(home, real) || SENSITIVE_SYSTEM_ROOTS.some((root) => inside(root, real))) return ["read-out-cwd"];
+    // Each root as written and where it really is: on macOS /tmp is a link to /private/tmp.
+    const sensitive = SENSITIVE_SYSTEM_ROOTS.flatMap((root) => [root, realPathOfTarget(root)]);
+    if (inside(home, real) || sensitive.some((root) => inside(root, real))) return ["read-out-cwd"];
     return [];
   }
   return [];
@@ -409,18 +416,9 @@ function writesColmenaConfig(toolCall: PermissionToolCall, options: ComputeToolC
 }
 
 /** The real path of a file that may not exist yet: its deepest existing folder resolved, plus the rest. */
+/** Where a path really leads, through every symlink, dangling ones included. */
 function realPathOfTarget(target: string): string {
-  let existing = path.resolve(target);
-  const rest: string[] = [];
-  while (!fs.existsSync(existing) && path.dirname(existing) !== existing) {
-    rest.unshift(path.basename(existing));
-    existing = path.dirname(existing);
-  }
-  try {
-    return path.join(fs.realpathSync(existing), ...rest);
-  } catch {
-    return path.resolve(target);
-  }
+  return resolvePathFully(target);
 }
 
 function buildPermissionDiff(
