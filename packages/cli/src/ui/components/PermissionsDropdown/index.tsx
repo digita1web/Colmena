@@ -181,7 +181,7 @@ export default function PermissionsDropdown({
         renderItem={(item, active) => (
           <Box paddingX={1} gap={showDescriptions ? 2 : 0}>
             <Box width={labelWidth} flexShrink={0}>
-              <Text color={active ? "#229ac3" : undefined} wrap="truncate-end">
+              <Text color={active ? "#f5a30b" : undefined} wrap="truncate-end">
                 {active ? "> " : "  "}
                 {item.selected === undefined ? "" : item.selected ? "● " : "○ "}
                 {item.label}

@@ -236,7 +236,7 @@ export function renderMessageToStdout(message: SessionMessage, mode: RawMode): s
   if (message.role === "user") {
     const content = message.content || t("cliUi.noContent");
     const text = message.meta?.isAnswers ? renderMarkdown(content) : content;
-    return mode === RawMode.Raw ? chalk.hex("#229ac3")(`> ${text}`) : chalk(`> ${text}`);
+    return mode === RawMode.Raw ? chalk.hex("#f5a30b")(`> ${text}`) : chalk(`> ${text}`);
   }
 
   if (message.role === "assistant") {

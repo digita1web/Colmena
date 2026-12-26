@@ -88,7 +88,7 @@ export default function ExperimentalDropdown({
           : OPTIONS.map((value) => ({ key: value, label: value, selected: value === reasoningSummary }))
       }
       activeIndex={activeIndex}
-      activeColor="#229ac3"
+      activeColor="#f5a30b"
       helpText={step === "feature" ? "Space/Enter select · Esc to cancel" : "Space/Enter apply · Esc to cancel"}
       footer={step === "value" ? <SaveScopeSelector target={target} /> : undefined}
     />

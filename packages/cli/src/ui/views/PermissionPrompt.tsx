@@ -92,7 +92,7 @@ function PermissionPromptForm({ requests, planMode = false, onSubmit, onCancel }
       </Box>
       <Text bold>{prompt.request.name}</Text>
       <Text>{prompt.request.command}</Text>
-      {prompt.request.description ? <Text color="cyanBright">{prompt.request.description}</Text> : null}
+      {prompt.request.description ? <Text color="#f5a30b">{prompt.request.description}</Text> : null}
       {prompt.request.diff ? (
         <Box marginTop={1}>
           <DiffPreview
@@ -111,7 +111,7 @@ function PermissionPromptForm({ requests, planMode = false, onSubmit, onCancel }
       </Box>
       <Box flexDirection="column" marginTop={1}>
         {options.map((option, optionIndex) => (
-          <Text key={option.kind} color={optionIndex === activeIndex ? "cyanBright" : undefined}>
+          <Text key={option.kind} color={optionIndex === activeIndex ? "#f5a30b" : undefined}>
             {optionIndex === activeIndex ? "> " : "  "}
             {optionIndex + 1}. {renderOptionLabel(option)}
           </Text>

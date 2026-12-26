@@ -1752,27 +1752,39 @@
             header.querySelector(".bubble-toggle")?.classList.add("expanded");
           }
 
+          let ioBox = null;
           if (isAskUserQuestion) {
             renderAskUserQuestionContent(toolData, contentDiv);
           } else {
             const rendered = renderStructuredToolResult(toolData, contentDiv);
-            if (!rendered) {
-              // 优先显示resultMd，其次是output，最后是完整content
-              let displayContent = resultMd;
-              if (!displayContent && toolData.output) {
-                displayContent = typeof toolData.output === 'string'
-                  ? toolData.output
-                  : JSON.stringify(toolData.output, null, 2);
-              }
-              if (!displayContent) {
-                displayContent = content;
-              }
-
-              contentDiv.textContent = displayContent;
+            // 优先显示resultMd，其次是output，最后是完整content
+            let displayContent = resultMd;
+            if (!displayContent && toolData.output) {
+              displayContent = typeof toolData.output === 'string'
+                ? toolData.output
+                : JSON.stringify(toolData.output, null, 2);
             }
+            if (!displayContent && !toolData.ok) displayContent = toolData.error || "";
+            if (!rendered && !displayContent) displayContent = content;
+            // The command or file and what came out, like a terminal; a click opens it in a tab.
+            // An edit shows the change itself, removed lines and added lines, instead of the tool's notice.
+            let change = null;
+            if (String(toolName).toLowerCase() === "edit" && toolData.ok) {
+              try {
+                const args = JSON.parse(meta?.function?.arguments || "{}");
+                if (typeof args.old_string === "string" && typeof args.new_string === "string")
+                  change = { removed: args.old_string, added: args.new_string };
+              } catch (e) {
+                change = null;
+              }
+            }
+            if (String(toolName).toLowerCase() !== "updateplan") ioBox = buildToolIo(paramsMd, displayContent, bubble, change);
+            if (!rendered && ioBox) contentDiv.hidden = true;
+            else if (!rendered) contentDiv.textContent = displayContent;
           }
 
           header.addEventListener("click", () => {
+            ioBox?.classList.toggle("expanded");
             const isCollapsed = contentDiv.classList.toggle("collapsed");
             const toggleBtn = header.querySelector(".bubble-toggle");
             if (isCollapsed) {
@@ -1787,6 +1799,7 @@
           });
 
           bubble.appendChild(header);
+          if (ioBox) bubble.appendChild(ioBox);
           bubble.appendChild(contentDiv);
 
           const toolParams = header.querySelector(".tool-params");
@@ -1847,6 +1860,64 @@
         bubbles.forEach(bubble => {
           updateConnectionLine(bubble);
         });
+      }
+
+      /**
+       * The input and output of a tool, like Claude Code's IN/OUT box. Compact until the header is
+       * clicked; clicking the box opens the full result in a VS Code tab (a diff for edits).
+       */
+      function buildToolIo(input, output, bubble, change = null) {
+        const box = document.createElement("div");
+        box.className = "tool-io";
+        box.title = T("webview.openInTab");
+        box.setAttribute("role", "button");
+        box.tabIndex = 0;
+        const row = (label, text, kind) => {
+          const line = document.createElement("div");
+          line.className = `tool-io-row tool-io-${kind}`;
+          const name = document.createElement("span");
+          name.className = "tool-io-label";
+          name.textContent = label;
+          const value = document.createElement("pre");
+          value.className = "tool-io-value";
+          value.textContent = text;
+          line.append(name, value);
+          return line;
+        };
+        if (input) box.appendChild(row(T("webview.toolIn"), input, "in"));
+        if (change) {
+          const line = row(T("webview.toolChange"), "", "out");
+          const value = line.querySelector(".tool-io-value");
+          const add = (text, kind, mark) => {
+            for (const part of String(text).replace(/\n$/, "").split("\n")) {
+              const span = document.createElement("span");
+              span.className = kind;
+              span.textContent = `${mark} ${part}\n`;
+              value.appendChild(span);
+            }
+          };
+          if (change.removed) add(change.removed, "tool-io-del", "-");
+          if (change.added) add(change.added, "tool-io-add", "+");
+          box.appendChild(line);
+        } else if (output && String(output).trim()) {
+          box.appendChild(row(T("webview.toolOut"), String(output).replace(/\s+$/, ""), "out"));
+        }
+        const open = (event) => {
+          // Selecting text to copy it is not a request to open the tab.
+          if (window.getSelection && String(window.getSelection())) return;
+          const messageId = bubble.dataset.messageId;
+          if (!messageId) return;
+          event.stopPropagation();
+          vscode.postMessage({ type: "openToolResult", sessionId: currentSessionId, messageId });
+        };
+        box.addEventListener("click", open);
+        box.addEventListener("keydown", (event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            open(event);
+          }
+        });
+        return box.childElementCount > 0 ? box : null;
       }
 
       function escapeHtml(text) {

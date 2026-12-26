@@ -74,7 +74,7 @@ export function buildExitSummaryText(input: ExitSummaryInput): string {
   const contentWidth = innerWidth - 4; // "│  " prefix + "  │" suffix → 4 chars padding
 
   const borderColor = chalk.dim;
-  const titleColor = gradientString("#229ac3e6", "rgb(125 51 247 / 0.7)");
+  const titleColor = gradientString("#f5a30be6", "rgb(125 51 247 / 0.7)");
   const line = (text: string) => `${borderColor("│")}  ${padRight(text, contentWidth)}  ${borderColor("│")}`;
 
   const header = chalk.bold(titleColor(t("exitSummary.goodbye")));
@@ -149,7 +149,7 @@ export function buildResumeHintText(sessionId?: string): string | null {
     return null;
   }
   // The CLI binary was renamed to colmena; suggesting deepcode would run a different program.
-  return chalk.dim(t("exitSummary.resume")) + chalk.hex("#229ac3")(`colmena --resume ${sessionId}`);
+  return chalk.dim(t("exitSummary.resume")) + chalk.hex("#f5a30b")(`colmena --resume ${sessionId}`);
 }
 
 export function buildPluginRateLimitHintText(session: SessionEntry | null): string | null {
@@ -159,7 +159,7 @@ export function buildPluginRateLimitHintText(session: SessionEntry | null): stri
   }
   return (
     chalk.dim(t("exitSummary.rateLimit", { tool })) +
-    chalk.hex("#229ac3")("https://deepcode.vegamo.cn/plus/packages") +
+    chalk.hex("#f5a30b")("https://deepcode.vegamo.cn/plus/packages") +
     chalk.dim(t("exitSummary.rateLimitEnd"))
   );
 }

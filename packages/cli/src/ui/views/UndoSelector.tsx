@@ -120,7 +120,7 @@ export function UndoSelector({ targets, busy = false, onSelect, onCancel }: Prop
     >
       <Box flexDirection="column" borderStyle="round" borderDimColor flexGrow={1} overflow="hidden">
         <Box paddingX={1}>
-          <Text bold color="#229ac3">
+          <Text bold color="#f5a30b">
             Undo
           </Text>
           <Text dimColor>{t("cliUi.selectPrompt")}</Text>
@@ -144,9 +144,9 @@ export function UndoSelector({ targets, busy = false, onSelect, onCancel }: Prop
               const disabled = busy && !target.queued;
               return (
                 <Box key={target.message.id} height={2} marginBottom={1}>
-                  <Text color={disabled ? "gray" : "#229ac3"}>{isActive ? "> " : "  "}</Text>
+                  <Text color={disabled ? "gray" : "#f5a30b"}>{isActive ? "> " : "  "}</Text>
                   <Box flexDirection="column" flexGrow={1}>
-                    <Text color={isActive && !disabled ? "#229ac3" : undefined} bold={isActive} dimColor={disabled}>
+                    <Text color={isActive && !disabled ? "#f5a30b" : undefined} bold={isActive} dimColor={disabled}>
                       {formatUndoMessage(target.message)}
                     </Text>
                     <Text dimColor>
@@ -179,27 +179,42 @@ export function UndoSelector({ targets, busy = false, onSelect, onCancel }: Prop
               <Text>{t("cliUi.promptLocked")}</Text>
             ) : selectedTarget.queued ? (
               <Box marginTop={1} flexDirection="column">
-                <Text color={modeIndex === 0 ? "cyanBright" : undefined}>{modeIndex === 0 ? "> " : "  "}Remove</Text>
-                <Text dimColor>{"  "}↩️ Remove this message from the queue.</Text>
+                <Text color={modeIndex === 0 ? "#f5a30b" : undefined}>
+                  {modeIndex === 0 ? "> " : "  "}
+                  {t("undoMenu.remove")}
+                </Text>
+                <Text dimColor>
+                  {"  "}↩️ {t("undoMenu.removeHint")}
+                </Text>
                 <Box marginTop={1} flexDirection="column">
-                  <Text color={modeIndex === 1 ? "cyanBright" : undefined}>{modeIndex === 1 ? "> " : "  "}Edit</Text>
-                  <Text dimColor>{"  "}✏️ Edit this message before it is sent.</Text>
+                  <Text color={modeIndex === 1 ? "#f5a30b" : undefined}>
+                    {modeIndex === 1 ? "> " : "  "}
+                    {t("undoMenu.edit")}
+                  </Text>
+                  <Text dimColor>
+                    {"  "}✏️ {t("undoMenu.editHint")}
+                  </Text>
                 </Box>
               </Box>
             ) : (
               <Box marginTop={1} flexDirection="column">
-                <Text color={modeIndex === 0 ? "cyanBright" : undefined}>
-                  {modeIndex === 0 ? "> " : "  "}Restore files and conversation
+                <Text color={modeIndex === 0 ? "#f5a30b" : undefined}>
+                  {modeIndex === 0 ? "> " : "  "}
+                  {t("undoMenu.restoreBoth")}
                 </Text>
                 <Text dimColor>
                   {"  "}
                   {selectedTarget?.canRestoreCode ? t("cliUi.alsoRestoreFiles") : t("cliUi.noCheckpoint")}
                 </Text>
                 <Box marginTop={1} flexDirection="column">
-                  <Text color={modeIndex === 1 ? "cyanBright" : undefined}>
-                    {modeIndex === 1 ? "> " : "  "}Restore conversation only
+                  <Text color={modeIndex === 1 ? "#f5a30b" : undefined}>
+                    {modeIndex === 1 ? "> " : "  "}
+                    {t("undoMenu.restoreConversation")}
                   </Text>
-                  <Text dimColor>{"  "}Leave files unchanged.</Text>
+                  <Text dimColor>
+                    {"  "}
+                    {t("undoMenu.leaveFiles")}
+                  </Text>
                 </Box>
               </Box>
             )}

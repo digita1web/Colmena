@@ -191,7 +191,7 @@ export function AskUserQuestionPrompt({ questions, onSubmit, onCancel }: Props):
           const marker = question.multiSelect ? (isSelected ? "[x]" : "[ ]") : isSelected ? "●" : "○";
           return (
             <Box key={option.value} flexDirection="column">
-              <Text color={isCursor ? "cyanBright" : undefined}>
+              <Text color={isCursor ? "#f5a30b" : undefined}>
                 {isCursor ? "> " : "  "}
                 {marker} <Text bold={isCursor}>{option.label}</Text>
               </Text>

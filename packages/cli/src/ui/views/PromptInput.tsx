@@ -176,7 +176,7 @@ function promptHints(width: number, pasteHint: string): string {
 const PromptPrefixLine = React.memo(function PromptPrefixLine(): React.ReactElement {
   return (
     <Box width={PROMPT_PREFIX_WIDTH}>
-      <Text color="#229ac3">{"> "}</Text>
+      <Text color="#f5a30b">{"> "}</Text>
     </Box>
   );
 });
@@ -1250,7 +1250,7 @@ export const PromptInput = React.memo(function PromptInput({
           <Box flexShrink={0} width={searchFooter.column + 1}>
             <Text wrap="truncate-end">
               <Text dimColor>{searchFooter.prefix}</Text>
-              <Text color="cyan">{searchFooter.query}</Text>
+              <Text color="#f5a30b">{searchFooter.query}</Text>
               <Text inverse={terminalActive && !terminalCursorActive}> </Text>
             </Text>
           </Box>

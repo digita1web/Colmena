@@ -250,6 +250,10 @@ export const en = {
     rateLimitEnd: " for more details.",
   },
   webview: {
+    toolChange: "Change",
+    toolIn: "In",
+    toolOut: "Out",
+    openInTab: "Open in a VS Code tab",
     queuedOne: "{{count}} pending message",
     queuedMany: "{{count}} pending messages",
     queuePaused: " · paused",
@@ -367,6 +371,10 @@ export const en = {
     attachedImage: "Attached image",
   },
   extension: {
+    toolOutputTitle: "{{tool}}: output",
+    toolDiffTitle: "{{file}} (change by Colmena)",
+    toolDiffSnippetTitle: "{{file}} (the edited part)",
+    toolResultMissing: "That result is no longer in the conversation.",
     deleteConfirm: 'Delete the conversation "{{title}}"?',
     deleteConfirmDetail: "Its messages are removed from this computer. This cannot be undone.",
     deleteConfirmButton: "Delete",
@@ -557,6 +565,15 @@ export const en = {
     doctorHeld:
       "{{count}} project setting(s) wait for your trust and are not applied: {{items}}. Open colmena in this folder to decide.",
     doctorTrusted: "Trusted project: its settings apply in full.",
+  },
+  undoMenu: {
+    remove: "Remove",
+    removeHint: "Remove this message from the queue.",
+    edit: "Edit",
+    editHint: "Edit this message before it is sent.",
+    restoreBoth: "Restore files and conversation",
+    restoreConversation: "Restore conversation only",
+    leaveFiles: "Leave files unchanged.",
   },
   cliUi: {
     noItems: "No items found",

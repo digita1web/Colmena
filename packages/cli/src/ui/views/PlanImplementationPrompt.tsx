@@ -62,7 +62,7 @@ export function PlanImplementationPrompt({ onSelect }: Props): React.ReactElemen
       <Text dimColor>{t("cliUi.chooseNext")}</Text>
       <Box flexDirection="column" marginTop={1}>
         {CHOICES.map((choice, index) => (
-          <Text key={choice.value} color={index === cursor ? "cyanBright" : undefined}>
+          <Text key={choice.value} color={index === cursor ? "#f5a30b" : undefined}>
             {index === cursor ? "> " : "  "}
             {index + 1}. {choice.label}
           </Text>

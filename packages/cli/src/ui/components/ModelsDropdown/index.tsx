@@ -182,7 +182,7 @@ const ModelsDropdown: React.FC<Props> = ({
       helpText={step === "model" ? t("modelMenu.helpModel") : t("modelMenu.helpThinking")}
       items={items}
       activeIndex={activeIndex}
-      activeColor="#229ac3"
+      activeColor="#f5a30b"
       maxVisible={6}
       footer={step === "thinking" ? <SaveScopeSelector target={target} /> : undefined}
     />

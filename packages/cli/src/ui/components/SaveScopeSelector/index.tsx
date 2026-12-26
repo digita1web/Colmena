@@ -7,10 +7,10 @@ export default function SaveScopeSelector({ target }: { target: SettingsTarget }
     <Box flexDirection="column" paddingX={1} marginY={1}>
       <Text color="gray">{t("saveScope.rememberFor")}</Text>
       <Box paddingLeft={2} columnGap={1} flexWrap="wrap">
-        <Text color={target === "user" ? "#229ac3" : undefined}>
+        <Text color={target === "user" ? "#f5a30b" : undefined}>
           {target === "user" ? `[${t("saveScope.allProjects")}]` : ` ${t("saveScope.allProjects")} `}
         </Text>
-        <Text color={target === "project" ? "#229ac3" : undefined}>
+        <Text color={target === "project" ? "#f5a30b" : undefined}>
           {target === "project" ? `[${t("saveScope.thisProject")}]` : ` ${t("saveScope.thisProject")} `}
         </Text>
       </Box>

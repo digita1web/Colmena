@@ -37,6 +37,7 @@ import {
   getDefaultSettingsTarget,
 } from "colmena-core";
 import { getNonce, isAllowedExternalUrl } from "./utils.js";
+import { planToolTab } from "./tool-tabs.js";
 
 const PERMISSION_MODE_KEY = "colmena.permissionMode";
 import { ApiKeySetupController } from "./api-key-setup.js";
@@ -53,12 +54,34 @@ type ReasoningMessageParams = {
   reasoning_content?: string;
 };
 
+/** Contents of the read-only tabs that show tool results, under the colmena-tool: scheme. */
+class ToolTabDocuments implements vscode.TextDocumentContentProvider {
+  static readonly scheme = "colmena-tool";
+  private readonly contents = new Map<string, string>();
+  private next = 0;
+
+  add(name: string, content: string): vscode.Uri {
+    // A fresh path per tab, so reopening a result never shows stale content.
+    const uri = vscode.Uri.from({ scheme: ToolTabDocuments.scheme, path: `/${++this.next}/${name}` });
+    this.contents.set(uri.toString(), content);
+    // Only the latest results are kept in memory.
+    if (this.contents.size > 100) this.contents.delete(this.contents.keys().next().value as string);
+    return uri;
+  }
+
+  provideTextDocumentContent(uri: vscode.Uri): string {
+    return this.contents.get(uri.toString()) ?? "";
+  }
+}
+
 export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
   public static readonly viewType = "colmena.chatView";
 
   private readonly context: vscode.ExtensionContext;
   private webviewView: vscode.WebviewView | undefined;
   private apiKeySetup?: ApiKeySetupController;
+  /** Read-only documents for the tabs that show a tool's result. */
+  private readonly toolTabs = new ToolTabDocuments();
   /** The trust question is asked once per window, when the panel first opens. */
   private projectTrustAsked = false;
   private readonly md: MarkdownIt;
@@ -70,6 +93,9 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
 
   constructor(context: vscode.ExtensionContext) {
     this.context = context;
+    context.subscriptions.push(
+      vscode.workspace.registerTextDocumentContentProvider(ToolTabDocuments.scheme, this.toolTabs)
+    );
     this.md = new MarkdownIt({
       html: false,
       linkify: false,
@@ -263,6 +289,11 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
         if (filePath) {
           await this.openFileInEditor(filePath, line);
         }
+        return;
+      }
+
+      if (msg?.type === "openToolResult") {
+        await this.openToolResult(String(msg.sessionId || ""), String(msg.messageId || ""));
         return;
       }
 
@@ -918,6 +949,52 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
     html = html.replace(/\{\{languageJson\}\}/g, () => JSON.stringify(getLanguage()));
 
     return html;
+  }
+
+  /** Opens what a tool did in a tab: a whole-file diff for an edit, the file for a read, the output otherwise. */
+  private async openToolResult(sessionId: string, messageId: string): Promise<void> {
+    const message =
+      sessionId && messageId
+        ? this.sessionManager.listSessionMessages(sessionId).find((item) => item.id === messageId)
+        : undefined;
+    const readFile = (filePath: string): string | null => {
+      try {
+        return fs.statSync(filePath).size <= 5 * 1024 * 1024 ? fs.readFileSync(filePath, "utf8") : null;
+      } catch {
+        return null;
+      }
+    };
+    const plan = message
+      ? planToolTab(message, readFile, {
+          output: (tool) => t("extension.toolOutputTitle", { tool }),
+          diff: (file) => t("extension.toolDiffTitle", { file }),
+          snippet: (file) => t("extension.toolDiffSnippetTitle", { file }),
+        })
+      : null;
+    if (!plan) {
+      void vscode.window.showInformationMessage(t("extension.toolResultMissing"));
+      return;
+    }
+    try {
+      if (plan.kind === "file") {
+        await this.openFileInEditor(plan.path, plan.line);
+      } else if (plan.kind === "diff") {
+        const before = this.toolTabs.add(`before/${plan.fileName}`, plan.before);
+        const after =
+          plan.afterPath !== undefined
+            ? vscode.Uri.file(plan.afterPath)
+            : this.toolTabs.add(`after/${plan.fileName}`, plan.after ?? "");
+        await vscode.commands.executeCommand("vscode.diff", before, after, plan.title, { preview: false });
+      } else {
+        const uri = this.toolTabs.add(`${plan.title.replace(/[\\/:*?"<>|]/g, "-")}.txt`, plan.content);
+        const document = await vscode.workspace.openTextDocument(uri);
+        await vscode.languages.setTextDocumentLanguage(document, plan.language);
+        await vscode.window.showTextDocument(document, { preview: false });
+      }
+    } catch (error) {
+      const text = error instanceof Error ? error.message : String(error);
+      void vscode.window.showErrorMessage(text);
+    }
   }
 
   private async openFileInEditor(filePath: string, line: number): Promise<void> {

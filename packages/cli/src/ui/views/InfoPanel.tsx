@@ -30,7 +30,7 @@ export function InfoPanel({ title, subtitle, sections, footnote, onCancel }: Pro
   return (
     <Box flexDirection="column" marginLeft={1} paddingX={1} gap={1} borderStyle="round" borderDimColor>
       <Box flexDirection="column">
-        <Text color="#229ac3" bold>
+        <Text color="#f5a30b" bold>
           {title}
         </Text>
         {subtitle ? <Text dimColor>{subtitle}</Text> : null}

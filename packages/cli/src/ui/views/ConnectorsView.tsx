@@ -113,7 +113,7 @@ export function ConnectorsView({ configured, onAdd, onSearch, onCancel }: Props)
   return (
     <Box flexDirection="column" width={width} paddingX={1} marginTop={1}>
       <Box flexDirection="column" borderStyle="round" borderDimColor paddingX={1}>
-        <Text bold color="#229ac3">
+        <Text bold color="#f5a30b">
           {t("connectors.title")}
         </Text>
         {mode === "message" ? (
@@ -125,7 +125,7 @@ export function ConnectorsView({ configured, onAdd, onSearch, onCancel }: Props)
           <Box flexDirection="column" marginTop={1}>
             <Text>{t("connectors.searchPrompt")}</Text>
             <Text>
-              <Text color="#229ac3">{"› "}</Text>
+              <Text color="#f5a30b">{"› "}</Text>
               {query}
               <Text inverse> </Text>
             </Text>
@@ -136,7 +136,7 @@ export function ConnectorsView({ configured, onAdd, onSearch, onCancel }: Props)
             <Text color="yellow">{t("connectors.unverifiedNote")}</Text>
             {results.slice(0, visible).map((result, index) => (
               <Box key={result.registryName} flexDirection="column">
-                <Text color={index === resultCursor ? "#229ac3" : undefined} wrap="truncate-end">
+                <Text color={index === resultCursor ? "#f5a30b" : undefined} wrap="truncate-end">
                   {index === resultCursor ? "> " : "  "}
                   <Text bold>{result.title}</Text>
                   <Text dimColor> {result.registryName}</Text>
@@ -164,14 +164,14 @@ export function ConnectorsView({ configured, onAdd, onSearch, onCancel }: Props)
                 );
               if (row.type === "search")
                 return (
-                  <Text key="search" color={selected ? "#229ac3" : undefined}>
+                  <Text key="search" color={selected ? "#f5a30b" : undefined}>
                     {selected ? "> " : "  "}
                     {t("connectors.searchItem")}
                   </Text>
                 );
               const added = configured.has(row.connector.id);
               return (
-                <Text key={row.connector.id} color={selected ? "#229ac3" : undefined} wrap="truncate-end">
+                <Text key={row.connector.id} color={selected ? "#f5a30b" : undefined} wrap="truncate-end">
                   {selected ? "> " : "  "}
                   <Text color={added ? "green" : undefined}>{added ? "✓ " : "  "}</Text>
                   <Text bold>{row.connector.name}</Text>

@@ -238,7 +238,7 @@ export default function SettingsDropdown({
       helpText={helpText}
       items={items}
       activeIndex={activeIndex}
-      activeColor="#229ac3"
+      activeColor="#f5a30b"
       maxVisible={7}
       footer={step === "menu" ? undefined : <SaveScopeSelector target={target} />}
     />

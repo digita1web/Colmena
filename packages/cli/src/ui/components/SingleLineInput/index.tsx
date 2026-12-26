@@ -28,7 +28,7 @@ type Props = {
 
 export function SingleLineInput({ state, focused, placeholder, width = 64 }: Props): React.ReactElement {
   return (
-    <Box borderStyle="single" borderColor={focused ? "cyanBright" : "gray"} paddingX={1} width={width}>
+    <Box borderStyle="single" borderColor={focused ? "#f5a30b" : "gray"} paddingX={1} width={width}>
       {state.text ? (
         <Text color="white">{renderBufferWithCursor(state, focused)}</Text>
       ) : (

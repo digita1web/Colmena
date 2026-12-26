@@ -53,7 +53,7 @@ export function WelcomeScreen({ projectRoot, settings, skills, width }: WelcomeS
 
           <Box
             borderStyle={"round"}
-            borderColor={"#229ac3e6"}
+            borderColor={"#f5a30be6"}
             flexDirection="column"
             flexGrow={1}
             height={compact ? undefined : PANEL_CONTENT_HEIGHT}
@@ -61,7 +61,7 @@ export function WelcomeScreen({ projectRoot, settings, skills, width }: WelcomeS
             paddingX={1}
           >
             <Box flexGrow={1} marginBottom={compact ? 1 : 0}>
-              <Text bold color={"#229ac3e6"}>
+              <Text bold color={"#f5a30be6"}>
                 {">"}_ Colmena{" "}
               </Text>
               <Text color="gray"> (v{version || t("welcome.unknownVersion")})</Text>

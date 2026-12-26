@@ -38,7 +38,7 @@ type DropdownMenuProps = {
   title?: string;
   /** Color for the title (default: "magenta") */
   titleColor?: string;
-  /** Color for the active item indicator (default: "cyanBright") */
+  /** Color for the active item indicator (default: "#f5a30b") */
   activeColor?: string;
   /** Help text displayed at the bottom */
   helpText?: string;
@@ -68,8 +68,8 @@ const DropdownMenu = React.memo(function DropdownMenu({
   maxVisible = 8,
   width,
   title,
-  titleColor = "#229ac3",
-  activeColor = "cyanBright",
+  titleColor = "#f5a30b",
+  activeColor = "#f5a30b",
   helpText,
   footer,
   emptyText = t("cliUi.noItems"),

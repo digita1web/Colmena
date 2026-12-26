@@ -249,6 +249,10 @@ export const es: Messages = {
     rateLimitEnd: " para más detalles.",
   },
   webview: {
+    toolChange: "Cambio",
+    toolIn: "Entrada",
+    toolOut: "Salida",
+    openInTab: "Abrir en una pestaña de VS Code",
     queuedOne: "{{count}} mensaje en espera",
     queuedMany: "{{count}} mensajes en espera",
     queuePaused: " · en pausa",
@@ -366,6 +370,10 @@ export const es: Messages = {
     attachedImage: "Imagen adjunta",
   },
   extension: {
+    toolOutputTitle: "{{tool}}: salida",
+    toolDiffTitle: "{{file}} (cambio de Colmena)",
+    toolDiffSnippetTitle: "{{file}} (la parte editada)",
+    toolResultMissing: "Ese resultado ya no está en la conversación.",
     deleteConfirm: '¿Borrar la conversación "{{title}}"?',
     deleteConfirmDetail: "Sus mensajes se eliminan de este computador. No se puede deshacer.",
     deleteConfirmButton: "Borrar",
@@ -560,6 +568,15 @@ export const es: Messages = {
     doctorHeld:
       "{{count}} parte(s) de la configuración del proyecto esperan tu confianza y no se aplican: {{items}}. Abre colmena en esta carpeta para decidir.",
     doctorTrusted: "Proyecto de confianza: su configuración se aplica completa.",
+  },
+  undoMenu: {
+    remove: "Quitar",
+    removeHint: "Quita este mensaje de la cola.",
+    edit: "Editar",
+    editHint: "Edita este mensaje antes de que se envíe.",
+    restoreBoth: "Restaurar archivos y conversación",
+    restoreConversation: "Restaurar solo la conversación",
+    leaveFiles: "Los archivos quedan como están.",
   },
   cliUi: {
     noItems: "No se encontró nada",

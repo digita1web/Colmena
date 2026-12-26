@@ -86,7 +86,7 @@ export function MessageView({
     return (
       <Box marginLeft={1} marginBottom={1} width={containerWidth} gap={1} marginY={0} flexDirection="row">
         <Box alignSelf="stretch">
-          <Text color="#229ac3">✦</Text>
+          <Text color="#f5a30b">✦</Text>
         </Box>
         <Box flexGrow={1} width={contentWidth} flexDirection="column">
           {content
@@ -175,10 +175,10 @@ function PromptEchoLine({ text, width }: { text: string; width: number }): React
   return (
     <Box marginBottom={1} marginLeft={PROMPT_ECHO_MARGIN_LEFT} marginY={0} width={containerWidth} flexDirection="row">
       <Box width={PROMPT_ECHO_PREFIX_WIDTH}>
-        <Text color="#229ac3">{"> "}</Text>
+        <Text color="#f5a30b">{"> "}</Text>
       </Box>
       <Box flexGrow={1} flexShrink={1} width={contentWidth}>
-        <PromptText color="#229ac3" width={contentWidth}>
+        <PromptText color="#f5a30b" width={contentWidth}>
           {text}
         </PromptText>
       </Box>

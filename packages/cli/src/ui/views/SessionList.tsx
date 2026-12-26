@@ -273,10 +273,10 @@ export function SessionList({ sessions, onSelect, onCancel, onDelete, onRename }
         {/* Header row */}
         <Box paddingX={1} flexDirection="column">
           <Box>
-            <Text bold color="cyanBright">
+            <Text bold color="#f5a30b">
               {t("sessionList.title")}
             </Text>
-            <Text bold color="#229ac3">
+            <Text bold color="#f5a30b">
               {" "}
               {t("sessionList.total", {
                 total: sessions.length,
@@ -319,7 +319,7 @@ export function SessionList({ sessions, onSelect, onCancel, onDelete, onRename }
               return (
                 <Box key={session.id} height={2} marginBottom={1}>
                   <Box>
-                    <Text color="#229ac3">{isSelected ? "> " : "  "}</Text>
+                    <Text color="#f5a30b">{isSelected ? "> " : "  "}</Text>
                   </Box>
                   <Box flexDirection="column" flexGrow={1}>
                     <Box width={"100%"}>
@@ -331,7 +331,7 @@ export function SessionList({ sessions, onSelect, onCancel, onDelete, onRename }
                           {renameValue.slice(renameCursor)}
                         </Text>
                       ) : (
-                        <Text {...(isSelected ? { bold: true } : {})} color={isSelected ? "#229ac3" : undefined}>
+                        <Text {...(isSelected ? { bold: true } : {})} color={isSelected ? "#f5a30b" : undefined}>
                           {formatSessionTitle(session.summary || t("sessionList.untitled"))}
                         </Text>
                       )}

@@ -54,7 +54,7 @@ export function AttachmentPreviews({
         const image = images?.[index];
         return (
           <Box key={index} flexDirection="column">
-            <Text color="#229ac3" wrap="truncate-end">
+            <Text color="#f5a30b" wrap="truncate-end">
               {imagePlaceholder(index, image)}
             </Text>
             {graphics && terminal && image?.png ? (

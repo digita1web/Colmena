@@ -66,7 +66,7 @@ const SkillsDropdown: React.FC<{
         statusIndicator: skill.isLoaded ? { symbol: "✓", color: "green" } : undefined,
       }))}
       activeIndex={skillsDropdownIndex}
-      activeColor="#229ac3"
+      activeColor="#f5a30b"
       maxVisible={6}
     />
   );

@@ -2262,3 +2262,82 @@ textarea::placeholder {
 .mode-menu-item[aria-checked="true"] .mode-menu-check {
   visibility: visible;
 }
+
+/* Tool input and output, like a terminal: compact, full when the header is clicked, opens in a tab. */
+.tool-io {
+  margin: 6px 0 4px 22px;
+  border: 1px solid var(--vscode-editorWidget-border, var(--vscode-panel-border, rgba(127, 127, 127, 0.3)));
+  border-radius: 8px;
+  overflow: hidden;
+  cursor: pointer;
+  background: var(--vscode-textCodeBlock-background, rgba(127, 127, 127, 0.08));
+}
+
+.tool-io:hover,
+.tool-io:focus-visible {
+  border-color: rgba(245, 163, 11, 0.6);
+  outline: none;
+}
+
+.tool-io-row {
+  display: grid;
+  grid-template-columns: 4.5em 1fr;
+  gap: 8px;
+  padding: 6px 10px;
+}
+
+.tool-io-row + .tool-io-row {
+  border-top: 1px solid var(--vscode-editorWidget-border, var(--vscode-panel-border, rgba(127, 127, 127, 0.25)));
+}
+
+.tool-io-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--vscode-descriptionForeground);
+  padding-top: 2px;
+}
+
+.bubble .tool-io-value,
+.tool-io-value {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: 0;
+  tab-size: 2;
+  font-family: var(--vscode-editor-font-family);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--vscode-foreground);
+  overflow: hidden;
+}
+
+.tool-io-in .tool-io-value {
+  max-height: calc(1.45em * 2);
+}
+
+.tool-io-out .tool-io-value {
+  max-height: calc(1.45em * 4);
+  color: var(--vscode-descriptionForeground);
+  -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent);
+  mask-image: linear-gradient(to bottom, #000 70%, transparent);
+}
+
+.tool-io.expanded .tool-io-value {
+  max-height: 360px;
+  overflow: auto;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+.tool-io-del {
+  color: var(--vscode-gitDecoration-deletedResourceForeground, #f48771);
+}
+
+.tool-io-add {
+  color: var(--vscode-gitDecoration-addedResourceForeground, #81b88b);
+}
