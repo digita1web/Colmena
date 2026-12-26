@@ -1,5 +1,12 @@
 # Cambios
 
+## Sin publicar
+
+- **README con capturas.** El README y la página del Marketplace muestran la terminal y el panel de VS Code, tomados de una sesión real sobre un proyecto de ejemplo. La instalación en VS Code apunta al Marketplace.
+- **Barra inferior de la terminal en español:** "enter envía · shift+enter nueva línea · / comandos…", "enter encola · esc interrumpe" y la ayuda del menú `/`. La bienvenida muestra el esfuerzo como "alto" en vez de "high".
+- **Rutas cortas en el chat.** Escribir, editar y ver imágenes muestran la ruta relativa al proyecto, como ya lo hacía leer. Una carpeta vecina cuyo nombre empieza igual que el proyecto ya no se acorta por error.
+- **Publicación:** el `.vsix` se adjunta solo a cada versión de GitHub.
+
 ## 0.9.2 (25 de diciembre de 2026)
 
 ### Nueva barra de escritura en VS Code

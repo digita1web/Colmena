@@ -1,6 +1,6 @@
 # Cómo publicar una versión de Colmena
 
-Publicar es crear una versión ("release") en GitHub. El flujo `.github/workflows/release.yml` comprueba el código, corre las pruebas, deja el comando de la terminal en espera de aprobación en npm (`@digita1web/colmena`) y publica la extensión en el Marketplace de VS Code y en Open VSX. Ninguna tienda usa claves guardadas: todas confían en el flujo de GitHub ("Trusted Publishing"). Una tienda que todavía no está configurada se salta con un aviso y las demás siguen.
+Publicar es crear una versión ("release") en GitHub. El flujo `.github/workflows/release.yml` comprueba el código, corre las pruebas, deja el comando de la terminal en espera de aprobación en npm (`@digita1web/colmena`) publica la extensión en el Marketplace de VS Code y en Open VSX, y adjunta el `.vsix` a la versión de GitHub. Ninguna tienda usa claves guardadas: todas confían en el flujo de GitHub ("Trusted Publishing"). Una tienda que todavía no está configurada se salta con un aviso y las demás siguen.
 
 ## Lo que se hace una sola vez
 

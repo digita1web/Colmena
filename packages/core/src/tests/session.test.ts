@@ -3392,7 +3392,24 @@ test("Write tool params prefer file_path even when content appears first", () =>
     }
   ) as SessionMessage;
 
-  assert.equal(toolMessage.meta?.paramsMd, filePath);
+  assert.equal(toolMessage.meta?.paramsMd, "index.html");
+});
+
+test("edit tool params show a workspace-relative path, and paths outside the project stay whole", () => {
+  const root = process.cwd();
+  const manager = createSessionManager(root, "machine-id-edit-params");
+  const params = (name: string, file_path: string) =>
+    (
+      (manager as any).buildToolMessage("session-1", "call-" + name, JSON.stringify({ ok: true, name, output: "ok" }), {
+        name,
+        arguments: JSON.stringify({ file_path, snippet_id: "s1", old_string: "a", new_string: "b" }),
+      }) as SessionMessage
+    ).meta?.paramsMd;
+  assert.equal(params("edit", path.join(root, "src", "app.ts")), path.join("src", "app.ts"));
+  // A sibling folder whose name starts with the project folder name is not inside the project.
+  assert.equal(params("edit", root + "-other" + path.sep + "app.ts"), root + "-other" + path.sep + "app.ts");
+  assert.equal(params("read", root + "-other" + path.sep + "app.ts"), root + "-other" + path.sep + "app.ts");
+  assert.equal(params("write", "/elsewhere/file.txt"), "/elsewhere/file.txt");
 });
 
 test("UnderstandImage tool params show image_path instead of prompt", () => {
@@ -3409,7 +3426,7 @@ test("UnderstandImage tool params show image_path instead of prompt", () => {
     }
   ) as SessionMessage;
 
-  assert.equal(toolMessage.meta?.paramsMd, imagePath);
+  assert.equal(toolMessage.meta?.paramsMd, "screenshot.png");
 });
 
 test("ReadImage tool params show a workspace-relative file path", () => {

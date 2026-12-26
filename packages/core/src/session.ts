@@ -4822,13 +4822,13 @@ ${agentInstructions}
     } else if (toolName === "UpdatePlan") {
       return typeof args.explanation === "string" ? args.explanation.trim() : "";
     } else if (toolName === "write") {
-      return typeof args.file_path === "string" ? args.file_path.trim() : "";
+      return typeof args.file_path === "string" ? this.projectRelativePath(args.file_path.trim()) : "";
     } else if (toolName === "UnderstandImage") {
-      return typeof args.image_path === "string" ? args.image_path.trim() : "";
+      return typeof args.image_path === "string" ? this.projectRelativePath(args.image_path.trim()) : "";
     } else if (toolName === "edit") {
       const filePath = typeof args.file_path === "string" ? args.file_path.trim() : "";
       if (filePath) {
-        return filePath;
+        return this.projectRelativePath(filePath);
       }
       return typeof args.snippet_id === "string" ? args.snippet_id.trim() : "";
     }
@@ -4840,10 +4840,19 @@ ${agentInstructions}
 
     const value = args[firstKey];
     const text = typeof value === "string" ? value : JSON.stringify(value);
-    if ((toolName === "read" || toolName === "ReadImage") && text.startsWith(this.projectRoot)) {
-      return text.slice(this.projectRoot.length).replace(/^[\\/]/, "");
+    if (toolName === "read" || toolName === "ReadImage") {
+      return this.projectRelativePath(text);
     }
     return text;
+  }
+
+  /** A path inside the project, shown relative to it; any other path is shown as given. */
+  private projectRelativePath(filePath: string): string {
+    const root = this.projectRoot.replace(/[\\/]+$/, "");
+    if (!root || !filePath.startsWith(root)) return filePath;
+    const rest = filePath.slice(root.length);
+    if (rest === "") return ".";
+    return /^[\\/]/.test(rest) ? rest.replace(/^[\\/]+/, "") : filePath;
   }
 
   private buildToolResultSnippet(content: string): string {

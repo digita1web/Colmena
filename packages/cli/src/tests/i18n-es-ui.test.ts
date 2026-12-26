@@ -33,7 +33,7 @@ test("the welcome screen shows the Colmena name, settings and a tip in Spanish",
   assert.match(output, /> ?_ Colmena/);
   assert.match(output, /Modelo\s+deepseek-flash/);
   assert.match(output, /Pensamiento\s+sí/);
-  assert.match(output, /Esfuerzo\s+max/);
+  assert.match(output, /Esfuerzo\s+máx/);
   assert.match(output, /Carpeta/);
   assert.match(output, /Consejo: /);
   assert.doesNotMatch(output, /Deep Code|Tips:/);

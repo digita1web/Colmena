@@ -3,7 +3,7 @@ import type { SlashCommandItem } from "../core/slash-commands";
 import { ARGS_SEPARATOR } from "../constants";
 import React from "react";
 import { Box, Text } from "ink";
-import type { SkillInfo } from "colmena-core";
+import { t, type SkillInfo } from "colmena-core";
 
 type SlashCommandMenuProps = {
   items: SlashCommandItem[];
@@ -72,9 +72,7 @@ const SlashCommandMenu = React.memo(function SlashCommandMenu({
       })}
       <Box marginLeft={2} flexDirection="column">
         {visibleStart + visibleItems.length < items.length ? <Text dimColor>▼</Text> : null}
-        <Text dimColor>
-          ({activeIndex + 1}/{items.length}) ↑↓ to navigate · Enter to select
-        </Text>
+        <Text dimColor>{t("promptInput.slashNav", { index: activeIndex + 1, total: items.length })}</Text>
       </Box>
     </Box>
   );

@@ -27,6 +27,25 @@
 
 Un modelo de IA puede escribir código que parece correcto y no funciona, y decir con toda seguridad que terminó. Colmena no se fía de esa declaración: antes de cerrar una tarea comprueba que pasen las pruebas, el lint y los tipos de tu proyecto, revisa la seguridad de cada cambio y deja un informe de lo que verificó. Está hecha para los modelos de DeepSeek, así que usa el modelo rápido y barato para el trabajo de todos los días y el más fuerte solo donde un error cuesta caro.
 
+<p align="center">
+  <img src="docs/images/terminal.png" width="760" alt="Colmena en la terminal: pantalla de bienvenida con el modelo deepseek-flash y el menú de comandos en español"/>
+</p>
+
+## Así se ve en VS Code
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/vscode-chat.png" alt="Panel de Colmena en VS Code: arregla un error en src/carrito.js, escribe una prueba y corre npm test, que pasa 3 de 3"/></td>
+    <td width="50%"><img src="docs/images/vscode-modos.png" alt="Menú de modos del panel: Preguntar, Automático y Plan, con Shift+Tab para cambiar"/></td>
+  </tr>
+  <tr>
+    <td>Lee el código, lo arregla, escribe la prueba y corre <code>npm test</code> antes de decir que terminó. Abajo se ven el tiempo y el costo de la sesión, el contexto usado y el modelo.</td>
+    <td>Tres modos: <b>Preguntar</b> pide permiso antes de cambiar algo, <b>Automático</b> sigue tus permisos y <b>Plan</b> propone un plan primero. <code>Shift+Tab</code> cambia de modo.</td>
+  </tr>
+</table>
+
+<sub>Capturas de Colmena 0.9.2 sobre un proyecto de ejemplo: las herramientas y las pruebas corrieron de verdad; las respuestas del modelo fueron fijadas de antemano para que la captura sea reproducible.</sub>
+
 ## Instalación
 
 Necesitas Node.js 22 o superior y una [clave de la API de DeepSeek](https://platform.deepseek.com/api_keys).
@@ -49,7 +68,7 @@ Crea `~/.colmena/settings.json` con tu clave:
 
 Entra a la carpeta de tu proyecto y escribe `colmena`. Para revisar que todo quedó bien configurado: `colmena --doctor`.
 
-**VS Code:** descarga [`colmena-0.9.2.vsix`](https://github.com/digita1web/Colmena/releases/latest) y, en VS Code, abre Extensiones, el menú `···` y "Instalar desde VSIX". El chat aparece con el ícono de la abeja y usa la misma configuración.
+**VS Code:** instálala desde el [Marketplace](https://marketplace.visualstudio.com/items?itemName=digita1web.colmena) (en VS Code, busca "Colmena" en Extensiones) o desde la terminal con `code --install-extension digita1web.colmena`. El chat aparece con el ícono de la abeja y usa la misma configuración. También está el `.vsix` de cada [versión](https://github.com/digita1web/Colmena/releases/latest).
 
 Para compilar desde el código, ver [Desarrollo](#desarrollo).
 

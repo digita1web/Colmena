@@ -160,17 +160,17 @@ const PROMPT_PREFIX_WIDTH = 2;
 
 function promptHints(width: number, pasteHint: string): string {
   const hints = [
-    "enter send",
-    "shift+enter newline",
-    "@ files",
-    `${getClipboardPasteShortcutLabel().toLowerCase()} image`,
-    "/ commands",
-    "ctrl+d exit",
+    t("promptInput.hintSend"),
+    t("promptInput.hintNewline"),
+    t("promptInput.hintFiles"),
+    t("promptInput.hintImage", { key: getClipboardPasteShortcutLabel().toLowerCase() }),
+    t("promptInput.hintCommands"),
+    t("promptInput.hintExit"),
   ];
   // Keep the shortcuts entry visible without cutting another hint in half.
-  const suffix = `${pasteHint} · ? shortcuts`;
+  const suffix = `${pasteHint} · ${t("promptInput.hintShortcuts")}`;
   while (hints.length && hints.join(" · ").length + suffix.length > width) hints.pop();
-  return hints.length ? hints.join(" · ") + suffix : "? shortcuts";
+  return hints.length ? hints.join(" · ") + suffix : t("promptInput.hintShortcuts");
 }
 
 const PromptPrefixLine = React.memo(function PromptPrefixLine(): React.ReactElement {
@@ -321,22 +321,22 @@ export const PromptInput = React.memo(function PromptInput({
   const showMenu = slashMenu.length > 0;
   const promptHistoryKey = React.useMemo(() => promptHistory.join("\0"), [promptHistory]);
   const pasteHint = hasCollapsedMarkers
-    ? " · ctrl+o expand"
+    ? ` · ${t("promptInput.hintExpand")}`
     : hasExpandedRegions
-      ? " · ctrl+o collapse"
+      ? ` · ${t("promptInput.hintCollapse")}`
       : imageUrls.length > 0
-        ? ` · ctrl+o ${showImagePreviews ? "hide" : "preview"} images`
+        ? ` · ${t(showImagePreviews ? "promptInput.hintHideImages" : "promptInput.hintPreviewImages")}`
         : "";
   const emptyPrompt = isEmpty(buffer) && imageUrls.length === 0;
-  const processOrPasteHint = emptyPrompt ? " · ctrl+o view output" : pasteHint;
+  const processOrPasteHint = emptyPrompt ? ` · ${t("promptInput.hintViewOutput")}` : pasteHint;
   const busyStatusText =
     loadingText && loadingText.trim()
       ? `${loadingText}${processOrPasteHint}`
-      : `enter queue · esc interrupt${processOrPasteHint}`;
+      : `${t("promptInput.hintBusy")}${processOrPasteHint}`;
   const footerText = statusMessage
     ? statusMessage
     : editingQueuedMessage
-      ? "enter save · esc cancel"
+      ? t("promptInput.hintEditing")
       : busy
         ? busyStatusText
         : promptHints(screenWidth, pasteHint);

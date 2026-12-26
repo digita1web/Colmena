@@ -89,6 +89,25 @@ jobs:
           path: packages/vscode-ide-companion/colmena-*.vsix
           if-no-files-found: error
 
+  # The .vsix goes on the GitHub release too, for people who install it by hand. This job can write to
+  # the release but gets no identity token, and it installs nothing.
+  vscode-attach:
+    name: Attach the extension to the release
+    needs: vscode-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: vsix
+      - name: Upload the .vsix
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" colmena-*.vsix --clobber --repo "$GITHUB_REPOSITORY"
+
   # Publishing runs apart from the build: only this job may request an identity token, and it installs
   # nothing but the publishing tools, so no dependency install script can obtain the token.
   vscode-publish:

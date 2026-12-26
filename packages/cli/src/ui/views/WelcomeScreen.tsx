@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Box, Text } from "ink";
-import { t, type SkillInfo } from "colmena-core";
+import { t, type MessageKey, type SkillInfo } from "colmena-core";
 import type { ResolvedDeepcodingSettings } from "colmena-core";
 import { buildSlashCommands, BUILTIN_SLASH_COMMANDS, formatSlashCommandDescription } from "../core/slash-commands";
 import { ThemedGradient } from "./ThemedGradient";
@@ -74,7 +74,7 @@ export function WelcomeScreen({ projectRoot, settings, skills, width }: WelcomeS
             />
             <SettingRow
               label={t("welcome.reasoningEffort")}
-              value={settings.thinkingEnabled ? settings.reasoningEffort : "-"}
+              value={settings.thinkingEnabled ? t(`welcome.effort_${settings.reasoningEffort}` as MessageKey) : "-"}
             />
             <SettingRow label={t("welcome.cwd")} value={cwd} />
           </Box>
