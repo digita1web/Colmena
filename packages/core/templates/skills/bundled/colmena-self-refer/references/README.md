@@ -28,7 +28,7 @@
 Un modelo de IA puede escribir código que parece correcto y no funciona, y decir con toda seguridad que terminó. Colmena no se fía de esa declaración: antes de cerrar una tarea comprueba que pasen las pruebas, el lint y los tipos de tu proyecto, revisa la seguridad de cada cambio y deja un informe de lo que verificó. Está hecha para los modelos de DeepSeek, así que usa el modelo rápido y barato para el trabajo de todos los días y el más fuerte solo donde un error cuesta caro.
 
 <p align="center">
-  <img src="docs/images/terminal.png" width="760" alt="Colmena en la terminal: pantalla de bienvenida con el modelo deepseek-flash y el menú de comandos en español"/>
+  <img src="docs/images/terminal.png" width="760" alt="Colmena en la terminal con sus colores miel: pantalla de bienvenida con el modelo deepseek-flash y el menú de comandos en español"/>
 </p>
 
 ## Así se ve en VS Code
@@ -44,7 +44,7 @@ Un modelo de IA puede escribir código que parece correcto y no funciona, y deci
   </tr>
 </table>
 
-<sub>Capturas de Colmena 0.9.2 sobre un proyecto de ejemplo: las herramientas y las pruebas corrieron de verdad; las respuestas del modelo fueron fijadas de antemano para que la captura sea reproducible.</sub>
+<sub>Capturas de Colmena 0.9.3 sobre un proyecto de ejemplo. La terminal es Colmena tal como abre. En VS Code las herramientas y las pruebas corrieron de verdad, y las respuestas del modelo se fijaron de antemano para poder repetir la captura.</sub>
 
 ## Instalación
 

@@ -1,6 +1,6 @@
 # Modo plan
 
-El modo plan es una forma de trabajar con Colmena en la que el agente arma contigo un plan detallado **sin tocar el código**. Primero se planea y después se implementa, así cada paso de una tarea compleja tiene un motivo claro.
+El modo plan es una forma de trabajar con Colmena en la que el agente arma contigo un plan detallado sin tocar el código. Primero se planea y después se implementa, así cada paso de una tarea compleja tiene un motivo claro.
 
 ## Para qué sirve
 
@@ -36,7 +36,7 @@ En cada etapa te pregunta con la herramienta `AskUserQuestion`, con opciones con
 
 ### La regla: no cambiar nada
 
-En modo plan el agente **planea y no toca el código**. Puede:
+En modo plan el agente planea y no toca el código. Puede:
 
 - Leer y buscar en archivos, configuración, tipos y documentación.
 - Analizar el código sin ejecutarlo.
@@ -52,7 +52,7 @@ No puede:
 
 ### Permisos
 
-Aunque tu `settings.json` permita escribir, borrar o algo parecido sin preguntar, en modo plan **esas acciones siempre preguntan**. Estos alcances piden confirmación la primera vez que se usan en modo plan:
+Aunque tu `settings.json` permita escribir, borrar o algo parecido sin preguntar, en modo plan esas acciones siempre preguntan. Estos alcances piden confirmación la primera vez que se usan en modo plan:
 
 | Alcance | Qué cubre |
 | ------- | --------- |
@@ -95,11 +95,11 @@ Puedes elegir con `1` a `4`, o moverte con `↑` y `↓` y confirmar con `Enter`
 
 ## Modo plan, la herramienta UpdatePlan y el subagente de plan
 
-El modo plan es una **conversación contigo** cuyo resultado es el plan completo del bloque `<proposed_plan>`.
+El modo plan es una conversación contigo cuyo resultado es el plan completo del bloque `<proposed_plan>`.
 
-`UpdatePlan` es la **lista de avance** que el agente usa mientras trabaja para mostrar en qué paso va. No entra ni sale del modo plan y no es el plan final.
+`UpdatePlan` es la lista de avance que el agente usa mientras trabaja para mostrar en qué paso va. No entra ni sale del modo plan y no es el plan final.
 
-El **subagente de plan** es otra cosa: fuera del modo plan, antes de una tarea grande o poco clara, el agente puede pedirle un plan a un subagente de solo lectura que corre con `deepseek-v4-pro`. Ese subagente lee el código y devuelve los pasos, cómo comprobar cada uno y los casos límite que una implementación apurada pasaría por alto. No te pregunta nada; para decidir junto con el agente, usa el modo plan. Más detalles en [calidad.md](calidad.md).
+El subagente de plan es otra cosa: fuera del modo plan, antes de una tarea grande o poco clara, el agente puede pedirle un plan a un subagente de solo lectura que corre con `deepseek-v4-pro`. Ese subagente lee el código y devuelve los pasos, cómo comprobar cada uno y los casos límite que una implementación apurada pasaría por alto. No te pregunta nada; para decidir junto con el agente, usa el modo plan. Más detalles en [calidad.md](calidad.md).
 
 Las tres cosas se complementan: durante la implementación, el agente puede usar `UpdatePlan` para seguir el avance de un plan que ya se acordó en el modo plan.
 

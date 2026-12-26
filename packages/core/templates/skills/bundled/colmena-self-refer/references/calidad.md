@@ -52,6 +52,8 @@ Cuando un cambio es grande, Colmena lanza la revisión por su cuenta, una vez po
 
 La depuración también puede arrancar sola, en dos casos: cuando una comprobación falla tres veces seguidas dentro de un mismo turno, cada vez después de un intento de arreglo, y cuando la puerta de verificación ya devolvió al agente una vez y la comprobación sigue fallando. En los dos, Colmena le pide la causa a un subagente `debug` y le pasa el diagnóstico al agente antes de su siguiente paso. Un modelo atascado suele probar variaciones de la misma idea equivocada; una mirada nueva con un modelo más fuerte corta ese círculo. Pasa una vez por tarea, solo cuando la comprobación falló de verdad (no cuando el agente no la corrió) y queda anotado en el informe de calidad. Se apaga con `"autoDebug": false`. En la medición del 25 de diciembre (`bench/results/2026-12-25-debug/ANALISIS.md`) flash resolvió solo las dos tareas de depuración y la red no llegó a activarse; mientras no se activa, no cuesta nada.
 
+Colmena también puede empezar una tarea grande con un plan, aunque viene apagado. Flash no pide un plan por su cuenta, ni en tareas difíciles, así que con `"autoPlan": true` Colmena lo pide por él: una consulta corta al modelo principal decide si el pedido nuevo lo necesita (una función que toca varios archivos, un módulo, una refactorización o varios requisitos a la vez, y no una pregunta o un arreglo de una línea). Si lo necesita, un subagente `plan` con `deepseek-v4-pro` lee el código y escribe el enfoque, los pasos con cómo comprobar cada uno y los casos límite. El agente recibe el plan antes de su primer paso, lo lleva como lista de tareas con `UpdatePlan`, y antes de cerrar Colmena le pide terminar los pasos que quedaron sin marcar. Lo dejamos apagado porque en la medición del 26 de diciembre (`bench/results/2026-12-26-plan/ANALISIS.md`) flash resolvió igual de bien las tareas difíciles con y sin plan, y con plan cada tarea costó un 60 % más. Sirve si en tu proyecto flash se equivoca en las tareas grandes. No corre en el modo plan, donde el plan lo escribe el propio agente, y queda anotado en el informe de calidad.
+
 ```json
 {
   "subagents": {
@@ -61,7 +63,8 @@ La depuración también puede arrancar sola, en dos casos: cuando una comprobaci
     "planModel": "deepseek-v4-pro",
     "debugModel": "deepseek-v4-pro",
     "autoReview": { "enabled": true, "minFiles": 3, "minLines": 80 },
-    "autoDebug": true
+    "autoDebug": true,
+    "autoPlan": false
   }
 }
 ```

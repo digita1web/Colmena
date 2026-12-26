@@ -54,7 +54,7 @@ En el panel de VS Code, el botón de modo (al lado de `/`) abre un menú con tre
 | **Automático** | Sigue tus permisos tal como están configurados. Por defecto no pregunta; los conectores igual piden permiso antes de escribir. |
 | **Plan** | Colmena explora y propone un plan antes de cambiar algo (ver [modo plan](plan-mode.md)). |
 
-**Preguntar** se suma a tu configuración, nunca la afloja: lo que está en `deny` sigue prohibido y lo que está en `ask` sigue preguntando. Se aplica a todas las conversaciones de esa ventana, se recuerda al reiniciar VS Code y, si lo cambias mientras Colmena trabaja, vale desde la siguiente acción. Si respondes "permitir en esta sesión" a una pregunta, ese alcance ya no se vuelve a preguntar en esa conversación. Los subagentes no pueden escribir en ningún modo.
+El modo Preguntar se suma a tu configuración, nunca la afloja: lo que está en `deny` sigue prohibido y lo que está en `ask` sigue preguntando. Se aplica a todas las conversaciones de esa ventana, se recuerda al reiniciar VS Code y, si lo cambias mientras Colmena trabaja, vale desde la siguiente acción. Si respondes "permitir en esta sesión" a una pregunta, ese alcance ya no se vuelve a preguntar en esa conversación. Los subagentes no pueden escribir en ningún modo.
 
 A mano, se usa el campo `permissions`:
 

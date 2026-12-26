@@ -1,6 +1,6 @@
 # Plan Mode
 
-Plan Mode is a built-in collaboration mode in Colmena. When Plan Mode is active, the AI assistant works with you to create a detailed implementation plan, but **does not perform any code-modifying actions**. Plan first, implement later—giving every step of a complex task a clear rationale.
+Plan Mode is a built-in collaboration mode in Colmena. When Plan Mode is active, the AI assistant works with you to create a detailed implementation plan, but does not perform any code-modifying actions. Plan first, implement later—giving every step of a complex task a clear rationale.
 
 ## Why Plan Mode
 
@@ -40,14 +40,14 @@ In each phase, the AI interacts with you through the `AskUserQuestion` tool, off
 
 ### Strict Rules: No Mutations
 
-Plan Mode's core rule: **plan only, don't touch code**. The following actions are **allowed**:
+Plan Mode's core rule: plan only, don't touch code. The following actions are allowed:
 
 - Reading and searching files, configs, type definitions, and docs
 - Static analysis and code exploration
 - Running dry-run commands that don't modify repo-tracked files
 - Running tests or builds that may write to caches or build artifacts (e.g. `target/`, `.cache/`) without altering tracked files
 
-The following actions are **not allowed**:
+The following actions are not allowed:
 
 - Editing or writing files
 - Running formatters or linters that rewrite files
@@ -56,7 +56,7 @@ The following actions are **not allowed**:
 
 ### Permission Restrictions
 
-Even if your `settings.json` is configured to auto-allow write, delete, or similar operations, Plan Mode **forcibly escalates these to "ask."** Specifically, the following permission scopes require confirmation the first time they are used in Plan Mode:
+Even if your `settings.json` is configured to auto-allow write, delete, or similar operations, Plan Mode forcibly escalates these to "ask." Specifically, the following permission scopes require confirmation the first time they are used in Plan Mode:
 
 | Permission scope | Description |
 | ---------------- | ----------- |

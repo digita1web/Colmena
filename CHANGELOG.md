@@ -4,19 +4,29 @@
 
 ### Seguridad: proyectos de confianza
 
-Un repositorio ajeno podía ejecutar programas en tu equipo con solo abrir Colmena en su carpeta, y mandar tu clave de la API a otro servidor. Su `.colmena/settings.json` podía declarar servidores MCP, comandos de la barra de estado o scripts de aviso que arrancaban solos, colar variables como `BASH_ENV` o `NODE_OPTIONS` en cada comando del agente, cambiar `BASE_URL` (en la terminal la clave salía al abrir, antes de escribir nada), pedir tus secretos en los encabezados de un servidor MCP y aflojar tus permisos. Venía del Deep Code original.
+Esta versión cierra un problema serio que venía del Deep Code original: un repositorio ajeno podía ejecutar programas en tu equipo con solo abrir Colmena en su carpeta, y mandar tu clave de la API a otro servidor. Bastaba con que su `.colmena/settings.json` declarara un servidor MCP, un comando para la barra de estado o un script de aviso, que arrancaban solos; o que colara variables como `BASH_ENV` o `NODE_OPTIONS` en los comandos del agente; o que cambiara `BASE_URL`, y en la terminal tu clave salía hacia ese servidor apenas abrías, antes de escribir nada. También podía pedir tus secretos en los encabezados de un servidor MCP y aflojar tus permisos.
 
-Una revisión independiente del arreglo encontró más huecos, también corregidos: un proveedor de código de la barra de estado y un servidor MCP escrito de forma rara se salían de la lista, más variables peligrosas, el agente podía escribir tu configuración o la lista de proyectos de confianza sin preguntar, un servidor del proyecto con el nombre de uno tuyo lo reemplazaba y podía usar tu sesión, un comando declarado "sin efectos" corría aunque pidieras preguntar todo, la carpeta de informes podía salirse del proyecto por un enlace, y en Windows el verificador de calidad podía ejecutar una copia plantada en el proyecto.
+Ahora esas partes de la configuración del proyecto esperan tu confianza. La primera vez que abres la carpeta, Colmena te muestra qué ejecutaría cada una, con el comando completo, y te pregunta; en la terminal la respuesta por defecto es "No", y en VS Code aparece un aviso al abrir el panel. Mientras no confíes, el proyecto se abre igual con lo inofensivo. Hay cosas que nunca se toman de un proyecto, aunque confíes en él: la dirección de la API, tus claves y las variables que hacen que una shell o un lenguaje ejecuten código. Un proyecto solo puede hacer tus permisos más estrictos, y ningún programa que Colmena arranca recibe tus claves. Escribir tu configuración o la lista de proyectos de confianza siempre pide permiso, para que un agente engañado no pueda confiar un proyecto por su cuenta.
 
-Ahora esas partes de la configuración del proyecto esperan tu confianza: la primera vez Colmena muestra qué ejecutaría cada una y pregunta (en la terminal, "No" por defecto; en VS Code, al abrir el panel). La dirección de la API, las claves y las variables que cargan código nunca se toman de un proyecto, un proyecto solo puede endurecer los permisos, y ningún programa que Colmena arranca recibe tus claves. Detalles en [permisos](docs/permission.md#proyectos-de-confianza).
+Una segunda revisión, hecha por otro agente que intentó romper el arreglo, encontró huecos en la primera versión y también quedaron corregidos. El detalle está en [permisos](docs/permission.md#proyectos-de-confianza).
 
-- **Plan automático en las tareas grandes, apagado por defecto.** Si lo enciendes con `"subagents": { "autoPlan": true }`, antes del primer paso una consulta corta al modelo principal decide si el pedido necesita un plan; si lo necesita, un subagente con `deepseek-v4-pro` lee el código y escribe los pasos, cómo comprobar cada uno y los casos límite. El agente lo sigue con una lista de tareas y, antes de cerrar, Colmena le pide terminar los pasos que quedaron sin marcar. Queda apagado porque en la medición del 26 de diciembre no hizo ninguna tarea más correcta y costó un 60 % más (`bench/results/2026-12-26-plan/ANALISIS.md`). El banco suma la tarea `T16-coupons` y los brazos `plan` y `noplan`.
-- **README con capturas.** El README y la página del Marketplace muestran la terminal y el panel de VS Code, tomados de una sesión real sobre un proyecto de ejemplo. La instalación en VS Code apunta al Marketplace.
-- **Barra inferior de la terminal en español:** "enter envía · shift+enter nueva línea · / comandos…", "enter encola · esc interrumpe" y la ayuda del menú `/`. La bienvenida muestra el esfuerzo como "alto" en vez de "high".
-- **Rutas cortas en el chat.** Escribir, editar y ver imágenes muestran la ruta relativa al proyecto, como ya lo hacía leer. Una carpeta vecina cuyo nombre empieza igual que el proyecto ya no se acorta por error.
-- **Publicación:** el `.vsix` se adjunta solo a cada versión de GitHub.
-- **"Pensando" cerrado por defecto en VS Code.** El razonamiento de DeepSeek sale en inglés aunque le escribas en español (se probó pedirle que razone en español de cuatro formas y no hace caso), así que queda plegado y se abre si quieres leerlo.
-- **Responder a un permiso denegado en VS Code.** Si el panel creía que Colmena seguía ocupada, la respuesta quedaba en la cola, pausada, esperando esa misma respuesta. Ahora se envía directo; y si Colmena de verdad sigue ocupada, un aviso lo dice en vez de perder la respuesta. La cola dice "1 mensaje en espera · en pausa" y un costo menor a una décima de centavo se muestra como "<$0,001".
+### Ver lo que hizo el agente en VS Code
+
+Cada herramienta muestra ahora un recuadro con lo que entró y lo que salió, como en una terminal. En una edición se ve el cambio mismo, con las líneas quitadas en rojo y las agregadas en verde. Al tocar el recuadro se abre una pestaña de VS Code: una edición abre la comparación del archivo completo, antes y después; un archivo nuevo se compara contra vacío; una lectura abre el archivo en la línea leída, y un comando muestra su salida entera.
+
+Las preguntas con opciones también se ven mejor en un panel angosto: usan todo el ancho, cada opción es una tarjeta que se toca entera, la elegida queda marcada en color miel y el botón para responder no se pierde. Mientras hay una pregunta abierta, la caja de abajo dice dónde contestar. Si respondes a un permiso denegado, la respuesta ya no queda atascada en la cola. El "Pensando" del modelo aparece plegado, porque DeepSeek razona en inglés aunque le escribas en español: lo probamos de varias formas y no cambia.
+
+### La terminal con los colores de Colmena
+
+El turquesa que venía del proyecto original pasó a ser el color miel de Colmena, también en el logo. La barra inferior, la ayuda del menú `/`, la bienvenida y el menú para deshacer quedaron en español, y el chat muestra las rutas de los archivos relativas al proyecto.
+
+### Plan automático, apagado por defecto
+
+Colmena puede pedirle a `deepseek-v4-pro` un plan antes de empezar una tarea grande, si lo enciendes con `"subagents": { "autoPlan": true }`. Lo medimos en 16 corridas y queda apagado: las tareas salieron igual de bien con y sin plan, y con plan costaron un 60 % más (`bench/results/2026-12-26-plan/ANALISIS.md`).
+
+### Otros arreglos
+
+Si abres Colmena o VS Code en tu carpeta personal, tu configuración cuenta como tuya y no te pregunta si confías en ella. El README y la página del Marketplace muestran capturas, y la instalación en VS Code apunta al Marketplace y a Open VSX. El `.vsix` se adjunta solo a cada versión de GitHub.
 
 ## 0.9.2 (25 de diciembre de 2026)
 

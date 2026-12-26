@@ -54,7 +54,7 @@ In the VS Code panel, the mode button (next to `/`) opens a menu with three opti
 | **Auto** | Follows your permissions as configured. By default it doesn't ask; connectors still ask before writing. |
 | **Plan** | Colmena explores and proposes a plan before changing anything (see [plan mode](plan-mode_en.md)). |
 
-**Ask** adds to your settings and never loosens them: what is in `deny` stays denied and what is in `ask` still asks. It applies to every conversation in that window, is remembered when VS Code restarts and, if you switch while Colmena works, applies from the next action. Answering "allow for this session" to a question stops that scope from being asked again in that conversation. Subagents can't write in any mode.
+Ask mode adds to your settings and never loosens them: what is in `deny` stays denied and what is in `ask` still asks. It applies to every conversation in that window, is remembered when VS Code restarts and, if you switch while Colmena works, applies from the next action. Answering "allow for this session" to a question stops that scope from being asked again in that conversation. Subagents can't write in any mode.
 
 For manual configuration, use the `permissions` field:
 
