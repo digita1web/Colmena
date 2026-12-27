@@ -17,7 +17,7 @@ La aprobamos el 23 de diciembre de 2026 y avanzamos en este orden.
 - Medición del revisor: se queda en `deepseek-v4-pro` y solo revisa los cambios grandes (3 archivos u 80 líneas).
 - Versión 0.8.0 publicada en GitHub (24 de diciembre de 2026), con la extensión y el instalador del comando adjuntos.
 - Página web en https://digita1web.github.io/Colmena/.
-- Publicado en npm (`@digita1web/colmena`), en el Marketplace de VS Code y en Open VSX, sin claves guardadas: cada tienda confía en el flujo de GitHub y cada versión de npm la aprueba un mantenedor. La última es la 0.9.5, del 26 de diciembre de 2026.
+- Publicado en npm (`@digita1web/colmena`), en el Marketplace de VS Code y en Open VSX, sin claves guardadas: cada tienda confía en el flujo de GitHub y cada versión de npm la aprueba un mantenedor. La última es la 0.9.6, del 27 de diciembre de 2026.
 - Conectores sobre el estándar MCP: remotos, con inicio de sesión por navegador, catálogo `/conectores` y permiso antes de escribir (ver `docs/mcp.md`).
 - Panel de VS Code con modos Preguntar, Automático y Plan, borrar conversaciones y la interfaz en español.
 - Modelo para cada tarea: planear, depurar y revisar corren en `deepseek-v4-pro` y el resto en el modelo principal. Si una comprobación falla tres veces seguidas, o sigue fallando después de que la puerta devolvió al agente, Colmena le pide la causa a un subagente de depuración. En la medición del 25 de diciembre (`bench/results/2026-12-25-debug/ANALISIS.md`) flash resolvió solo las tareas de depuración y no pidió un plan en ninguna tarea difícil.
@@ -33,7 +33,7 @@ La aprobamos el 23 de diciembre de 2026 y avanzamos en este orden.
 
 ## Siguiente
 
-La 0.9.6, todavía sin publicar, trae los hooks, los subagentes personalizados y los arreglos de una auditoría de seguridad de la 0.9.5 (ver el [CHANGELOG](../CHANGELOG.md)). Lo que sigue:
+La 0.9.6 trae los hooks, los subagentes personalizados y los arreglos de una auditoría de seguridad de la 0.9.5 (ver el [CHANGELOG](../CHANGELOG.md)). Lo que sigue:
 
 1. Red a través de un intermediario para los comandos aislados que piden internet, para que tampoco alcancen el escritorio ni los servicios locales del equipo.
 2. Dar al modelo herramientas para buscar en el código, en vez de que lo haga todo con comandos de terminal, para que no se pierda en proyectos grandes.

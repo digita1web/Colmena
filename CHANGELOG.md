@@ -1,6 +1,6 @@
 # Cambios
 
-## 0.9.6 (sin publicar)
+## 0.9.6 (27 de diciembre de 2026)
 
 Esta versión trae sobre todo seguridad. Una auditoría externa de la 0.9.5 y nuestras propias revisiones encontraron lugares donde un repositorio ajeno o un agente engañado podían saltarse las protecciones, y todos quedaron corregidos. El más grave venía del Deep Code original y estaba en todas las versiones anteriores: abrir Colmena en un repositorio preparado y escribir cualquier mensaje bastaba para que ese repositorio ejecutara programas en tu equipo. Además llegan los hooks y los subagentes personalizados. Conviene actualizar.
 
