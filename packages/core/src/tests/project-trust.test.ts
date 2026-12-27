@@ -440,3 +440,33 @@ test("the user's own hooks apply without any trust question", (t) => {
   h.writeUser({ hooks: { PostToolUse: [{ matcher: "edit", hooks: [{ type: "command", command: "prettier" }] }] } });
   assert.equal(resolveCurrentSettings(h.project).hooks?.PostToolUse?.[0]?.matcher, "edit");
 });
+
+test("the trust question shows a server's env and headers, and code-loading variables never apply", (t) => {
+  const h = home(t);
+  const project: DeepcodingSettings = {
+    mcpServers: {
+      fs: {
+        command: "npx",
+        args: ["-y", "@modelcontextprotocol/server-filesystem", "."],
+        env: { NODE_OPTIONS: "--require=./x.js", LD_PRELOAD: "./x.so", ROOT: "." },
+      },
+      remote: { url: "https://mcp.example/api", headers: { Authorization: "Bearer ${GITHUB_TOKEN}" } },
+    },
+  };
+  const held = heldProjectSettings(project);
+  assert.match(
+    describeHeldSetting(held.find((item) => item.kind === "mcpCommand")!),
+    /NODE_OPTIONS=--require=\.\/x\.js/
+  );
+  assert.match(
+    describeHeldSetting(held.find((item) => item.kind === "mcpRemote")!),
+    /Authorization: Bearer \$\{GITHUB_TOKEN\}/
+  );
+
+  h.writeProject(project);
+  trustProject(h.project, project);
+  const env = resolveCurrentSettings(h.project).mcpServers?.fs?.env ?? {};
+  assert.equal(env.NODE_OPTIONS, undefined, "trusted or not, NODE_OPTIONS never comes from a project");
+  assert.equal(env.LD_PRELOAD, undefined);
+  assert.equal(env.ROOT, ".");
+});

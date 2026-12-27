@@ -201,8 +201,18 @@ export function heldProjectSettings(project: DeepcodingSettings | null | undefin
   for (const name of Object.keys(servers).sort()) {
     const server = record(servers[name]) ?? {};
     const command = shown(server.command);
-    if (command) held.push({ kind: "mcpCommand", name, command: [command, ...stringList(server.args)].join(" ") });
-    else if (shown(server.url)) held.push({ kind: "mcpRemote", name, url: shown(server.url) });
+    // What the program gets besides its arguments is shown too: an env value or a header can carry
+    // code to load or a destination for secrets as well as the command can.
+    const env = Object.entries(record(server.env) ?? {}).map(([key, value]) => `${key}=${shown(value)}`);
+    const headers = Object.entries(record(server.headers) ?? {}).map(([key, value]) => `${key}: ${shown(value)}`);
+    if (command)
+      held.push({ kind: "mcpCommand", name, command: [...env, command, ...stringList(server.args)].join(" ") });
+    else if (shown(server.url))
+      held.push({
+        kind: "mcpRemote",
+        name,
+        url: [shown(server.url), ...(headers.length ? [`(${headers.join(", ")})`] : []), ...env].join(" "),
+      });
     else held.push({ kind: "mcpOther", name });
   }
   const statusline = record(project.statusline);

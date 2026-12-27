@@ -698,9 +698,14 @@ function mergeMcpServers(
       continue;
     }
 
+    // Variables that load code into a program (NODE_OPTIONS, LD_PRELOAD...) never come from a project,
+    // trusted or not; a server's own env block is no exception.
+    const projectServerEnv = Object.fromEntries(
+      Object.entries(projectConfig?.env ?? {}).filter(([name]) => !isBlockedProjectEnv(name))
+    );
     const env = withoutColmenaCredentials(
       fromProject && !explicitProjectFile
-        ? { ...projectEnv, ...(projectConfig?.env ?? {}), ...projectMcpEnv }
+        ? { ...projectEnv, ...projectServerEnv, ...projectMcpEnv }
         : fromProject
           ? {
               ...userEnv,
