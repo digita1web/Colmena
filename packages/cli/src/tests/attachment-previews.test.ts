@@ -77,8 +77,9 @@ async function nativeTerminal(t: TestContext, element: React.ReactElement, proto
       input.write(text);
       await flush();
     },
+    // Images are prepared asynchronously; a loaded machine (the full suite, CI) needs more than one flush.
     async waitForOutput(pattern: RegExp) {
-      for (let attempt = 0; attempt < 20 && !pattern.test(chunks.join("")); attempt++) await flush();
+      for (let attempt = 0; attempt < 50 && !pattern.test(chunks.join("")); attempt++) await flush();
       assert.match(chunks.join(""), pattern);
     },
     flush,
@@ -88,15 +89,15 @@ async function nativeTerminal(t: TestContext, element: React.ReactElement, proto
 test("preview switches between graphics and placeholders at 42 available columns", async (t) => {
   const urls = [await imageUrl()];
   const h = await nativeTerminal(t, React.createElement(AttachmentPreviews, { urls, width: 41 }));
-  assert.match(h.output(), /\[image #1 \(800×600\)\]/);
+  await h.waitForOutput(/\[image #1 \(800×600\)\]/);
   assert.doesNotMatch(h.output(), /\x1b_Ga=T/);
   h.clear();
   await h.rerender(React.createElement(AttachmentPreviews, { urls, width: 42 }));
-  assert.match(h.output(), /\x1b_Ga=T/);
+  await h.waitForOutput(/\x1b_Ga=T/);
   assert.doesNotMatch(h.output(), /DC[a-f0-9]{10}[0-9a-z]+X/);
   h.clear();
   await h.rerender(React.createElement(AttachmentPreviews, { urls, width: 41 }));
-  assert.match(h.output(), /\x1b_Ga=d/);
+  await h.waitForOutput(/\x1b_Ga=d/);
   // The label is unchanged, so incremental rendering leaves its existing row intact.
   assert.doesNotMatch(h.output(), /\x1b_Ga=T/);
 });
@@ -107,7 +108,7 @@ test("iTerm2 preview uses its native protocol and can be removed", async (t) => 
     React.createElement(AttachmentPreviews, { urls: [await imageUrl()], width: 80 }),
     "iTerm.app"
   );
-  assert.match(h.output(), /\x1b\]1337;File=/);
+  await h.waitForOutput(/\x1b\]1337;File=/);
   h.clear();
   await h.rerender(React.createElement(Text, null, "input"));
   assert.doesNotMatch(h.output(), /1337;File=/);
@@ -256,8 +257,7 @@ test("Ctrl+O prioritizes text at the cursor, then previews attachments; submit r
   const h = await terminal(t, React.createElement(PromptInput, props));
   assert.doesNotMatch(h.frame(), /\[image #/);
   await h.send("\x0f");
-  assert.match(h.frame(), /\[image #1 \(800×600\)\]/);
-  assert.match(h.frame(), /\[image #2 \(800×600\)\]/);
+  assert.match(await h.waitForFrame(/\[image #2 \(800×600\)\]/), /\[image #1 \(800×600\)\]/);
   assert.equal(outputToggles, 0);
   await h.send("\x0f");
   const pasted = "paste content ".repeat(100);
@@ -271,7 +271,7 @@ test("Ctrl+O prioritizes text at the cursor, then previews attachments; submit r
   await h.send("\x1b[F");
   await h.send(" after");
   await h.send("\x0f");
-  assert.match(h.frame(), /\[image #1/);
+  assert.match(await h.waitForFrame(/\[image #1/), /\[image #1/);
   await h.send("\r");
   assert.equal(submissions.length, 1);
   assert.deepEqual(submissions[0].imageUrls, [url, url]);
@@ -302,13 +302,14 @@ test("native prompt input filters size replies, recomputes previews and keeps at
   const props = promptProps({ nonce: 1, text: "", imageUrls: [url] }, submissions, () => {});
   const h = await nativeTerminal(t, React.createElement(PromptInput, props));
   await h.send("hello\x1b[6;10;10t");
+  for (let attempt = 0; attempt < 50 && h.images.cell?.width !== 10; attempt++) await h.flush();
   assert.deepEqual(h.images.cell, { width: 10, height: 10 });
   await h.send("\x0f");
   await h.waitForOutput(/c=14,r=10/);
   h.clear();
   await h.send("\x1b[6;18;9t");
   await h.waitForOutput(/c=27,r=10/);
-  assert.match(h.output(), /a=d/);
+  await h.waitForOutput(/a=d/);
   await h.send("\r");
   assert.equal(submissions[0].text, "hello");
   assert.deepEqual(submissions[0].imageUrls, [url]);

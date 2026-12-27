@@ -81,6 +81,12 @@ export async function terminal(
       stdout.emit("resize");
       await flush();
     },
+    /** Waits for the frame to show `pattern`, for what renders asynchronously (image previews). */
+    async waitForFrame(pattern: RegExp, timeoutMs = 3_000) {
+      const deadline = Date.now() + timeoutMs;
+      while (!pattern.test(frame) && Date.now() < deadline) await flush();
+      return frame;
+    },
     rerender: app.rerender,
     waitUntilExit: app.waitUntilExit,
     async send(input: string) {

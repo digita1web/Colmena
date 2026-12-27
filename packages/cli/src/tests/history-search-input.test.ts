@@ -79,6 +79,12 @@ async function harness(t: TestContext, busy = false) {
     submissions,
     interrupted: () => interruptions,
     latest: () => frames.at(-1) ?? "",
+    /** Waits for the screen to show `pattern`: on a loaded machine one fixed pause is not enough. */
+    async expect(pattern: RegExp) {
+      const deadline = Date.now() + 3_000;
+      while (!pattern.test(frames.at(-1) ?? "") && Date.now() < deadline) await flush();
+      assert.match(frames.at(-1) ?? "", pattern);
+    },
     async send(text: string) {
       input.write(text);
       await flush();
@@ -99,21 +105,21 @@ test("reverse search previews, deduplicates, navigates both directions and accep
   const h = await harness(t);
   await h.send("draft");
   await h.send("\x12");
-  assert.match(h.latest(), /reverse-i-search:/);
-  assert.match(h.latest(), /draft/);
+  await h.expect(/reverse-i-search:/);
+  await h.expect(/draft/);
   assert.doesNotMatch(h.latest(), /newer NEEDLE/);
   await h.send("needle");
-  assert.match(h.latest(), /newer NEEDLE/);
+  await h.expect(/newer NEEDLE/);
   await h.send("\x12");
-  assert.match(h.latest(), /older needle/);
+  await h.expect(/older needle/);
   await h.send("\x1b[A");
-  assert.match(h.latest(), /disk needle/);
+  await h.expect(/disk needle/);
   await h.send("\x1b[A");
-  assert.match(h.latest(), /disk needle/);
+  await h.expect(/disk needle/);
   await h.send("\x13");
-  assert.match(h.latest(), /older needle/);
+  await h.expect(/older needle/);
   await h.send("\x1b[B");
-  assert.match(h.latest(), /newer NEEDLE/);
+  await h.expect(/newer NEEDLE/);
   await h.send("\r\r");
   assert.doesNotMatch(h.latest(), /reverse-i-search:/);
   assert.equal(h.submissions.length, 0);
@@ -127,22 +133,23 @@ test("Esc and Ctrl+C restore cursor, attachments and collapsed paste; search can
   await h.draft({ nonce: 1, text: "original", imageUrls: ["data:image/png;base64,test"] });
   await h.send("\x1b[D");
   await h.send("\x12needle");
+  await h.expect(/reverse-i-search:/);
   assert.doesNotMatch(h.latest(), /1 image/);
   await h.send("\x03");
   assert.equal(h.interrupted(), 0);
-  assert.match(h.latest(), /original/);
-  assert.match(h.latest(), /1 image/);
+  await h.expect(/original/);
+  await h.expect(/1 image/);
   await h.send("!");
-  assert.match(h.latest(), /origina!l/);
+  await h.expect(/origina!l/);
   const paste = "long draft ".repeat(120);
   await h.send(`\x1b[200~${paste}\x1b[201~`);
-  assert.match(h.latest(), /paste #1/);
+  await h.expect(/paste #1/);
   await h.send("\x12needle");
   await h.send("\x1b");
   assert.equal(h.interrupted(), 0);
-  assert.match(h.latest(), /paste #1/);
+  await h.expect(/paste #1/);
   await h.send("\x0f");
-  assert.match(h.latest(), /long draft/);
+  await h.expect(/long draft/);
 });
 
 test("no-match Enter stays in search, paste edits only the query, and fresh draft ends search", async (t) => {
@@ -150,18 +157,18 @@ test("no-match Enter stays in search, paste edits only the query, and fresh draf
   await h.send("original");
   await h.send("\x12");
   await h.send("\x1b[200~not found\x1b[201~");
-  assert.match(h.latest(), /no match/);
-  assert.match(h.latest(), /original/);
+  await h.expect(/no match/);
+  await h.expect(/original/);
   await h.send("\r");
-  assert.match(h.latest(), /reverse-i-search:/);
+  await h.expect(/reverse-i-search:/);
   assert.equal(h.submissions.length, 0);
   await h.send("\x15needle");
-  assert.match(h.latest(), /newer NEEDLE/);
+  await h.expect(/newer NEEDLE/);
   await h.resize(24);
-  assert.match(h.latest(), /reverse-i-search:/);
+  await h.expect(/reverse-i-search:/);
   await h.draft({ nonce: 2, text: "replacement", imageUrls: [] });
   assert.doesNotMatch(h.latest(), /reverse-i-search:/);
-  assert.match(h.latest(), /replacement/);
+  await h.expect(/replacement/);
 });
 
 test("accepting history discards original attachments and cancellation preserves undo", async (t) => {
@@ -171,13 +178,15 @@ test("accepting history discards original attachments and cancellation preserves
   await h.send("\x12needle");
   await h.send("\x03");
   await h.send("\x1b[45;5u");
-  assert.match(h.latest(), /> first\s*\n/);
+  await h.expect(/> first\s*\n/);
   assert.doesNotMatch(h.latest(), /second/);
   await h.draft({ nonce: 3, text: "with image", imageUrls: ["data:image/png;base64,test"] });
   await h.send("\x12needle");
+  await h.expect(/newer NEEDLE/);
   await h.send("\r");
   assert.equal(h.submissions.length, 0);
   await h.send("\r");
+  for (let attempt = 0; attempt < 40 && h.submissions.length === 0; attempt++) await h.send("");
   assert.deepEqual(h.submissions[0].imageUrls, []);
   assert.equal(h.submissions[0].text, "newer NEEDLE");
 });
