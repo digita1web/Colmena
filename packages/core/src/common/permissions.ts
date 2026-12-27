@@ -219,6 +219,12 @@ export function computeToolCallPermissions(options: ComputeToolCallPermissionsOp
           ? (request.scopes.filter((scope) => scope !== "unknown") as PermissionScope[])
           : (["write-out-cwd"] as PermissionScope[])
         : [];
+    const shellGuard =
+      evaluatedPermission !== "deny" &&
+      (options.sandboxActive !== true || asksToLeaveSandbox(toolCall)) &&
+      bashNamesGuardedPath(toolCall)
+        ? (["write-in-cwd"] as PermissionScope[])
+        : [];
     const forcedAskScopes = mergeForced(
       mergeForced(
         evaluatedPermission === "deny"
@@ -226,7 +232,7 @@ export function computeToolCallPermissions(options: ComputeToolCallPermissionsOp
           : getAllowedForcedAskScopes(scopes, options.settings, options.forceAskScopes),
         mcpApproval
       ),
-      mergeForced(mergeForced(configWrite, sandboxEscape), fileGuard)
+      mergeForced(mergeForced(configWrite, sandboxEscape), mergeForced(fileGuard, shellGuard))
     );
     // Leaving the sandbox stands for what the sandbox prevents; if the user denies that, it is denied.
     const escapeDenied = sandboxEscape.some((scope) => options.settings?.deny.includes(scope));
@@ -275,6 +281,20 @@ function guardedProjectPath(projectRoot: string, filePath: string): boolean {
   if (!relative || /^\.\.(?:[\\/]|$)/.test(relative) || path.isAbsolute(relative)) return false;
   const parts = relative.split(/[\\/]/);
   return GUARDED_PROJECT_NAMES.has(parts[0]) || parts.includes(".git") || /\.code-workspace$/.test(parts[0]);
+}
+
+/**
+ * A shell command whose text names a guarded path (.colmena, .git, .vscode, ~/.colmena...). Without a
+ * sandbox nothing stops "echo ... > .colmena/settings.json" or a planted .git/hooks script, and the
+ * model declares the effects itself, so such a command always asks. The check reads the text: it can
+ * miss a path built at run time, which is what the sandbox is for.
+ */
+function bashNamesGuardedPath(toolCall: PermissionToolCall): boolean {
+  if (toolCall.function.name.toLowerCase() !== "bash") return false;
+  const command = parseToolArgumentsForPermissions(toolCall.function.arguments).command;
+  if (typeof command !== "string") return false;
+  const names = [...GUARDED_PROJECT_NAMES, ".git"].map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  return new RegExp(`(^|[\\s/'"=:;&|(<>])(${names.join("|")})($|[\\s/'"\\\\;&|)<>])`).test(command);
 }
 
 /** The path a file tool will use: trimmed like the handlers trim it, relative paths taken from the project. */
@@ -749,10 +769,26 @@ export function classifyFilePermissionScope(
   operation: "read" | "write",
   addWorkingDirs: string[] = []
 ): PermissionScope {
-  if (isPathInProject(projectRoot, filePath) || isPathInAnyDirectory(projectRoot, filePath, addWorkingDirs)) {
+  // A path counts as inside only if it stays inside once symlinks are followed: project/link ->
+  // ~/.ssh/authorized_keys is a path in the project that writes outside it. Both the path as written
+  // and where it really leads must be inside (the folders themselves may be symlinks, as /tmp on macOS).
+  const normalized = normalizeFilePath(filePath);
+  const absolute = isAbsoluteFilePath(normalized) ? normalized : path.resolve(projectRoot, normalized);
+  const real = resolvePathFully(absolute);
+  const leadsInto = (directories: string[]) =>
+    directories.some((directory) => {
+      const root = resolvePathFully(path.resolve(projectRoot, normalizeFilePath(directory)));
+      const relative = path.relative(root, real);
+      return relative === "" || (!/^\.\.(?:[\\/]|$)/.test(relative) && !path.isAbsolute(relative));
+    });
+  const workingDirs = [projectRoot, ...addWorkingDirs];
+  if (
+    (isPathInProject(projectRoot, filePath) || isPathInAnyDirectory(projectRoot, filePath, addWorkingDirs)) &&
+    leadsInto(workingDirs)
+  ) {
     return operation === "read" ? "read-in-cwd" : "write-in-cwd";
   }
-  if (isPathInAnyDirectory(projectRoot, filePath, ["/tmp", "/private/tmp"])) {
+  if (leadsInto(["/tmp", "/private/tmp"])) {
     return operation === "read" ? "read-in-tmp" : "write-in-tmp";
   }
   return operation === "read" ? "read-out-cwd" : "write-out-cwd";

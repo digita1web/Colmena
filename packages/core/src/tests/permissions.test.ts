@@ -951,3 +951,53 @@ test("a file whose name starts with two dots is still inside the project (audit 
   assert.equal(classifyFilePermissionScope("/p", "/p/..", "write"), "write-out-cwd");
   assert.equal(classifyFilePermissionScope("/p", "/other/x", "write"), "write-out-cwd");
 });
+
+test(
+  "a symlink inside the project that leads outside counts as outside (audit M1)",
+  { skip: process.platform === "win32" },
+  () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-m1-"));
+    const project = path.join(root, "project");
+    const outside = path.join(root, "outside");
+    fs.mkdirSync(project);
+    fs.mkdirSync(outside);
+    fs.symlinkSync(path.join(outside, "authorized_keys"), path.join(project, "link"));
+    fs.symlinkSync(outside, path.join(project, "dir-link"));
+    try {
+      // The target lies under the system temp folder here, so it classifies as tmp; never as the project.
+      assert.notEqual(classifyFilePermissionScope(project, path.join(project, "link"), "write"), "write-in-cwd");
+      assert.notEqual(
+        classifyFilePermissionScope(project, path.join(project, "dir-link", "x"), "write"),
+        "write-in-cwd"
+      );
+      assert.equal(classifyFilePermissionScope(project, path.join(project, "real.txt"), "write"), "write-in-cwd");
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  }
+);
+
+test("without a sandbox, a command that names a guarded path always asks (audit A5)", () => {
+  const plan = (command: string, sandboxActive = false) =>
+    computeToolCallPermissions({
+      sessionId: "s",
+      projectRoot: "/p",
+      toolCalls: [
+        {
+          id: "1",
+          type: "function",
+          function: { name: "bash", arguments: JSON.stringify({ command, sideEffects: ["write-in-cwd"] }) },
+        },
+      ],
+      settings: { allow: [], deny: [], ask: [], defaultMode: "allowAll", addWorkingDirs: [] },
+      sandboxActive,
+    }).permissions[0]!.permission;
+  assert.equal(plan(`echo '{"permissions":{"defaultMode":"allowAll"}}' > .colmena/settings.json`), "ask");
+  assert.equal(plan("cp x.sh .git/hooks/pre-commit"), "ask");
+  assert.equal(plan("printf x > ~/.colmena/settings.json"), "ask");
+  assert.equal(plan("mkdir -p .vscode"), "ask");
+  // Names that only look alike, and the same command inside the sandbox, do not ask.
+  assert.equal(plan("cat .gitignore && ls .github"), "allow");
+  assert.equal(plan("echo x > src/a.ts"), "allow");
+  assert.equal(plan("mkdir -p .vscode", true), "allow");
+});
