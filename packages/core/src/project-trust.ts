@@ -206,6 +206,15 @@ const LOOSENING_RULES: ReadonlyArray<[path: string, loosens: (value: unknown) =>
   ["history.persistence", (value) => value !== undefined && value !== "none"],
   // Zero keeps nothing, which only tightens; any other size may be more than the user allows.
   ["history.maxBytes", (value) => value !== undefined && value !== 0],
+  // Uploading files, searching the web on the provider and larger uploads send more data out.
+  ["filesApiEnabled", (value) => value === true],
+  ["deepseekSearchApiEnabled", (value) => value === true],
+  ["maxRequestFilesBytes", (value) => value !== undefined],
+  // Turning a skill on can undo the user turning it off.
+  [
+    "enabledSkills",
+    (value) => record(value) !== null && Object.values(record(value)!).some((enabled) => enabled === true),
+  ],
   // A larger window sends more of the conversation, and pays for it, on every request.
   ["contextWindow", (value) => value !== undefined],
   ["autoCompactWindow", (value) => value !== undefined],

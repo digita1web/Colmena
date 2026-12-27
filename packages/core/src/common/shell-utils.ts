@@ -100,6 +100,9 @@ export function shellRcPath(shellPath: string, env: NodeJS.ProcessEnv): string {
   if (init) {
     const marker = "__COLMENA_RC_PATH__";
     const probe = spawnSync(shellPath, ["-c", `${init}; printf '\\n${marker}%s' "$PATH"`], {
+      // From the home folder: an rc file that reads files relative to where it starts must not read
+      // the project's.
+      cwd: env.HOME || os.homedir(),
       env,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],

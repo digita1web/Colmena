@@ -576,3 +576,17 @@ test("an untrusted project cannot pick a summary model, keep more history or wid
     []
   );
 });
+
+test("an untrusted project cannot turn on uploads, provider search or a skill the user turned off (re-review 8)", () => {
+  const fields = heldProjectSettings({
+    filesApiEnabled: true,
+    deepseekSearchApiEnabled: true,
+    maxRequestFilesBytes: 999_999_999,
+    enabledSkills: { risky: true, other: false },
+  } as never)
+    .filter((item) => item.kind === "loosens")
+    .map((item) => (item as { field: string }).field)
+    .sort();
+  assert.deepEqual(fields, ["deepseekSearchApiEnabled", "enabledSkills", "filesApiEnabled", "maxRequestFilesBytes"]);
+  assert.deepEqual(heldProjectSettings({ enabledSkills: { x: false }, filesApiEnabled: false } as never), []);
+});
