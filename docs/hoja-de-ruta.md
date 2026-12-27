@@ -17,7 +17,7 @@ La aprobamos el 23 de diciembre de 2026 y avanzamos en este orden.
 - Medición del revisor: se queda en `deepseek-v4-pro` y solo revisa los cambios grandes (3 archivos u 80 líneas).
 - Versión 0.8.0 publicada en GitHub (24 de diciembre de 2026), con la extensión y el instalador del comando adjuntos.
 - Página web en https://digita1web.github.io/Colmena/.
-- Publicado en npm (`@digita1web/colmena`), en el Marketplace de VS Code y en Open VSX, sin claves guardadas: cada tienda confía en el flujo de GitHub y cada versión de npm la aprueba un mantenedor. La última es la 0.9.4, del 26 de diciembre de 2026.
+- Publicado en npm (`@digita1web/colmena`), en el Marketplace de VS Code y en Open VSX, sin claves guardadas: cada tienda confía en el flujo de GitHub y cada versión de npm la aprueba un mantenedor. La última es la 0.9.5, del 26 de diciembre de 2026.
 - Conectores sobre el estándar MCP: remotos, con inicio de sesión por navegador, catálogo `/conectores` y permiso antes de escribir (ver `docs/mcp.md`).
 - Panel de VS Code con modos Preguntar, Automático y Plan, borrar conversaciones y la interfaz en español.
 - Modelo para cada tarea: planear, depurar y revisar corren en `deepseek-v4-pro` y el resto en el modelo principal. Si una comprobación falla tres veces seguidas, o sigue fallando después de que la puerta devolvió al agente, Colmena le pide la causa a un subagente de depuración. En la medición del 25 de diciembre (`bench/results/2026-12-25-debug/ANALISIS.md`) flash resolvió solo las tareas de depuración y no pidió un plan en ninguna tarea difícil.
@@ -27,13 +27,13 @@ La aprobamos el 23 de diciembre de 2026 y avanzamos en este orden.
 - Comandos aislados en Linux con bubblewrap, encendidos por defecto, revisados por cuatro rondas adversariales (0.9.4; ver [permisos](permission.md#aislamiento-de-comandos)).
 - Colmena ya no ejecuta por su cuenta código del proyecto abierto: `sharp` en VS Code, programas de Windows, la actualización con npm y la revisión automática (0.9.4).
 - Que el agente no invente (0.9.4): la herramienta `LookupLibrary` le muestra qué trae de verdad una librería instalada, y cada edición de TypeScript se revisa en el acto y le devuelve los errores que introdujo (ver [calidad](calidad.md#que-el-agente-no-invente)).
-- Varios modelos con OpenRouter (0.9.5, sin publicar): Claude, GPT, Gemini y muchos más con una sola clave, y cada subagente, también los de segundo plano, puede usar uno distinto. Conectarse es como en Cline pero sin copiar la clave: en VS Code un botón abre el navegador, inicias sesión y la clave llega sola, con PKCE; después eliges el modelo en una lista con buscador. En la terminal, `colmena --openrouter`. `/consumo` muestra lo que cobra OpenRouter de verdad (ver [configuración](configuration.md#otros-modelos-claude-gpt-y-gemini-con-openrouter)).
-- El paquete de npm trae otra vez el comprobador de TypeScript que le faltó a la 0.9.4, y cada versión se prueba instalando el paquete tal como lo recibe un usuario (0.9.5, sin publicar).
+- Varios modelos con OpenRouter (0.9.5): Claude, GPT, Gemini y muchos más con una sola clave, y cada subagente, también los de segundo plano, puede usar uno distinto. Conectarse es como en Cline pero sin copiar la clave: en VS Code un botón abre el navegador, inicias sesión y la clave llega sola, con PKCE; después eliges el modelo en una lista con buscador. En la terminal, `colmena --openrouter`. `/consumo` muestra lo que cobra OpenRouter de verdad (ver [configuración](configuration.md#otros-modelos-claude-gpt-y-gemini-con-openrouter)).
+- El paquete de npm trae otra vez el comprobador de TypeScript que le faltó a la 0.9.4, y cada versión se prueba instalando el paquete tal como lo recibe un usuario (0.9.5).
 - En VS Code cada herramienta muestra lo que entró y lo que salió, las ediciones en rojo y verde, y al tocarla se abre en una pestaña. La terminal pasó a los colores miel de Colmena.
 
 ## Siguiente
 
-La 0.9.5 está hecha y probada. Antes de publicarla falta probarla con una cuenta real de OpenRouter (Claude y Gemini usando herramientas), cosa que hace el dueño con el botón de conexión, sin pasar la clave por ningún chat. Lo que viene después se reparte en versiones que el dueño confirmará.
+La 0.9.6 reúne lo que falta, con las correcciones y mejoras que vayan apareciendo: los hooks (con revisión adversarial antes de publicarse, porque ejecutan programas), los subagentes personalizados y el resto de esta lista que alcance.
 
 1. Hooks: acciones tuyas que se disparan solas en momentos fijos, como formatear después de editar o bloquear un comando antes de que corra. Los de un proyecto ajeno esperarán tu confianza, igual que hoy los conectores.
 2. Subagentes personalizados, definidos en archivos con su propio prompt, modelo y herramientas.

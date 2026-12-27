@@ -1,6 +1,6 @@
 # Cambios
 
-## 0.9.5 (sin publicar)
+## 0.9.5 (26 de diciembre de 2026)
 
 Colmena ahora trabaja con otros modelos además de DeepSeek. Con una clave de OpenRouter llegas a Claude, GPT, Gemini y muchos más, y cada subagente puede usar uno distinto: por ejemplo, Claude para el trabajo principal, GPT para revisar y Gemini para explorar el código. Además se corrige el paquete de npm de la 0.9.4.
 
