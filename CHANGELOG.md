@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.9.5 (sin publicar)
+
+La 0.9.4 llegó a npm sin el comprobador de TypeScript que usan la revisión de tipos al editar y la consulta de librerías de JavaScript. En la terminal instalada desde npm, la revisión de tipos quedaba apagada sin avisar y `LookupLibrary` solo mostraba la versión y el README de un paquete, sin sus funciones. El resto de la 0.9.4, con el aislamiento y las protecciones de seguridad, funcionaba completo, y la extensión de VS Code no estaba afectada. Esta versión agrega esos archivos al paquete, hace que el armado falle si faltan, y la publicación se prueba ahora instalando el paquete tal como lo recibe un usuario.
+
 ## 0.9.4 (26 de diciembre de 2026)
 
 Esta versión trata sobre todo de seguridad. Los comandos del agente corren ahora aislados en Linux, y se cerraron varios lugares por donde Colmena mismo podía ejecutar código de un proyecto sin que el agente hiciera nada, problemas que venían del Deep Code original y estaban en todas las versiones anteriores. Antes de publicarla, cuatro revisiones seguidas de otro agente intentaron romper estas protecciones con ataques reales, y todo lo que encontraron quedó corregido. Además, el agente consulta las librerías instaladas en vez de recordarlas y puede trabajar con subagentes en segundo plano.

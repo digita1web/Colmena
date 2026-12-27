@@ -31,7 +31,7 @@ La aprobamos el 23 de diciembre de 2026 y avanzamos en este orden.
 
 ## Siguiente
 
-Los tres primeros puntos y el de subagentes que editan forman la 0.9.5. Los hooks ejecutan programas, así que antes de publicarse pasarán por una revisión adversarial como la del aislamiento.
+La 0.9.5 corrige el paquete de npm de la 0.9.4 y suma varios modelos de IA trabajando juntos. Para eso usa OpenRouter, un servicio ya existente y documentado que da acceso a Claude, GPT, Gemini, DeepSeek y otros con una sola clave en el mismo formato que Colmena ya habla: el agente principal puede seguir en DeepSeek y, por ejemplo, el revisor correr en Claude. Falta que Colmena mande las opciones propias de DeepSeek solo a DeepSeek, que muestre el costo de los otros modelos y que esté documentado paso a paso. Los demás puntos se reparten en versiones siguientes, que el dueño confirmará. Los hooks ejecutan programas, así que antes de publicarse pasarán por una revisión adversarial como la del aislamiento.
 
 1. Hooks: acciones tuyas que se disparan solas en momentos fijos, como formatear después de editar o bloquear un comando antes de que corra. Los de un proyecto ajeno esperarán tu confianza, igual que hoy los conectores.
 2. Subagentes personalizados, definidos en archivos con su propio prompt, modelo y herramientas.
