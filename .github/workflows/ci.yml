@@ -1,9 +1,18 @@
 name: CI
 
+# Branches only: a release tag points at a commit this already checked, so it is not tested twice.
+# Changes to documentation and the website alone do not run the matrix.
 on:
   push:
+    branches: ["**"]
+    paths-ignore: ["**/*.md", "docs/**", "site/**"]
   pull_request:
     branches: [main]
+    paths-ignore: ["**/*.md", "docs/**", "site/**"]
+
+# The workflow only reads the repository; nothing it runs can write to it.
+permissions:
+  contents: read
 
 jobs:
   build-and-test:

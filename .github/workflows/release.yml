@@ -35,35 +35,60 @@ jobs:
       - run: npm run build
       - run: npm test
 
-  npm:
-    name: Publish to npm
+  # The package is built in a job without an identity token: npm ci runs the dependencies' install
+  # scripts, and none of them may obtain the token that publishes to npm.
+  npm-build:
+    name: Build the npm package
     needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       contents: read
-      # Trusted publishing and provenance: npm verifies the package was built here.
-      id-token: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
-          registry-url: "https://registry.npmjs.org"
           cache: npm
-      # npm stage needs npm 11.15.0 or later; trusted publishing, 11.5.1.
-      - run: npm install --global npm@11.21.3
       - run: npm ci
       - run: npm run generate
       - run: npm run build
       - run: node scripts/pack-cli.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm-package
+          path: packages/cli/dist
+          if-no-files-found: error
+          include-hidden-files: true
+
+  npm:
+    name: Publish to npm
+    needs: npm-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # Trusted publishing and provenance: npm verifies the package was built by this workflow.
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+      # npm stage needs npm 11.15.0 or later; trusted publishing, 11.5.1. No install scripts run here.
+      - run: npm install --global --ignore-scripts npm@11.21.3
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm-package
+          path: dist
       # The trusted publisher on npm may only stage: the version waits until a maintainer approves it
       # on npmjs.com with 2FA, so a compromised workflow cannot release on its own.
       - name: Stage @digita1web/colmena for approval
-        working-directory: packages/cli/dist
+        working-directory: dist
         env:
           # Only for the first release, before trusted publishing is configured on npm; see docs/publicar.md.
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          npm_config_ignore_scripts: "true"
         run: |
           if [ -n "$NPM_TOKEN" ]; then export NODE_AUTH_TOKEN="$NPM_TOKEN"; fi
           npm stage publish --provenance --access public
@@ -127,11 +152,16 @@ jobs:
           name: vsix
       # Trusted publishing on both stores: no key is stored. Each store publishes only once its
       # trusted publisher is set up and the matching repository variable is "true" (docs/publicar.md).
+      # The publishing tools are fetched without running install scripts: this job holds the token.
       - name: VS Code Marketplace
         if: vars.MARKETPLACE_TRUSTED_PUBLISHING == 'true'
+        env:
+          npm_config_ignore_scripts: "true"
         run: npx --yes @vscode/vsce@4.1.1 publish --oidc --skip-duplicate --packagePath colmena-*.vsix
       - name: Open VSX
         if: vars.OPENVSX_TRUSTED_PUBLISHING == 'true'
+        env:
+          npm_config_ignore_scripts: "true"
         run: npx --yes ovsx@1.4.0 publish colmena-*.vsix --trusted-publishing --skip-duplicate
       - name: Stores not set up yet
         if: vars.MARKETPLACE_TRUSTED_PUBLISHING != 'true' || vars.OPENVSX_TRUSTED_PUBLISHING != 'true'
