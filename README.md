@@ -5,7 +5,7 @@
 <h1 align="center">Colmena</h1>
 
 <p align="center">
-  <strong>El agente de programación con IA para DeepSeek que no entrega código sin probarlo.</strong><br/>
+  <strong>El agente de programación para DeepSeek, Claude, GPT y más que no entrega código sin probarlo.</strong><br/>
   En la terminal y en VS Code. En español. Gratis y de código abierto.
 </p>
 
