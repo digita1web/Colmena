@@ -66,7 +66,8 @@ export function resolveShellPath(): string {
 
   const envShell = process.env.SHELL;
   if (envShell && getShellKind(envShell) !== "unknown") {
-    return envShell;
+    // A bare name ("bash") would be looked up on PATH, where a project folder could come first.
+    return path.isAbsolute(envShell) ? envShell : resolveExecutable(envShell);
   }
   return "/bin/bash";
 }

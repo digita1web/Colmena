@@ -191,7 +191,10 @@ function planLaunch(
     shellPath,
     shellArgs
   );
-  return { file: "bwrap", args: sandboxArgs, sandboxed: true, network, env: sandboxProcessEnv(env) };
+  const support = detectSandboxSupport();
+  // The absolute path found when the sandbox was probed, never a "bwrap" looked up on PATH now.
+  const bwrap = support.available ? support.command : "bwrap";
+  return { file: bwrap, args: sandboxArgs, sandboxed: true, network, env: sandboxProcessEnv(env) };
 }
 
 function isTrue(value: unknown): boolean {

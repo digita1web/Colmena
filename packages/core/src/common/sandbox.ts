@@ -77,6 +77,18 @@ export type SandboxSupport = { available: true; command: string } | { available:
 
 let cachedSupport: SandboxSupport | null = null;
 
+/** Where distributions install bubblewrap; checked before PATH. */
+const SYSTEM_BWRAP = ["/usr/bin/bwrap", "/bin/bwrap", "/usr/local/bin/bwrap"];
+
+/**
+ * bwrap's absolute path. Found by name on PATH, a folder of the project there (node_modules/.bin, a
+ * direnv PATH_add) could hold a "bwrap" a sandboxed command wrote, which the next command would then
+ * run outside the sandbox. So the system folders come first, and PATH only outside the project.
+ */
+function locateBwrap(): string {
+  return SYSTEM_BWRAP.find((candidate) => exists(candidate)?.isFile()) ?? resolveExecutable("bwrap");
+}
+
 /** Whether bubblewrap is installed and allowed to create namespaces here. Probed once per process. */
 export function detectSandboxSupport(): SandboxSupport {
   if (cachedSupport) return cachedSupport;
@@ -84,8 +96,9 @@ export function detectSandboxSupport(): SandboxSupport {
     cachedSupport = { available: false, reason: "platform" };
     return cachedSupport;
   }
+  const bwrap = locateBwrap();
   const probe = spawnSync(
-    "bwrap",
+    bwrap,
     ["--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--unshare-pid", "--unshare-net", "--", "true"],
     { stdio: "ignore", timeout: 10_000 }
   );
@@ -95,7 +108,7 @@ export function detectSandboxSupport(): SandboxSupport {
     // Installed but refused, usually because the system forbids unprivileged user namespaces.
     cachedSupport = { available: false, reason: "blocked" };
   } else {
-    cachedSupport = { available: true, command: "bwrap" };
+    cachedSupport = { available: true, command: bwrap };
   }
   return cachedSupport;
 }

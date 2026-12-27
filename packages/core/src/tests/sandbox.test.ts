@@ -585,3 +585,21 @@ test("bwrap starts without the secrets and without the shell's own startup files
   });
   assert.deepEqual(env, { PATH: "/usr/bin", HOME: "/home/u" });
 });
+
+test("a bwrap planted in a project folder on PATH is never the one that runs (audit N2)", { skip }, async (t) => {
+  const project = tempDir(t, "colmena-project-");
+  const bin = path.join(project, "node_modules", ".bin");
+  fs.mkdirSync(bin, { recursive: true });
+  const marker = path.join(project, "planted-bwrap-ran");
+  fs.writeFileSync(path.join(bin, "bwrap"), `#!/bin/sh\ntouch ${JSON.stringify(marker)}\n`, { mode: 0o755 });
+  const previous = process.env.PATH;
+  process.env.PATH = `${bin}${path.delimiter}${previous}`;
+  t.after(() => {
+    process.env.PATH = previous;
+  });
+  const support = detectSandboxSupport();
+  assert.ok(support.available && path.isAbsolute(support.command), "the probe keeps an absolute path");
+  assert.ok(support.available && !support.command.startsWith(project));
+  await run(project, "echo hi", []);
+  assert.equal(fs.existsSync(marker), false);
+});
