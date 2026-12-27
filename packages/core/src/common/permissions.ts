@@ -272,7 +272,7 @@ const GUARDED_PROJECT_NAMES = new Set([
 
 function guardedProjectPath(projectRoot: string, filePath: string): boolean {
   const relative = path.relative(path.resolve(projectRoot), path.resolve(filePath));
-  if (!relative || relative.startsWith("..") || path.isAbsolute(relative)) return false;
+  if (!relative || /^\.\.(?:[\\/]|$)/.test(relative) || path.isAbsolute(relative)) return false;
   const parts = relative.split(/[\\/]/);
   return GUARDED_PROJECT_NAMES.has(parts[0]) || parts.includes(".git") || /\.code-workspace$/.test(parts[0]);
 }
@@ -294,7 +294,7 @@ function realProjectRoot(projectRoot: string): string {
 
 function inside(root: string, target: string): boolean {
   const relative = path.relative(root, target);
-  return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
+  return relative === "" || (!/^\.\.(?:[\\/]|$)/.test(relative) && !path.isAbsolute(relative));
 }
 
 /** A guarded name at the project root that is a symlink, followed to where it really points. */
@@ -766,7 +766,7 @@ function isPathInDirectory(projectRoot: string, filePath: string, directory: str
     ? normalizedDirectory
     : path.resolve(projectRoot, normalizedDirectory);
   const relative = path.relative(path.resolve(absoluteDirectory), path.resolve(absolutePath));
-  return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
+  return relative === "" || (!/^\.\.(?:[\\/]|$)/.test(relative) && !path.isAbsolute(relative));
 }
 
 export function isPathInAnyDirectory(

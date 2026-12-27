@@ -33,7 +33,7 @@ export function findSitePackages(projectRoot: string, fromDir: string): string[]
         if (/^python\d/.test(entry) && fs.existsSync(site)) result.push(site);
       }
     }
-    if (dir === root || path.dirname(dir) === dir || path.relative(root, dir).startsWith("..")) break;
+    if (dir === root || path.dirname(dir) === dir || /^\.\.(?:[\\/]|$)/.test(path.relative(root, dir))) break;
   }
   return result;
 }
@@ -54,7 +54,7 @@ function insideReadableRoot(file: string): boolean {
   if (readableRoot === null) return false;
   try {
     const relative = path.relative(readableRoot, fs.realpathSync(file));
-    return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
+    return relative === "" || (!/^\.\.(?:[\\/]|$)/.test(relative) && !path.isAbsolute(relative));
   } catch {
     return false;
   }

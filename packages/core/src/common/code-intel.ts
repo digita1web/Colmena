@@ -30,7 +30,7 @@ export function isCheckableFile(file: string): boolean {
 
 function isInside(root: string, file: string): boolean {
   const relative = path.relative(root, file);
-  return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
+  return relative === "" || (!/^\.\.(?:[\\/]|$)/.test(relative) && !path.isAbsolute(relative));
 }
 
 /** A path followed through symlinks, or as given when it does not exist. */

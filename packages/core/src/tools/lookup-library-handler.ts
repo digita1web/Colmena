@@ -18,7 +18,7 @@ const MAX_TYPE_CHARS = 200;
 
 function isInside(root: string, target: string): boolean {
   const relative = path.relative(root, target);
-  return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
+  return relative === "" || (!/^\.\.(?:[\\/]|$)/.test(relative) && !path.isAbsolute(relative));
 }
 
 type InstalledPackage = { dir: string; version?: string; readme?: string };
@@ -164,7 +164,7 @@ export async function handleLookupLibraryTool(
   }
   const relative = (file: string) => {
     const rel = path.relative(projectRoot, file);
-    return rel && !rel.startsWith("..") && !path.isAbsolute(rel) ? rel.replace(/\\/g, "/") : file;
+    return rel && !/^\.\.(?:[\\/]|$)/.test(rel) && !path.isAbsolute(rel) ? rel.replace(/\\/g, "/") : file;
   };
 
   const installed = findInstalledNodePackage(fromDir, name);

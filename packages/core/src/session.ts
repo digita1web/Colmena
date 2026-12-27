@@ -3768,7 +3768,7 @@ ${agentInstructions}
     const changes = new Map<string, FileChange>();
     for (const [absolutePath, previous] of before) {
       const relativePath = path.relative(this.projectRoot, absolutePath);
-      if (!relativePath || relativePath.startsWith("..") || path.isAbsolute(relativePath)) continue;
+      if (!relativePath || /^\.\.(?:[\\/]|$)/.test(relativePath) || path.isAbsolute(relativePath)) continue;
       let current: string;
       try {
         if (fs.statSync(absolutePath).size > MAX_QUALITY_FILE_BYTES) continue;
@@ -3879,7 +3879,7 @@ ${agentInstructions}
   /** Starts a verification cycle at the first edit to a file that can change behavior. */
   private recordVerificationEdit(sessionId: string, filePath: string): void {
     const relativePath = path.relative(this.projectRoot, path.resolve(this.projectRoot, filePath));
-    if (!relativePath || relativePath.startsWith("..") || path.isAbsolute(relativePath)) return;
+    if (!relativePath || /^\.\.(?:[\\/]|$)/.test(relativePath) || path.isAbsolute(relativePath)) return;
     if (!needsVerification(relativePath)) return;
     let cycle = this.verificationCycles.get(sessionId);
     if (!cycle) {
@@ -4339,7 +4339,7 @@ ${agentInstructions}
     if (!evidence) return;
     const absolutePath = path.resolve(this.projectRoot, filePath);
     const relativePath = path.relative(this.projectRoot, absolutePath);
-    if (!relativePath || relativePath.startsWith("..") || path.isAbsolute(relativePath)) return;
+    if (!relativePath || /^\.\.(?:[\\/]|$)/.test(relativePath) || path.isAbsolute(relativePath)) return;
     evidence.files[relativePath.split(path.sep).join("/")] ??= { created: !fs.existsSync(absolutePath) };
     const reviewState = this.reviewStates.get(sessionId);
     if (reviewState) reviewState.edits += 1;

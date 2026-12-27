@@ -945,3 +945,9 @@ test("with any deny rule, a command with unknown effects asks instead of running
   assert.equal(evaluatePermissionScopes(["unknown"], { ...settings, deny: [] }), "allow");
   assert.deepEqual(getPermissionScopesRequiringAsk(["unknown"], settings), ["unknown"]);
 });
+
+test("a file whose name starts with two dots is still inside the project (audit B6)", () => {
+  assert.equal(classifyFilePermissionScope("/p", "/p/..foo", "write"), "write-in-cwd");
+  assert.equal(classifyFilePermissionScope("/p", "/p/..", "write"), "write-out-cwd");
+  assert.equal(classifyFilePermissionScope("/p", "/other/x", "write"), "write-out-cwd");
+});
