@@ -24,7 +24,7 @@ function fail(message) {
 }
 
 export function prepareCliDist() {
-  for (const required of ["cli.js", "chunks", "templates", "bundled"]) {
+  for (const required of ["cli.js", "chunks", "templates", "bundled", "code-intel-worker.cjs", "ts-lib"]) {
     if (!existsSync(join(distDir, required))) fail(`dist/${required} is missing; run "npm run build" first.`);
   }
   const cli = readJson(join(cliRoot, "package.json"));
@@ -34,7 +34,8 @@ export function prepareCliDist() {
   const manifest = {
     name: PUBLISHED_NAME,
     version: cli.version,
-    description: "Agente de programación con IA para la terminal, pensado para DeepSeek, que comprueba su trabajo antes de darlo por terminado",
+    description:
+      "Agente de programación con IA para la terminal, pensado para DeepSeek, que comprueba su trabajo antes de darlo por terminado",
     keywords: ["ai", "agent", "deepseek", "cli", "coding-assistant", "code-review"],
     license: "Apache-2.0",
     author: "digita1web",
@@ -45,7 +46,18 @@ export function prepareCliDist() {
     type: "module",
     main: "cli.js",
     bin: { colmena: "cli.js" },
-    files: ["cli.js", "chunks/**", "templates/**", "bundled/**", "README.md", "LICENSE", "NOTICE"],
+    files: [
+      "cli.js",
+      "chunks/**",
+      "templates/**",
+      "bundled/**",
+      // The TypeScript compiler for LookupLibrary and the type check on edit, and its lib files.
+      "code-intel-worker.cjs",
+      "ts-lib/**",
+      "README.md",
+      "LICENSE",
+      "NOTICE",
+    ],
     engines: cli.engines,
     dependencies: { sharp },
     publishConfig: { access: "public" },
@@ -66,8 +78,10 @@ export function checkCliPackage() {
   if (result.status !== 0) fail(`npm pack failed:\n${result.stderr}`);
   const [pack] = JSON.parse(result.stdout);
   const files = new Set(pack.files.map((file) => file.path));
-  const missing = ["cli.js", "README.md", "LICENSE", "NOTICE", "package.json"].filter((file) => !files.has(file));
-  for (const prefix of ["chunks/", "templates/", "bundled/"]) {
+  const missing = ["cli.js", "code-intel-worker.cjs", "README.md", "LICENSE", "NOTICE", "package.json"].filter(
+    (file) => !files.has(file)
+  );
+  for (const prefix of ["chunks/", "templates/", "bundled/", "ts-lib/"]) {
     if (![...files].some((file) => file.startsWith(prefix))) missing.push(`${prefix}**`);
   }
   if (missing.length > 0) fail(`the package would be missing: ${missing.join(", ")}`);
@@ -78,5 +92,7 @@ export function checkCliPackage() {
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   if (!process.argv.includes("--check")) prepareCliDist();
   const pack = checkCliPackage();
-  console.log(`${pack.name}@${pack.version}: ${pack.entryCount} files, ${(pack.unpackedSize / 1024 / 1024).toFixed(1)} MB unpacked`);
+  console.log(
+    `${pack.name}@${pack.version}: ${pack.entryCount} files, ${(pack.unpackedSize / 1024 / 1024).toFixed(1)} MB unpacked`
+  );
 }
