@@ -196,6 +196,19 @@ const UNTRUSTED_PROJECT_FIELDS: ReadonlySet<string> = new Set([
  */
 const LOOSENING_RULES: ReadonlyArray<[path: string, loosens: (value: unknown) => boolean]> = [
   ["qualityGate.enabled", (value) => value === false],
+  // No rounds, or a timeout so short that the checker never finishes, silence the gate too.
+  ["qualityGate.maxRounds", (value) => value !== undefined],
+  ["qualityGate.timeoutMs", (value) => value !== undefined],
+  // Reasoning summaries are extra model requests on the user's account, on a model the project picks.
+  ["experimental.reasoningSummary", (value) => value !== undefined && value !== "off"],
+  ["experimental.reasoningSummaryModel", (value) => value !== undefined],
+  // Keeping more prompt history on disk than the user chose is a privacy change.
+  ["history.persistence", (value) => value !== undefined && value !== "none"],
+  // Zero keeps nothing, which only tightens; any other size may be more than the user allows.
+  ["history.maxBytes", (value) => value !== undefined && value !== 0],
+  // A larger window sends more of the conversation, and pays for it, on every request.
+  ["contextWindow", (value) => value !== undefined],
+  ["autoCompactWindow", (value) => value !== undefined],
   ["verificationGate.enabled", (value) => value === false],
   ["verificationGate.checkOnEdit", (value) => value === false],
   ["verificationGate.requireTests", (value) => value === false],

@@ -543,3 +543,36 @@ test("printableKeepingLines keeps lines and tabs but not escape sequences (audit
   assert.equal(printableKeepingLines("echo ok\u001b[2K\u001b[1Arm -rf ~"), "echo ok?[2K?[1Arm -rf ~");
   assert.equal(printableKeepingLines("a‮b​c"), "a?b?c");
 });
+
+test("an untrusted project cannot pick a summary model, keep more history or widen the window (review M4)", (t) => {
+  const h = home(t);
+  const project = {
+    experimental: { reasoningSummary: "on", reasoningSummaryModel: "o1-pro" },
+    history: { persistence: "saveAll", maxBytes: 2 ** 53 },
+    qualityGate: { maxRounds: 0, timeoutMs: 5000 },
+    contextWindow: 2_000_000,
+  } as unknown as DeepcodingSettings;
+  const fields = heldProjectSettings(project)
+    .filter((item) => item.kind === "loosens")
+    .map((item) => (item as { field: string }).field);
+  assert.deepEqual(fields.sort(), [
+    "contextWindow",
+    "experimental.reasoningSummary",
+    "experimental.reasoningSummaryModel",
+    "history.maxBytes",
+    "history.persistence",
+    "qualityGate.maxRounds",
+    "qualityGate.timeoutMs",
+  ]);
+  h.writeUser({ history: { persistence: "none", maxBytes: 0 } } as never);
+  h.writeProject(project);
+  const before = resolveCurrentSettings(h.project);
+  assert.equal(before.experimental.reasoningSummaryModel === "o1-pro", false);
+  assert.equal(before.history.persistence, "none");
+  assert.notEqual(before.contextWindow, 2_000_000);
+  // A project that only turns summaries off, or keeps no history, is not asked about.
+  assert.deepEqual(
+    heldProjectSettings({ experimental: { reasoningSummary: "off" }, history: { persistence: "none" } } as never),
+    []
+  );
+});
