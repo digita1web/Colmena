@@ -178,11 +178,13 @@ const HOME_CONFIG_FILES = [
 const HOME_GIT_CONFIG_FILES = [".gitconfig", ".config/git/config"];
 
 /**
- * Git keys that carry secrets or send requests with them: credential helpers, HTTP headers and
- * cookies, client keys, proxies, and URL rewrites (which often embed a token). Dropped from the copy.
+ * Git keys the copy keeps: who the user is and how git looks and behaves. Everything else is dropped,
+ * since tools store tokens under keys of their own (sendemail.smtppass, hub.oauthtoken,
+ * gitlab.<host>.privatetoken, url rewrites, http headers, credential helpers...) and no list of them
+ * is ever complete. Aliases are kept only when they are git subcommands, not shell commands ("!...").
  */
-const SECRET_GIT_KEY =
-  /^(credential\.|http\.|https\.|include\.|includeif\.)|\.(insteadof|pushinsteadof|extraheader|password|token|sslkey|sslcert|cookiefile|proxy)$/i;
+const KEPT_GIT_KEY =
+  /^(user\.(name|email|signingkey|usecfgonly)|init\.defaultbranch|color\.[\w.-]+|core\.(autocrlf|eol|safecrlf|quotepath|whitespace|ignorecase|precomposeunicode|excludesfile|attributesfile)|pull\.(rebase|ff)|push\.(default|autosetupremote|followtags)|fetch\.(prune|prunetags)|merge\.(conflictstyle|ff)|rebase\.(autosquash|autostash|updaterefs)|diff\.(algorithm|renames|colormoved|mnemonicprefix)|branch\.(sort|autosetuprebase)|tag\.sort|log\.(date|decorate)|status\.(short|branch)|advice\.[\w-]+|alias\.[\w-]+|safe\.directory|commit\.(verbose|gpgsign))$/i;
 
 /** A copy of a git config file without secrets, in the sandbox's state folder; null if unreadable. */
 function sanitizedGitConfig(source: string, stateDir: string): string | null {
@@ -204,7 +206,8 @@ function sanitizedGitConfig(source: string, stateDir: string): string | null {
       const newline = entry.indexOf("\n");
       const key = newline === -1 ? entry : entry.slice(0, newline);
       const value = newline === -1 ? "" : entry.slice(newline + 1);
-      if (SECRET_GIT_KEY.test(key) || CREDENTIALS_IN_URL.test(value) || SECRET_VALUE.test(value)) continue;
+      if (!KEPT_GIT_KEY.test(key) || CREDENTIALS_IN_URL.test(value) || SECRET_VALUE.test(value)) continue;
+      if (/^alias\./i.test(key) && value.trim().startsWith("!")) continue;
       spawnSync(resolveExecutable("git"), ["config", "--file", temporary, "--add", key, value], { timeout: 5000 });
     }
     fs.renameSync(temporary, target);
