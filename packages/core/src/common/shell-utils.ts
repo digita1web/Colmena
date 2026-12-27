@@ -82,17 +82,25 @@ export function getShellKind(shellPath: string): ShellKind {
   return "unknown";
 }
 
-export function buildShellInitCommand(shellPath: string): string | null {
+/**
+ * Loads the user's shell rc file before a command. With `pathOnly` (inside the sandbox) the rc runs
+ * in a subshell and only the PATH it builds comes back: an rc that exports a token must not put it
+ * back into a command the sandbox stripped of secrets.
+ */
+export function buildShellInitCommand(shellPath: string, options: { pathOnly?: boolean } = {}): string | null {
+  const load = (variable: string, file: string) => {
+    const ref = `"$${variable}"`;
+    if (!options.pathOnly) return [`${variable}="${file}"`, `if [ -f ${ref} ]; then { . ${ref}; } >/dev/null 2>&1; fi`];
+    return [
+      `${variable}="${file}"`,
+      `if [ -f ${ref} ]; then __COLMENA_PATH="$( { . ${ref}; } >/dev/null 2>&1 </dev/null; printf '%s' "$PATH" )" && export PATH="$__COLMENA_PATH"; unset __COLMENA_PATH; fi`,
+    ];
+  };
   switch (getShellKind(shellPath)) {
     case "zsh":
-      return ['ZSHRC="${ZDOTDIR:-$HOME}/.zshrc"', 'if [ -f "$ZSHRC" ]; then { . "$ZSHRC"; } >/dev/null 2>&1; fi'].join(
-        "; "
-      );
+      return load("ZSHRC", "${ZDOTDIR:-$HOME}/.zshrc").join("; ");
     case "bash":
-      return [
-        'BASHRC="${BASH_ENV:-$HOME/.bashrc}"',
-        'if [ -f "$BASHRC" ]; then { . "$BASHRC"; } >/dev/null 2>&1; fi',
-      ].join("; ");
+      return load("BASHRC", "${BASH_ENV:-$HOME/.bashrc}").join("; ");
     default:
       return null;
   }

@@ -261,6 +261,18 @@ export function secretVariableNames(names: Iterable<string>, env: NodeJS.Process
   );
 }
 
+/**
+ * The environment to start bwrap with. `--unsetenv` only cleans the command's environment: bwrap
+ * itself stays inside as PID 1, and anything in the sandbox can read its /proc/1/environ. So the
+ * secrets never reach bwrap in the first place.
+ */
+export function sandboxProcessEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  // BASH_ENV and ENV name files the shell sources on its own at start: an export there would put a
+  // token back. The rc file is still read, in a subshell that only hands back PATH (shell-utils.ts).
+  const removed = new Set([...ALWAYS_UNSET, "BASH_ENV", "ENV", ...secretVariableNames(Object.keys(env), env)]);
+  return Object.fromEntries(Object.entries(env).filter(([name]) => !removed.has(name)));
+}
+
 function exists(target: string): fs.Stats | null {
   try {
     return fs.statSync(target);

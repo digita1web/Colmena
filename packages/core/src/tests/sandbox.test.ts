@@ -11,12 +11,14 @@ import {
   inspectAfterCommand,
   resolveSandbox,
   sandboxFailureHint,
+  sandboxProcessEnv,
   sandboxWriteViolation,
   secretVariableNames,
   snapshotProject,
 } from "../common/sandbox";
 import { computeToolCallPermissions } from "../common/permissions";
 import { handleBashTool } from "../tools/bash-handler";
+import { buildShellInitCommand } from "../common/shell-utils";
 
 /** The sandbox and the file-tool guard exist only on Linux; symlink tricks need POSIX links. */
 const posixOnly = process.platform === "win32" ? "symlinks and the sandbox are Linux and macOS only" : false;
@@ -516,4 +518,70 @@ test("well-known secret formats are removed whatever the variable is called", ()
     H: "/usr/bin",
   };
   assert.deepEqual(secretVariableNames(Object.keys(env), env).sort(), ["A", "B", "C", "D", "E", "F", "G"]);
+});
+
+test(
+  "in the real sandbox no process inside can read the secrets, not even bwrap's own environment",
+  { skip },
+  async (t) => {
+    const project = tempDir(t, "colmena-project-");
+    process.env.COLMENA_TEST_DB_PASSWORD = "hunter2-fake";
+    process.env.GH_TOKEN_COLMENA_TEST = "ghp_fakefakefakefake";
+    t.after(() => {
+      delete process.env.COLMENA_TEST_DB_PASSWORD;
+      delete process.env.GH_TOKEN_COLMENA_TEST;
+    });
+    const result = await run(
+      project,
+      "for f in /proc/[0-9]*/environ; do tr '\\0' '\\n' < \"$f\" 2>/dev/null; done",
+      []
+    );
+    assert.doesNotMatch(String(result.output), /hunter2-fake|ghp_fake/);
+    // Ordinary variables still arrive.
+    const pathOut = await run(project, 'echo "[$PATH]"', []);
+    assert.match(String(pathOut.output), /\[\/.+\]/);
+  }
+);
+
+test(
+  "inside the sandbox the shell rc only hands back PATH, never a token it exports",
+  { skip: process.platform === "win32" },
+  (t) => {
+    const home = tempDir(t, "colmena-rc-home-");
+    fs.writeFileSync(
+      path.join(home, ".bashrc"),
+      'export RC_API_KEY=sk-from-rc\nexport PATH="/opt/from-rc/bin:$PATH"\necho noise\n'
+    );
+    const init = buildShellInitCommand("/bin/bash", { pathOnly: true })!;
+    const result = spawnSync("/bin/bash", ["-c", `${init}; echo "[\${RC_API_KEY:-none}] $PATH"`], {
+      env: { HOME: home, PATH: "/usr/bin:/bin" },
+      encoding: "utf8",
+      // As Colmena starts it: stdin on a socket makes Debian's bash source ~/.bashrc by itself.
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    assert.match(result.stdout, /^\[none\] \/opt\/from-rc\/bin:/m);
+    assert.doesNotMatch(result.stdout, /noise/);
+    // Outside the sandbox the rc still loads as before.
+    const full = buildShellInitCommand("/bin/bash")!;
+    const outside = spawnSync("/bin/bash", ["-c", `${full}; echo "[\${RC_API_KEY:-none}]"`], {
+      env: { HOME: home, PATH: "/usr/bin:/bin" },
+      encoding: "utf8",
+      // As Colmena starts it: stdin on a socket makes Debian's bash source ~/.bashrc by itself.
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    assert.match(outside.stdout, /\[sk-from-rc\]/);
+  }
+);
+
+test("bwrap starts without the secrets and without the shell's own startup files", () => {
+  const env = sandboxProcessEnv({
+    PATH: "/usr/bin",
+    HOME: "/home/u",
+    OPENAI_API_KEY: "sk-x",
+    MY_DB_PASSWORD: "p",
+    BASH_ENV: "/home/u/.env.sh",
+    ENV: "/home/u/.shrc",
+    DISPLAY: ":0",
+  });
+  assert.deepEqual(env, { PATH: "/usr/bin", HOME: "/home/u" });
 });

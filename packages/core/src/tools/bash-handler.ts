@@ -8,6 +8,7 @@ import { DEFAULT_BASH_TIMEOUT_MS, clampBashTimeoutMs } from "../common/bash-time
 import { killProcessTree } from "../common/process-tree";
 import {
   buildSandboxArgs,
+  sandboxProcessEnv,
   detectSandboxSupport,
   inspectAfterCommand,
   sandboxFailureHint,
@@ -80,7 +81,7 @@ export async function handleBashTool(
   }
 
   const startCwd = getSessionCwd(context.sessionId, context.projectRoot);
-  const { shellPath, shellArgs, marker } = buildShellCommand(command);
+  const { shellPath, shellArgs, marker } = buildShellCommand(command, willSandbox(args, context));
   const launch = planLaunch(shellPath, shellArgs, args, context, startCwd);
 
   if (runInBackground) {
@@ -145,7 +146,15 @@ export function inspectUnfinishedBackgroundCommands(): string[] {
   return warnings;
 }
 
-type Launch = { file: string; args: string[]; sandboxed: boolean; network: boolean };
+/** `env`, when set, replaces the shell environment: the filtered one bwrap must start with. */
+type Launch = { file: string; args: string[]; sandboxed: boolean; network: boolean; env?: NodeJS.ProcessEnv };
+
+/** Whether planLaunch will run the command in the sandbox. */
+function willSandbox(args: Record<string, unknown>, context: ToolExecutionContext): boolean {
+  const policy = context.sandbox;
+  if (!policy?.enabled || args.sandbox === false || args.sandbox === "false") return false;
+  return detectSandboxSupport().available;
+}
 
 /**
  * The program to start: the shell itself, or bwrap running the shell when the sandbox is on and
@@ -161,8 +170,7 @@ function planLaunch(
 ): Launch {
   const policy = context.sandbox;
   const outside = { file: shellPath, args: shellArgs, sandboxed: false, network: true };
-  if (!policy?.enabled || args.sandbox === false || args.sandbox === "false") return outside;
-  if (!detectSandboxSupport().available) return outside;
+  if (!policy || !willSandbox(args, context)) return outside;
   const declared = parseBashSideEffects(args.sideEffects);
   const network = declared.includes("network") || declared.includes("unknown");
   const gitWrite = declared.includes("mutate-git-log") || declared.includes("unknown");
@@ -183,7 +191,7 @@ function planLaunch(
     shellPath,
     shellArgs
   );
-  return { file: "bwrap", args: sandboxArgs, sandboxed: true, network };
+  return { file: "bwrap", args: sandboxArgs, sandboxed: true, network, env: sandboxProcessEnv(env) };
 }
 
 function isTrue(value: unknown): boolean {
@@ -228,14 +236,17 @@ function isUsableCwd(cwd: string): boolean {
   }
 }
 
-function buildShellCommand(command: string): {
+function buildShellCommand(
+  command: string,
+  sandboxed = false
+): {
   shellPath: string;
   shellArgs: string[];
   marker: string;
 } {
   const shellPath = resolveShellPath();
   const { marker, token } = buildMarker();
-  const initCommand = buildShellInitCommand(shellPath);
+  const initCommand = buildShellInitCommand(shellPath, { pathOnly: sandboxed });
   const disableExtglobCommand = buildDisableExtglobCommand(shellPath);
   const normalizedCommand = rewriteWindowsNullRedirect(command);
   // Git Bash mounts such as /tmp and /usr cannot be mapped by replacing
@@ -295,7 +306,7 @@ async function executeShellCommand(
     let timeoutTimer: ReturnType<typeof setTimeout> | null = null;
     const child = spawn(launch.file, launch.args, {
       cwd,
-      env: buildShellEnv(shellPath, configuredEnv),
+      env: launch.env ?? buildShellEnv(shellPath, configuredEnv),
       detached,
       windowsHide: true,
       stdio: ["ignore", "pipe", "pipe"],
