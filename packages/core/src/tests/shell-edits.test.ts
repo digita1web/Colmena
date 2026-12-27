@@ -9,16 +9,17 @@ import { DEFAULT_QUALITY_GATE } from "../common/quality-gate";
 import { DEFAULT_VERIFICATION_GATE } from "../common/verification-gate";
 import { filesModifiedSince } from "../common/changed-files";
 
-test("filesModifiedSince finds what changed after a moment and skips dependencies and build output", (t) => {
+test("filesModifiedSince finds what changed after a moment and skips dependencies and build output", async (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-changed-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  const old = new Date(Date.now() - 60_000);
-  for (const file of ["src/old.ts", "src/new.ts", "node_modules/x/index.js", "dist/out.js"]) {
+  const write = (file: string) => {
     fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     fs.writeFileSync(path.join(root, file), "x");
-  }
-  fs.utimesSync(path.join(root, "src/old.ts"), old, old);
-  const since = Date.now() - 10_000;
+  };
+  write("src/old.ts");
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  const since = Date.now();
+  for (const file of ["src/new.ts", "node_modules/x/index.js", "dist/out.js"]) write(file);
   assert.deepEqual(filesModifiedSince(root, since).sort(), ["src/new.ts"]);
 });
 
@@ -101,3 +102,17 @@ test("an edit made through bash brings the verification gate in, as the edit too
     "the model is told to run the project's checks"
   );
 });
+
+test(
+  "an edit whose modification time was set back is still found (review L1)",
+  { skip: process.platform === "win32" },
+  (t) => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-changed-"));
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    const since = Date.now() - 1000;
+    fs.writeFileSync(path.join(root, "a.ts"), "x");
+    const old = new Date("2020-01-01");
+    fs.utimesSync(path.join(root, "a.ts"), old, old);
+    assert.deepEqual(filesModifiedSince(root, since), ["a.ts"]);
+  }
+);

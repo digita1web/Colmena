@@ -293,8 +293,24 @@ function bashNamesGuardedPath(toolCall: PermissionToolCall): boolean {
   if (toolCall.function.name.toLowerCase() !== "bash") return false;
   const command = parseToolArgumentsForPermissions(toolCall.function.arguments).command;
   if (typeof command !== "string") return false;
-  const names = [...GUARDED_PROJECT_NAMES, ".git"].map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  return new RegExp(`(^|[\\s/'"=:;&|(<>])(${names.join("|")})($|[\\s/'"\\\\;&|)<>])`).test(command);
+  // Quotes and backslashes the shell removes are removed here too: .colm''ena is .colmena.
+  const normalized = command.replace(/['"\\]/g, "");
+  const names = [...GUARDED_PROJECT_NAMES, ".git"];
+  for (const word of normalized.split(/[\s/=:;&|()<>]+/)) {
+    if (!word.startsWith(".") && !/^[?*[]/.test(word)) continue;
+    if (names.includes(word)) return true;
+    // A glob the shell would expand to a guarded name (.colmen?, .c*mena, .g?t) counts as naming it.
+    if (/[?*[]/.test(word)) {
+      const pattern = new RegExp(
+        `^${word
+          .replace(/[.+^${}()|\\]/g, "\\$&")
+          .replace(/\*/g, ".*")
+          .replace(/\?/g, ".")}$`
+      );
+      if (names.some((name) => pattern.test(name))) return true;
+    }
+  }
+  return false;
 }
 
 /** The path a file tool will use: trimmed like the handlers trim it, relative paths taken from the project. */

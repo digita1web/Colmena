@@ -996,6 +996,13 @@ test("without a sandbox, a command that names a guarded path always asks (audit 
   assert.equal(plan("cp x.sh .git/hooks/pre-commit"), "ask");
   assert.equal(plan("printf x > ~/.colmena/settings.json"), "ask");
   assert.equal(plan("mkdir -p .vscode"), "ask");
+  // Quoting and globs do not hide the name (review M5).
+  assert.equal(plan("cp evil.json .colm''ena/settings.json"), "ask");
+  assert.equal(plan('cp evil.json ".colmena/settings.json"'), "ask");
+  assert.equal(plan("cp evil.json .colmen?/settings.json"), "ask");
+  assert.equal(plan("cp x.sh .g?t/hooks/pre-commit"), "ask");
+  assert.equal(plan("cd .c*mena && cp ../x settings.json"), "ask");
+  assert.equal(plan("cp x $HOME/.colmena/settings.json"), "ask");
   // Names that only look alike, and the same command inside the sandbox, do not ask.
   assert.equal(plan("cat .gitignore && ls .github"), "allow");
   assert.equal(plan("echo x > src/a.ts"), "allow");

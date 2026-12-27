@@ -64,7 +64,10 @@ export function filesModifiedSince(projectRoot: string, sinceMs: number): string
         if (!SKIPPED_DIRS.has(entry.name)) walk(full, depth + 1);
       } else if (entry.isFile()) {
         try {
-          if (fs.statSync(full).mtimeMs >= threshold) found.push(path.relative(root, full).split(path.sep).join("/"));
+          // ctime too: touch -d can set the modification time back, but not the change time.
+          const stats = fs.statSync(full);
+          if (Math.max(stats.mtimeMs, stats.ctimeMs) >= threshold)
+            found.push(path.relative(root, full).split(path.sep).join("/"));
         } catch {
           // Gone in the meantime.
         }
