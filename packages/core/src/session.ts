@@ -4466,7 +4466,16 @@ ${agentInstructions}
 
   private ensureProjectDir(): string {
     const { projectDir } = this.getProjectStorage();
-    fs.mkdirSync(projectDir, { recursive: true });
+    // Conversations hold code, commands and sometimes secrets: only the user may read them.
+    fs.mkdirSync(projectDir, { recursive: true, mode: 0o700 });
+    if (process.platform !== "win32") {
+      try {
+        // Folders made by earlier versions followed the umask (often 0775).
+        if ((fs.statSync(projectDir).mode & 0o077) !== 0) fs.chmodSync(projectDir, 0o700);
+      } catch {
+        // Not ours to change.
+      }
+    }
     return projectDir;
   }
 
@@ -4490,6 +4499,13 @@ ${agentInstructions}
         originalPath: parsed.originalPath || this.projectRoot,
       };
     } catch {
+      // A damaged index (a crash mid-write, a full disk) would otherwise be overwritten by the next
+      // save and every session would drop out of the list. It is kept aside for the user to recover.
+      try {
+        fs.renameSync(sessionsIndexPath, `${sessionsIndexPath}.damaged-${Date.now()}`);
+      } catch {
+        // Could not move it; the next save still writes a fresh index.
+      }
       return { version: 1, entries: [], originalPath: this.projectRoot };
     }
   }
@@ -4505,7 +4521,14 @@ ${agentInstructions}
       })),
       originalPath: this.projectRoot,
     };
-    fs.writeFileSync(sessionsIndexPath, JSON.stringify(normalized, null, 2), "utf8");
+    // Written to a temporary file and renamed, so a crash never leaves half an index behind.
+    const temporaryPath = `${sessionsIndexPath}.${crypto.randomUUID()}.tmp`;
+    try {
+      fs.writeFileSync(temporaryPath, JSON.stringify(normalized, null, 2), { encoding: "utf8", mode: 0o600 });
+      fs.renameSync(temporaryPath, sessionsIndexPath);
+    } finally {
+      fs.rmSync(temporaryPath, { force: true });
+    }
   }
 
   private getSessionMessagesPath(sessionId: string): string {
@@ -4647,7 +4670,7 @@ ${agentInstructions}
   private appendSessionMessage(sessionId: string, message: SessionMessage): void {
     this.ensureProjectDir();
     const messagePath = this.getSessionMessagesPath(sessionId);
-    fs.appendFileSync(messagePath, `${JSON.stringify(message)}\n`, "utf8");
+    fs.appendFileSync(messagePath, `${JSON.stringify(message)}\n`, { encoding: "utf8", mode: 0o600 });
   }
 
   private saveSessionMessages(sessionId: string, messages: SessionMessage[]): void {
@@ -4656,7 +4679,7 @@ ${agentInstructions}
     const payload = messages.map((message) => JSON.stringify(message)).join("\n");
     const temporaryPath = `${messagePath}.${crypto.randomUUID()}.tmp`;
     try {
-      fs.writeFileSync(temporaryPath, payload ? `${payload}\n` : "", "utf8");
+      fs.writeFileSync(temporaryPath, payload ? `${payload}\n` : "", { encoding: "utf8", mode: 0o600 });
       fs.renameSync(temporaryPath, messagePath);
     } finally {
       fs.rmSync(temporaryPath, { force: true });
