@@ -187,6 +187,12 @@ export function subagentInstructions(mode: SubagentMode): string {
   ].join("\n");
 }
 
+/** Instructions for a custom agent: the common read-only rules, then the job its author wrote. */
+export function customSubagentInstructions(name: string, prompt: string): string {
+  const [common] = subagentInstructions("explore").split("\nYour job:");
+  return [common, `You are the "${name}" agent. Your job, as its author describes it:`, "", prompt].join("\n");
+}
+
 /** Model requests a subagent may make: enough to read, run the checks and answer, not to wander. */
 export const SUBAGENT_MAX_ITERATIONS = 40;
 

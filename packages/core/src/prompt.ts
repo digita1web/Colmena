@@ -96,6 +96,8 @@ export type PromptToolOptions = {
   plusServiceEnabled?: boolean;
   /** The Agent tool is offered: false inside a subagent, so subagents cannot start their own. */
   subagentsEnabled?: boolean;
+  /** Custom agents the Agent tool can start by name (.colmena/agents). */
+  customAgents?: Array<{ name: string; description: string }>;
 };
 
 const DEFAULT_SKILL_RESOURCE_FILE_LIMIT = 50;
@@ -684,6 +686,7 @@ export function getTools(_options: PromptToolOptions = {}, externalTools: ToolDe
   }
 
   if (_options.subagentsEnabled) {
+    const customAgents = _options.customAgents ?? [];
     tools.push({
       type: "function",
       function: {
@@ -708,13 +711,24 @@ export function getTools(_options: PromptToolOptions = {}, externalTools: ToolDe
               description:
                 "review: independent code review of the current change. plan: an implementation plan before a large or unclear task. debug: the root cause of a failure you could not fix. explore: search and read the code to answer a question.",
             },
+            ...(customAgents.length > 0
+              ? {
+                  agent: {
+                    type: "string",
+                    enum: customAgents.map((agent) => agent.name),
+                    description: `A custom agent to start instead of a mode, chosen when its description fits the task:\n${customAgents
+                      .map((agent) => `- ${agent.name}: ${agent.description}`)
+                      .join("\n")}`,
+                  },
+                }
+              : {}),
             run_in_background: {
               type: "boolean",
               description:
                 "Start the subagent and keep working while it runs; its answer arrives as a message before your turn ends. Use it for independent reviews or explorations you do not need right away, and start several at once when they are independent.",
             },
           },
-          required: ["description", "prompt", "mode"],
+          required: customAgents.length > 0 ? ["description", "prompt"] : ["description", "prompt", "mode"],
           additionalProperties: false,
         },
       },

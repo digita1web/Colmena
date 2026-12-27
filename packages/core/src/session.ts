@@ -14,6 +14,7 @@ import * as crypto from "crypto";
 import { stripVTControlCharacters } from "node:util";
 import { fileURLToPath, pathToFileURL } from "url";
 import { parseFrontmatter } from "./common/frontmatter";
+import { loadCustomAgents, type CustomAgent } from "./common/custom-agents";
 import { filesModifiedSince } from "./common/changed-files";
 import ejs from "ejs";
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
@@ -163,6 +164,7 @@ import {
   shouldAutoDebug,
 } from "./common/auto-debug";
 import {
+  customSubagentInstructions,
   DEFAULT_SUBAGENTS,
   SUBAGENT_MAX_ITERATIONS,
   formatSubagentOutput,
@@ -3152,15 +3154,31 @@ ${agentInstructions}
     nonInteractive: boolean;
     plusServiceEnabled: boolean;
     subagentsEnabled: boolean;
+    customAgents: Array<{ name: string; description: string }>;
   } {
+    const subagentsEnabled = !this.isSubagent && (this.getResolvedSettings().subagents ?? DEFAULT_SUBAGENTS).enabled;
     return {
       model: this.getResolvedSettings().model,
       multimodal: this.getResolvedSettings().multimodal,
       webSearchEnabled: true,
       nonInteractive: this.nonInteractive,
       plusServiceEnabled: this.hasPlusApiKey(),
-      subagentsEnabled: !this.isSubagent && (this.getResolvedSettings().subagents ?? DEFAULT_SUBAGENTS).enabled,
+      subagentsEnabled,
+      customAgents: subagentsEnabled
+        ? [...this.customAgents().values()].map(({ name, description }) => ({ name, description }))
+        : [],
     };
+  }
+
+  /** The custom agents of this project and of the user; a project agent's model needs trust. */
+  private customAgents(): Map<string, CustomAgent> {
+    let projectTrusted = false;
+    try {
+      projectTrusted = getProjectTrust(this.projectRoot, readProjectSettings(this.projectRoot)).trusted;
+    } catch {
+      // Unreadable settings: nothing of the project's is trusted.
+    }
+    return loadCustomAgents(this.projectRoot, { projectTrusted });
   }
 
   /** Whether a DeepCode Plus key is configured: only then may images go to that service. */
@@ -4147,7 +4165,16 @@ ${agentInstructions}
     if (!config.enabled || this.isSubagent) {
       return { ok: false, name: "Agent", error: "Subagents are disabled by the subagents.enabled setting." };
     }
-    const model = subagentModel(request.mode, settings.model, config);
+    const custom = request.agent ? this.customAgents().get(request.agent) : undefined;
+    if (request.agent && !custom) {
+      const known = [...this.customAgents().keys()];
+      return {
+        ok: false,
+        name: "Agent",
+        error: `There is no custom agent named "${request.agent}".${known.length ? ` Available: ${known.join(", ")}.` : ""}`,
+      };
+    }
+    const model = custom?.model ?? subagentModel(request.mode, settings.model, config);
     const parentClient = this.createOpenAIClient;
     const childClient: CreateOpenAIClient = Object.assign(() => ({ ...parentClient(), model }), {
       prepare: parentClient.prepare,
@@ -4226,7 +4253,7 @@ ${agentInstructions}
           ? collectChangeDiff(this.projectRoot, Object.keys(this.taskEvidence.get(sessionId)?.files ?? {}))
           : null;
       await child.handleUserPrompt({
-        text: `${subagentInstructions(request.mode)}\n\n# Task\n\n${request.prompt}${diff ? `\n${reviewDiffSection(diff)}` : ""}`,
+        text: `${custom ? customSubagentInstructions(custom.name, custom.prompt) : subagentInstructions(request.mode)}\n\n# Task\n\n${request.prompt}${diff ? `\n${reviewDiffSection(diff)}` : ""}`,
       });
       signal?.throwIfAborted();
       const childId = child.getActiveSessionId();
@@ -4250,7 +4277,7 @@ ${agentInstructions}
         return {
           ok: false,
           name: "Agent",
-          error: `The ${request.mode} subagent ${reason}.${undoneNote}`,
+          error: `The ${custom?.name ?? request.mode} subagent ${reason}.${undoneNote}`,
           metadata: { model, undone: undone.length },
         };
       }
@@ -4267,7 +4294,14 @@ ${agentInstructions}
         ok: true,
         name: "Agent",
         output: `${text}${undoneNote}`,
-        metadata: { mode: request.mode, model, subagentSessionId: childId, truncated, undone: undone.length },
+        metadata: {
+          mode: request.mode,
+          ...(custom ? { agent: custom.name } : {}),
+          model,
+          subagentSessionId: childId,
+          truncated,
+          undone: undone.length,
+        },
       };
     } catch (error) {
       putBack();

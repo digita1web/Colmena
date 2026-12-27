@@ -442,3 +442,32 @@ test("an edit the user makes while a subagent works is never undone (audit A3)",
   assert.equal(fs.readFileSync(path.join(f.project, "user.ts"), "utf8"), "the user's edit\n");
   assert.equal(fs.readFileSync(path.join(f.project, "kept.ts"), "utf8"), "original\n");
 });
+
+test("a custom agent runs read-only with its author's prompt and model", async (t) => {
+  const f = await fixture(t, [
+    { agent: { agent: "security", prompt: "Check src/login.ts." } as never },
+    { content: "done" },
+  ]);
+  fs.mkdirSync(path.join(f.project, ".colmena", "agents"), { recursive: true });
+  fs.writeFileSync(
+    path.join(f.project, ".colmena", "agents", "security.md"),
+    "---\nname: security\ndescription: Looks for security problems.\nmodel: deepseek-v4-pro\n---\nHunt for injection and leaked secrets.\n"
+  );
+  await f.manager.activateSession(f.id);
+  const [run] = f.childRuns;
+  assert.ok(run, "the custom agent ran");
+  assert.match(run!.prompt, /You are the "security" agent/);
+  assert.match(run!.prompt, /Hunt for injection and leaked secrets/);
+  assert.match(run!.prompt, /You are read-only/);
+  assert.match(run!.prompt, /# Task\n\nCheck src\/login\.ts\./);
+  assert.equal(run!.options.isSubagent, true);
+  // An untrusted project's agent does not choose the model.
+  assert.equal(run!.options.createOpenAIClient().model, "deepseek-flash");
+});
+
+test("asking for a custom agent that does not exist is a tool error", async (t) => {
+  const f = await fixture(t, [{ agent: { agent: "ghost", prompt: "x" } as never }, { content: "done" }]);
+  await f.manager.activateSession(f.id);
+  assert.equal(f.childRuns.length, 0);
+  assert.match(f.toolMessages()[0]?.content ?? "", /no custom agent named \\"ghost\\"/);
+});

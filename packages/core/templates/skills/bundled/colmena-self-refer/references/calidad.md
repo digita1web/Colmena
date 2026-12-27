@@ -87,6 +87,24 @@ Colmena también puede empezar una tarea grande con un plan, aunque viene apagad
 
 Todavía faltan subagentes que puedan editar y que trabajen en paralelo.
 
+## Subagentes personalizados
+
+Además de los cuatro subagentes que trae Colmena (revisar, planear, depurar y explorar), puedes definir los tuyos, cada uno con sus instrucciones y, si quieres, su modelo. Es un archivo Markdown con un encabezado, en el mismo formato que usa Claude Code:
+
+```markdown
+---
+name: revisor-seguridad
+description: Revisa un cambio buscando inyecciones, claves escritas en el código y opciones inseguras por defecto.
+model: deepseek-v4-pro
+---
+Revisas código buscando problemas de seguridad. Empieza por git diff, lee lo que cambió
+y lo que toca, y responde con una línea por hallazgo: archivo:línea, gravedad y arreglo.
+```
+
+Guárdalo en `.colmena/agents/` dentro del proyecto, o en `~/.colmena/agents/` para tenerlo en todos. Colmena también lee `.claude/agents/` y `~/.claude/agents/`, así que los agentes que ya escribiste para Claude Code funcionan tal cual. Si un agente del proyecto y uno tuyo se llaman igual, gana el del proyecto.
+
+El agente principal ve el nombre y la descripción de cada uno y lo usa cuando la descripción encaja con la tarea; también puedes pedírselo por su nombre. Corre como los demás subagentes: sin ver la conversación, en solo lectura (aunque el archivo traiga un campo `tools`), en primer plano o en segundo plano. `model` es opcional; sin él, o con `inherit`, usa el modelo de exploración. El modelo de un agente del proyecto solo se aplica cuando confías en el proyecto, igual que el modelo de su configuración, para que un repositorio ajeno no elija un modelo caro con tu cuenta.
+
 ## Informe de calidad (`qualityReport`)
 
 Al terminar cada tarea que cambió archivos, Colmena guarda un informe en Markdown, para leer, y en JSON, para herramientas. Cuenta lo que se pidió, qué archivos cambiaron, cada comprobación del proyecto con su comando, cuántas veces corrió y su último resultado, lo que la revisión de calidad devolvió y lo que quedó pendiente, si el cambio trae pruebas, si hubo revisión independiente y qué dijo, y la respuesta final del agente. Arriba va el veredicto, verificado o sin verificar, con los motivos.

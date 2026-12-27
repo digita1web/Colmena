@@ -75,6 +75,24 @@ Colmena can also start a large task with a plan, though it ships turned off. Fla
 
 Subagents that edit and run in parallel are not there yet.
 
+## Custom subagents
+
+Besides Colmena's four subagents (review, plan, debug and explore), you can define your own, each with its instructions and, if you like, its model. It is a Markdown file with a header, in the format Claude Code uses:
+
+```markdown
+---
+name: security-reviewer
+description: Reviews a change for injection, keys written in the code and unsafe defaults.
+model: deepseek-v4-pro
+---
+You review code for security problems. Start from git diff, read what changed and what
+it touches, and answer with one line per finding: file:line, severity and fix.
+```
+
+Save it in `.colmena/agents/` inside the project, or in `~/.colmena/agents/` to have it everywhere. Colmena also reads `.claude/agents/` and `~/.claude/agents/`, so agents you already wrote for Claude Code work as they are. When a project agent and one of yours share a name, the project's wins.
+
+The main agent sees each one's name and description and uses it when the description fits the task; you can also ask for it by name. It runs like the other subagents: without seeing the conversation, read-only (even if the file has a `tools` field), in the foreground or the background. `model` is optional; without it, or with `inherit`, the explore model is used. A project agent's model applies only once you trust the project, like the model in its settings, so a cloned repository cannot pick an expensive model on your account.
+
 ## Quality report (`qualityReport`)
 
 After each task that changed files, Colmena saves a Markdown report and a JSON copy for tools. It covers the request, the changed files, each project check with its command, runs and last result, what the review sent back and what was left, whether tests came with the change, the independent review and its verdict, and the agent's final answer. A verified or unverified verdict with its reasons sits at the top, and an ISO/IEC 25010:2023 table marks what Colmena does not measure as not assessed.

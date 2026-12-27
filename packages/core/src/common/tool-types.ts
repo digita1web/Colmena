@@ -87,6 +87,8 @@ export type SubagentRequest = {
   description: string;
   prompt: string;
   mode: "review" | "explore" | "plan" | "debug";
+  /** A custom agent by name (.colmena/agents): its own prompt and model, read-only like the others. */
+  agent?: string;
   /** Runs while the agent keeps working; the answer arrives as a message. */
   background?: boolean;
 };
