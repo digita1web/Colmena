@@ -65,7 +65,8 @@
       {
         "command": "colmena.configureProvider",
         "title": "%colmena.configureProvider%",
-        "category": "Colmena"
+        "category": "Colmena",
+        "icon": "$(gear)"
       }
     ],
     "viewsContainers": {
@@ -92,6 +93,13 @@
         {
           "command": "colmena.openView",
           "group": "navigation@100"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "colmena.configureProvider",
+          "when": "view == colmena.chatView",
+          "group": "navigation@10"
         }
       ]
     }
