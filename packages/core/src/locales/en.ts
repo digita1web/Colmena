@@ -564,6 +564,7 @@ export const en = {
     exitCode: "it exited with code {{code}}",
     toolBlocked: "A hook blocked {{tool}}: {{reason}}",
     promptBlocked: "A hook did not let your message through: {{reason}}",
+    blockedTitle: "(message blocked by a hook)",
     stopBlocked: "A hook asked to keep working: {{reason}}",
     stopLimit: "A hook asked to keep working more than {{max}} times in this task; Colmena finishes anyway.",
   },

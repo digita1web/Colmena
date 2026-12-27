@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
+import { spawnSync } from "child_process";
 import {
   hookMatchesTool,
   mergeHooksConfigs,
@@ -164,4 +165,60 @@ test("runHookCommand ends a hook when the turn is interrupted", { skip: !posix }
   setTimeout(() => controller.abort(), 100);
   const run = await running;
   assert.notEqual(run.exitCode, 0);
+});
+
+const hasSetsid = posix && spawnSync("sh", ["-c", "command -v setsid"]).status === 0;
+
+test(
+  "a hook that exits with 2 but leaves a program holding its output still blocks, right away",
+  { skip: !posix },
+  async () => {
+    const started = Date.now();
+    const run = await runHookCommand(
+      { type: "command", command: "echo frozen >&2; (sleep 5 &); exit 2", timeout: 3 },
+      "{}",
+      { cwd: os.tmpdir() }
+    );
+    assert.equal(run.exitCode, 2);
+    assert.equal(run.timedOut, false);
+    assert.equal(run.stderr.trim(), "frozen");
+    assert.ok(Date.now() - started < 2000, `took ${Date.now() - started} ms`);
+  }
+);
+
+test(
+  "a program that left the hook's process group cannot keep the hook running past its timeout",
+  { skip: !hasSetsid },
+  async () => {
+    const started = Date.now();
+    const run = await runHookCommand({ type: "command", command: "setsid sleep 30 & sleep 30", timeout: 0.5 }, "{}", {
+      cwd: os.tmpdir(),
+    });
+    assert.equal(run.timedOut, true);
+    assert.ok(Date.now() - started < 4000, `took ${Date.now() - started} ms`);
+  }
+);
+
+test("an interrupted turn frees a hook whose daemon still holds the pipes", { skip: !hasSetsid }, async () => {
+  const controller = new AbortController();
+  const started = Date.now();
+  const running = runHookCommand({ type: "command", command: "setsid sleep 30 & sleep 30" }, "{}", {
+    cwd: os.tmpdir(),
+    signal: controller.signal,
+  });
+  setTimeout(() => controller.abort(), 200);
+  await running;
+  assert.ok(Date.now() - started < 4000, `took ${Date.now() - started} ms`);
+});
+
+test("a command spawn refuses (a NUL byte) is a failed hook, not a crash", async () => {
+  const run = await runHookCommand({ type: "command", command: "echo a\u0000b" }, "{}", { cwd: os.tmpdir() });
+  assert.equal(run.exitCode, null);
+  assert.ok(run.error);
+});
+
+test("matching starts from the name the executor runs: a matcher for write also catches Write", () => {
+  assert.equal(hookMatchesTool("write", "Write"), true);
+  assert.equal(hookMatchesTool("bash", "Bash"), true);
+  assert.equal(hookMatchesTool("Edit", "Edit"), true);
 });

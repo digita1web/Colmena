@@ -23,6 +23,7 @@ import {
   MAX_STOP_HOOK_BLOCKS,
   runHooks,
   selectHooks,
+  canonicalToolName,
   type HookEvent,
   type HookOutcome,
   type HooksConfig,
@@ -1886,6 +1887,15 @@ ${agentInstructions}
     if (!canCommit()) return false;
     if (promptHook?.blocked) {
       if (queued) queue.remove(queued.id);
+      // A new session's title was taken from this prompt before the hook ran; a refused prompt (a
+      // secret, say) must not stay in the session list on disk, nor leave the session pending.
+      const refusedTitle = (prompt.text ?? "").slice(0, 100);
+      this.updateSessionEntry(sessionId, (entry) => ({
+        ...entry,
+        summary: entry.summary === refusedTitle ? t("hooks.blockedTitle") : entry.summary,
+        status: entry.status === "pending" ? "completed" : entry.status,
+        updateTime: new Date().toISOString(),
+      }));
       this.showQualityNotice(sessionId, t("hooks.promptBlocked", { reason: promptHook.feedback || "-" }), true);
       return "blocked";
     }
@@ -5066,7 +5076,7 @@ ${agentInstructions}
 
   /** A PreToolUse hook that exits with 2 refuses the tool; the model gets the hook's reason. */
   private async runPreToolUseHooks(sessionId: string, toolCall: PermissionToolCall) {
-    const toolName = toolCall.function.name;
+    const toolName = canonicalToolName(toolCall.function.name);
     const outcome = await this.runSessionHooks(
       sessionId,
       "PreToolUse",
@@ -5091,7 +5101,7 @@ ${agentInstructions}
     toolCall: PermissionToolCall,
     execution: ToolCallExecution
   ): Promise<void> {
-    const toolName = toolCall.function.name;
+    const toolName = canonicalToolName(toolCall.function.name);
     const { followUpMessages: _followUps, ...response } = execution.result;
     void _followUps;
     const outcome = await this.runSessionHooks(
@@ -5109,9 +5119,10 @@ ${agentInstructions}
   }
 
   private async runUserPromptSubmitHooks(sessionId: string, prompt: UserPromptContent, signal: AbortSignal) {
-    // Answers to the agent's questions and permission replies are not new prompts, and a subagent's
-    // task comes from the agent, not from the user.
-    if (this.isSubagent || prompt.isAnswers || hasUserPermissionReplies(prompt)) return null;
+    // Answers to the agent's questions and bare permission replies are not new prompts, and a
+    // subagent's task comes from the agent, not from the user.
+    // Text typed together with permission replies is a prompt like any other.
+    if (this.isSubagent || prompt.isAnswers || !prompt.text?.trim()) return null;
     return this.runSessionHooks(sessionId, "UserPromptSubmit", { prompt: prompt.text ?? "" }, undefined, signal);
   }
 

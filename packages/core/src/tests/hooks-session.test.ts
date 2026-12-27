@@ -8,7 +8,7 @@ import { DEFAULT_SUBAGENTS } from "../common/subagent";
 import { DEFAULT_QUALITY_GATE } from "../common/quality-gate";
 import { parseHooksConfig } from "../common/hooks";
 
-type Reply = { write: { file: string; content: string } } | { content: string };
+type Reply = { write: { file: string; content: string; tool?: string } } | { content: string };
 
 /** A real session whose model is scripted; hooks run for real through the shell. */
 async function fixture(t: TestContext, replies: Reply[], hooks: unknown, prompt = "add a feature") {
@@ -58,7 +58,7 @@ async function fixture(t: TestContext, replies: Reply[], hooks: unknown, prompt 
                 id: `call-${index}`,
                 type: "function",
                 function: {
-                  name: "write",
+                  name: reply.write.tool ?? "write",
                   arguments: JSON.stringify({
                     file_path: path.join(project, reply.write.file),
                     content: reply.write.content,
@@ -161,4 +161,25 @@ test("what a UserPromptSubmit hook prints reaches the model as context", async (
   });
   assert.equal(f.requests.length, 1);
   assert.ok(f.requests[0]!.some((content) => content.includes("Current branch: feature-x")));
+});
+
+test("a model that calls Write cannot slip past a hook written for write", async (t) => {
+  const f = await fixture(t, [{ write: { file: "a.txt", content: "x", tool: "Write" } }, { content: "ok" }], {
+    PreToolUse: [{ matcher: "write", hooks: hook("echo frozen >&2; exit 2") }],
+  });
+  assert.equal(fs.existsSync(path.join(f.project, "a.txt")), false);
+});
+
+test("a refused prompt does not stay in the session list, and the session is not left pending", async (t) => {
+  const f = await fixture(
+    t,
+    [{ content: "should not happen" }],
+    { UserPromptSubmit: [{ hooks: hook("echo 'no secrets' >&2; exit 2") }] },
+    "my password is hunter2"
+  );
+  const entry = f.manager.getSession(f.id);
+  assert.equal(entry?.status, "completed");
+  assert.doesNotMatch(entry?.summary ?? "", /hunter2/);
+  const index = fs.readFileSync(path.join(f.project, "..", "storage", "sessions-index.json"), "utf8");
+  assert.doesNotMatch(index, /hunter2/);
 });

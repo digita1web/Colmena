@@ -223,7 +223,8 @@ export function heldProjectSettings(project: DeepcodingSettings | null | undefin
     const matchers = Array.isArray(hooks![event]) ? (hooks![event] as unknown[]) : [];
     let listed = false;
     for (const entry of matchers) {
-      const matcher = shown(record(entry)?.matcher);
+      // Only a text matcher narrows the hook; anything else applies to every tool, so none is shown.
+      const matcher = text(record(entry)?.matcher);
       const commands = Array.isArray(record(entry)?.hooks) ? (record(entry)!.hooks as unknown[]) : [];
       for (const hook of commands) {
         const command = shown(record(hook)?.command);
@@ -452,7 +453,10 @@ export function projectSettingsUnderTrust(
  */
 export function printable(value: string): string {
   return value
-    .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g, "?")
+    .replace(
+      /[\u0000-\u001f\u007f-\u009f\u00ad\u180e\u2028\u2029\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\u3164\ufeff\u{e0000}-\u{e007f}]/gu,
+      "?"
+    )
     .replace(/\s{2,}/g, " ");
 }
 

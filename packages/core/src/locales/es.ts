@@ -566,6 +566,7 @@ export const es: Messages = {
     exitCode: "terminó con el código {{code}}",
     toolBlocked: "Un hook bloqueó {{tool}}: {{reason}}",
     promptBlocked: "Un hook no dejó pasar tu mensaje: {{reason}}",
+    blockedTitle: "(mensaje bloqueado por un hook)",
     stopBlocked: "Un hook pidió seguir trabajando: {{reason}}",
     stopLimit: "Un hook pidió seguir trabajando más de {{max}} veces en esta tarea; Colmena termina igual.",
   },

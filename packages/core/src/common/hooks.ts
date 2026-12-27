@@ -15,7 +15,8 @@
  * environment the agent's commands get minus Colmena's API keys. A project's hooks apply only once the
  * user trusts the project (see project-trust.ts): until then the whole `hooks` field is held.
  */
-import { spawn } from "child_process";
+import { spawn, type ChildProcess } from "child_process";
+import { killProcessTree } from "./process-tree";
 import { childProcessEnv } from "./child-env";
 import { findGitBashPath } from "./shell-utils";
 
@@ -88,13 +89,30 @@ const TOOL_NAME_ALIASES: Readonly<Record<string, string>> = {
 };
 
 /**
+ * The name the executor runs a tool under: it accepts Claude Code's capitalized names for the four
+ * file and shell tools (tools/executor.ts, BUILT_IN_TOOL_NAME_ALIASES). Matching always starts from
+ * this name, so a model that calls `Write` cannot slip past a hook written for `write`.
+ */
+const EXECUTOR_TOOL_ALIASES: Readonly<Record<string, string>> = {
+  Bash: "bash",
+  Read: "read",
+  Write: "write",
+  Edit: "edit",
+};
+
+export function canonicalToolName(toolName: string): string {
+  return EXECUTOR_TOOL_ALIASES[toolName] ?? toolName;
+}
+
+/**
  * Whether a matcher covers a tool. No matcher, "" or "*" match every tool. Otherwise the matcher is a
  * regular expression that has to match the whole name, Colmena's or Claude Code's (`bash` or `Bash`);
  * an invalid expression matches only a tool with exactly that name.
  */
 export function hookMatchesTool(matcher: string | undefined, toolName: string): boolean {
   if (matcher === undefined || matcher === "" || matcher === "*") return true;
-  const names = [toolName, TOOL_NAME_ALIASES[toolName]].filter((name): name is string => Boolean(name));
+  const canonical = canonicalToolName(toolName);
+  const names = [canonical, TOOL_NAME_ALIASES[canonical]].filter((name): name is string => Boolean(name));
   let pattern: RegExp;
   try {
     pattern = new RegExp(`^(?:${matcher})$`);
@@ -146,71 +164,120 @@ function appendCapped(current: string, chunk: string): string {
   return (current + chunk).slice(0, MAX_HOOK_OUTPUT_CHARS);
 }
 
-/** Starts one hook through the shell, writes `input` to its stdin and waits for it. */
+/** Time the pipes get to drain after the shell exits, before they are closed and the hook returns. */
+const PIPE_GRACE_MS = 250;
+/** After a kill, the hook returns at most this late even if something still holds its pipes. */
+const KILL_GRACE_MS = 1000;
+
+/** Process groups (POSIX) or pids (Windows) of hooks still running, ended if Colmena exits first. */
+const runningHooks = new Set<number>();
+let exitHandlerInstalled = false;
+
+function killHookTree(pid: number): void {
+  // On POSIX the hook leads its own process group; on Windows taskkill /T ends the tree, since Git
+  // Bash does not exec and the real program would otherwise outlive bash.exe.
+  killProcessTree(pid, "SIGKILL");
+}
+
+function trackRunningHook(pid: number): void {
+  runningHooks.add(pid);
+  if (exitHandlerInstalled) return;
+  exitHandlerInstalled = true;
+  process.once("exit", () => {
+    for (const running of runningHooks) killHookTree(running);
+  });
+}
+
+/**
+ * Starts one hook through the shell, writes `input` to its stdin and waits for it. The result comes
+ * from the shell's own exit: a hook that leaves a background program holding its output (`cmd &`, a
+ * daemon) still returns as soon as the shell ends, with its exit code. Timeouts and interruptions
+ * end the whole process tree and return within a second whatever is left behind.
+ */
 export function runHookCommand(hook: HookCommand, input: string, options: HookRunOptions): Promise<HookRun> {
   return new Promise((resolve) => {
     const isWindows = process.platform === "win32";
-    let shell: string;
-    try {
-      shell = isWindows ? findGitBashPath() : "/bin/sh";
-    } catch (error) {
-      resolve({
-        command: hook.command,
-        exitCode: null,
-        stdout: "",
-        stderr: "",
-        timedOut: false,
-        error: error instanceof Error ? error.message : String(error),
-      });
-      return;
-    }
-    const env = childProcessEnv(process.env, {
-      ...options.env,
-      COLMENA_PROJECT_DIR: options.cwd,
-      // Scripts written for Claude Code read this one.
-      CLAUDE_PROJECT_DIR: options.cwd,
-    });
-    const child = spawn(shell, ["-c", hook.command], {
-      cwd: options.cwd,
-      env,
-      stdio: ["pipe", "pipe", "pipe"],
-      // Its own process group on POSIX, so a timeout stops whatever the hook started too.
-      detached: !isWindows,
-      windowsHide: true,
-    });
     let stdout = "";
     let stderr = "";
     let timedOut = false;
     let settled = false;
-    const kill = () => {
-      try {
-        if (!isWindows && child.pid !== undefined) process.kill(-child.pid, "SIGKILL");
-        else child.kill("SIGKILL");
-      } catch {
-        // Already gone.
-      }
+    const result = (run: Partial<HookRun>): HookRun => ({
+      command: hook.command,
+      exitCode: null,
+      stdout,
+      stderr,
+      timedOut,
+      ...run,
+    });
+    let child: ChildProcess;
+    try {
+      const shell = isWindows ? findGitBashPath() : "/bin/sh";
+      const env = childProcessEnv(process.env, {
+        ...options.env,
+        COLMENA_PROJECT_DIR: options.cwd,
+        // Scripts written for Claude Code read this one.
+        CLAUDE_PROJECT_DIR: options.cwd,
+      });
+      child = spawn(shell, ["-c", hook.command], {
+        cwd: options.cwd,
+        env,
+        stdio: ["pipe", "pipe", "pipe"],
+        // Its own process group on POSIX, so a timeout stops whatever the hook started too.
+        detached: !isWindows,
+        windowsHide: true,
+      });
+    } catch (error) {
+      // No shell, or a value spawn refuses (a NUL byte in the command or in an env value).
+      resolve(result({ error: error instanceof Error ? error.message : String(error) }));
+      return;
+    }
+    const pid = child.pid;
+    if (pid !== undefined) trackRunningHook(pid);
+    const timers: NodeJS.Timeout[] = [];
+    const closePipes = () => {
+      child.stdout?.destroy();
+      child.stderr?.destroy();
+      child.stdin?.destroy();
     };
-    const timer = setTimeout(
-      () => {
-        timedOut = true;
-        kill();
-      },
-      (hook.timeout ?? DEFAULT_HOOK_TIMEOUT_SECONDS) * 1000
-    );
-    const onAbort = () => kill();
-    options.signal?.addEventListener("abort", onAbort, { once: true });
-    const finish = (run: Omit<HookRun, "command" | "stdout" | "stderr" | "timedOut">) => {
+    const finish = (run: Partial<HookRun>) => {
       if (settled) return;
       settled = true;
-      clearTimeout(timer);
+      for (const timer of timers) clearTimeout(timer);
       options.signal?.removeEventListener("abort", onAbort);
-      resolve({ command: hook.command, stdout, stderr, timedOut, ...run });
+      if (pid !== undefined) runningHooks.delete(pid);
+      closePipes();
+      resolve(result(run));
     };
+    const kill = () => {
+      if (pid !== undefined) killHookTree(pid);
+      else child.kill("SIGKILL");
+      // Returns even if a program that escaped the group still holds the pipes.
+      timers.push(setTimeout(() => finish({ exitCode: null }), KILL_GRACE_MS));
+    };
+    timers.push(
+      setTimeout(
+        () => {
+          timedOut = true;
+          kill();
+        },
+        (hook.timeout ?? DEFAULT_HOOK_TIMEOUT_SECONDS) * 1000
+      )
+    );
+    const onAbort = () => kill();
+    if (options.signal?.aborted) onAbort();
+    else options.signal?.addEventListener("abort", onAbort, { once: true });
     child.stdout?.setEncoding("utf8");
     child.stderr?.setEncoding("utf8");
     child.stdout?.on("data", (chunk: string) => (stdout = appendCapped(stdout, chunk)));
     child.stderr?.on("data", (chunk: string) => (stderr = appendCapped(stderr, chunk)));
-    child.once("error", (error) => finish({ exitCode: null, error: error.message }));
+    child.stdout?.on("error", () => undefined);
+    child.stderr?.on("error", () => undefined);
+    child.once("error", (error) => finish({ error: error.message }));
+    child.once("exit", (code) => {
+      if (timedOut) return;
+      // What the hook printed right before exiting may still be in the pipes.
+      timers.push(setTimeout(() => finish({ exitCode: code }), PIPE_GRACE_MS));
+    });
     child.once("close", (code) => finish({ exitCode: timedOut ? null : code }));
     // A hook that does not read its input closes stdin early; that is not an error.
     child.stdin?.on("error", () => undefined);
