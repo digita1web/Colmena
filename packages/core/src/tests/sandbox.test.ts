@@ -102,6 +102,7 @@ test("only toolchains and git settings come back from home, never credentials or
     '[user]\n\tname = Tester\n[http "https://github.com/"]\n\textraheader = AUTHORIZATION: basic c2VjcmV0\n' +
       '[url "https://tok3n@github.com/"]\n\tinsteadOf = https://github.com/\n[credential]\n\thelper = store\n' +
       "[sendemail]\n\tsmtppass = hunter2\n[hub]\n\toauthtoken = hubtok\n[alias]\n\ttok = !GITHUB_TOKEN=aliastok gh\n\tst = status\n" +
+      '\thdr = -c http.extraHeader="Authorization: Bearer hdrtok" fetch\n\tpu = push https://urltok@github.com/x/y\n' +
       "[core]\n\tsshcommand = sshpass -p sshpw ssh\n"
   );
   const pathValue = [
@@ -124,7 +125,7 @@ test("only toolchains and git settings come back from home, never credentials or
   assert.ok(gitconfig > 1 && args[gitconfig - 2] === "--ro-bind");
   const copy = fs.readFileSync(args[gitconfig - 1]!, "utf8");
   assert.match(copy, /name = Tester/);
-  assert.doesNotMatch(copy, /extraheader|c2VjcmV0|tok3n|credential|helper|hunter2|hubtok|aliastok|sshpw/);
+  assert.doesNotMatch(copy, /extraheader|c2VjcmV0|tok3n|credential|helper|hunter2|hubtok|aliastok|sshpw|hdrtok|urltok/);
   assert.match(copy, /st = status/, "plain aliases stay");
   assert.ok(shown(path.join(home, ".nvm")), "a hidden toolchain folder comes back whole");
   assert.ok(shown(path.join(home, "dev/tools/bin")), "other PATH entries come back alone");

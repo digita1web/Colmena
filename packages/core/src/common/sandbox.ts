@@ -127,7 +127,8 @@ const LANDLOCK_SCOPE_PROGRAM = [
   "a = A(0, 0, 3)",
   "fd = libc.syscall(444, ctypes.byref(a), ctypes.sizeof(a), 0)",
   "if fd < 0 or libc.prctl(38, 1, 0, 0, 0) != 0 or libc.syscall(446, fd, 0) != 0: sys.exit(126)",
-  "os.execv(sys.argv[1], sys.argv[1:])",
+  "os.chdir(sys.argv[1])",
+  "os.execv(sys.argv[2], sys.argv[2:])",
 ].join("\n");
 
 let cachedLandlock: string | null | undefined;
@@ -207,7 +208,14 @@ function sanitizedGitConfig(source: string, stateDir: string): string | null {
       const key = newline === -1 ? entry : entry.slice(0, newline);
       const value = newline === -1 ? "" : entry.slice(newline + 1);
       if (!KEPT_GIT_KEY.test(key) || CREDENTIALS_IN_URL.test(value) || SECRET_VALUE.test(value)) continue;
-      if (/^alias\./i.test(key) && value.trim().startsWith("!")) continue;
+      // An alias stays only as a plain git command line: no shell (!), no -c or --config that could
+      // carry a header, and nothing that looks like a URL with a token or a credential.
+      if (
+        /^alias\./i.test(key) &&
+        (value.trim().startsWith("!") ||
+          /:\/\/|@|(^|\s)-c(\s|$)|--config|header|token|bearer|auth|key|pass|secret/i.test(value))
+      )
+        continue;
       spawnSync(resolveExecutable("git"), ["config", "--file", temporary, "--add", key, value], { timeout: 5000 });
     }
     fs.renameSync(temporary, target);
@@ -641,11 +649,15 @@ export function buildSandboxArgs(options: SandboxCommand, shellPath: string, she
   for (const variable of unset) args.push("--unsetenv", variable);
   // Enter the starting folder inside the sandbox. Without this the shell keeps its folder from
   // outside, and relative writes would reach the real folder even where the sandbox made it read-only.
-  args.push("--chdir", path.resolve(options.cwd ?? project));
+  const startDir = path.resolve(options.cwd ?? project);
   const scoper = options.network ? landlockScoper() : null;
+  // The scoper starts in "/" and enters the folder only after the restriction: started in the
+  // project, an empty or relative LD_LIBRARY_PATH entry would let a library there load into python
+  // before the restriction applies.
+  args.push("--chdir", scoper ? "/" : startDir);
   // -I (isolated) and -S: no current folder on sys.path, no PYTHON* variables, no site packages, so
   // a ctypes.py a command left in the project cannot replace the real one and skip the restriction.
-  if (scoper) args.push("--", scoper, "-I", "-S", "-c", LANDLOCK_SCOPE_PROGRAM, shellPath, ...shellArgs);
+  if (scoper) args.push("--", scoper, "-I", "-S", "-c", LANDLOCK_SCOPE_PROGRAM, startDir, shellPath, ...shellArgs);
   else args.push("--", shellPath, ...shellArgs);
   return args;
 }
