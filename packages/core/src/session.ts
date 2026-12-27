@@ -4152,6 +4152,7 @@ ${agentInstructions}
       prepare: parentClient.prepare,
     });
     let finalMessage: SessionMessage | undefined;
+    const editsAtStart = this.reviewStates.get(sessionId)?.edits;
     // Whatever a subagent's command changes is put back right after that command. A background
     // subagent runs in a sandbox where the whole project is read-only instead (startBackgroundSubagent
     // checks for one). Each command is guarded on its own, never the whole run: the user may edit
@@ -4255,7 +4256,9 @@ ${agentInstructions}
       const { text, truncated } = formatSubagentOutput(answer);
       if (request.mode === "review") {
         const reviewState = this.reviewStates.get(sessionId);
-        if (reviewState) reviewState.reviewedAtEdit = reviewState.edits;
+        // Only what existed when the review started was reviewed: a background review runs while the
+        // agent keeps editing, and those later edits still need one.
+        if (reviewState) reviewState.reviewedAtEdit = editsAtStart ?? reviewState.edits;
         const evidence = this.taskEvidence.get(sessionId);
         if (evidence) evidence.review = { automatic: false, model, verdict: reviewVerdict(answer) };
       }

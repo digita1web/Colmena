@@ -123,3 +123,8 @@ test("the Agent tool and its documentation appear only when subagents are enable
   assert.match(getSystemPrompt("/tmp/project", { subagentsEnabled: true }), /## Agent/);
   assert.doesNotMatch(getSystemPrompt("/tmp/project", {}), /## Agent/);
 });
+
+test("through OpenRouter a DeepSeek main model does not send subagents to DeepSeek's own model name (audit N11)", () => {
+  assert.equal(subagentModel("review", "deepseek/deepseek-chat", DEFAULT_SUBAGENTS), "deepseek/deepseek-chat");
+  assert.equal(subagentModel("review", "deepseek-flash", DEFAULT_SUBAGENTS), "deepseek-v4-pro");
+});

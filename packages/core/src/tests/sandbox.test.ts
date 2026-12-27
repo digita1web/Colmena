@@ -648,3 +648,20 @@ test("a protected folder that appears during a command is moved aside, not delet
   assert.ok(kept, String(result.output));
   assert.equal(fs.readFileSync(path.join(kept!, ".vscode", "settings.json"), "utf8"), '{"editor.tabSize": 2}');
 });
+
+test("with write-out-cwd denied, asking to leave the sandbox is denied, not asked (audit N12)", () => {
+  const plan = computeToolCallPermissions({
+    sessionId: "s",
+    projectRoot: "/p",
+    toolCalls: [
+      {
+        id: "1",
+        type: "function",
+        function: { name: "bash", arguments: JSON.stringify({ command: "echo x", sideEffects: [], sandbox: false }) },
+      },
+    ],
+    settings: { allow: [], deny: ["write-out-cwd"], ask: [], defaultMode: "allowAll", addWorkingDirs: [] },
+    sandboxActive: true,
+  });
+  assert.equal(plan.permissions[0]!.permission, "deny");
+});

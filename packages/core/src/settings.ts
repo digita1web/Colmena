@@ -1417,10 +1417,20 @@ export function readProjectSettings(projectRoot: string = process.cwd()): Deepco
 
 export function writeSettingsFile(settingsPath: string, settings: DeepcodingSettings): void {
   fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
+  const holdsKey = Boolean(settings.env?.API_KEY || settings.env?.PLUS_API_KEY);
   fs.writeFileSync(settingsPath, `${JSON.stringify(settings, null, 2)}\n`, {
     encoding: "utf8",
-    mode: settings.env?.API_KEY ? 0o600 : undefined,
+    mode: holdsKey ? 0o600 : undefined,
   });
+  // `mode` only applies when the file is created: a settings file that already existed with 0644
+  // would keep a newly saved key readable by other users of the machine.
+  if (holdsKey && process.platform !== "win32") {
+    try {
+      fs.chmodSync(settingsPath, 0o600);
+    } catch {
+      // Not ours to change (a file owned by someone else); the key was still saved.
+    }
+  }
 }
 
 export function writeUserApiKey(apiKey: string): void {

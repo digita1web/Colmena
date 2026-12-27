@@ -228,7 +228,9 @@ export function computeToolCallPermissions(options: ComputeToolCallPermissionsOp
       ),
       mergeForced(mergeForced(configWrite, sandboxEscape), fileGuard)
     );
-    const permission = forcedAskScopes.length > 0 ? "ask" : evaluatedPermission;
+    // Leaving the sandbox stands for what the sandbox prevents; if the user denies that, it is denied.
+    const escapeDenied = sandboxEscape.some((scope) => options.settings?.deny.includes(scope));
+    const permission = escapeDenied ? "deny" : forcedAskScopes.length > 0 ? "ask" : evaluatedPermission;
     permissions.push({ toolCallId: toolCall.id, permission });
     if (permission === "ask") {
       const askScopes = mergeAskScopes(getPermissionScopesRequiringAsk(scopes, options.settings), forcedAskScopes);

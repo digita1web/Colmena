@@ -116,7 +116,9 @@ const DEEPSEEK_STRONG_MODEL = "deepseek-v4-pro";
 export function subagentModel(mode: SubagentMode, mainModel: string, config: ResolvedSubagents): string {
   if (mode === "explore") return config.exploreModel ?? mainModel;
   const configured = { review: config.reviewModel, plan: config.planModel, debug: config.debugModel }[mode];
-  return configured ?? (/^deepseek/i.test(mainModel) ? DEEPSEEK_STRONG_MODEL : mainModel);
+  // Only DeepSeek's own API knows "deepseek-v4-pro"; through OpenRouter ("deepseek/deepseek-chat")
+  // the subagent stays on the main model unless one is configured.
+  return configured ?? (/^deepseek[^/]*$/i.test(mainModel) ? DEEPSEEK_STRONG_MODEL : mainModel);
 }
 
 /**
