@@ -574,7 +574,9 @@ function gitEntries(project: string): { paths: Set<string>; complete: boolean } 
     }
     for (const entry of entries) {
       visited += 1;
-      if (entry.name === ".git") paths.add(path.relative(project, path.join(dir, entry.name)));
+      // "/" on every system: these paths go into notes and warnings, and compare across snapshots.
+      if (entry.name === ".git")
+        paths.add(path.relative(project, path.join(dir, entry.name)).split(path.sep).join("/"));
       if (entry.isDirectory() && !WALK_SKIP.has(entry.name)) walk(path.join(dir, entry.name), depth + 1);
     }
   };
@@ -687,7 +689,7 @@ function protectGit(args: string[], project: string, gitWrite: boolean): void {
   }
   for (const relative of gitEntries(project).paths) {
     if (relative === ".git") continue;
-    const target = path.join(project, relative);
+    const target = path.join(project, ...relative.split("/"));
     args.push("--ro-bind", target, target);
   }
   const { includes, hooks } = gitConfigTargets(project);

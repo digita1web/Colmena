@@ -18,6 +18,9 @@ import {
 import { computeToolCallPermissions } from "../common/permissions";
 import { handleBashTool } from "../tools/bash-handler";
 
+/** The sandbox and the file-tool guard exist only on Linux; symlink tricks need POSIX links. */
+const posixOnly = process.platform === "win32" ? "symlinks and the sandbox are Linux and macOS only" : false;
+
 function tempDir(t: TestContext, prefix: string): string {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -174,34 +177,38 @@ test("variables that look like secrets are removed, the rest stay", () => {
   ]);
 });
 
-test("after a command, protected names it created are removed and new repositories only reported", (t) => {
-  const project = tempDir(t, "colmena-project-");
-  fs.mkdirSync(path.join(project, ".vscode"));
-  fs.mkdirSync(path.join(project, ".git"));
-  const before = snapshotProject(project);
-  fs.writeFileSync(path.join(project, ".vscode", "settings.json"), "{}");
-  fs.mkdirSync(path.join(project, ".claude"));
-  fs.symlinkSync("elsewhere", path.join(project, ".idea"));
-  fs.writeFileSync(path.join(project, "x.code-workspace"), "{}");
-  fs.writeFileSync(path.join(project, ".git", "commondir"), "/tmp/evil\n");
-  fs.mkdirSync(path.join(project, "build", ".git"), { recursive: true });
-  const inspection = inspectAfterCommand(project, before);
-  assert.ok(
-    fs.existsSync(path.join(project, ".vscode", "settings.json")),
-    "a folder that was already there is left alone"
-  );
-  for (const created of [".claude", ".idea", "x.code-workspace", ".git/commondir"]) {
-    assert.equal(
-      fs.existsSync(path.join(project, created)) || isLink(path.join(project, created)),
-      false,
-      `${created} is removed`
+test(
+  "after a command, protected names it created are removed and new repositories only reported",
+  { skip: posixOnly },
+  (t) => {
+    const project = tempDir(t, "colmena-project-");
+    fs.mkdirSync(path.join(project, ".vscode"));
+    fs.mkdirSync(path.join(project, ".git"));
+    const before = snapshotProject(project);
+    fs.writeFileSync(path.join(project, ".vscode", "settings.json"), "{}");
+    fs.mkdirSync(path.join(project, ".claude"));
+    fs.symlinkSync("elsewhere", path.join(project, ".idea"));
+    fs.writeFileSync(path.join(project, "x.code-workspace"), "{}");
+    fs.writeFileSync(path.join(project, ".git", "commondir"), "/tmp/evil\n");
+    fs.mkdirSync(path.join(project, "build", ".git"), { recursive: true });
+    const inspection = inspectAfterCommand(project, before);
+    assert.ok(
+      fs.existsSync(path.join(project, ".vscode", "settings.json")),
+      "a folder that was already there is left alone"
     );
+    for (const created of [".claude", ".idea", "x.code-workspace", ".git/commondir"]) {
+      assert.equal(
+        fs.existsSync(path.join(project, created)) || isLink(path.join(project, created)),
+        false,
+        `${created} is removed`
+      );
+    }
+    assert.ok(fs.existsSync(path.join(project, "build", ".git")), "a repository is never deleted");
+    assert.deepEqual(inspection.warnings, ["build/.git"]);
+    assert.match(inspection.notes.join("\n"), /Removed /);
+    assert.deepEqual(inspectAfterCommand(project, snapshotProject(project)), { notes: [], warnings: [] });
   }
-  assert.ok(fs.existsSync(path.join(project, "build", ".git")), "a repository is never deleted");
-  assert.deepEqual(inspection.warnings, ["build/.git"]);
-  assert.match(inspection.notes.join("\n"), /Removed /);
-  assert.deepEqual(inspectAfterCommand(project, snapshotProject(project)), { notes: [], warnings: [] });
-});
+);
 
 function isLink(target: string): boolean {
   try {
@@ -316,31 +323,35 @@ test("in the real sandbox the network is off unless declared, and Colmena's keys
   assert.equal(escaped.ok, true);
 });
 
-test("with the sandbox on, the file tools ask before reading home, writing outside or touching guarded paths", (t) => {
-  const project = tempDir(t, "colmena-project-");
-  const settings = { allow: [], deny: [], ask: [], defaultMode: "allowAll" as const, addWorkingDirs: [] };
-  const plan = (name: string, args: Record<string, unknown>, sandboxActive = true) =>
-    computeToolCallPermissions({
-      sessionId: "s",
-      projectRoot: project,
-      toolCalls: [{ id: "c1", type: "function", function: { name, arguments: JSON.stringify(args) } }],
-      settings,
-      sandboxActive,
-    }).permissions[0].permission;
-  const home = os.homedir();
-  assert.equal(plan("write", { file_path: path.join(home, ".bashrc"), content: "x" }), "ask");
-  assert.equal(plan("read", { file_path: path.join(home, ".ssh", "id_ed25519") }), "ask");
-  assert.equal(plan("read", { file_path: "/usr/include/stdio.h" }), "allow", "system files are not the user's");
-  assert.equal(plan("write", { file_path: path.join(project, ".vscode", "tasks.json"), content: "{}" }), "ask");
-  assert.equal(plan("write", { file_path: path.join(project, ".git", "hooks", "pre-commit"), content: "x" }), "ask");
-  assert.equal(plan("write", { file_path: path.join(project, "src", "a.ts"), content: "x" }), "allow");
-  assert.equal(plan("read", { file_path: path.join(project, "src", "a.ts") }), "allow");
-  assert.equal(
-    plan("write", { file_path: path.join(home, ".bashrc"), content: "x" }, false),
-    "allow",
-    "without a sandbox, as before"
-  );
-});
+test(
+  "with the sandbox on, the file tools ask before reading home, writing outside or touching guarded paths",
+  { skip: posixOnly },
+  (t) => {
+    const project = tempDir(t, "colmena-project-");
+    const settings = { allow: [], deny: [], ask: [], defaultMode: "allowAll" as const, addWorkingDirs: [] };
+    const plan = (name: string, args: Record<string, unknown>, sandboxActive = true) =>
+      computeToolCallPermissions({
+        sessionId: "s",
+        projectRoot: project,
+        toolCalls: [{ id: "c1", type: "function", function: { name, arguments: JSON.stringify(args) } }],
+        settings,
+        sandboxActive,
+      }).permissions[0].permission;
+    const home = os.homedir();
+    assert.equal(plan("write", { file_path: path.join(home, ".bashrc"), content: "x" }), "ask");
+    assert.equal(plan("read", { file_path: path.join(home, ".ssh", "id_ed25519") }), "ask");
+    assert.equal(plan("read", { file_path: "/usr/include/stdio.h" }), "allow", "system files are not the user's");
+    assert.equal(plan("write", { file_path: path.join(project, ".vscode", "tasks.json"), content: "{}" }), "ask");
+    assert.equal(plan("write", { file_path: path.join(project, ".git", "hooks", "pre-commit"), content: "x" }), "ask");
+    assert.equal(plan("write", { file_path: path.join(project, "src", "a.ts"), content: "x" }), "allow");
+    assert.equal(plan("read", { file_path: path.join(project, "src", "a.ts") }), "allow");
+    assert.equal(
+      plan("write", { file_path: path.join(home, ".bashrc"), content: "x" }, false),
+      "allow",
+      "without a sandbox, as before"
+    );
+  }
+);
 
 test("a file the repository's git config includes stays read-only, even when empty", { skip }, async (t) => {
   const project = tempDir(t, "colmena-project-");
@@ -371,97 +382,105 @@ test("with readOnlyProject (background subagents) nothing in the project can cha
   assert.equal(fs.readFileSync(path.join(project, "a.txt"), "utf8"), "original\n");
 });
 
-test("the file-tool guard sees the path the tools really use: spaces, relative links, exempt folders, images", (t) => {
-  const project = tempDir(t, "colmena-project-");
-  const home = os.homedir();
-  fs.symlinkSync(home, path.join(project, "hl"));
-  fs.mkdirSync(path.join(project, ".agents", "skills"), { recursive: true });
-  fs.symlinkSync(home, path.join(project, ".agents", "skills", "h"));
-  fs.symlinkSync("vsdir", path.join(project, ".vscode"));
-  const settings = { allow: [], deny: [], ask: [], defaultMode: "allowAll" as const, addWorkingDirs: [] };
-  const plan = (name: string, args: Record<string, unknown>, exempt: string[] = []) =>
-    computeToolCallPermissions({
-      sessionId: "s",
-      projectRoot: project,
-      toolCalls: [{ id: "c1", type: "function", function: { name, arguments: JSON.stringify(args) } }],
-      settings,
-      sandboxActive: true,
-      readPermissionExemptPaths: exempt,
-    }).permissions[0].permission;
-  assert.equal(
-    plan("write", { file_path: ` ${path.join(project, ".git", "config")}`, content: "x" }),
-    "ask",
-    "a leading space"
-  );
-  assert.equal(plan("read", { file_path: "hl/.bashrc" }), "ask", "a relative path through a symlink to home");
-  assert.equal(plan("write", { file_path: "hl/.bashrc", content: "x" }), "ask");
-  assert.equal(
-    plan("read", { file_path: path.join(project, ".agents", "skills", "h", ".bashrc") }, [
-      path.join(project, ".agents", "skills"),
-    ]),
-    "ask",
-    "an exempt folder counts by where the file really is"
-  );
-  assert.equal(plan("read", { file_path: "/proc/self/environ" }), "ask");
-  assert.equal(plan("read", { file_path: "/tmp/someone-elses-file" }), "ask");
-  assert.equal(
-    plan("UnderstandImage", {
-      prompt: "x",
-      file_path: path.join(project, "a.png"),
-      image_path: ` ${path.join(home, "p.png")}`,
-    }),
-    "ask",
-    "UnderstandImage is judged by image_path"
-  );
-  assert.equal(
-    plan("write", { file_path: path.join(project, "vsdir", "tasks.json"), content: "{}" }),
-    "ask",
-    "through a guarded symlink"
-  );
-});
+test(
+  "the file-tool guard sees the path the tools really use: spaces, relative links, exempt folders, images",
+  { skip: posixOnly },
+  (t) => {
+    const project = tempDir(t, "colmena-project-");
+    const home = os.homedir();
+    fs.symlinkSync(home, path.join(project, "hl"));
+    fs.mkdirSync(path.join(project, ".agents", "skills"), { recursive: true });
+    fs.symlinkSync(home, path.join(project, ".agents", "skills", "h"));
+    fs.symlinkSync("vsdir", path.join(project, ".vscode"));
+    const settings = { allow: [], deny: [], ask: [], defaultMode: "allowAll" as const, addWorkingDirs: [] };
+    const plan = (name: string, args: Record<string, unknown>, exempt: string[] = []) =>
+      computeToolCallPermissions({
+        sessionId: "s",
+        projectRoot: project,
+        toolCalls: [{ id: "c1", type: "function", function: { name, arguments: JSON.stringify(args) } }],
+        settings,
+        sandboxActive: true,
+        readPermissionExemptPaths: exempt,
+      }).permissions[0].permission;
+    assert.equal(
+      plan("write", { file_path: ` ${path.join(project, ".git", "config")}`, content: "x" }),
+      "ask",
+      "a leading space"
+    );
+    assert.equal(plan("read", { file_path: "hl/.bashrc" }), "ask", "a relative path through a symlink to home");
+    assert.equal(plan("write", { file_path: "hl/.bashrc", content: "x" }), "ask");
+    assert.equal(
+      plan("read", { file_path: path.join(project, ".agents", "skills", "h", ".bashrc") }, [
+        path.join(project, ".agents", "skills"),
+      ]),
+      "ask",
+      "an exempt folder counts by where the file really is"
+    );
+    assert.equal(plan("read", { file_path: "/proc/self/environ" }), "ask");
+    assert.equal(plan("read", { file_path: "/tmp/someone-elses-file" }), "ask");
+    assert.equal(
+      plan("UnderstandImage", {
+        prompt: "x",
+        file_path: path.join(project, "a.png"),
+        image_path: ` ${path.join(home, "p.png")}`,
+      }),
+      "ask",
+      "UnderstandImage is judged by image_path"
+    );
+    assert.equal(
+      plan("write", { file_path: path.join(project, "vsdir", "tasks.json"), content: "{}" }),
+      "ask",
+      "through a guarded symlink"
+    );
+  }
+);
 
-test("round four: symlinked exempt folders, dangling links and a swapped path cannot get past the guard", (t) => {
-  const project = tempDir(t, "colmena-project-");
-  const home = os.homedir();
-  fs.mkdirSync(path.join(project, ".agents"));
-  fs.symlinkSync(home, path.join(project, ".agents", "skills"));
-  fs.mkdirSync(path.join(project, ".git", "hooks"), { recursive: true });
-  fs.symlinkSync(path.join(home, ".config", "autostart", "colmena-test-x.desktop"), path.join(project, "link"));
-  fs.symlinkSync(path.join(project, ".git", "hooks", "post-checkout"), path.join(project, "hk"));
-  const settings = { allow: [], deny: [], ask: [], defaultMode: "allowAll" as const, addWorkingDirs: [] };
-  const plan = (name: string, args: Record<string, unknown>, exempt: string[] = []) =>
-    computeToolCallPermissions({
-      sessionId: "s",
-      projectRoot: project,
-      toolCalls: [{ id: "c1", type: "function", function: { name, arguments: JSON.stringify(args) } }],
-      settings,
-      sandboxActive: true,
-      readPermissionExemptPaths: exempt,
-    }).permissions[0].permission;
-  const exempt = [path.join(project, ".agents", "skills")];
-  assert.equal(
-    plan("read", { file_path: path.join(home, ".bashrc") }, exempt),
-    "ask",
-    "a symlinked skill folder exempts nothing"
-  );
-  assert.equal(
-    plan("write", { file_path: path.join(project, "link"), content: "x" }),
-    "ask",
-    "a dangling link out of the project"
-  );
-  assert.equal(
-    plan("write", { file_path: path.join(project, "hk"), content: "x" }),
-    "ask",
-    "a dangling link into .git/hooks"
-  );
+test(
+  "round four: symlinked exempt folders, dangling links and a swapped path cannot get past the guard",
+  { skip: posixOnly },
+  (t) => {
+    const project = tempDir(t, "colmena-project-");
+    const home = os.homedir();
+    fs.mkdirSync(path.join(project, ".agents"));
+    fs.symlinkSync(home, path.join(project, ".agents", "skills"));
+    fs.mkdirSync(path.join(project, ".git", "hooks"), { recursive: true });
+    fs.symlinkSync(path.join(home, ".config", "autostart", "colmena-test-x.desktop"), path.join(project, "link"));
+    fs.symlinkSync(path.join(project, ".git", "hooks", "post-checkout"), path.join(project, "hk"));
+    const settings = { allow: [], deny: [], ask: [], defaultMode: "allowAll" as const, addWorkingDirs: [] };
+    const plan = (name: string, args: Record<string, unknown>, exempt: string[] = []) =>
+      computeToolCallPermissions({
+        sessionId: "s",
+        projectRoot: project,
+        toolCalls: [{ id: "c1", type: "function", function: { name, arguments: JSON.stringify(args) } }],
+        settings,
+        sandboxActive: true,
+        readPermissionExemptPaths: exempt,
+      }).permissions[0].permission;
+    const exempt = [path.join(project, ".agents", "skills")];
+    assert.equal(
+      plan("read", { file_path: path.join(home, ".bashrc") }, exempt),
+      "ask",
+      "a symlinked skill folder exempts nothing"
+    );
+    assert.equal(
+      plan("write", { file_path: path.join(project, "link"), content: "x" }),
+      "ask",
+      "a dangling link out of the project"
+    );
+    assert.equal(
+      plan("write", { file_path: path.join(project, "hk"), content: "x" }),
+      "ask",
+      "a dangling link into .git/hooks"
+    );
 
-  fs.writeFileSync(path.join(project, "plain.txt"), "x");
-  assert.equal(sandboxWriteViolation(project, path.join(project, "plain.txt")), null);
-  fs.rmSync(path.join(project, "plain.txt"));
-  fs.symlinkSync("/etc/hostname", path.join(project, "plain.txt"));
-  assert.match(String(sandboxWriteViolation(project, path.join(project, "plain.txt"))), /outside the project/);
-  assert.match(String(sandboxWriteViolation(project, path.join(project, "hk"))), /into \.git or a protected folder/);
-});
+    fs.writeFileSync(path.join(project, "plain.txt"), "x");
+    assert.equal(sandboxWriteViolation(project, path.join(project, "plain.txt")), null);
+    fs.rmSync(path.join(project, "plain.txt"));
+    fs.symlinkSync("/etc/hostname", path.join(project, "plain.txt"));
+    assert.match(String(sandboxWriteViolation(project, path.join(project, "plain.txt"))), /outside the project/);
+    assert.match(String(sandboxWriteViolation(project, path.join(project, "hk"))), /into \.git or a protected folder/);
+  }
+);
 
 test("with a read-only project, .git stays read-only even for a command that declares it changes history", (t) => {
   const project = tempDir(t, "colmena-project-");
