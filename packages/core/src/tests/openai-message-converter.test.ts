@@ -66,7 +66,7 @@ function userMsg(id: string, content: string): SessionMessage {
 // Converter fixtures
 // ---------------------------------------------------------------------------
 
-function converter(opts?: { renderInitPrompt?: () => string }) {
+function converter(opts?: { renderInitPrompt?: () => string; getBaseURL?: () => string | undefined }) {
   return new OpenAIMessageConverter(opts);
 }
 
@@ -622,4 +622,48 @@ test("OpenAIMessageConverter.findToolFunction handles null/empty toolCalls", () 
 
   const toolCalls = [null, undefined, { noId: true }];
   assert.equal(c.findToolFunction(toolCalls as unknown[], "call-1"), null);
+});
+
+test("OpenAIMessageConverter replays reasoning_details to OpenRouter only", () => {
+  const details = [{ type: "reasoning.text", text: "plan", signature: "sig", index: 0 }];
+  const messages = [
+    msg({
+      id: "a1",
+      role: "assistant",
+      content: "ok",
+      messageParams: { reasoning_content: "plan", reasoning_details: details },
+    }),
+  ];
+  type Replayed = Array<{ reasoning_content?: string; reasoning_details?: unknown }>;
+  const openRouter = converter({ getBaseURL: () => "https://openrouter.ai/api/v1" }).buildMessages(
+    messages,
+    true,
+    "anthropic/claude-sonnet-4.5"
+  ) as Replayed;
+  assert.deepEqual(openRouter[0]?.reasoning_details, details);
+  assert.equal(openRouter[0]?.reasoning_content, "plan");
+
+  const deepSeek = converter({ getBaseURL: () => "https://api.deepseek.com" }).buildMessages(
+    messages,
+    true,
+    "deepseek-flash"
+  ) as Replayed;
+  assert.equal(Object.prototype.hasOwnProperty.call(deepSeek[0] ?? {}, "reasoning_details"), false);
+  assert.equal(deepSeek[0]?.reasoning_content, "plan");
+});
+
+test("OpenAIMessageConverter sends no reasoning fields to OpenAI or Gemini", () => {
+  const messages = [
+    msg({ id: "a1", role: "assistant", content: "ok", messageParams: { reasoning_content: "plan" } }),
+    msg({ id: "a2", role: "assistant", content: "again" }),
+  ];
+  for (const baseURL of ["https://api.openai.com/v1", "https://generativelanguage.googleapis.com/v1beta/openai/"]) {
+    const result = converter({ getBaseURL: () => baseURL }).buildMessages(messages, true, "gpt-5") as unknown as Array<
+      Record<string, unknown>
+    >;
+    for (const replayed of result) {
+      assert.equal(Object.prototype.hasOwnProperty.call(replayed, "reasoning_content"), false, baseURL);
+      assert.equal(Object.prototype.hasOwnProperty.call(replayed, "reasoning_details"), false, baseURL);
+    }
+  }
 });

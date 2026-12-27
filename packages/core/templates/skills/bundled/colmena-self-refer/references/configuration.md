@@ -88,7 +88,7 @@ Estos son todos los campos de primer nivel, seguidos de los que van dentro de `e
 }
 ```
 
-La ventana por defecto es de `256K` para la mayoría de los modelos y de `1M` para los DeepSeek V4. Si no indicas cuándo compactar, Colmena lo hace al 80 % de la ventana, pero nunca más allá del 80 % de `256K` (209.715 tokens). Con una ventana de `1M` se compacta entonces al mismo tamaño que con una de `256K`, porque un contexto muy largo encarece cada petición y el modelo razona peor sobre él. Si quieres compactar más tarde, pon `autoCompactWindow`. Los valores inválidos se ignoran, y un umbral más grande que la ventana se recorta al tamaño de la ventana.
+La ventana por defecto es de `256K` para la mayoría de los modelos, de `200K` para Claude y de `1M` para los DeepSeek V4. Si no indicas cuándo compactar, Colmena lo hace al 80 % de la ventana, pero nunca más allá del 80 % de `256K` (209.715 tokens). Con una ventana de `1M` se compacta entonces al mismo tamaño que con una de `256K`, porque un contexto muy largo encarece cada petición y el modelo razona peor sobre él. Si quieres compactar más tarde, pon `autoCompactWindow`. Los valores inválidos se ignoran, y un umbral más grande que la ventana se recorta al tamaño de la ventana.
 
 #### Qué se conserva al compactar
 
@@ -123,6 +123,34 @@ Con el modo de pensamiento encendido, controla cuánto razona el modelo:
 | `max` | El razonamiento más profundo (por defecto) |
 | `high` | Razona bastante, con menos tokens |
 | `low` | Razona menos y gasta menos tokens |
+
+#### Otros modelos: Claude, GPT y Gemini con OpenRouter
+
+Colmena está pensada para DeepSeek, pero habla el formato de OpenAI, así que puede trabajar con otros modelos. La forma más simple es [OpenRouter](https://openrouter.ai): con una sola clave llegas a Claude, GPT, Gemini, DeepSeek y muchos más, y cada subagente puede usar un modelo distinto. Crea una clave en OpenRouter, cárgale saldo y ponla en tu configuración personal:
+
+```json
+{
+  "env": {
+    "BASE_URL": "https://openrouter.ai/api/v1",
+    "API_KEY": "sk-or-...",
+    "MODEL": "anthropic/claude-sonnet-4.5"
+  },
+  "subagents": {
+    "reviewModel": "openai/gpt-5",
+    "exploreModel": "google/gemini-2.5-flash"
+  }
+}
+```
+
+Los nombres de los modelos llevan delante el de la empresa, como aparecen en [openrouter.ai/models](https://openrouter.ai/models). En el ejemplo, Claude hace el trabajo principal, GPT revisa los cambios y Gemini explora el código. Todos usan la misma clave; un subagente sin modelo propio usa el principal.
+
+Colmena se adapta sola cuando `BASE_URL` es OpenRouter. El modo de pensamiento viene apagado en los modelos que no son de DeepSeek; si lo enciendes con `"thinkingEnabled": true`, Colmena se lo pide a OpenRouter con su propio parámetro y `reasoningEffort` sigue diciendo cuánto piensa. El razonamiento firmado de Claude y Gemini se guarda y se devuelve en cada paso, como esos modelos exigen cuando usan herramientas. `/consumo` muestra el costo que cobra OpenRouter por cada petición, sin necesidad de `pricing`.
+
+Algunas cosas siguen siendo solo de DeepSeek: la búsqueda web de DeepSeek y su Files API para imágenes funcionan únicamente con `BASE_URL` en `https://api.deepseek.com`. Con otro modelo, `WebSearch` necesita un script propio en `webSearchTool`. Para mandarle imágenes a un modelo que las entiende, como Claude o Gemini, pon `"multimodal": "on"`. La ventana de contexto por defecto es de `200K` para Claude y de `256K` para los demás; si tu modelo tiene menos, indícalo en `contextWindow`.
+
+También puedes apuntar `BASE_URL` directo a OpenAI (`https://api.openai.com/v1`) o a Gemini (`https://generativelanguage.googleapis.com/v1beta/openai/`), con la clave de cada uno. En ese caso Colmena no les manda los campos de DeepSeek, que esos servicios rechazan, y `reasoningEffort` se traduce a `low` o `high`. Esos servicios no informan el costo, así que `/consumo` lo calcula solo si pones sus precios en `pricing`.
+
+Por ahora todos los subagentes comparten la dirección y la clave. Con OpenRouter eso no limita la elección de modelos; tener un proveedor distinto por subagente queda para una versión futura.
 
 #### `experimental`: funciones experimentales
 

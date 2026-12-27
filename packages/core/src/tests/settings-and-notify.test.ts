@@ -289,6 +289,8 @@ test("explicit compaction settings are not changed by the large-window defaults"
 test("getDefaultAutoCompactWindow applies the same cap as resolved settings", () => {
   assert.equal(getDefaultAutoCompactWindow("deepseek-flash"), Math.floor(256 * 1024 * 0.8));
   assert.equal(getDefaultAutoCompactWindow("default-model"), Math.floor(256 * 1024 * 0.8));
+  // Claude has 200K: the default 256K threshold would overflow it.
+  assert.equal(getDefaultAutoCompactWindow("anthropic/claude-opus-4.5"), Math.floor(200_000 * 0.8));
 });
 
 test("resolveSettings parses numeric and K/M context window settings", () => {

@@ -2,6 +2,8 @@ import { getCurrentToolCallBatch } from "./tool-call-batch";
 import type { ChatCompletionMessageParam, ChatCompletionContentPart } from "openai/resources/chat/completions";
 import { supportsMultimodal, type MultimodalMode } from "./model-capabilities";
 import type { SessionMessage } from "../session";
+import { detectReasoningDialect, type ReasoningDialect } from "./openai-thinking";
+import { readReasoningDetails } from "./reasoning-details";
 
 const ANSWERS_SYSTEM_MESSAGE =
   "User has answered your questions. You can now continue with the user's answers in mind.";
@@ -9,6 +11,11 @@ const ANSWERS_SYSTEM_MESSAGE =
 export type OpenAIMessageConverterOptions = {
   /** Optional callback to render the /init command prompt template. */
   renderInitPrompt?: () => string;
+  /**
+   * The server address. Replayed reasoning (`reasoning_content`, `reasoning_details`) goes only to
+   * DeepSeek-style servers and OpenRouter; OpenAI, Gemini and the like reject unknown message fields.
+   */
+  getBaseURL?: () => string | undefined;
 };
 
 /**
@@ -21,6 +28,9 @@ export type OpenAIMessageConverterOptions = {
  * - Compaction filtering
  */
 export class OpenAIMessageConverter {
+  /** Set at the start of each buildMessages call, so the server address is read once per request. */
+  private dialect: ReasoningDialect = "deepseek";
+
   constructor(private readonly options: OpenAIMessageConverterOptions = {}) {}
 
   /**
@@ -33,6 +43,7 @@ export class OpenAIMessageConverter {
     model: string,
     multimodal: MultimodalMode = "default"
   ): ChatCompletionMessageParam[] {
+    this.dialect = detectReasoningDialect(this.options.getBaseURL?.());
     const activeMessages = messages.filter((message) => !message.compacted);
     const toolPairings = this.pairToolMessages(activeMessages);
     const openAIMessages: ChatCompletionMessageParam[] = [];
@@ -104,7 +115,7 @@ export class OpenAIMessageConverter {
     } as ChatCompletionMessageParam;
 
     const messageParams = message.messageParams as
-      | { tool_calls?: unknown[]; tool_call_id?: string; reasoning_content?: string }
+      | { tool_calls?: unknown[]; tool_call_id?: string; reasoning_content?: string; reasoning_details?: unknown }
       | null
       | undefined;
     if (messageParams?.tool_calls) {
@@ -113,7 +124,15 @@ export class OpenAIMessageConverter {
     if (messageParams?.tool_call_id) {
       (base as { tool_call_id?: string }).tool_call_id = messageParams.tool_call_id;
     }
-    if (typeof messageParams?.reasoning_content === "string") {
+    const dialect = this.dialect;
+    const replaysReasoning = dialect === "deepseek" || dialect === "openrouter";
+    const reasoningDetails = readReasoningDetails(messageParams?.reasoning_details);
+    if (dialect === "openrouter" && message.role === "assistant" && reasoningDetails) {
+      (base as { reasoning_details?: unknown[] }).reasoning_details = reasoningDetails;
+    }
+    if (!replaysReasoning) {
+      // Nothing to add: this server does not take reasoning back.
+    } else if (typeof messageParams?.reasoning_content === "string") {
       (base as { reasoning_content?: string }).reasoning_content = messageParams.reasoning_content;
     } else if (thinkingEnabled && message.role === "assistant") {
       // Thinking-mode providers require every replayed assistant message

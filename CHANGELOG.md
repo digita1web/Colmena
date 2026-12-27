@@ -2,6 +2,14 @@
 
 ## 0.9.5 (sin publicar)
 
+Colmena ahora trabaja con otros modelos además de DeepSeek. Con una clave de OpenRouter llegas a Claude, GPT, Gemini y muchos más, y cada subagente puede usar uno distinto: por ejemplo, Claude para el trabajo principal, GPT para revisar y Gemini para explorar el código. Además se corrige el paquete de npm de la 0.9.4.
+
+### Varios modelos con OpenRouter
+
+Basta con poner `BASE_URL` en `https://openrouter.ai/api/v1`, la clave de OpenRouter en `API_KEY` y el modelo que quieras en `MODEL` y en los modelos de los subagentes. Colmena se adapta sola: ya no les manda a otros servicios los campos propios de DeepSeek, que los rechazaban, y pide el razonamiento con el parámetro de OpenRouter. Claude y Gemini firman su razonamiento y exigen recibirlo de vuelta cuando usan herramientas; Colmena ahora lo guarda y lo devuelve en cada paso. `/consumo` muestra el costo real que cobra OpenRouter por cada petición, sin tabla de precios. Para Claude, la ventana de contexto por defecto baja a 200K, para que la compactación llegue antes de pasarse. También funciona apuntando directo a OpenAI o a Gemini. La búsqueda web y la Files API siguen siendo solo de DeepSeek. El detalle está en [configuración](docs/configuration.md#otros-modelos-claude-gpt-y-gemini-con-openrouter).
+
+### El paquete de npm, completo
+
 La 0.9.4 llegó a npm sin el comprobador de TypeScript que usan la revisión de tipos al editar y la consulta de librerías de JavaScript. En la terminal instalada desde npm, la revisión de tipos quedaba apagada sin avisar y `LookupLibrary` solo mostraba la versión y el README de un paquete, sin sus funciones. El resto de la 0.9.4, con el aislamiento y las protecciones de seguridad, funcionaba completo, y la extensión de VS Code no estaba afectada. Esta versión agrega esos archivos al paquete, hace que el armado falle si faltan, y la publicación se prueba ahora instalando el paquete tal como lo recibe un usuario.
 
 ## 0.9.4 (26 de diciembre de 2026)

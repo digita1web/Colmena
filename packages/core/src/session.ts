@@ -17,7 +17,8 @@ import matter from "gray-matter";
 import ejs from "ejs";
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 import { launchNotifyScript } from "./common/notify";
-import { buildThinkingRequestOptions } from "./common/openai-thinking";
+import { buildThinkingRequestOptions, isOpenRouterBaseURL } from "./common/openai-thinking";
+import { mergeReasoningDetails, readReasoningDetails, type ReasoningDetail } from "./common/reasoning-details";
 import {
   PLAN_CLASSIFIER_PROMPT,
   buildAutoPlanPrompt,
@@ -699,6 +700,7 @@ export class SessionManager {
     this.mcpManager.prepare(this.getResolvedSettings().mcpServers);
     this.messageConverter = new OpenAIMessageConverter({
       renderInitPrompt: () => this.renderInitCommandPrompt(),
+      getBaseURL: () => this.createOpenAIClient().baseURL,
     });
   }
 
@@ -1126,6 +1128,7 @@ export class SessionManager {
 
     let content = "";
     let reasoningContent = "";
+    const reasoningDetails: ReasoningDetail[] = [];
     let refusal: string | null = null;
     let usage: ModelUsage | null = null;
     let streamCompleted = false;
@@ -1191,6 +1194,7 @@ export class SessionManager {
             reasoningContent += reasoningDelta;
             trackText(reasoningDelta, true);
           }
+          mergeReasoningDetails(reasoningDetails, delta.reasoning_details);
 
           if (typeof delta.refusal === "string") {
             refusal = `${refusal ?? ""}${delta.refusal}`;
@@ -1271,6 +1275,9 @@ export class SessionManager {
     }
     if (reasoningContent.length > 0) {
       message.reasoning_content = reasoningContent;
+    }
+    if (reasoningDetails.length > 0) {
+      message.reasoning_details = reasoningDetails;
     }
     if (refusal != null) {
       message.refusal = refusal;
@@ -2495,8 +2502,13 @@ ${agentInstructions}
         const content = typeof rawContent === "string" ? rawContent : "";
         const rawToolCalls = (message as { tool_calls?: unknown[] } | undefined)?.tool_calls ?? null;
         toolCalls = this.normalizeLlmToolCalls(rawToolCalls);
-        const rawThinking = (message as { reasoning_content?: unknown } | undefined)?.reasoning_content;
+        const reasoningFields = message as { reasoning_content?: unknown; reasoning?: unknown } | undefined;
+        // OpenRouter names the field `reasoning` in non-streamed answers.
+        const rawThinking = reasoningFields?.reasoning_content ?? reasoningFields?.reasoning;
         const thinking = typeof rawThinking === "string" ? rawThinking : null;
+        const reasoningDetails = readReasoningDetails(
+          (message as { reasoning_details?: unknown } | undefined)?.reasoning_details
+        );
         const refusal = (message as { refusal?: string } | undefined)?.refusal ?? null;
         // const html = content ? this.renderMarkdown(content) : "";
 
@@ -2512,7 +2524,7 @@ ${agentInstructions}
           sessionController.signal
         );
         if (this.isInterrupted(sessionId)) return;
-        const assistantMessage = this.buildAssistantMessage(sessionId, content, toolCalls, thinking);
+        const assistantMessage = this.buildAssistantMessage(sessionId, content, toolCalls, thinking, reasoningDetails);
         if (reasoningSummary !== undefined) {
           assistantMessage.meta = { ...assistantMessage.meta, reasoningSummary };
         }
@@ -4471,6 +4483,15 @@ ${agentInstructions}
     }
     const now = new Date();
     const price = findModelPrice(model, this.getResolvedSettings().pricing);
+    // OpenRouter bills in USD credits and reports each request's real cost; no price table needed.
+    const reportedCost = (usage as { cost?: unknown } | null)?.cost;
+    const billedCost =
+      typeof reportedCost === "number" &&
+      Number.isFinite(reportedCost) &&
+      reportedCost >= 0 &&
+      isOpenRouterBaseURL(this.createOpenAIClient().baseURL)
+        ? reportedCost
+        : undefined;
     appendUsageRecord(this.getSessionUsagePath(sessionId), {
       v: 1,
       kind: "request",
@@ -4478,7 +4499,7 @@ ${agentInstructions}
       time: now.toISOString(),
       model,
       peak: isDeepSeekPeakTime(now),
-      costUsd: price ? estimateCostUsd(numbers, price, now) : null,
+      costUsd: billedCost ?? (price ? estimateCostUsd(numbers, price, now) : null),
       ...numbers,
     });
   }
@@ -4845,17 +4866,24 @@ ${agentInstructions}
     sessionId: string,
     content: string | null,
     toolCalls: unknown[] | null,
-    reasoningContent?: string | null
+    reasoningContent?: string | null,
+    reasoningDetails?: ReasoningDetail[] | null
   ): SessionMessage {
     const now = new Date().toISOString();
     const hasReasoningContent = reasoningContent != null;
-    const messageParams: { tool_calls?: unknown[]; reasoning_content?: string } | null =
-      toolCalls || hasReasoningContent ? {} : null;
+    const messageParams: {
+      tool_calls?: unknown[];
+      reasoning_content?: string;
+      reasoning_details?: ReasoningDetail[];
+    } | null = toolCalls || hasReasoningContent || reasoningDetails ? {} : null;
     if (toolCalls) {
       messageParams!.tool_calls = toolCalls;
     }
     if (hasReasoningContent) {
       messageParams!.reasoning_content = reasoningContent;
+    }
+    if (reasoningDetails) {
+      messageParams!.reasoning_details = reasoningDetails;
     }
     return {
       id: crypto.randomUUID(),

@@ -234,8 +234,14 @@ export const DEFAULT_FILE_QUOTA_CLEANUP_BATCH = 100;
 export const DEFAULT_MAX_REQUEST_FILES_BYTES = 128 * 1024 * 1024;
 export const MAX_FILES_API_TIMEOUT_MS = 10 * 60 * 1000;
 
+/** Claude's guaranteed window. Some Claude models accept more, but 200K holds for all of them. */
+const CLAUDE_CONTEXT_WINDOW = 200_000;
+
 export function getDefaultContextWindow(model: string): number {
-  return DEEPSEEK_V4_MODELS.has(model) ? DEEPSEEK_V4_CONTEXT_WINDOW : DEFAULT_CONTEXT_WINDOW;
+  if (DEEPSEEK_V4_MODELS.has(model)) return DEEPSEEK_V4_CONTEXT_WINDOW;
+  // Below the default 256K: compacting at 80% of 256K would overflow Claude (e.g. "anthropic/claude-…").
+  if (model.toLowerCase().includes("claude")) return CLAUDE_CONTEXT_WINDOW;
+  return DEFAULT_CONTEXT_WINDOW;
 }
 
 /**

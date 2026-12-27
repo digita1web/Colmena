@@ -88,7 +88,7 @@ The following are all the top-level fields supported in `settings.json`, along w
 }
 ```
 
-The default context window is `256K` for regular models and `1M` for DeepSeek V4 models. If the auto-compaction threshold is omitted, it is 80% of the final context window, but never more than 80% of `256K` (209,715 tokens): with a `1M` window, compaction runs at the same size as with a `256K` window, because very long contexts cost more on every request and models reason worse over them. Set `autoCompactWindow` to compact later. Invalid values are ignored, and an auto-compaction threshold larger than the context window is capped at the context window.
+The default context window is `256K` for regular models, `200K` for Claude and `1M` for DeepSeek V4 models. If the auto-compaction threshold is omitted, it is 80% of the final context window, but never more than 80% of `256K` (209,715 tokens): with a `1M` window, compaction runs at the same size as with a `256K` window, because very long contexts cost more on every request and models reason worse over them. Set `autoCompactWindow` to compact later. Invalid values are ignored, and an auto-compaction threshold larger than the context window is capped at the context window.
 
 #### Compaction retention
 
@@ -123,6 +123,34 @@ When thinking mode is enabled, controls the depth of the model’s reasoning:
 | `max`  | Maximum reasoning depth (default)                         |
 | `high` | Higher reasoning depth with relatively lower token usage  |
 | `low`  | Lower reasoning depth with lower token usage              |
+
+#### Other models: Claude, GPT and Gemini through OpenRouter
+
+Colmena is built for DeepSeek, but it speaks the OpenAI format, so it can work with other models. The simplest route is [OpenRouter](https://openrouter.ai): one key reaches Claude, GPT, Gemini, DeepSeek and many more, and each subagent can use a different model. Create a key on OpenRouter, add credit and put it in your user settings:
+
+```json
+{
+  "env": {
+    "BASE_URL": "https://openrouter.ai/api/v1",
+    "API_KEY": "sk-or-...",
+    "MODEL": "anthropic/claude-sonnet-4.5"
+  },
+  "subagents": {
+    "reviewModel": "openai/gpt-5",
+    "exploreModel": "google/gemini-2.5-flash"
+  }
+}
+```
+
+Model names start with the company name, as listed on [openrouter.ai/models](https://openrouter.ai/models). In the example, Claude does the main work, GPT reviews changes and Gemini explores the code. They all share the key; a subagent without its own model uses the main one.
+
+Colmena adapts on its own when `BASE_URL` is OpenRouter. Thinking mode is off for models that are not DeepSeek's; turn it on with `"thinkingEnabled": true` and Colmena asks OpenRouter for it with OpenRouter's own parameter, with `reasoningEffort` still setting how much the model thinks. Claude's and Gemini's signed reasoning is kept and sent back on every step, as those models require when they use tools. `/consumo` shows what OpenRouter charges for each request, no `pricing` needed.
+
+Some features remain DeepSeek-only: DeepSeek's web search and its Files API for images work only with `BASE_URL` set to `https://api.deepseek.com`. With another model, `WebSearch` needs your own script in `webSearchTool`. To send images to a model that understands them, such as Claude or Gemini, set `"multimodal": "on"`. The default context window is `200K` for Claude and `256K` for the rest; if your model has less, set `contextWindow`.
+
+You can also point `BASE_URL` straight at OpenAI (`https://api.openai.com/v1`) or Gemini (`https://generativelanguage.googleapis.com/v1beta/openai/`) with each one's key. Colmena then leaves out DeepSeek's fields, which those services reject, and maps `reasoningEffort` to `low` or `high`. Those services do not report cost, so `/consumo` prices their requests only if you add their prices to `pricing`.
+
+For now every subagent shares the address and key. With OpenRouter that does not limit the choice of models; a separate provider per subagent is left for a future version.
 
 #### `experimental` — Experimental Features
 

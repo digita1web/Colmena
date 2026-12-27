@@ -249,7 +249,13 @@ function msg(id: string, role: SessionMessage["role"], content: string, extra: P
   } satisfies SessionMessage;
 }
 
-function fixture(history: SessionMessage[], usage: unknown, model = "deepseek-flash") {
+function fixture(
+  history: SessionMessage[],
+  usage: unknown,
+  model = "deepseek-flash",
+  connection: { baseURL?: string; thinkingEnabled?: boolean; message?: Record<string, unknown> } = {}
+) {
+  const requests: Record<string, unknown>[] = [];
   const root = tempDir();
   process.env.HOME = root;
   process.env.USERPROFILE = root;
@@ -257,11 +263,16 @@ function fixture(history: SessionMessage[], usage: unknown, model = "deepseek-fl
     projectRoot: root,
     createOpenAIClient: () => ({
       model,
-      thinkingEnabled: false,
+      baseURL: connection.baseURL,
+      thinkingEnabled: connection.thinkingEnabled ?? false,
+      reasoningEffort: "high",
       client: {
         chat: {
           completions: {
-            create: async () => ({ choices: [{ message: { content: "ok" }, finish_reason: "stop" }], usage }),
+            create: async (body: Record<string, unknown>) => {
+              requests.push(body);
+              return { choices: [{ message: connection.message ?? { content: "ok" }, finish_reason: "stop" }], usage };
+            },
           },
         },
       } as any,
@@ -275,6 +286,7 @@ function fixture(history: SessionMessage[], usage: unknown, model = "deepseek-fl
   return {
     manager,
     internal,
+    requests,
     run: () => internal.requestSessionCompletion(SESSION, new AbortController().signal, 0),
   };
 }
@@ -348,4 +360,59 @@ test("deleting a session also deletes its usage log", async () => {
   assert.ok(fs.existsSync(usageFile));
   f.internal.removeSessionMessages([SESSION]);
   assert.equal(fs.existsSync(usageFile), false);
+});
+
+test("OpenRouter's reported cost is used as the real cost, even for models without a price", async () => {
+  const f = fixture(
+    [msg("u1", "user", "hi")],
+    { prompt_tokens: 100, completion_tokens: 10, cost: 0.0123 },
+    "anthropic/claude-sonnet-4.5",
+    { baseURL: "https://openrouter.ai/api/v1" }
+  );
+  await f.run();
+  const report = f.manager.getSessionUsageReport(SESSION);
+  assert.equal(report.unpricedRequests, 0);
+  assert.equal(report.costUsd, 0.0123);
+});
+
+test("a cost field from a server that is not OpenRouter is not trusted", async () => {
+  const f = fixture(
+    [msg("u1", "user", "hi")],
+    { prompt_tokens: 10, completion_tokens: 1, cost: 5 },
+    "some-other-model",
+    {
+      baseURL: "https://proxy.example.com/v1",
+    }
+  );
+  await f.run();
+  const report = f.manager.getSessionUsageReport(SESSION);
+  assert.equal(report.unpricedRequests, 1);
+  assert.equal(report.costUsd, 0);
+});
+
+test("requests to OpenRouter carry its reasoning object and replay reasoning_details, never DeepSeek's thinking", async () => {
+  const details = [{ type: "reasoning.text", text: "plan", signature: "sig", index: 0 }];
+  const f = fixture(
+    [
+      msg("u1", "user", "hi"),
+      msg("a1", "assistant", "", {
+        messageParams: {
+          reasoning_content: "plan",
+          reasoning_details: details,
+          tool_calls: [{ id: "c1", type: "function", function: { name: "read", arguments: "{}" } }],
+        },
+      }),
+      msg("t1", "tool", "file contents", { messageParams: { tool_call_id: "c1" } }),
+    ],
+    { prompt_tokens: 10, completion_tokens: 1, cost: 0.001 },
+    "google/gemini-3-pro-preview",
+    { baseURL: "https://openrouter.ai/api/v1", thinkingEnabled: true }
+  );
+  await f.run();
+  const body = f.requests[0]!;
+  assert.deepEqual(body.reasoning, { effort: "high" });
+  assert.equal("thinking" in body, false);
+  assert.equal("reasoning_effort" in body, false);
+  const assistant = (body.messages as Array<Record<string, unknown>>).find((m) => m.role === "assistant");
+  assert.deepEqual(assistant?.reasoning_details, details);
 });
