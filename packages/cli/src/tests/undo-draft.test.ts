@@ -205,7 +205,8 @@ for (const action of ["answer", "cancel"] as const) {
     await h.submit(WEATHER_PROMPT);
     assert.match(h.latest(), /想查询哪个城市的天气预报？/);
     await h.send(action === "answer" ? "\r" : "\u001b");
-    assert.match(h.latest(), /Type your message\.\.\./);
+    // Esc is decoded asynchronously, and a slow runner (Windows, Node 22) may not have redrawn yet.
+    await h.waitForFrame(/Type your message\.\.\./);
     assert.doesNotMatch(h.latest(), /^> 今天星期几$/m);
     if (action === "answer") {
       assert.equal(h.submissions.at(-1)?.isAnswers, true);
