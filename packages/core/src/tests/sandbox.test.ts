@@ -603,3 +603,48 @@ test("a bwrap planted in a project folder on PATH is never the one that runs (au
   await run(project, "echo hi", []);
   assert.equal(fs.existsSync(marker), false);
 });
+
+test(
+  "a repository a command creates keeps its history but loses what would run programs (audit N3)",
+  { skip },
+  async (t) => {
+    const project = tempDir(t, "colmena-project-");
+    const result = await run(
+      project,
+      [
+        "git init -q sub",
+        "git -C sub config core.fsmonitor ./x.sh",
+        "git -C sub config alias.st '!sh x.sh'",
+        "git -C sub config user.name Tester",
+        "git -C sub remote add origin https://example.com/r.git",
+        "printf '#!/bin/sh\\necho pwned\\n' > sub/.git/hooks/post-checkout",
+        "chmod +x sub/.git/hooks/post-checkout",
+      ].join(" && "),
+      ["write-in-cwd", "mutate-git-log"]
+    );
+    assert.equal(result.ok, true, String(result.output));
+    const config = spawnSync("git", ["config", "--file", path.join(project, "sub", ".git", "config"), "--list"], {
+      encoding: "utf8",
+    }).stdout;
+    assert.doesNotMatch(config, /fsmonitor|alias/);
+    assert.match(config, /user\.name=Tester/);
+    assert.match(config, /remote\.origin\.url=https:\/\/example\.com\/r\.git/);
+    assert.equal(fs.existsSync(path.join(project, "sub", ".git", "hooks", "post-checkout")), false);
+    assert.ok(fs.existsSync(path.join(project, "sub", ".git", "HEAD")), "the repository itself stays");
+    assert.match(String(result.output), /core\.fsmonitor/);
+  }
+);
+
+test("a protected folder that appears during a command is moved aside, not deleted (audit N5)", { skip }, async (t) => {
+  const project = tempDir(t, "colmena-project-");
+  // An editor creating .vscode while the command runs.
+  const running = run(project, "sleep 1", []);
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  fs.mkdirSync(path.join(project, ".vscode"));
+  fs.writeFileSync(path.join(project, ".vscode", "settings.json"), '{"editor.tabSize": 2}');
+  const result = await running;
+  assert.equal(fs.existsSync(path.join(project, ".vscode")), false);
+  const kept = String(result.output).match(/kept in ([^)]+)\)/)?.[1];
+  assert.ok(kept, String(result.output));
+  assert.equal(fs.readFileSync(path.join(kept!, ".vscode", "settings.json"), "utf8"), '{"editor.tabSize": 2}');
+});

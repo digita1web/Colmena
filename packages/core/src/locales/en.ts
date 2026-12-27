@@ -1136,7 +1136,7 @@ export const en = {
   },
   sandbox: {
     createdWarning:
-      "Sandbox: an agent command created {{paths}} inside the project. Git or your editor could run programs from there: check it before using git in that folder or opening it in the editor.",
+      "Sandbox: an agent command created {{paths}} inside the project. Colmena moved aside what would make git or your editor run programs from there and kept it in the sandbox folder; still, check it before using git in that folder.",
     unavailableMissing:
       "Sandbox: bubblewrap is not installed, so the agent's commands run unsandboxed. Install it with sudo apt install bubblewrap, or turn this notice off with sandbox.enabled set to false.",
     unavailableBlocked:

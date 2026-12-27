@@ -808,6 +808,119 @@ export function snapshotProject(projectRoot: string): ProjectSnapshot {
 /** What a command left behind: notes for the model, and warnings the user must see. */
 export type CommandInspection = { notes: string[]; warnings: string[] };
 
+/** The sandbox's state folder for one project, where its caches, /tmp and quarantine live. */
+function projectStateDir(project: string, home: string = os.homedir()): string {
+  return path.join(
+    defaultStateDir(home),
+    "projects",
+    crypto.createHash("sha256").update(project).digest("hex").slice(0, 16)
+  );
+}
+
+/**
+ * Moves `relative` out of the project into a quarantine folder of the sandbox's own, keeping its
+ * path. Nothing is deleted: a folder an editor created while the command ran (a .vscode) is still
+ * there for the user to take back. Returns where it went, or null when it could not be moved.
+ */
+function quarantine(project: string, relative: string, batch: string): string | null {
+  const source = path.join(project, relative);
+  const target = path.join(projectStateDir(project), "quarantine", batch, relative);
+  try {
+    fs.mkdirSync(path.dirname(target), { recursive: true, mode: 0o700 });
+    try {
+      fs.renameSync(source, target);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EXDEV") throw error;
+      fs.cpSync(source, target, { recursive: true, dereference: false, verbatimSymlinks: true });
+      fs.rmSync(source, { recursive: true, force: true });
+    }
+    return target;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Git config keys that run nothing: what `git init` and `git clone` write. Everything else in a
+ * repository a sandboxed command created is dropped, since git runs programs named in its config
+ * (core.fsmonitor, core.hooksPath, core.sshCommand, aliases with "!", filter and diff drivers,
+ * credential helpers...) the next time the user's own git touches that folder, outside the sandbox.
+ */
+const SAFE_GIT_CONFIG_KEYS = [
+  /^core\.(repositoryformatversion|filemode|bare|logallrefupdates|ignorecase|precomposeunicode|symlinks|autocrlf|eol|safecrlf)$/,
+  /^remote\..+\.(url|pushurl|fetch|push|tagopt|prune)$/,
+  /^branch\..+\.(remote|merge|rebase|pushremote)$/,
+  /^user\.(name|email)$/,
+  /^init\.defaultbranch$/,
+  /^extensions\.(objectformat|refstorage)$/,
+];
+
+/** Rewrites a new repository's config keeping only SAFE_GIT_CONFIG_KEYS. Returns the dropped keys. */
+function neutralizeGitConfig(project: string, gitDir: string, batch: string): string[] | null {
+  const config = path.join(gitDir, "config");
+  if (!exists(config)?.isFile()) return [];
+  const git = resolveExecutable("git", project);
+  // Reading a config file with --file runs nothing and follows no include.
+  const listed = spawnSync(git, ["config", "--file", config, "--null", "--list"], { encoding: "utf8", timeout: 5000 });
+  if (listed.status !== 0 || typeof listed.stdout !== "string") return null;
+  const entries = listed.stdout
+    .split("\0")
+    .filter(Boolean)
+    .map((entry) => {
+      const newline = entry.indexOf("\n");
+      return newline === -1 ? [entry, ""] : [entry.slice(0, newline), entry.slice(newline + 1)];
+    });
+  const dropped = entries
+    .filter(([key]) => !SAFE_GIT_CONFIG_KEYS.some((pattern) => pattern.test(key)))
+    .map(([key]) => key);
+  if (dropped.length === 0) return [];
+  const rewritten = `${config}.colmena-${process.pid}`;
+  try {
+    fs.writeFileSync(rewritten, "", { mode: 0o644 });
+    for (const [key, value] of entries) {
+      if (!SAFE_GIT_CONFIG_KEYS.some((pattern) => pattern.test(key))) continue;
+      const added = spawnSync(git, ["config", "--file", rewritten, "--add", key, value], { timeout: 5000 });
+      if (added.status !== 0) throw new Error(`git config --add ${key} failed`);
+    }
+    if (!quarantine(project, path.relative(project, config), batch)) throw new Error("quarantine failed");
+    fs.renameSync(rewritten, config);
+    return dropped;
+  } catch {
+    fs.rmSync(rewritten, { force: true });
+    return null;
+  }
+}
+
+/**
+ * Makes a repository a sandboxed command created harmless for the user's git: a .git file (which
+ * points git at another folder) and the hooks, commondir and config.worktree of a .git folder go to
+ * quarantine, and its config keeps only keys that run nothing. Objects and refs stay: the history is
+ * the user's to keep. Returns what changed, or null when something could not be made safe.
+ */
+function neutralizeNewRepository(project: string, relative: string, batch: string): string[] | null {
+  const gitPath = path.join(project, relative);
+  const stats = lexists(gitPath) ? fs.lstatSync(gitPath) : null;
+  if (!stats) return [];
+  if (!stats.isDirectory()) return quarantine(project, relative, batch) ? [relative] : null;
+  const changed: string[] = [];
+  let failed = false;
+  const hooks = path.join(gitPath, "hooks");
+  for (const entry of safeReaddir(hooks)) {
+    if (entry.endsWith(".sample")) continue;
+    if (quarantine(project, path.join(relative, "hooks", entry), batch)) changed.push(`${relative}/hooks/${entry}`);
+    else failed = true;
+  }
+  for (const name of ["commondir", "config.worktree"]) {
+    if (!lexists(path.join(gitPath, name))) continue;
+    if (quarantine(project, path.join(relative, name), batch)) changed.push(`${relative}/${name}`);
+    else failed = true;
+  }
+  const dropped = neutralizeGitConfig(project, gitPath, batch);
+  if (dropped === null) failed = true;
+  else changed.push(...dropped.map((key) => `${relative}/config: ${key}`));
+  return failed ? null : changed;
+}
+
 /**
  * After a sandboxed command, foreground or background. Protected folders and files it created at the
  * project root (a .vscode task that runs on folder open, a .git/commondir that points git at another
@@ -820,27 +933,37 @@ export function inspectAfterCommand(projectRoot: string, before: ProjectSnapshot
   const notes: string[] = [];
   const warnings: string[] = [];
   const removed: string[] = [];
+  const batch = new Date().toISOString().replace(/[:.]/g, "-");
   for (const relative of protectedNamesPresent(project)) {
     if (before.existing.has(relative) || writtenByFileTool(path.join(project, relative), before.takenAt)) continue;
-    try {
-      fs.rmSync(path.join(project, relative), { recursive: true, force: true });
-      removed.push(relative);
-    } catch {
-      warnings.push(relative);
-    }
+    if (quarantine(project, relative, batch)) removed.push(relative);
+    else warnings.push(relative);
   }
+  const quarantineDir = path.join(projectStateDir(project), "quarantine", batch);
   if (removed.length > 0) {
     notes.push(
-      `[colmena] Removed ${removed.join(", ")}: sandboxed commands may not create these, because git, editors or other tools would run programs from them outside the sandbox. If the user asked for one, create it with the write tool, which asks the user first.`
+      `[colmena] Removed ${removed.join(", ")} from the project (kept in ${quarantineDir}): sandboxed commands may not create these, because git, editors or other tools would run programs from them outside the sandbox. If the user asked for one, create it with the write tool, which asks the user first.`
     );
   }
   const after = gitEntries(project);
   const added = [...after.paths].filter((relative) => !before.repositories.has(relative));
-  if (added.length > 0) {
-    warnings.push(...added);
-    notes.push(
-      `[colmena] This command created Git metadata inside the project (${added.slice(0, 5).join(", ")}). The user has been warned, because their git would obey its config; explain why it was needed.`
-    );
+  for (const relative of added) {
+    const changed = neutralizeNewRepository(project, relative, batch);
+    // Reported whether or not anything was dropped: the user's git will work in this repository.
+    warnings.push(relative);
+    if (changed === null) {
+      notes.push(
+        `[colmena] This command created Git metadata at ${relative} that could not be made safe. The user has been warned not to run git there until they check it.`
+      );
+    } else if (changed.length > 0) {
+      notes.push(
+        `[colmena] This command created Git metadata at ${relative}. Settings and hooks that would run programs in the user's git were moved to ${quarantineDir}: ${changed.slice(0, 8).join(", ")}.`
+      );
+    } else {
+      notes.push(
+        `[colmena] This command created Git metadata at ${relative}. The user has been told; explain why it was needed.`
+      );
+    }
   }
   const inode = exists(path.join(project, ".git"))?.ino ?? null;
   if (before.gitInode !== null && inode !== before.gitInode) {

@@ -1144,7 +1144,7 @@ export const es: Messages = {
   },
   sandbox: {
     createdWarning:
-      "Aislamiento: un comando del agente creó {{paths}} dentro del proyecto. Git o tu editor podrían ejecutar programas desde ahí: revísalo antes de usar git en esa carpeta o de abrirla en el editor.",
+      "Aislamiento: un comando del agente creó {{paths}} dentro del proyecto. Colmena apartó lo que haría que git o tu editor ejecutaran programas desde ahí y lo guardó en la carpeta del aislamiento; igual conviene revisarlo antes de usar git en esa carpeta.",
     unavailableMissing:
       "Aislamiento: bubblewrap no está instalado, así que los comandos del agente corren sin aislar. Instálalo con sudo apt install bubblewrap, o apaga este aviso con sandbox.enabled en false.",
     unavailableBlocked:
