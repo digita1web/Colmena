@@ -616,6 +616,11 @@ export type SessionManagerOptions = {
   isSubagent?: boolean;
   /** Most model requests per prompt; subagents get a small budget. */
   maxIterations?: number;
+  /**
+   * Runs one of a read-only subagent's commands and undoes whatever it changed in the project. Only
+   * the command's own window is guarded, so edits the user makes meanwhile are never undone.
+   */
+  guardCommand?: <T>(run: () => Promise<T>) => Promise<T>;
 };
 
 export type LlmStreamProgress = {
@@ -706,6 +711,7 @@ export class SessionManager {
     this.nonInteractive = options.nonInteractive === true;
     this.storageDir = options.storageDir;
     this.isSubagent = options.isSubagent === true;
+    this.guardCommand = options.guardCommand;
     this.maxIterations = options.maxIterations;
     this.loadSharp = options.loadSharp;
     this.toolExecutor = new ToolExecutor(this.projectRoot, this.createOpenAIClient, this.mcpManager, options.loadSharp);
@@ -800,6 +806,7 @@ export class SessionManager {
   >();
   private readonly storageDir?: string;
   private readonly isSubagent: boolean;
+  private readonly guardCommand?: <T>(run: () => Promise<T>) => Promise<T>;
   private readonly maxIterations?: number;
   private qualityCheckerUnavailable = false;
   private readonly titleControllers = new Map<string, AbortController>();
@@ -4145,6 +4152,28 @@ ${agentInstructions}
       prepare: parentClient.prepare,
     });
     let finalMessage: SessionMessage | undefined;
+    // Whatever a subagent's command changes is put back right after that command. A background
+    // subagent runs in a sandbox where the whole project is read-only instead (startBackgroundSubagent
+    // checks for one). Each command is guarded on its own, never the whole run: the user may edit
+    // files while the subagent thinks, and those edits must stay.
+    const guard = request.background ? null : this.createWorkspaceGuard();
+    let undone: GuardChange[] = [];
+    const guardCommand = async <T>(run: () => Promise<T>): Promise<T> => {
+      const before = guard!.snapshot();
+      try {
+        return await run();
+      } finally {
+        const after = before ? guard!.snapshot() : null;
+        if (before && after) {
+          const changes = guard!.changes(before, after);
+          if (changes.length > 0) {
+            guard!.restore(before, changes);
+            const seen = new Set(undone.map((change) => change.path));
+            undone = [...undone, ...changes.filter((change) => !seen.has(change.path))];
+          }
+        }
+      }
+    };
     const child = this.createSubagentManager({
       projectRoot: this.projectRoot,
       createOpenAIClient: childClient,
@@ -4172,31 +4201,21 @@ ${agentInstructions}
       storageDir: path.join(this.getProjectStorage().projectDir, "subagents"),
       isSubagent: true,
       maxIterations: SUBAGENT_MAX_ITERATIONS,
+      ...(guard ? { guardCommand } : {}),
     });
     const signal = request.background
       ? this.backgroundAgentSignal(sessionId)
       : this.runtimes.get(sessionId)?.controller?.signal;
     const stop = () => child.interruptActiveSession();
     signal?.addEventListener("abort", stop, { once: true });
-    // Whatever the subagent manages to change is put back afterwards. A background subagent runs
-    // while the agent edits, so restoring a snapshot would undo the agent's own work; it runs in a
-    // sandbox where the whole project is read-only instead (startBackgroundSubagent checks for one).
-    const guard = request.background ? null : this.createWorkspaceGuard();
-    const before = guard ? guard.snapshot() : null;
-    let undone: GuardChange[] = [];
+    // Tells the user what the subagent's commands changed and Colmena put back.
     const putBack = () => {
-      if (!before || !guard) return;
-      const after = guard.snapshot();
-      if (!after) return;
-      undone = guard.changes(before, after);
-      if (undone.length > 0) {
-        guard.restore(before, undone);
-        this.showQualityNotice(
-          sessionId,
-          t("subagent.undone", { count: undone.length, files: listFiles(undone.map((change) => change.path)) }),
-          true
-        );
-      }
+      if (undone.length === 0) return;
+      this.showQualityNotice(
+        sessionId,
+        t("subagent.undone", { count: undone.length, files: listFiles(undone.map((change) => change.path)) }),
+        true
+      );
     };
     try {
       // A reviewer or a debugger gets the diff up front instead of spending requests to find it.
@@ -5203,12 +5222,19 @@ ${agentInstructions}
         (await this.runPreToolUseHooks(sessionId, toolCall));
       if (this.isInterrupted(sessionId)) return { waitingForUser: false };
       const commandStartedAt = Date.now();
+      const execute = () =>
+        this.toolExecutor.executeToolCalls(sessionId, [toolCall], {
+          ...hooks,
+          onProcessStart: (pid, command) => this.addSessionProcess(sessionId, pid, command, toolCall),
+        });
+      // In a read-only subagent, what a command or a connector changes is put back right after it.
+      const changesFiles =
+        toolCall.function.name.toLowerCase() === "bash" || toolCall.function.name.startsWith("mcp__");
       const executions = blockedResult
         ? [blockedResult]
-        : await this.toolExecutor.executeToolCalls(sessionId, [toolCall], {
-            ...hooks,
-            onProcessStart: (pid, command) => this.addSessionProcess(sessionId, pid, command, toolCall),
-          });
+        : this.guardCommand && changesFiles
+          ? await this.guardCommand(execute)
+          : await execute();
       if (this.isInterrupted(sessionId)) return { waitingForUser: false };
       if (!blockedResult) {
         for (const execution of executions) await this.runPostToolUseHooks(sessionId, toolCall, execution);

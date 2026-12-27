@@ -13,7 +13,14 @@ type Reply =
   | { write: { file: string; content: string } }
   | { content: string };
 /** sideEffect runs inside the subagent, as a command that slipped past its permissions would. */
-type ChildScript = { status?: string; reply?: string; failReason?: string; sideEffect?: (project: string) => void };
+type ChildScript = {
+  status?: string;
+  reply?: string;
+  failReason?: string;
+  sideEffect?: (project: string) => void;
+  /** Runs while the subagent works but outside any of its commands, as the user editing would. */
+  beforeCommand?: (project: string) => void;
+};
 
 /**
  * The parent session runs for real; the subagent's manager is replaced so the test sees exactly what
@@ -61,7 +68,11 @@ async function fixture(
     const usage = { prompt_tokens: 1000, completion_tokens: 100, total_tokens: 1100 };
     return {
       handleUserPrompt: async (prompt: { text: string }) => {
-        child.sideEffect?.(project);
+        child.beforeCommand?.(project);
+        // As one of the subagent's commands: the parent guards each command on its own.
+        const command = async () => child.sideEffect?.(project);
+        if (options.guardCommand) await options.guardCommand(command);
+        else await command();
         run.prompt = prompt.text;
       },
       getActiveSessionId: () => "child-session",
@@ -418,4 +429,16 @@ test("a check that fails three times in a row inside a turn gets a diagnosis bef
   cycle.rounds = 1;
   await f.internal.runVerificationGate(f.id);
   assert.equal(f.childRuns.length, 1);
+});
+
+test("an edit the user makes while a subagent works is never undone (audit A3)", async (t) => {
+  const f = await fixture(t, [{ agent: { mode: "review", prompt: "Review." } }, { content: "done" }], {
+    beforeCommand: (project) => fs.writeFileSync(path.join(project, "user.ts"), "the user's edit\n"),
+    sideEffect: (project) => fs.writeFileSync(path.join(project, "kept.ts"), "changed by the subagent\n"),
+  });
+  fs.writeFileSync(path.join(f.project, "kept.ts"), "original\n");
+  fs.writeFileSync(path.join(f.project, "user.ts"), "before\n");
+  await f.manager.activateSession(f.id);
+  assert.equal(fs.readFileSync(path.join(f.project, "user.ts"), "utf8"), "the user's edit\n");
+  assert.equal(fs.readFileSync(path.join(f.project, "kept.ts"), "utf8"), "original\n");
 });
