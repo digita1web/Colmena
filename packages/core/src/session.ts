@@ -5287,17 +5287,20 @@ ${agentInstructions}
 
   /**
    * Tells the user once per process that the sandbox is on but cannot run here (bubblewrap missing
-   * or blocked), so commands are not silently unprotected. Other systems simply have no sandbox yet.
+   * or blocked, or a system without a sandbox yet), so commands are not silently unprotected.
    */
   private noticeSandboxUnavailable(sessionId: string): void {
     if (this.sandboxNoticeShown || this.isSubagent || !this.sandboxPolicy()) return;
     const support = detectSandboxSupport();
-    if (support.available || support.reason === "platform") return;
+    if (support.available) return;
     this.sandboxNoticeShown = true;
-    this.showQualityNotice(
-      sessionId,
-      t(support.reason === "missing" ? "sandbox.unavailableMissing" : "sandbox.unavailableBlocked")
-    );
+    const key =
+      support.reason === "missing"
+        ? "sandbox.unavailableMissing"
+        : support.reason === "platform"
+          ? "sandbox.unavailablePlatform"
+          : "sandbox.unavailableBlocked";
+    this.showQualityNotice(sessionId, t(key));
   }
 
   /** The sandbox for bash commands, or undefined when it is off. Hand-built settings without it (tests) mean off. */

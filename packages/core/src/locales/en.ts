@@ -1141,6 +1141,8 @@ export const en = {
       "Sandbox: bubblewrap is not installed, so the agent's commands run unsandboxed. Install it with sudo apt install bubblewrap, or turn this notice off with sandbox.enabled set to false.",
     unavailableBlocked:
       "Sandbox: the system does not let bubblewrap create sandboxes, so the agent's commands run unsandboxed. See colmena --doctor.",
+    unavailablePlatform:
+      "Sandbox: Colmena does not sandbox the agent's commands on this system yet (only on Linux), so they run with all your permissions. To be asked before every command that changes something, set permissions.defaultMode to askAll. Turn this notice off with sandbox.enabled set to false.",
   },
   verificationGate: {
     notice:
