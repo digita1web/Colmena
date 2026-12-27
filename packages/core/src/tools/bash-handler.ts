@@ -17,6 +17,7 @@ import {
 import { parseBashSideEffects } from "../common/permissions";
 import type { ProcessTimeoutControl, ProcessTimeoutInfo, ToolExecutionContext, ToolExecutionResult } from "./executor";
 import {
+  shellRcPath,
   buildDisableExtglobCommand,
   buildShellEnv,
   buildShellInitCommand,
@@ -175,6 +176,8 @@ function planLaunch(
   const network = declared.includes("network") || declared.includes("unknown");
   const gitWrite = declared.includes("mutate-git-log") || declared.includes("unknown");
   const env = buildShellEnv(shellPath, context.createOpenAIClient?.().env ?? {});
+  // The rc file is not visible inside; the PATH it builds (nvm, pyenv...) is computed outside.
+  env.PATH = shellRcPath(shellPath, env);
   const sandboxArgs = buildSandboxArgs(
     {
       projectRoot: context.projectRoot,
@@ -249,7 +252,8 @@ function buildShellCommand(
 } {
   const shellPath = resolveShellPath();
   const { marker, token } = buildMarker();
-  const initCommand = buildShellInitCommand(shellPath, { pathOnly: sandboxed });
+  // Inside the sandbox the rc file is not mounted: its PATH arrives already computed (shellRcPath).
+  const initCommand = sandboxed ? null : buildShellInitCommand(shellPath);
   const disableExtglobCommand = buildDisableExtglobCommand(shellPath);
   const normalizedCommand = rewriteWindowsNullRedirect(command);
   // Git Bash mounts such as /tmp and /usr cannot be mapped by replacing

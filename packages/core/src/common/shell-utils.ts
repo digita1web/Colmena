@@ -1,5 +1,5 @@
 import { childProcessEnv } from "./child-env";
-import { execFileSync } from "child_process";
+import { execFileSync, spawnSync } from "child_process";
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
@@ -81,6 +81,35 @@ export function getShellKind(shellPath: string): ShellKind {
     return "zsh";
   }
   return "unknown";
+}
+
+const rcPathCache = new Map<string, string>();
+
+/**
+ * The PATH the user's shell rc file builds, computed outside the sandbox so the rc file itself (which
+ * often exports keys) never has to be visible inside. Cached per shell, HOME and starting PATH; the
+ * starting PATH is returned when the rc file cannot be read or takes too long.
+ */
+export function shellRcPath(shellPath: string, env: NodeJS.ProcessEnv): string {
+  const startPath = env.PATH ?? "";
+  const key = `${shellPath}\0${env.HOME ?? ""}\0${startPath}`;
+  const cached = rcPathCache.get(key);
+  if (cached !== undefined) return cached;
+  const init = buildShellInitCommand(shellPath, { pathOnly: true });
+  let result = startPath;
+  if (init) {
+    const marker = "__COLMENA_RC_PATH__";
+    const probe = spawnSync(shellPath, ["-c", `${init}; printf '\\n${marker}%s' "$PATH"`], {
+      env,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 5000,
+    });
+    const index = typeof probe.stdout === "string" ? probe.stdout.lastIndexOf(marker) : -1;
+    if (probe.status === 0 && index !== -1) result = probe.stdout.slice(index + marker.length).trim() || startPath;
+  }
+  rcPathCache.set(key, result);
+  return result;
 }
 
 /**

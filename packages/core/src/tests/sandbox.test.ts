@@ -90,13 +90,18 @@ test("the arguments make the system read-only, the home folder empty and the pro
   assert.equal(withNetwork.includes("--unshare-net"), false);
 });
 
-test("only toolchains and shell and git settings come back from home, never credentials", (t) => {
+test("only toolchains and git settings come back from home, never credentials or rc files", (t) => {
   const home = tempDir(t, "colmena-home-");
   const state = tempDir(t, "colmena-state-");
   const project = tempDir(t, "colmena-project-");
   for (const dir of [".ssh", ".nvm/versions/node/v22/bin", "dev/tools/bin", ".config/gh", ".local/bin"])
     fs.mkdirSync(path.join(home, dir), { recursive: true });
-  for (const file of [".bashrc", ".gitconfig", ".bash_history", ".netrc"]) fs.writeFileSync(path.join(home, file), "x");
+  for (const file of [".bashrc", ".bash_history", ".netrc"]) fs.writeFileSync(path.join(home, file), "x");
+  fs.writeFileSync(
+    path.join(home, ".gitconfig"),
+    '[user]\n\tname = Tester\n[http "https://github.com/"]\n\textraheader = AUTHORIZATION: basic c2VjcmV0\n' +
+      '[url "https://tok3n@github.com/"]\n\tinsteadOf = https://github.com/\n[credential]\n\thelper = store\n'
+  );
   const pathValue = [
     path.join(home, ".nvm/versions/node/v22/bin"),
     path.join(home, "dev/tools/bin"),
@@ -110,8 +115,14 @@ test("only toolchains and shell and git settings come back from home, never cred
     []
   );
   const shown = (target: string) => indexOfArgs(args, ["--ro-bind", target, target]) >= 0;
-  assert.ok(shown(path.join(home, ".bashrc")));
-  assert.ok(shown(path.join(home, ".gitconfig")));
+  // rc files often export keys: the PATH they build is passed in instead (review M1).
+  assert.equal(args.includes(path.join(home, ".bashrc")), false, ".bashrc stays hidden");
+  // Git's config comes back as a copy without credentials, headers or URL rewrites.
+  const gitconfig = args.indexOf(path.join(home, ".gitconfig"));
+  assert.ok(gitconfig > 1 && args[gitconfig - 2] === "--ro-bind");
+  const copy = fs.readFileSync(args[gitconfig - 1]!, "utf8");
+  assert.match(copy, /name = Tester/);
+  assert.doesNotMatch(copy, /extraheader|c2VjcmV0|tok3n|credential|helper/);
   assert.ok(shown(path.join(home, ".nvm")), "a hidden toolchain folder comes back whole");
   assert.ok(shown(path.join(home, "dev/tools/bin")), "other PATH entries come back alone");
   assert.equal(shown(path.join(home, "dev")), false, "not the folder of projects around them");
@@ -730,3 +741,12 @@ test(
     }
   }
 );
+
+test("in the real sandbox the user's rc file is not there, but its PATH is (review M1)", { skip }, async (t) => {
+  const project = tempDir(t, "colmena-project-");
+  const rc = path.join(os.homedir(), ".bashrc");
+  const visible = await run(project, `test -e ${JSON.stringify(rc)} && echo visible || echo hidden`, ["read-out-cwd"]);
+  assert.match(String(visible.output), /hidden/);
+  const node = await run(project, "command -v node", []);
+  assert.equal(node.ok, true, "tools on the PATH the rc file builds still run");
+});

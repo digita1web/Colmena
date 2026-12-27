@@ -118,22 +118,59 @@ export function setSandboxSupportForTests(support: SandboxSupport | null): void 
   cachedSupport = support;
 }
 
-/** Shell and git configuration, read-only: commands source the rc file, and git needs the user's name. */
+/**
+ * Configuration files that come back read-only. Shell rc files do not: they often export API keys, so
+ * the PATH they build is computed outside and passed in (see shellRcPath). Git's config comes back as
+ * a copy without credentials (see sanitizedGitConfig).
+ */
 const HOME_CONFIG_FILES = [
-  ".bashrc",
-  ".bash_profile",
-  ".bash_aliases",
-  ".profile",
-  ".zshrc",
-  ".zshenv",
   ".inputrc",
-  ".gitconfig",
   ".gitignore_global",
-  ".config/git/config",
   ".config/git/ignore",
   ".config/git/attributes",
   ".editorconfig",
 ];
+
+/** The user's git configuration files, mounted inside as sanitized copies. */
+const HOME_GIT_CONFIG_FILES = [".gitconfig", ".config/git/config"];
+
+/**
+ * Git keys that carry secrets or send requests with them: credential helpers, HTTP headers and
+ * cookies, client keys, proxies, and URL rewrites (which often embed a token). Dropped from the copy.
+ */
+const SECRET_GIT_KEY =
+  /^(credential\.|http\.|https\.|include\.|includeif\.)|\.(insteadof|pushinsteadof|extraheader|password|token|sslkey|sslcert|cookiefile|proxy)$/i;
+
+/** A copy of a git config file without secrets, in the sandbox's state folder; null if unreadable. */
+function sanitizedGitConfig(source: string, stateDir: string): string | null {
+  const listed = spawnSync(resolveExecutable("git"), ["config", "--file", source, "--null", "--list"], {
+    encoding: "utf8",
+    timeout: 5000,
+  });
+  if (listed.status !== 0 || typeof listed.stdout !== "string") return null;
+  const target = path.join(
+    stateDir,
+    "gitconfig",
+    crypto.createHash("sha256").update(source).digest("hex").slice(0, 16)
+  );
+  fs.mkdirSync(path.dirname(target), { recursive: true, mode: 0o700 });
+  const temporary = `${target}.${process.pid}.tmp`;
+  try {
+    fs.writeFileSync(temporary, "", { mode: 0o600 });
+    for (const entry of listed.stdout.split("\0").filter(Boolean)) {
+      const newline = entry.indexOf("\n");
+      const key = newline === -1 ? entry : entry.slice(0, newline);
+      const value = newline === -1 ? "" : entry.slice(newline + 1);
+      if (SECRET_GIT_KEY.test(key) || CREDENTIALS_IN_URL.test(value) || SECRET_VALUE.test(value)) continue;
+      spawnSync(resolveExecutable("git"), ["config", "--file", temporary, "--add", key, value], { timeout: 5000 });
+    }
+    fs.renameSync(temporary, target);
+    return target;
+  } catch {
+    fs.rmSync(temporary, { force: true });
+    return null;
+  }
+}
 
 /** Toolchain folders shell rc files and version managers expect, read-only. Credentials are never among them. */
 const HOME_TOOLCHAINS = [
@@ -498,6 +535,13 @@ export function buildSandboxArgs(options: SandboxCommand, shellPath: string, she
     if (!stats || !readOnlyRoots.some((root) => isInside(root, target))) continue;
     if (stats.isDirectory()) args.push("--tmpfs", target);
     else args.push("--ro-bind", "/dev/null", target);
+  }
+  // Git still knows the user's name and settings, from a copy without credentials.
+  for (const relative of HOME_GIT_CONFIG_FILES) {
+    const source = path.join(home, relative);
+    if (!exists(source)?.isFile()) continue;
+    const copy = sanitizedGitConfig(source, stateDir);
+    if (copy) args.push("--ro-bind", copy, source);
   }
   // What the user chose to show (an ~/.npmrc for a private registry), read-only.
   for (const target of options.allowRead ?? []) {
