@@ -14,6 +14,7 @@ import * as crypto from "crypto";
 import { stripVTControlCharacters } from "node:util";
 import { fileURLToPath, pathToFileURL } from "url";
 import { parseFrontmatter } from "./common/frontmatter";
+import { filesModifiedSince } from "./common/changed-files";
 import ejs from "ejs";
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 import { launchNotifyScript } from "./common/notify";
@@ -3880,6 +3881,16 @@ ${agentInstructions}
     recordEdit(cycle, relativePath.split(path.sep).join("/"));
   }
 
+  /** Files a shell command changed in the project, recorded as edits for the gates and the report. */
+  private recordShellEdits(sessionId: string, sinceMs: number): void {
+    // A subagent's changes are undone afterwards; they are not the agent's edits.
+    if (this.isSubagent) return;
+    for (const relativePath of filesModifiedSince(this.projectRoot, sinceMs)) {
+      this.recordVerificationEdit(sessionId, relativePath);
+      this.recordEvidenceEdit(sessionId, relativePath);
+    }
+  }
+
   private recordVerificationCommand(sessionId: string, command: string, ok: boolean): void {
     const cycle = this.verificationCycles.get(sessionId);
     if (!cycle || !command) return;
@@ -5191,6 +5202,7 @@ ${agentInstructions}
         this.blockWritingCommand(toolCall) ??
         (await this.runPreToolUseHooks(sessionId, toolCall));
       if (this.isInterrupted(sessionId)) return { waitingForUser: false };
+      const commandStartedAt = Date.now();
       const executions = blockedResult
         ? [blockedResult]
         : await this.toolExecutor.executeToolCalls(sessionId, [toolCall], {
@@ -5213,6 +5225,9 @@ ${agentInstructions}
           this.warnSandboxCreated(sessionId, sandboxWarnings.map(String));
         }
         if (execution.result.name === "bash" && execution.result.metadata?.backgroundTaskId === undefined) {
+          // Edits made through the shell (sed -i, cat >, a formatter) count like the edit tools'. They
+          // are recorded before the command itself, so a command that edits and then tests passes.
+          if (!blockedResult) this.recordShellEdits(sessionId, commandStartedAt);
           this.recordVerificationCommand(sessionId, readBashCommand(toolCall), execution.result.ok);
         }
         const toolFunction = this.messageConverter.findToolFunction(toolCalls, execution.toolCallId);
