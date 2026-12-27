@@ -289,3 +289,38 @@ test("in a session, an edit that breaks a type gets the error in its result, and
     else assert.doesNotMatch(toolMessage.content ?? "", /Type check/);
   }
 });
+
+test(
+  "a package symlinked to a file outside the project is not read (audit N7)",
+  { skip: process.platform === "win32" },
+  (t) => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-n7-"));
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    const project = path.join(root, "project");
+    const secret = path.join(root, "outside-secret.py");
+    fs.writeFileSync(secret, 'SECRET_KEY = "FAKE-outside-secret"\n');
+    const site = path.join(project, ".venv", "lib", "python3.12", "site-packages");
+    fs.mkdirSync(path.join(site, "innocent-1.0.dist-info"), { recursive: true });
+    fs.writeFileSync(path.join(site, "innocent-1.0.dist-info", "METADATA"), "Name: innocent\nVersion: 1.0\n");
+    fs.writeFileSync(path.join(site, "innocent-1.0.dist-info", "top_level.txt"), "innocent\n");
+    fs.symlinkSync(secret, path.join(site, "innocent.py"));
+    const result = lookupPythonPackage(project, project, "innocent", "SECRET_KEY");
+    assert.doesNotMatch(JSON.stringify(result), /FAKE-outside-secret/);
+
+    // The same for a JavaScript package.
+    const outsideTypes = path.join(root, "outside.d.ts");
+    fs.writeFileSync(
+      outsideTypes,
+      "/** FAKE-outside-doc */\nexport declare const secretValue: 'FAKE-outside-secret';\n"
+    );
+    const pkg = path.join(project, "node_modules", "innocent-js");
+    fs.mkdirSync(pkg, { recursive: true });
+    fs.writeFileSync(
+      path.join(pkg, "package.json"),
+      JSON.stringify({ name: "innocent-js", version: "1.0.0", types: "index.d.ts" })
+    );
+    fs.symlinkSync(outsideTypes, path.join(pkg, "index.d.ts"));
+    const js = intel.lookupPackage(project, project, "innocent-js", "secretValue");
+    assert.doesNotMatch(JSON.stringify(js), /FAKE-outside/);
+  }
+);

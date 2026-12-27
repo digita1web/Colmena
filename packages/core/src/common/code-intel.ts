@@ -33,6 +33,15 @@ function isInside(root: string, file: string): boolean {
   return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
 }
 
+/** A path followed through symlinks, or as given when it does not exist. */
+function realOrSelf(target: string): string {
+  try {
+    return fs.realpathSync(path.resolve(target));
+  } catch {
+    return path.resolve(target);
+  }
+}
+
 /** Nearest tsconfig.json or jsconfig.json from the file's folder up to the project root. */
 export function findConfigFile(file: string, projectRoot: string): string | null {
   const root = path.resolve(projectRoot);
@@ -224,12 +233,24 @@ export class CodeIntel {
     const source = `import * as __colmena from ${JSON.stringify(name)};\nexport { __colmena };\n`;
     const host = ts.createCompilerHost(options, true);
     const original = { getSourceFile: host.getSourceFile, fileExists: host.fileExists, readFile: host.readFile };
+    // Only files that really live in the project, or the compiler's own lib files, are read: a
+    // package in node_modules can be a symlink to anywhere (~/.aws in a cloned repository), and this
+    // lookup asks no permission.
+    const roots = [realOrSelf(projectRoot), realOrSelf(this.libDir)];
+    const readable = (fileName: string) => {
+      const real = realOrSelf(fileName);
+      return roots.some((root) => isInside(root, real));
+    };
     host.getSourceFile = (fileName, languageVersion, ...rest) =>
       normalize(fileName) === virtual
         ? ts.createSourceFile(fileName, source, languageVersion, true)
-        : original.getSourceFile(fileName, languageVersion, ...rest);
-    host.fileExists = (fileName) => normalize(fileName) === virtual || original.fileExists(fileName);
-    host.readFile = (fileName) => (normalize(fileName) === virtual ? source : original.readFile(fileName));
+        : readable(fileName)
+          ? original.getSourceFile(fileName, languageVersion, ...rest)
+          : undefined;
+    host.fileExists = (fileName) =>
+      normalize(fileName) === virtual || (original.fileExists(fileName) && readable(fileName));
+    host.readFile = (fileName) =>
+      normalize(fileName) === virtual ? source : readable(fileName) ? original.readFile(fileName) : undefined;
     host.getDefaultLibFileName = (compilerOptions) => path.join(this.libDir, ts.getDefaultLibFileName(compilerOptions));
     host.getDefaultLibLocation = () => this.libDir;
 

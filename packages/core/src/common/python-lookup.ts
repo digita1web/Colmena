@@ -43,8 +43,26 @@ function normalizeName(name: string): string {
   return name.toLowerCase().replace(/[-_.]+/g, "-");
 }
 
+/**
+ * The project folder, followed through symlinks, while a lookup runs. A file inside the virtualenv
+ * can be a symlink to anywhere (~/.aws/credentials in a cloned repository), and reading it here
+ * needs no permission: only files that really live in the project are read.
+ */
+let readableRoot: string | null = null;
+
+function insideReadableRoot(file: string): boolean {
+  if (readableRoot === null) return false;
+  try {
+    const relative = path.relative(readableRoot, fs.realpathSync(file));
+    return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
+  } catch {
+    return false;
+  }
+}
+
 function readText(file: string): string | null {
   try {
+    if (!insideReadableRoot(file)) return null;
     if (fs.statSync(file).size > MAX_FILE_BYTES) return null;
     return fs.readFileSync(file, "utf8");
   } catch {
@@ -209,6 +227,24 @@ function allDefinedNames(location: string): string[] {
 
 /** Looks up `name` (a distribution such as "Pillow" or an import name such as "PIL") and optionally a symbol in it. */
 export function lookupPythonPackage(
+  projectRoot: string,
+  fromDir: string,
+  name: string,
+  symbolPath: string | undefined
+): PythonLookup {
+  try {
+    readableRoot = fs.realpathSync(path.resolve(projectRoot));
+  } catch {
+    readableRoot = path.resolve(projectRoot);
+  }
+  try {
+    return lookupInSitePackages(projectRoot, fromDir, name, symbolPath);
+  } finally {
+    readableRoot = null;
+  }
+}
+
+function lookupInSitePackages(
   projectRoot: string,
   fromDir: string,
   name: string,
