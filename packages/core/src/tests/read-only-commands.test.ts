@@ -61,3 +61,53 @@ test("anything that writes, deletes, installs or hides a command is refused", ()
   ])
     assert.equal(isReadOnlyCommand(command), false, command);
 });
+
+test("commands that look read-only but run programs or write files are not read-only (audit A1)", () => {
+  for (const command of [
+    `awk 'BEGIN{system("rm precious.txt")}'`,
+    `awk 'BEGIN{"id" | getline x; print x}'`,
+    "sed -n 'e rm x' file",
+    "sed 's/a/b/e' file",
+    "sed -n '1w out.txt' file",
+    "sed -i 's/a/b/' file",
+    "rg --pre ./x.sh pattern",
+    "rg --pre=./x.sh pattern",
+    "sort -o out.txt in.txt",
+    "sort --output=out.txt in.txt",
+    "sort --compress-program=./x.sh big.txt",
+    "tree -o out.txt",
+    "git diff --output=out.patch",
+    "git diff --ext-diff",
+    "git -ccore.pager=./x.sh log",
+    "git -c core.pager=./x.sh log",
+    "git grep -O./x.sh pattern",
+    "cat <(rm x)",
+    "diff <(ls) >(tee x)",
+    "npm run deploy",
+    "pnpm run release",
+    "less file",
+  ]) {
+    assert.equal(isReadOnlyCommand(command), false, command);
+  }
+});
+
+test("everyday inspection and checks stay read-only", () => {
+  for (const command of [
+    "sed -n '10,20p' src/a.ts",
+    "sed -n '/export/p' src/a.ts",
+    "sed -n '$p' file",
+    "awk '{print $1}' file",
+    "rg -n pattern src",
+    "sort file | uniq -c",
+    "git diff --stat",
+    "git log --oneline -5",
+    "npm run test",
+    "npm run lint",
+    "npm run typecheck",
+    "npm run test:unit",
+    "npm test",
+    "tree -L 2",
+  ]) {
+    assert.equal(isReadOnlyCommand(command), true, command);
+  }
+});

@@ -608,7 +608,8 @@ export function evaluatePermissionScopes(
     addWorkingDirs: [],
   }
 ): PermissionDecision {
-  if (scopes.includes("unknown") && settings.defaultMode !== "allowAll") {
+  // A command with unknown effects might do what a deny rule forbids; with any deny rule, ask.
+  if (scopes.includes("unknown") && (settings.defaultMode !== "allowAll" || settings.deny.length > 0)) {
     return "ask";
   }
   if (scopes.length === 0) {
@@ -640,7 +641,7 @@ export function getPermissionScopesRequiringAsk(
   const result: AskPermissionScope[] = [];
   for (const scope of scopes) {
     if (scope === "unknown") {
-      if (settings.defaultMode !== "allowAll") {
+      if (settings.defaultMode !== "allowAll" || settings.deny.length > 0) {
         result.push(scope);
       }
       continue;

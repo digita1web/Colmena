@@ -932,3 +932,16 @@ test("computeToolCallPermissions can force approval for commands with undeclared
   assert.equal(denied.permissions[0].permission, "deny");
   assert.deepEqual(denied.askPermissions, []);
 });
+
+test("with any deny rule, a command with unknown effects asks instead of running (audit A1)", () => {
+  const settings = {
+    allow: [],
+    deny: ["delete-in-cwd" as const],
+    ask: [],
+    defaultMode: "allowAll" as const,
+    addWorkingDirs: [],
+  };
+  assert.equal(evaluatePermissionScopes(["unknown"], settings), "ask");
+  assert.equal(evaluatePermissionScopes(["unknown"], { ...settings, deny: [] }), "allow");
+  assert.deepEqual(getPermissionScopesRequiringAsk(["unknown"], settings), ["unknown"]);
+});

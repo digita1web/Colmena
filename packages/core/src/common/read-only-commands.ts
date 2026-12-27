@@ -9,7 +9,6 @@ const READ_ONLY_PROGRAMS = new Set([
   "cat",
   "head",
   "tail",
-  "less",
   "wc",
   "ls",
   "tree",
@@ -83,6 +82,14 @@ const GIT_READ_SUBCOMMANDS = new Set([
 
 /** Package-manager subcommands that run the project's own checks. */
 const PACKAGE_SUBCOMMANDS = new Set(["test", "t", "run", "ls", "list", "outdated", "audit", "why", "view", "info"]);
+/** Scripts `npm run` may start: the project's checks, never "deploy" or "release". */
+const CHECK_SCRIPT =
+  /^(test|tests|lint|typecheck|type-check|types|check|tsc|format:check|fmt:check|(test|lint|check|typecheck):[\w:.-]+)$/;
+/** A sed script that only prints: `10,20p`, `$p`, `/pattern/p`. No e, w, W or s///e, which run or write. */
+const SED_PRINT_SCRIPT = /^((\d+|\$|\/[^/]*\/)(,(\d+|\$|\/[^/]*\/))?p)(;(\d+|\$|\/[^/]*\/)(,(\d+|\$|\/[^/]*\/))?p)*$/;
+/** git options that run programs or write files: -c (config such as core.pager), --output, external diff, pager for grep. */
+const GIT_UNSAFE_OPTION =
+  /^(-c|--config-env|--exec-path|--output|--ext-diff|-O|--open-files-in-pager|--upload-pack|--receive-pack)/;
 const NPX_TOOLS = new Set(["tsc", "eslint", "vitest", "jest", "mocha", "prettier", "biome", "oxlint", "knip"]);
 
 const SEPARATOR = /&&|\|\||;|\||&|\n/;
@@ -110,13 +117,30 @@ function segmentIsReadOnly(raw: string): boolean {
   const name = program.split("/").pop() ?? program;
   if (!READ_ONLY_PROGRAMS.has(name)) return false;
   switch (name) {
-    case "sed":
-      return !args.some((arg) => /^-[a-zA-Z]*i/.test(arg) || arg.startsWith("--in-place"));
+    case "sed": {
+      // Only `sed -n '<print script>' files`: other scripts can run commands (e) or write files (w).
+      const flags = args.filter((arg) => arg.startsWith("-"));
+      const [script] = args.filter((arg) => !arg.startsWith("-"));
+      const unquoted = (script ?? "").replace(/^(['"])(.*)\1$/, "$2");
+      return flags.length > 0 && flags.every((flag) => flag === "-n") && SED_PRINT_SCRIPT.test(unquoted);
+    }
+    case "awk":
+      // system() and "cmd" | getline run programs; print > file is refused with every redirection.
+      return !args.some((arg) => /system|getline|\|/.test(arg));
+    case "rg":
+      return !args.some((arg) => arg === "--pre" || arg.startsWith("--pre="));
+    case "sort":
+      return !args.some(
+        (arg) => /^-[a-zA-Z]*o/.test(arg) || arg.startsWith("--output") || arg.startsWith("--compress-program")
+      );
+    case "tree":
+      return !args.some((arg) => arg === "-o" || arg.startsWith("--output"));
     case "find":
       return !args.some((arg) =>
         ["-delete", "-exec", "-execdir", "-ok", "-okdir", "-fprint", "-fprintf", "-fls"].includes(arg)
       );
     case "git": {
+      if (args.some((arg) => GIT_UNSAFE_OPTION.test(arg))) return false;
       const sub = args.find((arg) => !arg.startsWith("-"));
       if (!sub || !GIT_READ_SUBCOMMANDS.has(sub)) return false;
       // Listing branches, tags or remotes reads; creating or deleting them does not.
@@ -131,7 +155,9 @@ function segmentIsReadOnly(raw: string): boolean {
     case "yarn":
     case "bun": {
       const sub = args[0];
-      return sub !== undefined && PACKAGE_SUBCOMMANDS.has(sub);
+      if (sub === undefined || !PACKAGE_SUBCOMMANDS.has(sub)) return false;
+      if (sub === "run") return CHECK_SCRIPT.test(args[1] ?? "");
+      return true;
     }
     case "npx": {
       const tool = args.find((arg) => !arg.startsWith("-"));
@@ -157,8 +183,8 @@ function segmentIsReadOnly(raw: string): boolean {
 
 /** Whether a read-only subagent may run this shell command. */
 export function isReadOnlyCommand(command: string): boolean {
-  // Command substitution can hide any program inside an allowed one.
-  if (/`|\$\(/.test(command)) return false;
+  // Command and process substitution can hide any program inside an allowed one.
+  if (/`|\$\(|<\(|>\(/.test(command)) return false;
   const withoutHarmless = command.replace(HARMLESS_REDIRECTION, " ");
   if (/>/.test(withoutHarmless)) return false;
   return withoutHarmless.split(SEPARATOR).every(segmentIsReadOnly);

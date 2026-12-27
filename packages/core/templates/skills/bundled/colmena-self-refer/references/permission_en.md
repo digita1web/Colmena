@@ -135,7 +135,7 @@ Some things are never taken from a project, even a trusted one:
 - A `defaultMode` looser than yours: a project can switch to `askAll`, never to `allowAll`.
 - Changes to an MCP server you defined: a project server with the same name is ignored. A project's server keeps its sign-in apart, so even at the address of one of yours it does not use your session.
 
-Nor are `~/.colmena` (your settings, keys and list of trusted projects) or the project's `.colmena` written without asking: writing or editing there always asks, even if your permissions say "allow all". And a command the model declares read-only, or without effects, that Colmena does not recognize as read-only counts as having unknown effects: with `askAll` or in Ask mode you are asked before it runs.
+Nor are `~/.colmena` (your settings, keys and list of trusted projects) or the project's `.colmena` written without asking: writing or editing there always asks, even if your permissions say "allow all". And a command the model declares read-only, or without effects, that Colmena does not recognize as read-only counts as having unknown effects: with `askAll`, in Ask mode or with any rule in `deny`, you are asked before it runs, since Colmena cannot tell whether it does what you forbade. That includes programs that look read-only but run or write depending on their options, such as `awk` with `system()`, `sed` beyond `sed -n` printing, `sort -o`, `rg --pre`, `git -c` or `npm run` of a script that is not a check.
 
 Also, no program Colmena starts (the agent's commands, MCP servers, `notify` and `webSearchTool`) gets your Colmena keys in its environment, and a project's MCP server gets none of your variables and cannot use `${VAR}` from your environment in its headers.
 
