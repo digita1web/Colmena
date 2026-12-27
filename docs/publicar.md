@@ -59,6 +59,16 @@ Los arreglos probados se juntan y salen en una versión de parche (0.9.3, 0.9.4�
 
 ## Cada versión
 
+Antes de publicar, todo tiene que describir lo que trae la versión. Es obligatorio en cada lanzamiento: las tiendas muestran la ficha de la versión publicada, y lo que no se actualiza antes queda viejo hasta la siguiente. Revisa uno por uno:
+
+- `CHANGELOG.md`, con la fecha de la versión.
+- `README.md` y su copia en la skill `colmena-self-refer` (`packages/core/templates/skills/bundled/colmena-self-refer/references/`).
+- La ficha de npm: `packages/cli/README.npm.md`.
+- La ficha del Marketplace y de Open VSX: `packages/vscode-ide-companion/README.md`, la descripción de `package.nls.json` y `package.nls.es.json`, y las palabras clave de su `package.json`.
+- La página web `site/index.html`: tarjetas de funciones, número de versión y JSON-LD.
+- `docs/`, en español y en inglés: la guía rápida, la configuración, los permisos, la calidad y la guía propia de cada función nueva, con sus copias en la skill `colmena-self-refer`.
+- La hoja de ruta (`docs/hoja-de-ruta.md`): qué salió y qué sigue.
+
 1. Sube el número de versión en los cuatro `package.json` (el de la raíz, `packages/cli`, `packages/core` y `packages/vscode-ide-companion`), en el lockfile, en el README y en la página `site/index.html` (los enlaces de descarga y el JSON-LD), y escribe sus cambios en `CHANGELOG.md`.
 2. Haz commit y súbelo, y espera a que el CI quede en verde. Una subida normal solo prueba en Linux; antes de una versión, lanza el CI a mano desde https://github.com/digita1web/Colmena/actions/workflows/ci.yml (botón **Run workflow**, rama `main`), que prueba en Linux, Windows y macOS. El flujo de la versión vuelve a probar en Windows y macOS y no publica nada si alguno falla.
 3. En https://github.com/digita1web/Colmena/releases/new crea la versión: etiqueta `v0.9.6` (con la `v` y el mismo número de los `package.json`), título `Colmena 0.9.6` y, como descripción, la sección de esa versión del `CHANGELOG.md`. Elige **Publish release**.
