@@ -60,7 +60,7 @@ Los arreglos probados se juntan y salen en una versión de parche (0.9.3, 0.9.4�
 ## Cada versión
 
 1. Sube el número de versión en los cuatro `package.json` (el de la raíz, `packages/cli`, `packages/core` y `packages/vscode-ide-companion`), en el lockfile, en el README y en la página `site/index.html` (los enlaces de descarga y el JSON-LD), y escribe sus cambios en `CHANGELOG.md`.
-2. Haz commit y súbelo, y espera a que el CI quede en verde.
+2. Haz commit y súbelo, y espera a que el CI quede en verde. Una subida normal solo prueba en Linux; antes de una versión, lanza el CI a mano desde https://github.com/digita1web/Colmena/actions/workflows/ci.yml (botón **Run workflow**, rama `main`), que prueba en Linux, Windows y macOS. El flujo de la versión vuelve a probar en Windows y macOS y no publica nada si alguno falla.
 3. En https://github.com/digita1web/Colmena/releases/new crea la versión: etiqueta `v0.9.6` (con la `v` y el mismo número de los `package.json`), título `Colmena 0.9.6` y, como descripción, la sección de esa versión del `CHANGELOG.md`. Elige **Publish release**.
 4. Sigue el flujo en https://github.com/digita1web/Colmena/actions. Si la etiqueta no coincide con los `package.json`, se detiene antes de publicar nada.
 5. Cuando el flujo termine, entra a https://www.npmjs.com/package/@digita1web/colmena con la cuenta `digita1web`, busca la versión en espera ("staged") y apruébala con tu código de 2FA. Recién entonces se puede instalar. También se puede aprobar desde una terminal con sesión iniciada: `npm stage list @digita1web/colmena` y `npm stage approve <id>`.

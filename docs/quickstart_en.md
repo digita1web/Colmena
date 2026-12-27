@@ -199,6 +199,14 @@ By default it works without asking for each step, so it can read, write and run 
 
 Whatever the permissions, Colmena checks every change before handing it over: tests, lint, type checks, keys written in the code, unsafe commands and vulnerable dependencies. See [quality_en.md](quality_en.md).
 
+## Hooks
+
+A hook is a command of yours that Colmena runs on its own before or after the agent uses a tool, when you write to it or when it is about to finish: format every file it edits, stop a dangerous command, or ask it to run the tests before closing. They go in `hooks` in your `settings.json`, in Claude Code's format. A project's hooks wait for your trust. Examples in [hooks_en.md](hooks_en.md).
+
+## Custom Subagents
+
+Besides Colmena's own subagents you can write yours: a Markdown file in `.colmena/agents/` (or `~/.colmena/agents/`) with a name, a description, its instructions and, optionally, its model. The agent uses one when its description fits the task. They are always read-only. Details in [quality_en.md](quality_en.md#custom-subagents).
+
 ## Task Completion Notifications
 
 Colmena can run a notification script when a task finishes, such as sending a Slack or Telegram message or a system notification.
@@ -212,3 +220,5 @@ For examples, see [notify_en.md](notify_en.md).
 - Write Agent Skills: [agent-skills_en.md](agent-skills_en.md)
 - Configure MCP tools: [mcp_en.md](mcp_en.md)
 - Configure task completion notifications: [notify_en.md](notify_en.md)
+- Hooks: [hooks_en.md](hooks_en.md)
+- Custom subagents: [quality_en.md](quality_en.md#custom-subagents)

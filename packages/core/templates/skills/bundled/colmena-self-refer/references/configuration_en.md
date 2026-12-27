@@ -61,7 +61,7 @@ The following are all the top-level fields supported in `settings.json`, along w
 | `verificationGate` | object | Require the project's own checks to pass after the agent edits code; `checkOnEdit` type-checks each TypeScript file right after it is edited (see [quality_en.md](./quality_en.md)) |
 | `sandbox` | object | Sandbox for the agent's commands on Linux: `enabled` (default `true`), `allowWrite` and `allowRead` to add folders or files; user settings only (see [permission_en.md](./permission_en.md#command-sandbox)) |
 | `qualityReport` | object | Save a quality report after each task that changed files (see [quality_en.md](./quality_en.md)) |
-| `subagents` | object | Read-only subagents to review, plan, debug or explore: `enabled`, `reviewModel`, `planModel`, `debugModel`, `exploreModel`, `autoReview` (`enabled`, `minFiles`, `minLines`) for the automatic review of large changes, `autoDebug` for a check that keeps failing, and `autoPlan` to ask for a plan before a large task (off by default) (see [quality_en.md](./quality_en.md)) |
+| `subagents` | object | Read-only subagents to review, plan, debug or explore: `enabled`, `reviewModel`, `planModel`, `debugModel`, `exploreModel`, `autoReview` (`enabled`, `minFiles`, `minLines`) for the automatic review of large changes, `autoDebug` for a check that keeps failing, and `autoPlan` to ask for a plan before a large task (off by default). Custom subagents are not set here: they are files in `.colmena/agents/` (see [quality_en.md](./quality_en.md#custom-subagents)) |
 
 #### `env` Sub-fields
 

@@ -183,6 +183,14 @@ Por defecto trabaja sin pedir permiso para cada paso, así puede leer, escribir 
 
 Pase lo que pase con los permisos, Colmena revisa cada cambio antes de entregarlo: pruebas, lint, tipos, claves escritas en el código, comandos inseguros y dependencias vulnerables. Eso se explica en [calidad.md](calidad.md).
 
+## Hooks
+
+Un hook es un comando tuyo que Colmena corre solo antes o después de que el agente use una herramienta, cuando le escribes o cuando está por terminar: formatear cada archivo que edita, frenar un comando peligroso o pedirle que corra las pruebas antes de cerrar. Se configuran en `hooks` de tu `settings.json`, con el mismo formato de Claude Code. Los de un proyecto ajeno esperan tu confianza. Ejemplos en [hooks.md](hooks.md).
+
+## Subagentes personalizados
+
+Además de los subagentes que trae Colmena, puedes escribir los tuyos: un archivo Markdown en `.colmena/agents/` (o en `~/.colmena/agents/`) con un nombre, una descripción, sus instrucciones y, si quieres, su modelo. El agente los usa cuando la descripción encaja con la tarea. Siempre trabajan en solo lectura. Detalles en [calidad.md](calidad.md#subagentes-personalizados).
+
 ## Avisos al terminar
 
 Colmena puede correr un script cuando termina una tarea, por ejemplo para mandarte un mensaje por Slack, Telegram o una notificación del sistema. Ejemplos en [notify.md](notify.md).
@@ -195,3 +203,5 @@ Colmena puede correr un script cuando termina una tarea, por ejemplo para mandar
 - Escribir skills: [agent-skills.md](agent-skills.md)
 - Conectar herramientas MCP: [mcp.md](mcp.md)
 - Avisos al terminar: [notify.md](notify.md)
+- Hooks: [hooks.md](hooks.md)
+- Subagentes personalizados: [calidad.md](calidad.md#subagentes-personalizados)

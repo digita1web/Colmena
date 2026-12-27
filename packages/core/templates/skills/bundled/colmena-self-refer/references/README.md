@@ -82,9 +82,11 @@ Para compilar desde el código, ver [Desarrollo](#desarrollo).
 
 **Comandos aislados.** En Linux, cada comando del agente corre dentro de un espacio aislado: no ve los archivos de claves de tu carpeta personal ni las variables de entorno que parecen secretos, solo escribe en el proyecto y no tiene internet salvo que lo pida. Lo que está dentro del propio proyecto, como un archivo `.env`, sí queda a la vista, y la detección de variables secretas se guía por sus nombres y valores, así que no es infalible. Salir del aislamiento siempre te pregunta. Desde la 0.9.4.
 
-**Un proyecto ajeno no ejecuta nada sin tu permiso.** Un repositorio que clonas puede traer su propia configuración, pero los servidores, scripts y variables que arrancarían programas esperan a que confíes en él, y Colmena nunca carga ni ejecuta por su cuenta código de la carpeta abierta.
+**Un proyecto ajeno no ejecuta nada sin tu permiso.** Un repositorio que clonas puede traer su propia configuración, pero los servidores, scripts, hooks y variables que arrancarían programas esperan a que confíes en él, igual que lo que aflojaría una protección o elegiría un modelo caro. Colmena nunca carga ni ejecuta por su cuenta código de la carpeta abierta. La 0.9.6 cerró además todos los hallazgos de una auditoría de seguridad externa y de tres revisiones adversariales propias.
 
 **Un segundo par de ojos con un modelo más fuerte.** Los cambios grandes los revisa otro agente que no vio la conversación, con `deepseek-v4-pro`. El mismo modelo planea las tareas grandes cuando el agente lo pide y busca la causa de una prueba que sigue fallando. Esos subagentes son de solo lectura, y Colmena deshace lo que intenten cambiar. Desde la 0.9.4 también trabajan en segundo plano, como en Claude Code: el agente sigue avanzando mientras ellos revisan o exploran, y recibe sus respuestas antes de terminar.
+
+**Hooks y subagentes a tu medida.** Los hooks corren comandos tuyos en momentos fijos, por ejemplo formatear cada archivo que el agente edita o frenar un comando peligroso antes de que corra. Los subagentes personalizados son revisores o exploradores con tus propias instrucciones y su modelo, en `.colmena/agents/`. Los dos usan el formato de Claude Code. Desde la 0.9.6.
 
 **Evidencia, no promesas.** Cada tarea deja un informe en Markdown y JSON con lo que se comprobó, lo que encontraron las revisiones y un veredicto, ordenado según la norma ISO/IEC 25010:2023. Es evidencia automática, no una certificación.
 
@@ -144,6 +146,7 @@ Escribe `/` dentro de Colmena para ver todos.
 | Instrucciones del proyecto | [AGENTS.md](docs/agents-md.md) |
 | Avisos | [Notificaciones al terminar](docs/notify.md) |
 | Hooks | [Comandos que corren solos en cada paso](docs/hooks.md) |
+| Subagentes personalizados | [Revisores y exploradores con tus instrucciones](docs/calidad.md#subagentes-personalizados) |
 | Arquitectura | [Cómo está hecha](docs/architecture.md) |
 | Hoja de ruta | [Lo que viene](docs/hoja-de-ruta.md) |
 
