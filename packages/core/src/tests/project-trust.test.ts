@@ -536,3 +536,10 @@ test("before trust a project may only make Colmena stricter (audit N8)", (t) => 
     true
   );
 });
+
+test("printableKeepingLines keeps lines and tabs but not escape sequences (audit B5)", async () => {
+  const { printableKeepingLines } = await import("../project-trust");
+  assert.equal(printableKeepingLines("ls\n\tcat x"), "ls\n\tcat x");
+  assert.equal(printableKeepingLines("echo ok\u001b[2K\u001b[1Arm -rf ~"), "echo ok?[2K?[1Arm -rf ~");
+  assert.equal(printableKeepingLines("a‮b​c"), "a?b?c");
+});

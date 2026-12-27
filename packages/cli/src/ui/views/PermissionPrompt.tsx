@@ -2,7 +2,13 @@ import React, { useMemo, useRef, useState } from "react";
 import { Box, Text } from "ink";
 import { useTerminalInput } from "../hooks";
 import { DiffPreview } from "../components/MessageView";
-import { t, type AskPermissionRequest, type AskPermissionScope, type PermissionScope } from "colmena-core";
+import {
+  printableKeepingLines,
+  t,
+  type AskPermissionRequest,
+  type AskPermissionScope,
+  type PermissionScope,
+} from "colmena-core";
 import {
   buildScopePrompts,
   resolvePermissionPrompt,
@@ -90,9 +96,12 @@ function PermissionPromptForm({ requests, planMode = false, onSubmit, onCancel }
           {index + 1}/{prompts.length}
         </Text>
       </Box>
-      <Text bold>{prompt.request.name}</Text>
-      <Text>{prompt.request.command}</Text>
-      {prompt.request.description ? <Text color="#f5a30b">{prompt.request.description}</Text> : null}
+      {/* What the model wrote, shown without control characters that could disguise it. */}
+      <Text bold>{printableKeepingLines(prompt.request.name)}</Text>
+      <Text>{printableKeepingLines(prompt.request.command)}</Text>
+      {prompt.request.description ? (
+        <Text color="#f5a30b">{printableKeepingLines(prompt.request.description)}</Text>
+      ) : null}
       {prompt.request.diff ? (
         <Box marginTop={1}>
           <DiffPreview

@@ -4,6 +4,7 @@
 export {
   describeHeldSetting,
   printable,
+  printableKeepingLines,
   getProjectTrust,
   heldProjectSettings,
   projectSettingsUnderTrust,

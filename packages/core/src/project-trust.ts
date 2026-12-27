@@ -529,6 +529,18 @@ export function printable(value: string): string {
     .replace(/\s{2,}/g, " ");
 }
 
+/**
+ * Like printable, for text that keeps its lines (a multi-line command in a permission prompt): line
+ * breaks and tabs stay, every other control, bidirectional or invisible character is replaced. A
+ * terminal escape sequence in a command could otherwise redraw what the user is approving.
+ */
+export function printableKeepingLines(value: string): string {
+  return value.replace(
+    /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u00ad\u180e\u2028\u2029\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\u3164\ufeff\u{e0000}-\u{e007f}]/gu,
+    "?"
+  );
+}
+
 /** One line per held setting, in the interface language, with control characters replaced. */
 export function describeHeldSetting(item: HeldProjectSetting): string {
   return printable(describeHeldSettingRaw(item));
