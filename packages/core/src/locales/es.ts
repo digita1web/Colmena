@@ -575,7 +575,7 @@ export const es: Messages = {
     otherField: "Otra configuración: {{field}}",
     statuslineOther: "Barra de estado: un proveedor «{{id}}» que Colmena cargaría",
     mcpOther: "Conector «{{name}}» con una definición poco común",
-    title: "La configuración de este proyecto puede ejecutar programas",
+    title: "La configuración de este proyecto necesita tu confianza",
     intro: "{{path}} trae estas partes. Colmena no las usa hasta que confíes en el proyecto:",
     mcpCommand: "Conector «{{name}}»: ejecuta {{command}}",
     mcpRemote: "Conector remoto «{{name}}»: {{url}}",

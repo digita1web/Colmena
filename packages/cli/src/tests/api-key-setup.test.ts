@@ -57,8 +57,9 @@ function write(file: string, data: unknown) {
 
 for (const action of ["save", "skip"] as const) {
   test(`welcome stays above key setup and appears only once after ${action}`, async (t) => {
-    const { app, project } = setup(t);
-    write(project, { model: "deepseek-v4-pro" });
+    // The model in the user's own settings: a project's model waits for trust.
+    const { app, user } = setup(t);
+    write(user, { model: "deepseek-v4-pro" });
     const h = await terminal(t, app(), 80, { rows: 30, incrementalRendering: action === "save" });
     const buffer = h.screen!.buffer.active;
     const contents = () =>

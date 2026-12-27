@@ -573,7 +573,7 @@ export const en = {
     otherField: "Other setting: {{field}}",
     statuslineOther: 'Status line: a provider "{{id}}" Colmena would load',
     mcpOther: 'Remote or local connector "{{name}}" with an unusual definition',
-    title: "This project's settings can run programs",
+    title: "This project's settings need your trust",
     intro: "{{path}} has these settings. Colmena does not use them until you trust this project:",
     mcpCommand: 'Connector "{{name}}": runs {{command}}',
     mcpRemote: 'Remote connector "{{name}}": {{url}}',

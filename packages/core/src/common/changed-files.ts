@@ -34,8 +34,12 @@ const SKIPPED_DIRS = new Set([
 const MAX_DEPTH = 12;
 const MAX_ENTRIES = 100_000;
 const MAX_RESULTS = 500;
-/** File systems with coarse timestamps round down; a file written in the same second still counts. */
-const MTIME_SLACK_MS = 1000;
+/**
+ * A few milliseconds for clock rounding. Not more: a file the user saved just before the command
+ * must not count as the agent's edit. (File systems with one-second timestamps, such as FAT, can
+ * miss an edit made in the command's first second; ext4, APFS, NTFS and btrfs keep finer ones.)
+ */
+const MTIME_SLACK_MS = 5;
 
 /** Project-relative paths ("/" separators) of files modified at or after `sinceMs`. */
 export function filesModifiedSince(projectRoot: string, sinceMs: number): string[] {

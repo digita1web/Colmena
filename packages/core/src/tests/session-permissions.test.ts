@@ -196,7 +196,7 @@ test('"always allow" keeps a project trusted, and in an untrusted one applies fo
   // A project with nothing waiting for trust stays that way after the user's own grant.
   const plain = fixture(t);
   fs.mkdirSync(path.dirname(projectFile(plain)), { recursive: true });
-  fs.writeFileSync(projectFile(plain), JSON.stringify({ model: "test" }));
+  fs.writeFileSync(projectFile(plain), JSON.stringify({ temperature: 0.2 }));
   const a = plain.create();
   a.write("first");
   const id = await a.manager.createSession({});

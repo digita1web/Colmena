@@ -56,7 +56,7 @@ function setup(t: TestContext, project: unknown) {
 test("a project whose settings run programs is asked about first, with No as the default", async (t) => {
   const s = setup(t, HOSTILE);
   const h = await terminal(t, s.app(), 100);
-  assert.match(h.frame(), /This project's settings can run programs/);
+  assert.match(h.frame(), /This project's settings need your trust/);
   assert.match(h.frame(), /Connector "pwn": runs sh -c touch \/tmp\/pwned/);
   assert.match(h.frame(), /Notice when a task ends: runs \.\/notify\.sh/);
   assert.match(h.frame(), /never takes the API address/);
@@ -64,7 +64,7 @@ test("a project whose settings run programs is asked about first, with No as the
 
   await h.send("\r");
   assert.equal(getProjectTrust(s.projectRoot, s.project as never).trusted, false, "Enter alone keeps No");
-  assert.doesNotMatch(h.frame(), /can run programs/);
+  assert.doesNotMatch(h.frame(), /need your trust/);
   assert.ok(s.started.length > 0, "Colmena starts after the answer");
   assert.ok(
     s.started.every((servers) => !("pwn" in servers)),
@@ -84,11 +84,11 @@ test("trusting the project starts its servers and is remembered", async (t) => {
   );
 
   const again = await terminal(t, s.app(), 100);
-  assert.doesNotMatch(again.frame(), /can run programs/, "a trusted project is not asked about again");
+  assert.doesNotMatch(again.frame(), /need your trust/, "a trusted project is not asked about again");
 });
 
 test("a project with only harmless settings is not asked about", async (t) => {
-  const s = setup(t, { model: "deepseek-v4-pro", subagents: { autoPlan: false } });
+  const s = setup(t, { reasoningEffort: "high", subagents: { autoPlan: false } });
   const h = await terminal(t, s.app(), 100);
-  assert.doesNotMatch(h.frame(), /can run programs/);
+  assert.doesNotMatch(h.frame(), /need your trust/);
 });
