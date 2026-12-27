@@ -157,7 +157,7 @@ When a command truly needs something the sandbox blocks, such as `git push` with
 
 Some limits are worth knowing. The project is writable, so what the agent writes in it can run when you use it: a `package.json` script, a test, or the config of a nested Git repository. That is true of any agent. The sandbox keeps it from reading your secrets, using the network without asking and touching anything outside the project, and it protects the main repository's git config and hooks; the rest shows in the changes you review.
 
-Another limit: a command that asked for the network uses the machine's network, which on an X11 desktop lets it talk to the display server. Closing that needs the network through a proxy, planned for a later version.
+Another limit: a command that asked for the network uses the machine's network. On Linux 6.12 or later, with `python3` installed system-wide, Colmena keeps it from connecting to the desktop's internal sockets, such as the X11 display server's, which would otherwise let it read windows and type into them. On older kernels that gap stays open, and on all of them the command can reach the machine's own network services (those listening on `localhost`). Closing it fully needs the network through a proxy, planned for a later version.
 
 It is on by default. If the machine has no bubblewrap, Colmena tells you once and commands run unsandboxed as before; `colmena --doctor` shows the state. It exists only on Linux for now. A project can turn it on, never off or wider. From your user settings you can turn it off, add folders commands may write to, or show a file from your home folder, such as an `~/.npmrc` for a private registry:
 

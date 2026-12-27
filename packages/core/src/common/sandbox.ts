@@ -113,6 +113,40 @@ export function detectSandboxSupport(): SandboxSupport {
   return cachedSupport;
 }
 
+/**
+ * A command with the network shares the host's network namespace, and with it the abstract Unix
+ * sockets of the desktop: X11 (@/tmp/.X11-unix/X0) lets it read windows and type into them. Landlock
+ * (Linux 6.12 and later) can forbid connecting to abstract sockets created outside the sandbox; this
+ * small program applies that and then runs the shell. Python's ctypes is the only dependency, and
+ * python3 lives in the read-only system, outside anything a command can change.
+ */
+const LANDLOCK_SCOPE_PROGRAM = [
+  "import ctypes, os, sys",
+  "libc = ctypes.CDLL(None, use_errno=True)",
+  "class A(ctypes.Structure): _fields_ = [('fs', ctypes.c_uint64), ('net', ctypes.c_uint64), ('scoped', ctypes.c_uint64)]",
+  "a = A(0, 0, 3)",
+  "fd = libc.syscall(444, ctypes.byref(a), ctypes.sizeof(a), 0)",
+  "if fd < 0 or libc.prctl(38, 1, 0, 0, 0) != 0 or libc.syscall(446, fd, 0) != 0: sys.exit(126)",
+  "os.execv(sys.argv[1], sys.argv[1:])",
+].join("\n");
+
+let cachedLandlock: string | null | undefined;
+
+/** The python3 that applies Landlock scoping, when this kernel supports it (ABI 6); probed once. */
+function landlockScoper(): string | null {
+  if (cachedLandlock !== undefined) return cachedLandlock;
+  cachedLandlock = null;
+  if (process.platform !== "linux") return null;
+  const python = ["/usr/bin/python3", "/bin/python3"].find((candidate) => exists(candidate)?.isFile());
+  if (!python) return null;
+  const probe = spawnSync(python, ["-c", "import ctypes; print(ctypes.CDLL(None).syscall(444, None, 0, 1))"], {
+    encoding: "utf8",
+    timeout: 5000,
+  });
+  if (probe.status === 0 && Number(probe.stdout.trim()) >= 6) cachedLandlock = python;
+  return cachedLandlock;
+}
+
 /** Tests replace the probe result. */
 export function setSandboxSupportForTests(support: SandboxSupport | null): void {
   cachedSupport = support;
@@ -596,7 +630,9 @@ export function buildSandboxArgs(options: SandboxCommand, shellPath: string, she
   // Enter the starting folder inside the sandbox. Without this the shell keeps its folder from
   // outside, and relative writes would reach the real folder even where the sandbox made it read-only.
   args.push("--chdir", path.resolve(options.cwd ?? project));
-  args.push("--", shellPath, ...shellArgs);
+  const scoper = options.network ? landlockScoper() : null;
+  if (scoper) args.push("--", scoper, "-c", LANDLOCK_SCOPE_PROGRAM, shellPath, ...shellArgs);
+  else args.push("--", shellPath, ...shellArgs);
   return args;
 }
 

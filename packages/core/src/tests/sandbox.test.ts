@@ -750,3 +750,23 @@ test("in the real sandbox the user's rc file is not there, but its PATH is (revi
   const node = await run(project, "command -v node", []);
   assert.equal(node.ok, true, "tools on the PATH the rc file builds still run");
 });
+
+test(
+  "a sandboxed command with the network cannot reach the desktop's abstract sockets (review H1)",
+  { skip },
+  async (t) => {
+    const project = tempDir(t, "colmena-project-");
+    const net = await import("node:net");
+    const name = `\0colmena-h1-${process.pid}`;
+    const server = net.createServer((socket) => socket.end("hi"));
+    await new Promise<void>((resolve) => server.listen(name, resolve));
+    t.after(() => server.close());
+    const probe = `python3 -c "import socket;s=socket.socket(socket.AF_UNIX);s.connect('\\\\0colmena-h1-${process.pid}');print('connected')"`;
+    const result = await run(project, `${probe} 2>&1 || echo blocked`, ["network"]);
+    const kernel = spawnSync("python3", ["-c", "import ctypes;print(ctypes.CDLL(None).syscall(444,None,0,1))"], {
+      encoding: "utf8",
+    });
+    if (Number(kernel.stdout.trim()) < 6) return; // No Landlock scoping on this kernel: documented limit.
+    assert.doesNotMatch(String(result.output), /connected/);
+  }
+);
