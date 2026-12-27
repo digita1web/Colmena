@@ -1,5 +1,9 @@
+import { spawn } from "child_process";
+import fs from "fs";
 import crossSpawn from "cross-spawn";
+import { childProcessEnv } from "./child-env";
 import { resolveExecutable } from "./executable";
+import { buildSandboxArgs, detectSandboxSupport, sandboxProcessEnv, type ResolvedSandbox } from "./sandbox";
 import { killProcessTree } from "./process-tree";
 import { parseAislopReport, type QualityFinding } from "./quality-gate";
 
@@ -19,6 +23,8 @@ export type QualityCheckRequest = {
   files: readonly string[];
   timeoutMs: number;
   signal?: AbortSignal;
+  /** When on and available, the checker runs in the sandbox: no network, the project read-only. */
+  sandbox?: ResolvedSandbox;
 };
 
 /**
@@ -60,12 +66,48 @@ export function runQualityCheck(request: QualityCheckRequest): Promise<QualityCh
       resolve(result);
     };
 
-    const child = spawnChecker(request.command, buildAislopArgs(request.files), {
-      cwd: request.projectRoot,
-      shell: false,
-      stdio: ["ignore", "pipe", "ignore"],
-      env: { ...process.env, AISLOP_NO_TELEMETRY: "1", DO_NOT_TRACK: "1", NO_COLOR: "1" },
-    });
+    // The checker reads the project's files and may read its configuration, so it gets no secrets
+    // and, where the sandbox runs, no network and no way to change anything.
+    const env: NodeJS.ProcessEnv = {
+      ...sandboxProcessEnv(childProcessEnv(process.env)),
+      AISLOP_NO_TELEMETRY: "1",
+      DO_NOT_TRACK: "1",
+      NO_COLOR: "1",
+    };
+    const support = request.sandbox?.enabled ? detectSandboxSupport() : null;
+    const checker = resolveChecker(request.command, request.projectRoot, env);
+    const child =
+      support?.available && fs.existsSync(checker)
+        ? spawn(
+            support.command,
+            buildSandboxArgs(
+              {
+                projectRoot: request.projectRoot,
+                network: false,
+                readOnlyProject: true,
+                cwd: request.projectRoot,
+                allowWrite: [],
+                allowRead: request.sandbox?.allowRead,
+                envNames: Object.keys(env),
+                env,
+                pathValue: env.PATH ?? "",
+              },
+              checker,
+              buildAislopArgs(request.files)
+            ),
+            {
+              cwd: request.projectRoot,
+              stdio: ["ignore", "pipe", "ignore"],
+              env,
+              detached: process.platform !== "win32",
+            }
+          )
+        : spawnChecker(request.command, buildAislopArgs(request.files), {
+            cwd: request.projectRoot,
+            shell: false,
+            stdio: ["ignore", "pipe", "ignore"],
+            env,
+          });
     const stop = () => {
       if (typeof child.pid === "number") killProcessTree(child.pid, "SIGTERM", { killGroupOnNonWindows: false });
       else child.kill();

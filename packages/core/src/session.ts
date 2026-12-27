@@ -3825,6 +3825,7 @@ ${agentInstructions}
         files: [...changes.keys()],
         timeoutMs: settings.timeoutMs,
         signal,
+        sandbox: this.sandboxPolicy(),
       });
       if (result.status === "unavailable") this.qualityCheckerUnavailable = true;
       else if (result.status === "failed") {
