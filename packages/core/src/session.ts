@@ -1,4 +1,5 @@
 import { getProjectTrust, trustProject } from "./project-trust";
+import { readRegularFile } from "./common/safe-read";
 import {
   getProjectConfigDir,
   getProjectConfigDisplayDir,
@@ -3781,7 +3782,7 @@ ${agentInstructions}
     if (cycle.before.has(absolutePath)) return;
     try {
       if (fs.statSync(absolutePath).size > MAX_QUALITY_FILE_BYTES) return;
-      cycle.before.set(absolutePath, fs.readFileSync(absolutePath, "utf8"));
+      cycle.before.set(absolutePath, readRegularFile(absolutePath));
     } catch (error) {
       // A file that does not exist yet is being created; any other read error leaves it unchecked.
       if ((error as NodeJS.ErrnoException).code === "ENOENT") cycle.before.set(absolutePath, null);
@@ -3797,7 +3798,7 @@ ${agentInstructions}
       let current: string;
       try {
         if (fs.statSync(absolutePath).size > MAX_QUALITY_FILE_BYTES) continue;
-        current = fs.readFileSync(absolutePath, "utf8");
+        current = readRegularFile(absolutePath);
       } catch {
         continue; // deleted since the edit
       }
@@ -4928,7 +4929,7 @@ ${agentInstructions}
       if (!fs.existsSync(filePath)) {
         return null;
       }
-      const content = fs.readFileSync(filePath, "utf8").trim();
+      const content = readRegularFile(filePath).trim();
       return content || null;
     } catch {
       return null;
@@ -5414,7 +5415,7 @@ ${agentInstructions}
     if (!isCheckableFile(absolutePath) || !this.editCheckEnabled() || !getCodeIntelClient().available) return;
     try {
       if (fs.statSync(absolutePath).size > MAX_EDIT_CHECK_BYTES) return;
-      store.set(absolutePath, fs.readFileSync(absolutePath, "utf8"));
+      store.set(absolutePath, readRegularFile(absolutePath));
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") store.set(absolutePath, null);
     }
@@ -5435,7 +5436,7 @@ ${agentInstructions}
     store.delete(filePath);
     let after: string;
     try {
-      after = fs.readFileSync(filePath, "utf8");
+      after = readRegularFile(filePath);
     } catch {
       return;
     }

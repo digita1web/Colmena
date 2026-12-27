@@ -3,8 +3,8 @@
  * the project's checks pass, and hands its findings to the agent. Small changes skip it, because a
  * review costs several times the task.
  */
+import { readRegularFile } from "./safe-read";
 import { spawnSync } from "child_process";
-import { readFileSync } from "fs";
 import { join } from "path";
 import { needsVerification } from "./verification-gate";
 import { resolveExecutable } from "./executable";
@@ -110,7 +110,7 @@ export function collectChangeDiff(projectRoot: string, files: readonly string[])
   for (const file of files) {
     let current: string | null;
     try {
-      current = readFileSync(join(projectRoot, file), "utf8");
+      current = readRegularFile(join(projectRoot, file));
     } catch {
       current = null;
     }

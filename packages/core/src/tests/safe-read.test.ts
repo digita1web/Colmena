@@ -4,6 +4,8 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { spawnSync } from "node:child_process";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
 import { readFileInside } from "../common/safe-read";
 
 test(
@@ -33,3 +35,21 @@ test("a FIFO is refused instead of hanging the lookup (re-review 7)", { skip: pr
   spawnSync("mkfifo", [fifo]);
   assert.equal(readFileInside(fifo, [root]), undefined);
 });
+
+test(
+  "a FIFO named AGENTS.md or tsconfig.json does not hang Colmena (round 3)",
+  { skip: process.platform === "win32" },
+  async (t) => {
+    const { readRegularFile } = await import("../common/safe-read");
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-fifo-"));
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    for (const name of ["AGENTS.md", "tsconfig.json"]) spawnSync("mkfifo", [path.join(root, name)]);
+    assert.throws(() => readRegularFile(path.join(root, "AGENTS.md")), /Not a regular file/);
+    const ts = await import("typescript");
+    const { CodeIntel } = await import("../common/code-intel");
+    fs.writeFileSync(path.join(root, "a.ts"), "export const x = 1;\n");
+    const intel = new CodeIntel(ts, path.dirname(require.resolve("typescript/lib/lib.d.ts")));
+    const result = intel.checkFile(root, path.join(root, "a.ts"), null, "export const x: string = 1;\n");
+    assert.equal(result.status, "skipped");
+  }
+);

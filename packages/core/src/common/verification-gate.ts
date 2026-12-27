@@ -6,6 +6,7 @@
  * permission rules still apply and a cloned project cannot make Colmena execute anything. The gate
  * only watches which commands ran, in what order, and whether they succeeded.
  */
+import { readRegularFile } from "./safe-read";
 import fs from "fs";
 import path from "path";
 
@@ -90,7 +91,7 @@ function customCheck(command: string): VerificationCheck {
 
 function readText(file: string): string | null {
   try {
-    return fs.readFileSync(file, "utf8");
+    return readRegularFile(file);
   } catch {
     return null;
   }

@@ -7,7 +7,7 @@
  * The compiler module is passed in, so this file can run in a worker thread or, in tests, inline.
  */
 import fs from "fs";
-import { readFileInside } from "./safe-read";
+import { readFileInside, readRegularFile } from "./safe-read";
 import path from "path";
 import type * as TS from "typescript";
 
@@ -38,13 +38,12 @@ function isInside(root: string, file: string): boolean {
  * A file's text, only when it is a regular file: reading a FIFO a command left in the project would
  * block the worker forever (stat does not).
  */
-function readRegular(ts: typeof TS, fileName: string): string | undefined {
+function readRegular(_ts: typeof TS, fileName: string): string | undefined {
   try {
-    if (!fs.statSync(fileName).isFile()) return undefined;
+    return readRegularFile(fileName);
   } catch {
     return undefined;
   }
-  return ts.sys.readFile(fileName);
 }
 
 /** A path followed through symlinks, or as given when it does not exist. */
@@ -76,9 +75,18 @@ function normalize(file: string): string {
 }
 
 function parseConfig(ts: TsModule, configPath: string): ParsedConfig | null {
-  const read = ts.readConfigFile(configPath, ts.sys.readFile);
+  // tsconfig.json and every file it extends are read without waiting on a FIFO.
+  const readFile = (fileName: string) => {
+    try {
+      return readRegularFile(fileName);
+    } catch {
+      return undefined;
+    }
+  };
+  const read = ts.readConfigFile(configPath, readFile);
   if (read.error || !read.config) return null;
-  const parsed = ts.parseJsonConfigFileContent(read.config, ts.sys, path.dirname(configPath), undefined, configPath);
+  const host = { ...ts.sys, readFile };
+  const parsed = ts.parseJsonConfigFileContent(read.config, host, path.dirname(configPath), undefined, configPath);
   const references = (parsed.projectReferences ?? []).map((reference) =>
     fs.existsSync(reference.path) && fs.statSync(reference.path).isDirectory()
       ? path.join(reference.path, "tsconfig.json")

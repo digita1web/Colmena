@@ -55,3 +55,21 @@ export function readFileInside(file: string, roots: readonly string[], maxBytes 
     if (fd !== undefined) fs.closeSync(fd);
   }
 }
+
+/**
+ * Reads a file like fs.readFileSync(file, "utf8"), but refuses anything that is not a regular file
+ * without waiting on it: a FIFO a sandboxed command left in the project (AGENTS.md, tsconfig.json,
+ * package.json) would otherwise block Colmena forever. Errors are thrown like readFileSync's, so
+ * callers that look at ENOENT keep working.
+ */
+export function readRegularFile(file: string, maxBytes = 20_000_000): string {
+  const fd = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK ?? 0));
+  try {
+    const stats = fs.fstatSync(fd);
+    if (!stats.isFile()) throw Object.assign(new Error(`Not a regular file: ${file}`), { code: "ENOTREG" });
+    if (stats.size > maxBytes) throw Object.assign(new Error(`File too large: ${file}`), { code: "EFBIG" });
+    return fs.readFileSync(fd, "utf8");
+  } finally {
+    fs.closeSync(fd);
+  }
+}
