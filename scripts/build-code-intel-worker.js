@@ -30,4 +30,8 @@ export async function buildCodeIntelWorker(outDir) {
   for (const file of readdirSync(libSource)) {
     if (/^lib\..*\.d\.ts$/.test(file)) cpSync(join(libSource, file), join(libDest, file));
   }
+  // TypeScript is Apache 2.0: its license and third-party notices travel with the files we ship.
+  for (const notice of ["LICENSE.txt", "ThirdPartyNoticeText.txt"]) {
+    cpSync(join(dirname(libSource), notice), join(libDest, notice));
+  }
 }

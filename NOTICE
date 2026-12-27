@@ -56,3 +56,11 @@ Protocol TypeScript client (@modelcontextprotocol/client and
 @modelcontextprotocol/core, https://github.com/modelcontextprotocol/typescript-sdk),
 licensed under the Apache License, Version 2.0, with parts contributed under the
 MIT License as described in that project's LICENSE file.
+
+-------------------------------------------------------------------------------
+
+The command-line package and the VS Code extension bundle the TypeScript
+compiler (https://github.com/microsoft/TypeScript) in code-intel-worker.cjs
+and ship its lib.*.d.ts files in ts-lib/. TypeScript is Copyright (c) Microsoft
+Corporation, licensed under the Apache License, Version 2.0; its LICENSE.txt and
+ThirdPartyNoticeText.txt are included in ts-lib/.
