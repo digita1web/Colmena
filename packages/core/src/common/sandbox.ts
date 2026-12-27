@@ -916,29 +916,85 @@ function projectStateDir(project: string, home: string = os.homedir()): string {
 }
 
 /**
- * Moves `relative` out of the project into a quarantine folder of the sandbox's own, keeping its
- * path. Nothing is deleted: a folder an editor created while the command ran (a .vscode) is still
- * there for the user to take back. Returns where it went, or null when it could not be moved.
+ * Everything below changes files a sandboxed command may still be touching (a background command
+ * keeps running): it could swap a folder for a symlink between a check and a use. So nothing is done
+ * by path. Each folder is opened component by component with O_NOFOLLOW from the project's own
+ * descriptor, and every rename, read and write goes through /proc/self/fd/N/<name>, which names that
+ * opened folder and nothing else. This needs Linux, as the sandbox itself does.
  */
-function quarantine(project: string, relative: string, batch: string): string | null {
-  const source = path.join(project, relative);
-  const target = path.join(projectStateDir(project), "quarantine", batch, relative);
-  // Only what really lives in the project moves: a folder on the way that is a symlink (a .git/hooks
-  // pointing at ~/.ssh) would otherwise carry the rename out of the project. The entry itself may be
-  // a symlink; rename moves the link, never what it points to.
-  if (!parentInsideProject(project, source)) return null;
+const DIR_FLAGS = fs.constants.O_RDONLY | fs.constants.O_DIRECTORY | fs.constants.O_NOFOLLOW;
+
+/** An open folder of the project, reached without following any symlink; null if one is in the way. */
+function openProjectDir(project: string, relativeDir: string): number | null {
+  let fd: number;
   try {
-    fs.mkdirSync(path.dirname(target), { recursive: true, mode: 0o700 });
-    try {
-      fs.renameSync(source, target);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EXDEV") throw error;
-      fs.cpSync(source, target, { recursive: true, dereference: false, verbatimSymlinks: true });
-      fs.rmSync(source, { recursive: true, force: true });
-    }
-    return target;
+    fd = fs.openSync(project, fs.constants.O_RDONLY | fs.constants.O_DIRECTORY);
   } catch {
     return null;
+  }
+  for (const part of relativeDir.split(/[\\/]/).filter(Boolean)) {
+    try {
+      const next = fs.openSync(`/proc/self/fd/${fd}/${part}`, DIR_FLAGS);
+      fs.closeSync(fd);
+      fd = next;
+    } catch {
+      fs.closeSync(fd);
+      return null;
+    }
+  }
+  return fd;
+}
+
+function inDir(fd: number, name: string): string {
+  return `/proc/self/fd/${fd}/${name}`;
+}
+
+function lstatIn(fd: number, name: string): fs.Stats | null {
+  try {
+    return fs.lstatSync(inDir(fd, name));
+  } catch {
+    return null;
+  }
+}
+
+function randomName(prefix: string): string {
+  return `${prefix}${crypto.randomBytes(12).toString("hex")}`;
+}
+
+/**
+ * Moves the entry `name` of an opened folder into the quarantine of the sandbox's own, keeping
+ * `relative` as its path there. rename moves the entry itself, a link as a link. When the quarantine
+ * is on another file system, the entry is renamed in place instead, under a name nothing reads:
+ * nothing is copied and deleted, which a swap during the copy could turn against the user's files.
+ * Returns where it went, or null when it could not be moved.
+ */
+function quarantineIn(project: string, fd: number, name: string, relative: string, batch: string): string | null {
+  const target = path.join(projectStateDir(project), "quarantine", batch, relative);
+  try {
+    fs.mkdirSync(path.dirname(target), { recursive: true, mode: 0o700 });
+    if (fs.existsSync(target)) return null;
+    fs.renameSync(inDir(fd, name), target);
+    return target;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EXDEV") return null;
+    try {
+      const aside = randomName(".colmena-quarantined-");
+      fs.renameSync(inDir(fd, name), inDir(fd, aside));
+      return path.join(path.dirname(path.join(project, relative)), aside);
+    } catch {
+      return null;
+    }
+  }
+}
+
+/** Moves `relative` (a file or folder of the project) into quarantine. */
+function quarantine(project: string, relative: string, batch: string): string | null {
+  const fd = openProjectDir(project, path.dirname(relative));
+  if (fd === null) return null;
+  try {
+    return quarantineIn(project, fd, path.basename(relative), relative, batch);
+  } finally {
+    fs.closeSync(fd);
   }
 }
 
@@ -957,79 +1013,86 @@ const SAFE_GIT_CONFIG_KEYS = [
   /^extensions\.(objectformat|refstorage)$/,
 ];
 
-/** Whether the folder holding `target`, with every symlink followed, is inside the project. */
-function parentInsideProject(project: string, target: string): boolean {
+const MINIMAL_GIT_CONFIG = "[core]\n\trepositoryformatversion = 0\n\tbare = false\n";
+
+/** Writes `content` as `name` in an opened folder: a new random name with O_EXCL, renamed over it. */
+function replaceIn(fd: number, name: string, content: string): void {
+  const temporary = randomName(".colmena-");
   try {
-    return isInside(fs.realpathSync(project), fs.realpathSync(path.dirname(target)));
-  } catch {
-    return false;
+    fs.writeFileSync(inDir(fd, temporary), content, { flag: "wx", mode: 0o644 });
+    fs.renameSync(inDir(fd, temporary), inDir(fd, name));
+  } finally {
+    fs.rmSync(inDir(fd, temporary), { force: true });
   }
 }
 
-/**
- * Writes `content` as `target` without ever following a symlink: the file is created under a random
- * name with O_EXCL (which fails on an existing name, link or not) and renamed over the target, which
- * replaces the directory entry itself. A command could have planted links in that folder.
- */
-function replaceFileSafely(project: string, target: string, content: string): void {
-  if (!parentInsideProject(project, target)) throw new Error("outside the project");
-  const temporary = path.join(path.dirname(target), `.colmena-${crypto.randomBytes(16).toString("hex")}`);
+/** The text of a regular file of an opened folder, without following a link or waiting on a FIFO. */
+function readRegularIn(fd: number, name: string, maxBytes = 1_000_000): string | null {
+  let file: number | undefined;
   try {
-    fs.writeFileSync(temporary, content, { flag: "wx", mode: 0o644 });
-    fs.renameSync(temporary, target);
+    file = fs.openSync(inDir(fd, name), fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
+    const stats = fs.fstatSync(file);
+    if (!stats.isFile() || stats.size > maxBytes) return null;
+    return fs.readFileSync(file, "utf8");
+  } catch {
+    return null;
   } finally {
-    fs.rmSync(temporary, { force: true });
+    if (file !== undefined) fs.closeSync(file);
   }
 }
 
 /** Rewrites a new repository's config keeping only SAFE_GIT_CONFIG_KEYS. Returns the dropped keys. */
-function neutralizeGitConfig(project: string, gitDir: string, batch: string): string[] | null {
-  const config = path.join(gitDir, "config");
-  const stats = lexists(config) ? fs.lstatSync(config) : null;
+function neutralizeGitConfig(project: string, gitFd: number, relative: string, batch: string): string[] | null {
+  const stats = lstatIn(gitFd, "config");
   if (!stats) return [];
-  // A config that is a link (or anything but a plain file) is not read, so a link to a host file
-  // cannot be copied into the project: it goes aside and the repository gets the minimal config.
-  if (!stats.isFile()) {
-    if (!quarantine(project, path.relative(project, config), batch)) return null;
+  const text = stats.isFile() ? readRegularIn(gitFd, "config") : null;
+  // A config that is a link, a FIFO or anything but a plain file is not read: it goes aside and the
+  // repository gets the minimal config.
+  if (text === null) {
+    if (!quarantineIn(project, gitFd, "config", `${relative}/config`, batch)) return null;
     try {
-      replaceFileSafely(project, config, "[core]\n\trepositoryformatversion = 0\n\tbare = false\n");
-      return ["config (not a regular file)"];
+      replaceIn(gitFd, "config", MINIMAL_GIT_CONFIG);
+      return ["config (not a readable regular file)"];
     } catch {
       return null;
     }
   }
-  const git = resolveExecutable("git", project);
-  // Reading a config file with --file runs nothing and follows no include.
-  const listed = spawnSync(git, ["config", "--file", config, "--null", "--list"], { encoding: "utf8", timeout: 5000 });
-  if (listed.status !== 0 || typeof listed.stdout !== "string") return null;
-  const entries = listed.stdout
-    .split("\0")
-    .filter(Boolean)
-    .map((entry) => {
-      const newline = entry.indexOf("\n");
-      return newline === -1 ? [entry, ""] : [entry.slice(0, newline), entry.slice(newline + 1)];
-    });
-  const dropped = entries
-    .filter(([key]) => !SAFE_GIT_CONFIG_KEYS.some((pattern) => pattern.test(key)))
-    .map(([key]) => key);
-  if (dropped.length === 0) return [];
-  // The new config is built in a folder of Colmena's own, which no sandboxed command can reach, and
-  // only then copied into the repository.
+  // The copy is parsed and rebuilt in a folder of Colmena's own, which no sandboxed command reaches.
   let workDir: string | null = null;
   try {
     const stateDir = projectStateDir(project);
     fs.mkdirSync(stateDir, { recursive: true, mode: 0o700 });
     workDir = fs.mkdtempSync(path.join(stateDir, "git-config-"));
+    const original = path.join(workDir, "original");
     const rewritten = path.join(workDir, "config");
+    fs.writeFileSync(original, text, { flag: "wx", mode: 0o600 });
+    const git = resolveExecutable("git", project);
+    // Reading a config file with --file runs nothing and follows no include.
+    const listed = spawnSync(git, ["config", "--file", original, "--null", "--list"], {
+      encoding: "utf8",
+      timeout: 5000,
+    });
+    if (listed.status !== 0 || typeof listed.stdout !== "string") return null;
+    const entries = listed.stdout
+      .split("\0")
+      .filter(Boolean)
+      .map((entry) => {
+        const newline = entry.indexOf("\n");
+        return newline === -1 ? [entry, ""] : [entry.slice(0, newline), entry.slice(newline + 1)];
+      });
+    const dropped = entries
+      .filter(([key]) => !SAFE_GIT_CONFIG_KEYS.some((pattern) => pattern.test(key)))
+      .map(([key]) => key);
+    if (dropped.length === 0) return [];
     fs.writeFileSync(rewritten, "", { flag: "wx", mode: 0o600 });
     for (const [key, value] of entries) {
       if (!SAFE_GIT_CONFIG_KEYS.some((pattern) => pattern.test(key))) continue;
       const added = spawnSync(git, ["config", "--file", rewritten, "--add", key, value], { timeout: 5000 });
-      if (added.status !== 0) throw new Error(`git config --add ${key} failed`);
+      if (added.status !== 0) return null;
     }
     const content = fs.readFileSync(rewritten, "utf8");
-    if (!quarantine(project, path.relative(project, config), batch)) throw new Error("quarantine failed");
-    replaceFileSafely(project, config, content);
+    if (!quarantineIn(project, gitFd, "config", `${relative}/config`, batch)) return null;
+    replaceIn(gitFd, "config", content);
     return dropped;
   } catch {
     return null;
@@ -1045,61 +1108,97 @@ function neutralizeGitConfig(project: string, gitDir: string, batch: string): st
  * the user's to keep. Returns what changed, or null when something could not be made safe.
  */
 function neutralizeNewRepository(project: string, relative: string, batch: string): string[] | null {
-  const gitPath = path.join(project, relative);
-  const stats = lexists(gitPath) ? fs.lstatSync(gitPath) : null;
-  if (!stats) return [];
-  if (!stats.isDirectory()) return quarantine(project, relative, batch) ? [relative] : null;
-  const changed: string[] = [];
-  let failed = false;
-  const hooks = path.join(gitPath, "hooks");
-  const hooksStats = lexists(hooks) ? fs.lstatSync(hooks) : null;
-  if (hooksStats && !hooksStats.isDirectory()) {
-    // A hooks "folder" that is a link is moved as the link: its target is never entered.
-    if (quarantine(project, path.join(relative, "hooks"), batch)) changed.push(`${relative}/hooks`);
-    else failed = true;
-  } else {
-    for (const entry of safeReaddir(hooks)) {
-      if (entry.endsWith(".sample")) continue;
-      if (quarantine(project, path.join(relative, "hooks", entry), batch)) changed.push(`${relative}/hooks/${entry}`);
-      else failed = true;
+  const parentFd = openProjectDir(project, path.dirname(relative));
+  if (parentFd === null) return null;
+  try {
+    const name = path.basename(relative);
+    const stats = lstatIn(parentFd, name);
+    if (!stats) return [];
+    if (!stats.isDirectory()) return quarantineIn(project, parentFd, name, relative, batch) ? [relative] : null;
+    let gitFd: number;
+    try {
+      gitFd = fs.openSync(inDir(parentFd, name), DIR_FLAGS);
+    } catch {
+      return null;
     }
+    try {
+      const changed: string[] = [];
+      let failed = false;
+      const hooks = lstatIn(gitFd, "hooks");
+      if (hooks && !hooks.isDirectory()) {
+        // A hooks "folder" that is a link is moved as the link: its target is never entered.
+        if (quarantineIn(project, gitFd, "hooks", `${relative}/hooks`, batch)) changed.push(`${relative}/hooks`);
+        else failed = true;
+      } else if (hooks) {
+        let hooksFd: number | null = null;
+        try {
+          hooksFd = fs.openSync(inDir(gitFd, "hooks"), DIR_FLAGS);
+          for (const entry of fs.readdirSync(inDir(hooksFd, "."))) {
+            if (entry.endsWith(".sample")) continue;
+            if (quarantineIn(project, hooksFd, entry, `${relative}/hooks/${entry}`, batch))
+              changed.push(`${relative}/hooks/${entry}`);
+            else failed = true;
+          }
+        } catch {
+          failed = true;
+        } finally {
+          if (hooksFd !== null) fs.closeSync(hooksFd);
+        }
+      }
+      for (const entry of ["commondir", "config.worktree"]) {
+        if (!lstatIn(gitFd, entry)) continue;
+        if (quarantineIn(project, gitFd, entry, `${relative}/${entry}`, batch)) changed.push(`${relative}/${entry}`);
+        else failed = true;
+      }
+      const dropped = neutralizeGitConfig(project, gitFd, relative, batch);
+      if (dropped === null) failed = true;
+      else changed.push(...dropped.map((key) => `${relative}/config: ${key}`));
+      return failed ? null : changed;
+    } finally {
+      fs.closeSync(gitFd);
+    }
+  } catch {
+    return null;
+  } finally {
+    fs.closeSync(parentFd);
   }
-  for (const name of ["commondir", "config.worktree"]) {
-    if (!lexists(path.join(gitPath, name))) continue;
-    if (quarantine(project, path.join(relative, name), batch)) changed.push(`${relative}/${name}`);
-    else failed = true;
-  }
-  const dropped = neutralizeGitConfig(project, gitPath, batch);
-  if (dropped === null) failed = true;
-  else changed.push(...dropped.map((key) => `${relative}/config: ${key}`));
-  return failed ? null : changed;
 }
 
 /**
  * After a sandboxed command, foreground or background. Protected folders and files it created at the
  * project root (a .vscode task that runs on folder open, a .git/commondir that points git at another
- * config, a .code-workspace) are removed: they did not exist before, so nothing of the user's is lost.
- * New Git repositories are never deleted, since one could hold real history; they are reported to
- * the user, whose git would obey their config. Notes are written for the model, in English.
+ * config, a .code-workspace) are moved to quarantine: they did not exist before, so nothing of the
+ * user's is lost. New Git repositories are never deleted, since one could hold real history; what in
+ * them would run programs goes to quarantine, and they are reported to the user. It never throws: a
+ * failure on one repository is reported and the next one is still checked. Notes are for the model.
  */
 export function inspectAfterCommand(projectRoot: string, before: ProjectSnapshot): CommandInspection {
   const project = path.resolve(projectRoot);
   const notes: string[] = [];
   const warnings: string[] = [];
   const removed: string[] = [];
-  const batch = new Date().toISOString().replace(/[:.]/g, "-");
-  for (const relative of protectedNamesPresent(project)) {
-    if (before.existing.has(relative) || writtenByFileTool(path.join(project, relative), before.takenAt)) continue;
-    if (quarantine(project, relative, batch)) removed.push(relative);
-    else warnings.push(relative);
-  }
+  const batch = `${new Date().toISOString().replace(/[:.]/g, "-")}-${crypto.randomBytes(4).toString("hex")}`;
   const quarantineDir = path.join(projectStateDir(project), "quarantine", batch);
+  try {
+    for (const relative of protectedNamesPresent(project)) {
+      if (before.existing.has(relative) || writtenByFileTool(path.join(project, relative), before.takenAt)) continue;
+      if (quarantine(project, relative, batch)) removed.push(relative);
+      else warnings.push(relative);
+    }
+  } catch {
+    warnings.push("(colmena: protected folders could not all be checked)");
+  }
   if (removed.length > 0) {
     notes.push(
       `[colmena] Removed ${removed.join(", ")} from the project (kept in ${quarantineDir}): sandboxed commands may not create these, because git, editors or other tools would run programs from them outside the sandbox. If the user asked for one, create it with the write tool, which asks the user first.`
     );
   }
-  const after = gitEntries(project);
+  let after: { paths: Set<string>; complete: boolean };
+  try {
+    after = gitEntries(project);
+  } catch {
+    after = { paths: new Set(), complete: false };
+  }
   if (!before.complete || !after.complete) {
     // A repository created past the limits would go unnoticed: say so instead of implying all is well.
     warnings.push(SANDBOX_WALK_INCOMPLETE);
@@ -1109,7 +1208,12 @@ export function inspectAfterCommand(projectRoot: string, before: ProjectSnapshot
   }
   const added = [...after.paths].filter((relative) => !before.repositories.has(relative));
   for (const relative of added) {
-    const changed = neutralizeNewRepository(project, relative, batch);
+    let changed: string[] | null;
+    try {
+      changed = neutralizeNewRepository(project, relative, batch);
+    } catch {
+      changed = null;
+    }
     // Reported whether or not anything was dropped: the user's git will work in this repository.
     warnings.push(relative);
     if (changed === null) {
@@ -1118,7 +1222,7 @@ export function inspectAfterCommand(projectRoot: string, before: ProjectSnapshot
       );
     } else if (changed.length > 0) {
       notes.push(
-        `[colmena] This command created Git metadata at ${relative}. Settings and hooks that would run programs in the user's git were moved to ${quarantineDir}: ${changed.slice(0, 8).join(", ")}.`
+        `[colmena] This command created Git metadata at ${relative}. Settings and hooks that would run programs in the user's git were moved aside (${quarantineDir}): ${changed.slice(0, 8).join(", ")}.`
       );
     } else {
       notes.push(
