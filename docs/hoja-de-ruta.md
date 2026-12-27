@@ -17,18 +17,21 @@ La aprobamos el 23 de diciembre de 2026 y avanzamos en este orden.
 - Medición del revisor: se queda en `deepseek-v4-pro` y solo revisa los cambios grandes (3 archivos u 80 líneas).
 - Versión 0.8.0 publicada en GitHub (24 de diciembre de 2026), con la extensión y el instalador del comando adjuntos.
 - Página web en https://digita1web.github.io/Colmena/.
-- Publicado en npm (`@digita1web/colmena`), en el Marketplace de VS Code y en Open VSX, sin claves guardadas: cada tienda confía en el flujo de GitHub y cada versión de npm la aprueba un mantenedor (0.9.2, 26 de diciembre de 2026).
+- Publicado en npm (`@digita1web/colmena`), en el Marketplace de VS Code y en Open VSX, sin claves guardadas: cada tienda confía en el flujo de GitHub y cada versión de npm la aprueba un mantenedor. La última es la 0.9.4, del 26 de diciembre de 2026.
 - Conectores sobre el estándar MCP: remotos, con inicio de sesión por navegador, catálogo `/conectores` y permiso antes de escribir (ver `docs/mcp.md`).
 - Panel de VS Code con modos Preguntar, Automático y Plan, borrar conversaciones y la interfaz en español.
 - Modelo para cada tarea: planear, depurar y revisar corren en `deepseek-v4-pro` y el resto en el modelo principal. Si una comprobación falla tres veces seguidas, o sigue fallando después de que la puerta devolvió al agente, Colmena le pide la causa a un subagente de depuración. En la medición del 25 de diciembre (`bench/results/2026-12-25-debug/ANALISIS.md`) flash resolvió solo las tareas de depuración y no pidió un plan en ninguna tarea difícil.
 - Plan automático antes de las tareas grandes, apagado por defecto: en la medición del 26 de diciembre (`bench/results/2026-12-26-plan/ANALISIS.md`) flash resolvió igual de bien con y sin plan, y el plan costó un 60 % más. Se enciende con `"subagents": { "autoPlan": true }`.
 - Proyectos de confianza (0.9.3): un repositorio ajeno ya no puede ejecutar programas ni llevarse tu clave con solo abrir Colmena en su carpeta (ver [permisos](permission.md#proyectos-de-confianza)).
-- Subagentes en segundo plano, como en Claude Code, hasta cuatro a la vez y de solo lectura (sin publicar).
-- Comandos aislados en Linux con bubblewrap, encendidos por defecto (sin publicar; ver [permisos](permission.md#aislamiento-de-comandos)).
-- Que el agente no invente (sin publicar): la herramienta `LookupLibrary` le muestra qué trae de verdad una librería instalada, y cada edición de TypeScript se revisa en el acto y le devuelve los errores que introdujo (ver [calidad](calidad.md#que-el-agente-no-invente)).
+- Subagentes en segundo plano, como en Claude Code, hasta cuatro a la vez y de solo lectura (0.9.4).
+- Comandos aislados en Linux con bubblewrap, encendidos por defecto, revisados por cuatro rondas adversariales (0.9.4; ver [permisos](permission.md#aislamiento-de-comandos)).
+- Colmena ya no ejecuta por su cuenta código del proyecto abierto: `sharp` en VS Code, programas de Windows, la actualización con npm y la revisión automática (0.9.4).
+- Que el agente no invente (0.9.4): la herramienta `LookupLibrary` le muestra qué trae de verdad una librería instalada, y cada edición de TypeScript se revisa en el acto y le devuelve los errores que introdujo (ver [calidad](calidad.md#que-el-agente-no-invente)).
 - En VS Code cada herramienta muestra lo que entró y lo que salió, las ediciones en rojo y verde, y al tocarla se abre en una pestaña. La terminal pasó a los colores miel de Colmena.
 
 ## Siguiente
+
+Los tres primeros puntos y el de subagentes que editan forman la 0.9.5. Los hooks ejecutan programas, así que antes de publicarse pasarán por una revisión adversarial como la del aislamiento.
 
 1. Hooks: acciones tuyas que se disparan solas en momentos fijos, como formatear después de editar o bloquear un comando antes de que corra. Los de un proyecto ajeno esperarán tu confianza, igual que hoy los conectores.
 2. Subagentes personalizados, definidos en archivos con su propio prompt, modelo y herramientas.
@@ -41,6 +44,7 @@ La aprobamos el 23 de diciembre de 2026 y avanzamos en este orden.
 
 ## Después
 
+- Plan Colmena Plus: una suscripción con clave propia que incluya saldo de DeepSeek y servicios, sobre la base de la suscripción Plus que trae el código. Antes hay que revisar si las condiciones de DeepSeek permiten revender.
 - Aislamiento de comandos en macOS.
 - Plugins que reúnan skills, hooks, subagentes y conectores en una sola instalación.
 - Leer documentación de internet cuando la librería no está instalada: una herramienta para abrir páginas, que aproveche los `llms.txt` que publican muchos sitios, y que el agente sepa cuándo usar Context7 si está conectado.

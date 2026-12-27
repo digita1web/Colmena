@@ -40,7 +40,7 @@ El flujo publica con `vsce publish --oidc` desde un trabajo aparte que solo desc
 4. En **Settings → Trusted Publishers** registra la extensión `colmena` con GitHub Actions, organización `digita1web`, repositorio `Colmena`, flujo `release.yml` y sin entorno.
 5. En GitHub crea la variable `OPENVSX_TRUSTED_PUBLISHING` con el valor `true`. No guardes un secreto `OVSX_PAT`: le ganaría al trusted publishing.
 
-Estado: hecho. La 0.9.2 se subió a mano el 26 de diciembre de 2026; desde la 0.9.3 publica el flujo.
+Estado: hecho. La 0.9.2 se subió a mano el 26 de diciembre de 2026; desde la 0.9.3 publica el flujo, y la 0.9.4 salió por el mismo camino ese mismo día.
 
 El flujo publica con `ovsx publish --trusted-publishing`.
 
