@@ -148,8 +148,67 @@ test("the adversarial review's read-only bypasses are not read-only (review H3)"
     "npx tsc --noEmit -p .",
     "echo ok >&2",
     "node --test",
-    "FOO=1 npm test",
+    "CI=1 npm test",
     "git branch -a",
+  ]) {
+    assert.equal(isReadOnlyCommand(command), true, command);
+  }
+});
+
+test("the re-review's read-only bypasses are not read-only (re-review 4)", () => {
+  for (const command of [
+    "printf -vx 'b[\\x24\\x28touch PWN\\x29]'; echo ${a[x]}",
+    "test -v 'a[x]'",
+    "echo $((1+1))",
+    "git --git-dir=evilgd --work-tree=. status",
+    "HOME=evilhome git status",
+    "git -C sub status",
+    "git --paginate log",
+    "git cat-file --filters HEAD:x",
+    "go test -exec ./x ./...",
+    "go test -toolexec ./x ./...",
+    "go vet -vettool=./x ./...",
+    "cargo check --config build.rustc-wrapper=./x",
+    "RUSTC_WRAPPER=./x cargo check",
+    "GOFLAGS=-toolexec=./x go test",
+    "XDG_CONFIG_HOME=./c git status",
+    "RIPGREP_CONFIG_PATH=./rc rg x",
+    "npm test --script-shell=/tmp/x",
+    "npx --package=evil tsc --noEmit",
+    "pytest -p evil",
+    "node --test --test-reporter=./evil.mjs",
+    "npm audit --fix",
+    "npx prettier --wri .",
+    "eslint --fi .",
+    "npx eslint -oX .",
+    "npx jest --outputFile=x",
+    "npx biome check --apply",
+    "ruff check --fix-only",
+    "mypy --html-report x",
+    "python3 -m pytest --junitxml x",
+    "go test -coverprofile=x",
+    "tsc --noEmit --build",
+    "tsc --noEmit -b",
+    "tsc --noEmit --init",
+    "tree -Jox",
+    "git branch -uorigin/main",
+    "git branch --unse",
+  ]) {
+    assert.equal(isReadOnlyCommand(command), false, command);
+  }
+  for (const command of [
+    "pytest -q -x",
+    "npx tsc --noEmit -p .",
+    "eslint --cache src",
+    "CI=1 npm test",
+    "git --no-pager log -5",
+    "git branch -a",
+    "git branch --merged",
+    "git tag -l",
+    "git remote -v",
+    "echo ${HOME}",
+    "go test ./...",
+    "cargo test",
   ]) {
     assert.equal(isReadOnlyCommand(command), true, command);
   }

@@ -83,21 +83,120 @@ const GIT_READ_SUBCOMMANDS = new Set([
 /** Package-manager subcommands that run the project's own checks. */
 const PACKAGE_SUBCOMMANDS = new Set(["test", "t", "run", "ls", "list", "outdated", "audit", "why", "view", "info"]);
 /**
- * Options that make a checker write files: formatters and fixers, report files, output files. A
- * read-only check never carries them.
+ * Long options that make a checker write files or run other code: formatters and fixers, report and
+ * output files, build modes, plugins, reporters, loaders, wrappers. Matched also by any unambiguous
+ * prefix (npx prettier --wri is --write), as the tools themselves accept them.
  */
-const WRITE_FLAG =
-  /^(--write|-w|--fix|-o|--out|--output|--outfile|--output-file|--junit\S*|--result-log|--basetemp|--cov-report|--html|--json-report|--report-log|--emit\S*|--outDir|--outFile|--declarationDir|--tsBuildInfoFile)(=|$)/;
+const RISKY_LONG_OPTIONS = [
+  "write",
+  "fix",
+  "fix-only",
+  "apply",
+  "apply-unsafe",
+  "unsafe",
+  "output",
+  "outfile",
+  "output-file",
+  "outputfile",
+  "out",
+  "outdir",
+  "declarationdir",
+  "tsbuildinfofile",
+  "build",
+  "init",
+  "watch",
+  "junitxml",
+  "junit-xml",
+  "junit-prefix",
+  "result-log",
+  "basetemp",
+  "cov-report",
+  "html",
+  "html-report",
+  "json-report",
+  "report-log",
+  "xml-report",
+  "linecount-report",
+  "emit",
+  "coverprofile",
+  "cpuprofile",
+  "memprofile",
+  "blockprofile",
+  "mutexprofile",
+  "trace",
+  "exec",
+  "toolexec",
+  "vettool",
+  "config",
+  "script-shell",
+  "shell",
+  "package",
+  "require",
+  "import",
+  "loader",
+  "experimental-loader",
+  "test-reporter",
+  "test-reporter-destination",
+  "reporter",
+  "plugins",
+  "plugin",
+  "setup-files",
+  "global-setup",
+  "prefix",
+  "userconfig",
+  "globalconfig",
+];
+/** Whole option names that only happen to begin a risky one: --test is not --test-reporter. */
+const COMPLETE_SAFE_OPTIONS = new Set([
+  "test",
+  "cache",
+  "color",
+  "check",
+  "quiet",
+  "verbose",
+  "version",
+  "help",
+  "list",
+  "all",
+  "coverage",
+  "exit",
+  "bail",
+  "silent",
+  "noemit",
+  "pretty",
+  "strict",
+]);
+
+/** Short options with the same effect (-o out, -w write, -b build, -p plugin...), attached or not. */
+const RISKY_SHORT_OPTION = /^-(o|w|b|p)/;
+
+/** Whether a tool's arguments carry an option that writes files or runs other code. */
+function hasRiskyOption(args: readonly string[]): boolean {
+  return args.some((arg) => {
+    if (arg === "--") return false;
+    if (arg.startsWith("--")) {
+      const name = arg.slice(2).split("=")[0]!.toLowerCase();
+      if (RISKY_LONG_OPTIONS.includes(name)) return true;
+      // A complete option that is merely the start of a risky one (--test, --cache) is that option.
+      if (COMPLETE_SAFE_OPTIONS.has(name)) return false;
+      return name.length >= 2 && RISKY_LONG_OPTIONS.some((option) => option.startsWith(name));
+    }
+    return arg.startsWith("-") && RISKY_SHORT_OPTION.test(arg);
+  });
+}
 
 /** Scripts `npm run` may start: the project's checks, never "deploy" or "release". */
 const CHECK_SCRIPT =
   /^(test|tests|lint|typecheck|type-check|types|check|tsc|format:check|fmt:check|(test|lint|check|typecheck):[\w:.-]+)$/;
 /** A sed script that only prints: `10,20p`, `$p`, `/pattern/p`. No e, w, W or s///e, which run or write. */
 const SED_PRINT_SCRIPT = /^((\d+|\$|\/[^/]*\/)(,(\d+|\$|\/[^/]*\/))?p)(;(\d+|\$|\/[^/]*\/)(,(\d+|\$|\/[^/]*\/))?p)*$/;
-/** Options that create, delete or retrack a branch or remote (listing takes -a, -r, -v...). */
-const BRANCH_WRITE = /^-[dDmMcCfut]$|^--(delete|move|copy|set|unset|add|edit|force|track|no-track|create-reflog)/;
-/** Options that create or delete a tag (-a annotates, -s signs, -m and -F give its message). */
-const TAG_WRITE = /^-[adDfmsuF]$|^--(delete|force|annotate|sign|message|file|create-reflog|edit)/;
+/**
+ * What listing a branch, tag or remote may take: short flags and long options from this list only.
+ * Anything else may create, delete, rename or retrack one.
+ */
+const GIT_LIST_SHORT = { branch: /^-[arvl]+$/, tag: /^-[ln]\d*$/, remote: /^-v$/ } as const;
+const GIT_LIST_LONG =
+  /^--(all|remotes|list|verbose|merged|no-merged|contains|no-contains|points-at|sort|format|show-current|color|no-color|column|no-column|ignore-case|abbrev|no-abbrev)(=|$)/;
 /** git options that run programs or write files: -c (config such as core.pager), --output, external diff, pager for grep. */
 const GIT_UNSAFE_OPTION =
   /^(-c|--config-env|--exec-path|--output|--ext-diff|-O|--open-files-in-pager|--upload-pack|--receive-pack)/;
@@ -105,9 +204,13 @@ const NPX_TOOLS = new Set(["tsc", "eslint", "vitest", "jest", "mocha", "prettier
 
 const SEPARATOR = /&&|\|\||;|\||&|\n/;
 const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=\S*\s+/;
-/** Variables that make a program load code or look elsewhere for its programs; set in a command, refused. */
-const DANGEROUS_ASSIGNMENT =
-  /^(LD_|DYLD_|PATH=|NODE_|NPM_CONFIG_|PYTHON|PERL|RUBY|BASH_ENV=|ENV=|GIT_|LESS|PAGER=|EDITOR=|VISUAL=|SHELL=|IFS=|PROMPT_COMMAND=|JAVA_TOOL_OPTIONS=|_JAVA_OPTIONS=)/i;
+/**
+ * The only variables a read-only command may set in front of it. Any other one could make a program
+ * load code (LD_PRELOAD, NODE_OPTIONS, RUSTC_WRAPPER, GOFLAGS...) or read a config elsewhere (HOME,
+ * XDG_CONFIG_HOME, RIPGREP_CONFIG_PATH...), and the list of such variables has no end.
+ */
+const HARMLESS_ASSIGNMENT =
+  /^(CI|NODE_ENV|FORCE_COLOR|NO_COLOR|TERM|TZ|LANG|LC_[A-Z]+|COLUMNS|LINES|DEBUG_COLORS|PYTEST_ADDOPTS_DISABLED)=/;
 const WRAPPER =
   /^(?:time|command|nice(?:\s+-n\s*-?\d+)?|timeout(?:\s+-{1,2}[A-Za-z-]+(?:[= ]\S+)?)*\s+\d+(?:\.\d+)?[smhd]?)\s+/;
 // Redirections that cannot write a file: to stderr/stdout or /dev/null, followed by a word boundary
@@ -126,7 +229,7 @@ function segmentIsReadOnly(raw: string): boolean {
   if (!text) return true;
   for (let previous = ""; previous !== text; ) {
     previous = text;
-    if (ENV_ASSIGNMENT.test(text) && DANGEROUS_ASSIGNMENT.test(text)) return false;
+    if (ENV_ASSIGNMENT.test(text) && !HARMLESS_ASSIGNMENT.test(text)) return false;
     text = text.replace(ENV_ASSIGNMENT, "").replace(WRAPPER, "");
   }
   const [program, ...args] = words(text);
@@ -154,28 +257,37 @@ function segmentIsReadOnly(raw: string): boolean {
       // -C compiles a magic file and writes it.
       return !args.some((arg) => /^-[a-zA-Z]*C/.test(arg) || arg === "--compile");
     case "printf":
-      // printf -v assigns a variable, which ${var@P} can then expand into a command.
-      return !args.some((arg) => arg === "-v");
+      // printf -v (or -vNAME) assigns a variable, which an expansion can then turn into a command.
+      return !args.some((arg) => arg.startsWith("-v"));
+    case "test":
+      // -v NAME evaluates an array subscript as arithmetic, which can run $(...).
+      return !args.some((arg) => arg.startsWith("-v"));
     case "rg":
       return !args.some((arg) => arg === "--pre" || arg.startsWith("--pre="));
     case "sort":
       // GNU accepts any unambiguous prefix: --out and --comp are --output and --compress-program.
       return !args.some((arg) => /^-[a-zA-Z]*o/.test(arg) || /^--(o|co)/.test(arg));
     case "tree":
-      return !args.some((arg) => arg === "-o" || arg.startsWith("--output"));
+      // -o (also inside a cluster such as -Jox) writes the listing to a file.
+      return !args.some((arg) => /^-[^-]*o/.test(arg) || arg.startsWith("--o"));
     case "find":
       return !args.some(
         (arg) => ["-delete", "-exec", "-execdir", "-ok", "-okdir", "-fls"].includes(arg) || arg.startsWith("-fprint")
       );
     case "git": {
       if (args.some((arg) => GIT_UNSAFE_OPTION.test(arg))) return false;
-      const sub = args.find((arg) => !arg.startsWith("-"));
-      if (!sub || !GIT_READ_SUBCOMMANDS.has(sub)) return false;
+      // No global options but --no-pager: --git-dir, --work-tree, -C, -c and --paginate all point git
+      // at other configuration or programs.
+      const subIndex = args.findIndex((arg) => !arg.startsWith("-"));
+      if (subIndex === -1 || args.slice(0, subIndex).some((arg) => arg !== "--no-pager")) return false;
+      const sub = args[subIndex]!;
+      if (!GIT_READ_SUBCOMMANDS.has(sub)) return false;
+      const rest = args.slice(subIndex + 1);
+      // cat-file --filters and --textconv run the repository's filter and textconv programs.
+      if (sub === "cat-file" && rest.some((arg) => /^--(filters|textconv)/.test(arg))) return false;
       // Listing branches, tags or remotes reads; creating, deleting or retracking them does not.
-      if (["branch", "tag", "remote"].includes(sub))
-        return args
-          .filter((arg) => arg !== sub)
-          .every((arg) => arg.startsWith("-") && !(sub === "tag" ? TAG_WRITE : BRANCH_WRITE).test(arg));
+      if (sub === "branch" || sub === "tag" || sub === "remote")
+        return rest.every((arg) => GIT_LIST_SHORT[sub].test(arg) || GIT_LIST_LONG.test(arg));
       return true;
     }
     case "npm":
@@ -183,15 +295,16 @@ function segmentIsReadOnly(raw: string): boolean {
     case "yarn":
     case "bun": {
       const sub = args[0];
-      if (sub === undefined || !PACKAGE_SUBCOMMANDS.has(sub)) return false;
+      if (sub === undefined || !PACKAGE_SUBCOMMANDS.has(sub) || hasRiskyOption(args)) return false;
       if (sub === "run") return CHECK_SCRIPT.test(args[1] ?? "");
       // "npm audit fix" changes the dependencies.
-      if (sub === "audit") return !args.includes("fix");
+      if (sub === "audit") return !args.includes("fix") && !args.some((arg) => arg.startsWith("--f"));
       return true;
     }
     case "npx": {
       const tool = args.find((arg) => !arg.startsWith("-"));
-      if (tool === undefined || !NPX_TOOLS.has(tool) || args.some((arg) => WRITE_FLAG.test(arg))) return false;
+      const toolArgs = tool === "tsc" ? args.filter((arg, index) => arg !== "-p" && args[index - 1] !== "-p") : args;
+      if (tool === undefined || !NPX_TOOLS.has(tool) || hasRiskyOption(toolArgs)) return false;
       // npx tsc writes its output files unless told not to.
       return tool !== "tsc" || args.includes("--noEmit");
     }
@@ -199,28 +312,38 @@ function segmentIsReadOnly(raw: string): boolean {
       // Only running the tests or checking syntax; a loader or a preload runs any code first.
       return (
         (args[0] === "--test" || args[0] === "--check" || args[0] === "--version") &&
-        !args.some((arg) => /^(-r|-e|-p|--require|--import|--loader|--experimental-loader|--eval|--print)/.test(arg))
+        !args.some((arg) => /^(-r|-e|-p|--require|--import|--loader|--experimental-loader|--eval|--print)/.test(arg)) &&
+        !hasRiskyOption(args)
       );
     case "python":
     case "python3":
-      return args[0] === "-m" && ["pytest", "mypy", "ruff", "unittest"].includes(args[1] ?? "");
-    case "cargo":
       return (
-        ["test", "check", "clippy", "tree", "metadata"].includes(args[0] ?? "") &&
-        !args.some((arg) => WRITE_FLAG.test(arg))
+        args[0] === "-m" &&
+        ["pytest", "mypy", "ruff", "unittest"].includes(args[1] ?? "") &&
+        !hasRiskyOption(args.slice(2))
       );
+    case "cargo":
+      return ["test", "check", "clippy", "tree", "metadata"].includes(args[0] ?? "") && !hasRiskyOption(args.slice(1));
     case "go":
       // go build writes a binary (anywhere with -o), so it is not a read.
-      return ["test", "vet", "list", "version"].includes(args[0] ?? "") && !args.some((arg) => /^-o/.test(arg));
+      // go flags take a single dash: -exec, -toolexec, -vettool and -coverprofile run or write.
+      return (
+        ["test", "vet", "list", "version"].includes(args[0] ?? "") &&
+        !hasRiskyOption(args.slice(1).map((arg) => (/^-[a-z]{2,}/.test(arg) ? `-${arg}` : arg)))
+      );
     case "ruff":
-      return args[0] === "check" && !args.some((arg) => WRITE_FLAG.test(arg));
+      return args[0] === "check" && !hasRiskyOption(args.slice(1));
     case "eslint":
     case "pytest":
     case "mypy":
-      return !args.some((arg) => WRITE_FLAG.test(arg));
+      return !hasRiskyOption(args);
     case "tsc":
-      // Without --noEmit the compiler writes its output files.
-      return args.includes("--noEmit") && !args.some((arg) => WRITE_FLAG.test(arg));
+      // Without --noEmit the compiler writes its output files; -b builds and writes .tsbuildinfo.
+      // tsc's -p names the project, not a plugin.
+      return (
+        args.includes("--noEmit") &&
+        !hasRiskyOption(args.filter((arg, index) => arg !== "-p" && args[index - 1] !== "-p"))
+      );
     default:
       return true;
   }
@@ -228,9 +351,11 @@ function segmentIsReadOnly(raw: string): boolean {
 
 /** Whether a read-only subagent may run this shell command. */
 export function isReadOnlyCommand(command: string): boolean {
-  // Command and process substitution can hide any program inside an allowed one, and so can a
-  // parameter transformation such as ${x@P}, which expands a prompt string with its $(...).
-  if (/`|\$\(|<\(|>\(|\$\{[^}]*@[A-Za-z]\}/.test(command)) return false;
+  // Command and process substitution can hide any program inside an allowed one. So can expansions
+  // beyond a plain ${NAME}: ${x@P} expands a prompt with its $(...), and ${a[x]} or $((x)) evaluate
+  // arithmetic, which runs $(...) inside a variable's value.
+  if (/`|\$\(|<\(|>\(|\$\[|\(\(/.test(command)) return false;
+  if (/\$\{(?![A-Za-z_][A-Za-z0-9_]*\})/.test(command)) return false;
   const withoutHarmless = command.replace(HARMLESS_REDIRECTION, " ");
   if (/>/.test(withoutHarmless)) return false;
   return withoutHarmless.split(SEPARATOR).every(segmentIsReadOnly);
