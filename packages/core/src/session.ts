@@ -13,7 +13,7 @@ import * as os from "os";
 import * as crypto from "crypto";
 import { stripVTControlCharacters } from "node:util";
 import { fileURLToPath, pathToFileURL } from "url";
-import matter from "gray-matter";
+import { parseFrontmatter } from "./common/frontmatter";
 import ejs from "ejs";
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 import { launchNotifyScript } from "./common/notify";
@@ -1554,7 +1554,7 @@ ${agentInstructions}
 
     try {
       const skillMd = fs.readFileSync(skillPath, "utf8");
-      const parsed = matter(skillMd);
+      const parsed = parseFrontmatter(skillMd);
       const metadata = parsed.data.metadata;
       const allowImplicitInvocation =
         metadata &&

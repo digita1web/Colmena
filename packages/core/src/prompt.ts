@@ -3,7 +3,7 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import ejs from "ejs";
-import matter from "gray-matter";
+import { parseFrontmatter, stringifyFrontmatter } from "./common/frontmatter";
 import { fileURLToPath } from "url";
 import { findGitBashPath, resolveShellPath } from "./common/shell-utils";
 import { supportsMultimodal, type MultimodalMode } from "./common/model-capabilities";
@@ -193,14 +193,14 @@ ${content}${resources}
 
 function stripSkillPromptMetadata(content: string): string {
   try {
-    const parsed = matter(content);
+    const parsed = parseFrontmatter(content);
     if (!Object.prototype.hasOwnProperty.call(parsed.data, "metadata")) {
       return content;
     }
 
     const frontmatter = { ...parsed.data };
     delete frontmatter.metadata;
-    return matter.stringify(parsed.content, frontmatter);
+    return stringifyFrontmatter(parsed.content, frontmatter);
   } catch {
     return content;
   }
