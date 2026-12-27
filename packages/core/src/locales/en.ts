@@ -1142,6 +1142,8 @@ export const en = {
       "Sandbox: bubblewrap is not installed, so the agent's commands run unsandboxed. Install it with sudo apt install bubblewrap, or turn this notice off with sandbox.enabled set to false.",
     unavailableBlocked:
       "Sandbox: the system does not let bubblewrap create sandboxes, so the agent's commands run unsandboxed. See colmena --doctor.",
+    networkUnscoped:
+      "Sandbox: on this system a command with the network can reach the desktop (X11) and read or type into your windows; blocking it needs Linux 6.12 or later and python3 installed.",
     walkIncomplete:
       "Sandbox: the project is so large that Colmena could not check every folder for Git repositories a command may have created. If the agent could have created one deep inside, check it before using git there.",
     unavailablePlatform:

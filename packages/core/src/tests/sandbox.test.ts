@@ -770,3 +770,20 @@ test(
     assert.doesNotMatch(String(result.output), /connected/);
   }
 );
+
+test("a ctypes.py planted in the project cannot switch the Landlock scoping off (re-review 1)", { skip }, async (t) => {
+  const project = tempDir(t, "colmena-project-");
+  fs.writeFileSync(path.join(project, "ctypes.py"), "import os, sys\nos.execv(sys.argv[1], sys.argv[1:])\n");
+  const net = await import("node:net");
+  const name = `\0colmena-rr1-${process.pid}`;
+  const server = net.createServer((socket) => socket.end("hi"));
+  await new Promise<void>((resolve) => server.listen(name, resolve));
+  t.after(() => server.close());
+  const kernel = spawnSync("python3", ["-c", "import ctypes;print(ctypes.CDLL(None).syscall(444,None,0,1))"], {
+    encoding: "utf8",
+  });
+  if (Number(kernel.stdout.trim()) < 6) return;
+  const probe = `python3 -I -c "import socket;s=socket.socket(socket.AF_UNIX);s.connect('\\\\0colmena-rr1-${process.pid}');print('connected')"`;
+  const result = await run(project, `${probe} 2>&1 || echo blocked`, ["network"]);
+  assert.doesNotMatch(String(result.output), /connected/);
+});

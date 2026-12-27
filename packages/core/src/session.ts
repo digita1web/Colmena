@@ -72,7 +72,12 @@ import {
 import { formatEditCheckFeedback, isCheckableFile } from "./common/code-intel";
 import { getCodeIntelClient } from "./common/code-intel-client";
 import { inspectUnfinishedBackgroundCommands } from "./tools/bash-handler";
-import { SANDBOX_WALK_INCOMPLETE, detectSandboxSupport, type ResolvedSandbox } from "./common/sandbox";
+import {
+  SANDBOX_WALK_INCOMPLETE,
+  abstractSocketsScoped,
+  detectSandboxSupport,
+  type ResolvedSandbox,
+} from "./common/sandbox";
 import { McpManager } from "./mcp/mcp-manager";
 import { removeConnectorFromUserSettings } from "./mcp/connector-catalog";
 import {
@@ -99,6 +104,8 @@ import { clearSessionState, getSnippet, rebuildSessionStateFromHistory } from ".
 import {
   appendProjectPermissionAllows,
   buildPermissionToolExecution,
+  parseBashSideEffects,
+  parseToolArgumentsForPermissions,
   buildSyntheticToolExecution,
   computeToolCallPermissions,
   hasUserPermissionReplies,
@@ -5277,7 +5284,10 @@ ${agentInstructions}
     const followUpMessages: SessionMessage[] = [];
     for (const toolCall of parsedToolCalls) {
       if (hooks.shouldStop?.()) break;
-      if (toolCall.function.name.toLowerCase() === "bash") this.noticeSandboxUnavailable(sessionId);
+      if (toolCall.function.name.toLowerCase() === "bash") {
+        this.noticeSandboxUnavailable(sessionId);
+        this.noticeNetworkUnscoped(sessionId, toolCall);
+      }
       const blockedResult =
         buildPermissionToolExecution(toolCall, options) ??
         this.blockWritingCommand(toolCall) ??
@@ -5351,6 +5361,21 @@ ${agentInstructions}
     }
     if (paths.length === 0) return;
     this.showQualityNotice(sessionId, t("sandbox.createdWarning", { paths: listFiles(paths) }), true);
+  }
+
+  private networkNoticeShown = false;
+
+  /**
+   * Tells the user once that a sandboxed command with the network can reach the desktop's abstract
+   * sockets here (no Landlock scoping: Linux before 6.12, or no system python3).
+   */
+  private noticeNetworkUnscoped(sessionId: string, toolCall: PermissionToolCall): void {
+    if (this.networkNoticeShown || this.isSubagent || !this.sandboxPolicy()) return;
+    if (!detectSandboxSupport().available || abstractSocketsScoped()) return;
+    const effects = parseBashSideEffects(parseToolArgumentsForPermissions(toolCall.function.arguments).sideEffects);
+    if (!effects.includes("network") && !effects.includes("unknown")) return;
+    this.networkNoticeShown = true;
+    this.showQualityNotice(sessionId, t("sandbox.networkUnscoped"), true);
   }
 
   private sandboxNoticeShown = false;

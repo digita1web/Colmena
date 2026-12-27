@@ -139,12 +139,21 @@ function landlockScoper(): string | null {
   if (process.platform !== "linux") return null;
   const python = ["/usr/bin/python3", "/bin/python3"].find((candidate) => exists(candidate)?.isFile());
   if (!python) return null;
-  const probe = spawnSync(python, ["-c", "import ctypes; print(ctypes.CDLL(None).syscall(444, None, 0, 1))"], {
-    encoding: "utf8",
-    timeout: 5000,
-  });
+  const probe = spawnSync(
+    python,
+    ["-I", "-S", "-c", "import ctypes; print(ctypes.CDLL(None).syscall(444, None, 0, 1))"],
+    {
+      encoding: "utf8",
+      timeout: 5000,
+    }
+  );
   if (probe.status === 0 && Number(probe.stdout.trim()) >= 6) cachedLandlock = python;
   return cachedLandlock;
+}
+
+/** Whether networked commands are kept off the desktop's abstract sockets here (Landlock). */
+export function abstractSocketsScoped(): boolean {
+  return landlockScoper() !== null;
 }
 
 /** Tests replace the probe result. */
@@ -631,7 +640,9 @@ export function buildSandboxArgs(options: SandboxCommand, shellPath: string, she
   // outside, and relative writes would reach the real folder even where the sandbox made it read-only.
   args.push("--chdir", path.resolve(options.cwd ?? project));
   const scoper = options.network ? landlockScoper() : null;
-  if (scoper) args.push("--", scoper, "-c", LANDLOCK_SCOPE_PROGRAM, shellPath, ...shellArgs);
+  // -I (isolated) and -S: no current folder on sys.path, no PYTHON* variables, no site packages, so
+  // a ctypes.py a command left in the project cannot replace the real one and skip the restriction.
+  if (scoper) args.push("--", scoper, "-I", "-S", "-c", LANDLOCK_SCOPE_PROGRAM, shellPath, ...shellArgs);
   else args.push("--", shellPath, ...shellArgs);
   return args;
 }
