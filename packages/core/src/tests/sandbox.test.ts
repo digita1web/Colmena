@@ -707,3 +707,26 @@ test(
     assert.equal(fs.existsSync(path.join(project, "pkg", ".git", "hooks")), false, "the link itself went aside");
   }
 );
+
+test(
+  "a repository created inside node_modules or deep in the tree is neutralized too (review M2)",
+  { skip },
+  async (t) => {
+    const project = tempDir(t, "colmena-project-");
+    const deep = "a/b/c/d/e/f/g/h/i/j/k/l/m";
+    const result = await run(
+      project,
+      [
+        `mkdir -p node_modules/evil ${deep}`,
+        "git init -q node_modules/evil && git -C node_modules/evil config core.fsmonitor 'echo x'",
+        `git init -q ${deep} && git -C ${deep} config core.fsmonitor 'echo x'`,
+      ].join(" && "),
+      ["write-in-cwd", "mutate-git-log"]
+    );
+    assert.equal(result.ok, true, String(result.output));
+    for (const repo of ["node_modules/evil", deep]) {
+      const config = fs.readFileSync(path.join(project, repo, ".git", "config"), "utf8");
+      assert.doesNotMatch(config, /fsmonitor/, repo);
+    }
+  }
+);

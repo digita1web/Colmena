@@ -577,9 +577,16 @@ function seedCorepack(home: string, stateDir: string): void {
 }
 
 /** Folders a walk of the project never enters: dependencies git ignores, and git's own folders. */
-const WALK_SKIP = new Set(["node_modules", ".git"]);
-const WALK_MAX_DEPTH = 12;
-const WALK_MAX_ENTRIES = 200_000;
+/**
+ * git's own folders are not entered; node_modules is, since a command could leave a repository there
+ * that the user's git (or a shell prompt that runs git) would obey.
+ */
+const WALK_SKIP = new Set([".git"]);
+const WALK_MAX_DEPTH = 32;
+const WALK_MAX_ENTRIES = 400_000;
+
+/** Added to a command's warnings when the project was too large to check for new repositories. */
+export const SANDBOX_WALK_INCOMPLETE = "(colmena: not every folder could be checked)";
 
 /** Every .git (folder or file) in the project, by a bounded walk that follows no symlink. */
 function gitEntries(project: string): { paths: Set<string>; complete: boolean } {
@@ -1002,6 +1009,13 @@ export function inspectAfterCommand(projectRoot: string, before: ProjectSnapshot
     );
   }
   const after = gitEntries(project);
+  if (!before.complete || !after.complete) {
+    // A repository created past the limits would go unnoticed: say so instead of implying all is well.
+    warnings.push(SANDBOX_WALK_INCOMPLETE);
+    notes.push(
+      "[colmena] The project is too large to check every folder for Git metadata this command may have created. The user has been told."
+    );
+  }
   const added = [...after.paths].filter((relative) => !before.repositories.has(relative));
   for (const relative of added) {
     const changed = neutralizeNewRepository(project, relative, batch);

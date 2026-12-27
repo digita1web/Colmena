@@ -72,7 +72,7 @@ import {
 import { formatEditCheckFeedback, isCheckableFile } from "./common/code-intel";
 import { getCodeIntelClient } from "./common/code-intel-client";
 import { inspectUnfinishedBackgroundCommands } from "./tools/bash-handler";
-import { detectSandboxSupport, type ResolvedSandbox } from "./common/sandbox";
+import { SANDBOX_WALK_INCOMPLETE, detectSandboxSupport, type ResolvedSandbox } from "./common/sandbox";
 import { McpManager } from "./mcp/mcp-manager";
 import { removeConnectorFromUserSettings } from "./mcp/connector-catalog";
 import {
@@ -5340,7 +5340,15 @@ ${agentInstructions}
   }
 
   /** Tells the user what a sandboxed command created that their git or editor would act on. */
-  private warnSandboxCreated(sessionId: string, paths: string[]): void {
+  private walkIncompleteShown = false;
+
+  private warnSandboxCreated(sessionId: string, allPaths: string[]): void {
+    const paths = allPaths.filter((item) => item !== SANDBOX_WALK_INCOMPLETE);
+    if (paths.length < allPaths.length && !this.walkIncompleteShown) {
+      this.walkIncompleteShown = true;
+      this.showQualityNotice(sessionId, t("sandbox.walkIncomplete"), true);
+    }
+    if (paths.length === 0) return;
     this.showQualityNotice(sessionId, t("sandbox.createdWarning", { paths: listFiles(paths) }), true);
   }
 

@@ -1150,6 +1150,8 @@ export const es: Messages = {
       "Aislamiento: bubblewrap no está instalado, así que los comandos del agente corren sin aislar. Instálalo con sudo apt install bubblewrap, o apaga este aviso con sandbox.enabled en false.",
     unavailableBlocked:
       "Aislamiento: el sistema no deja a bubblewrap crear espacios aislados, así que los comandos del agente corren sin aislar. Revisa colmena --doctor.",
+    walkIncomplete:
+      "Aislamiento: el proyecto es tan grande que Colmena no pudo revisar todas sus carpetas en busca de repositorios git que haya creado un comando. Si algo del agente pudo crear uno muy adentro, revísalo antes de usar git ahí.",
     unavailablePlatform:
       "Aislamiento: en este sistema Colmena todavía no aísla los comandos del agente (solo lo hace en Linux), así que corren con todos tus permisos. Si quieres que te pregunte antes de cada comando que cambia algo, pon permissions.defaultMode en askAll. Apaga este aviso con sandbox.enabled en false.",
   },
