@@ -37,7 +37,8 @@ export function readFileInside(file: string, roots: readonly string[], maxBytes 
   if (!allowed.some((root) => inside(root, before))) return undefined;
   let fd: number | undefined;
   try {
-    fd = fs.openSync(file, "r");
+    // O_NONBLOCK: opening a FIFO a command left there must not wait forever; it is refused below.
+    fd = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK ?? 0));
     const stats = fs.fstatSync(fd);
     if (!stats.isFile() || stats.size > maxBytes) return undefined;
     if (process.platform === "linux") {

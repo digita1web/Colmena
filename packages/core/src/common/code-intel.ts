@@ -34,6 +34,19 @@ function isInside(root: string, file: string): boolean {
   return relative === "" || (!/^\.\.(?:[\\/]|$)/.test(relative) && !path.isAbsolute(relative));
 }
 
+/**
+ * A file's text, only when it is a regular file: reading a FIFO a command left in the project would
+ * block the worker forever (stat does not).
+ */
+function readRegular(ts: typeof TS, fileName: string): string | undefined {
+  try {
+    if (!fs.statSync(fileName).isFile()) return undefined;
+  } catch {
+    return undefined;
+  }
+  return ts.sys.readFile(fileName);
+}
+
 /** A path followed through symlinks, or as given when it does not exist. */
 function realOrSelf(target: string): string {
   try {
@@ -138,14 +151,14 @@ export class CodeIntel {
       },
       getScriptSnapshot: (fileName) => {
         const override = entry.overrides.get(normalize(fileName));
-        const text = override ? override.text : ts.sys.readFile(fileName);
+        const text = override ? override.text : readRegular(ts, fileName);
         return text === undefined ? undefined : ts.ScriptSnapshot.fromString(text);
       },
       getCurrentDirectory: () => path.dirname(configPath),
       getCompilationSettings: () => options,
       getDefaultLibFileName: (compilerOptions) => path.join(this.libDir, ts.getDefaultLibFileName(compilerOptions)),
       fileExists: ts.sys.fileExists,
-      readFile: ts.sys.readFile,
+      readFile: (fileName) => readRegular(ts, fileName),
       readDirectory: ts.sys.readDirectory,
       directoryExists: ts.sys.directoryExists,
       getDirectories: ts.sys.getDirectories,

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { spawnSync } from "node:child_process";
 import { readFileInside } from "../common/safe-read";
 
 test(
@@ -24,3 +25,11 @@ test(
     assert.equal(readFileInside(path.join(project, "inside.txt"), [project], 3), undefined, "larger than the limit");
   }
 );
+
+test("a FIFO is refused instead of hanging the lookup (re-review 7)", { skip: process.platform === "win32" }, (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-safe-read-fifo-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const fifo = path.join(root, "x.py");
+  spawnSync("mkfifo", [fifo]);
+  assert.equal(readFileInside(fifo, [root]), undefined);
+});
