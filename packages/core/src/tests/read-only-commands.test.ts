@@ -111,3 +111,46 @@ test("everyday inspection and checks stay read-only", () => {
     assert.equal(isReadOnlyCommand(command), true, command);
   }
 });
+
+test("the adversarial review's read-only bypasses are not read-only (review H3)", () => {
+  for (const command of [
+    "printf -v x '\\x24\\x28touch\\x20PWN\\x29'; echo ${x@P}",
+    "echo ${x@P}",
+    "echo 'BEGIN{system(\"id\")}' | awk -f /dev/stdin",
+    "awk -f prog.awk file",
+    "find . -fprint0 out",
+    "sort --out=FILE in",
+    "sort --comp=./x.sh in",
+    "uniq in out",
+    "echo payload >&2FILE",
+    "cat x >/dev/nullx",
+    "npx prettier --write .",
+    "npx eslint --fix .",
+    "npx tsc",
+    "eslint -o ~/.bashrc src",
+    "go build -o /tmp/x .",
+    "go build",
+    "npm audit fix --force",
+    "LD_PRELOAD=./x.so cat file",
+    "PATH=.:/usr/bin git status",
+    "node --test --import ./evil.mjs",
+    "node --test -r ./evil.js",
+    "git branch --unset-upstream",
+    "git branch -u origin/main",
+    "tsc -p .",
+    "pytest --junitxml=/tmp/r.xml",
+    "file -C -m x",
+  ]) {
+    assert.equal(isReadOnlyCommand(command), false, command);
+  }
+  for (const command of [
+    "tsc --noEmit",
+    "npx tsc --noEmit -p .",
+    "echo ok >&2",
+    "node --test",
+    "FOO=1 npm test",
+    "git branch -a",
+  ]) {
+    assert.equal(isReadOnlyCommand(command), true, command);
+  }
+});

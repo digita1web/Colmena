@@ -4052,7 +4052,8 @@ ${agentInstructions}
    * effects the model declared for it.
    */
   private blockWritingCommand(toolCall: PermissionToolCall) {
-    if (!this.isSubagent || toolCall.function.name !== "bash") return null;
+    // The executor also runs "Bash": compare the way it does.
+    if (!this.isSubagent || toolCall.function.name.toLowerCase() !== "bash") return null;
     const command = readBashCommand(toolCall);
     if (isReadOnlyCommand(command)) return null;
     return buildSyntheticToolExecution(
