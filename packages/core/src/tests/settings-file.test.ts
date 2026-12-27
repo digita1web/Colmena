@@ -46,7 +46,8 @@ function fixture(t: TestContext) {
 
 test("explicit settings replace the project source while preserving inheritance and environment precedence", (t) => {
   const f = fixture(t);
-  assert.equal(resolveCurrentSettings(f.project).model, "project-model");
+  // An untrusted project's model waits for trust: the user's applies.
+  assert.equal(resolveCurrentSettings(f.project).model, "user-model");
   const custom = resolveCurrentSettings(f.project, path.basename(f.file));
   assert.equal(custom.model, "custom-model");
   assert.equal(custom.apiKey, "custom-key");

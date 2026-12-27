@@ -581,6 +581,7 @@ export const en = {
     statuslineModule: "Status line: loads the code in {{module}}",
     notify: "Notice when a task ends: runs {{command}}",
     hook: "{{event}} hook{{matcher}}: runs {{command}}",
+    loosens: "{{field}} = {{value}}: loosens a protection or may cost more",
     hookOther: "Hooks in a format Colmena does not recognize ({{event}})",
     webSearchTool: "Web search: runs {{command}}",
     env: "Variables for the agent's commands: {{names}}",

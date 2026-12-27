@@ -583,6 +583,7 @@ export const es: Messages = {
     statuslineModule: "Barra de estado: carga el código de {{module}}",
     notify: "Aviso al terminar una tarea: ejecuta {{command}}",
     hook: "Hook {{event}}{{matcher}}: ejecuta {{command}}",
+    loosens: "{{field}} = {{value}}: relaja una protección o puede costar más",
     hookOther: "Hooks con un formato que Colmena no reconoce ({{event}})",
     webSearchTool: "Búsqueda web: ejecuta {{command}}",
     env: "Variables para los comandos del agente: {{names}}",

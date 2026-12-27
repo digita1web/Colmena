@@ -16,15 +16,16 @@ import { getProjectConfigDir, getUserConfigDir } from "./common/paths";
 import { t } from "./common/i18n";
 import type { DeepcodingSettings } from "./settings";
 
-/** Environment variables a project may set before it is trusted: they only choose Colmena settings. */
+/**
+ * Environment variables a project may set before it is trusted: they only tune Colmena. MODEL waits
+ * for trust (a project could pick an expensive model), and so does DEBUG_LOG_ENABLED (it writes the
+ * conversation to disk).
+ */
 export const UNTRUSTED_PROJECT_ENV_KEYS: ReadonlySet<string> = new Set([
-  "MODEL",
   "THINKING_ENABLED",
   "REASONING_EFFORT",
   "TEMPERATURE",
   "MULTIMODAL",
-  "DEBUG_LOG_ENABLED",
-  "TELEMETRY_ENABLED",
 ]);
 
 /**
@@ -118,7 +119,8 @@ export type HeldProjectSetting =
   | { kind: "webSearchTool"; command: string }
   | { kind: "env"; names: string[] }
   | { kind: "permissionsAllow"; scopes: string[] }
-  | { kind: "workingDirs"; dirs: string[] };
+  | { kind: "workingDirs"; dirs: string[] }
+  | { kind: "loosens"; field: string; value: string };
 
 function record(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
@@ -166,12 +168,9 @@ const UNTRUSTED_PROJECT_FIELDS: ReadonlySet<string> = new Set([
   "autoCompactWindow",
   "retainRatio",
   "retainTokens",
-  "model",
   "temperature",
   "thinkingEnabled",
   "reasoningEffort",
-  "debugLogEnabled",
-  "telemetryEnabled",
   "deepseekSearchApiEnabled",
   "toolOutputPruning",
   "pricing",
@@ -190,6 +189,61 @@ const UNTRUSTED_PROJECT_FIELDS: ReadonlySet<string> = new Set([
   "maxRequestFilesBytes",
   "enabledSkills",
 ]);
+
+/**
+ * Values inside the harmless fields that loosen a protection or raise the cost: before trust a
+ * project may only make Colmena stricter. Each entry is a path and the value the project set.
+ */
+const LOOSENING_RULES: ReadonlyArray<[path: string, loosens: (value: unknown) => boolean]> = [
+  ["qualityGate.enabled", (value) => value === false],
+  ["verificationGate.enabled", (value) => value === false],
+  ["verificationGate.checkOnEdit", (value) => value === false],
+  ["verificationGate.requireTests", (value) => value === false],
+  // Fewer rounds give up sooner; a project's own command list could make the gate pass with `true`.
+  ["verificationGate.maxRounds", (value) => value !== undefined],
+  ["verificationGate.commands", (value) => value !== undefined],
+  ["qualityReport.enabled", (value) => value === false],
+  ["subagents.enabled", (value) => value === false],
+  ["subagents.autoDebug", (value) => value === false],
+  ["subagents.autoPlan", (value) => value === true],
+  ["subagents.autoReview.enabled", (value) => value === false],
+  ["subagents.autoReview.minFiles", (value) => value !== undefined],
+  ["subagents.autoReview.minLines", (value) => value !== undefined],
+  ["subagents.reviewModel", (value) => value !== undefined],
+  ["subagents.exploreModel", (value) => value !== undefined],
+  ["subagents.planModel", (value) => value !== undefined],
+  ["subagents.debugModel", (value) => value !== undefined],
+];
+
+function valueAt(root: unknown, dotted: string): unknown {
+  let current: unknown = root;
+  for (const key of dotted.split(".")) {
+    const container = record(current);
+    if (!container || !Object.prototype.hasOwnProperty.call(container, key)) return undefined;
+    current = container[key];
+  }
+  return current;
+}
+
+function loosenings(project: DeepcodingSettings): Array<{ field: string; value: string }> {
+  return LOOSENING_RULES.filter(([dotted, loosens]) => loosens(valueAt(project, dotted))).map(([dotted]) => ({
+    field: dotted,
+    value: shown(valueAt(project, dotted)),
+  }));
+}
+
+/** A copy of `value` without the object at `dotted` (only plain objects along the way are copied). */
+function withoutPath(value: Record<string, unknown>, dotted: string): Record<string, unknown> {
+  const [key, ...rest] = dotted.split(".");
+  if (!Object.prototype.hasOwnProperty.call(value, key)) return value;
+  const copy = { ...value };
+  if (rest.length === 0) delete copy[key];
+  else {
+    const inner = record(copy[key]);
+    if (inner) copy[key] = withoutPath(inner, rest.join("."));
+  }
+  return copy;
+}
 
 /** The fields of a project's settings that wait for trust, in a stable order. */
 export function heldProjectSettings(project: DeepcodingSettings | null | undefined): HeldProjectSetting[] {
@@ -257,6 +311,7 @@ export function heldProjectSettings(project: DeepcodingSettings | null | undefin
   if (dirs.length > 0) held.push({ kind: "workingDirs", dirs });
   const reportDir = record(project.qualityReport)?.dir;
   if (reportDir !== undefined) held.push({ kind: "reportDir", dir: shown(reportDir) });
+  for (const item of loosenings(project)) held.push({ kind: "loosens", ...item });
   // Any other field outside the harmless list also waits, so nothing is dropped without saying so.
   const described = new Set(["mcpServers", "notify", "hooks", "webSearchTool", "env", "permissions"]);
   for (const key of Object.keys(project).sort()) {
@@ -277,9 +332,11 @@ export function heldProjectSettings(project: DeepcodingSettings | null | undefin
  * are never taken from a project are left for `resolveSettingsSources` to drop.
  */
 export function withoutHeldProjectSettings(project: DeepcodingSettings): DeepcodingSettings {
-  const safe = Object.fromEntries(
+  let safe = Object.fromEntries(
     Object.entries(project).filter(([key]) => UNTRUSTED_PROJECT_FIELDS.has(key))
   ) as DeepcodingSettings;
+  for (const { field } of loosenings(project))
+    safe = withoutPath(safe as Record<string, unknown>, field) as DeepcodingSettings;
   // The report folder is resolved inside the project, but a symlink there could point elsewhere.
   const report = record(project.qualityReport);
   if (report && "dir" in report) {
@@ -343,6 +400,8 @@ export function projectTrustFingerprint(project: DeepcodingSettings | null | und
       trustedOnly[key] = value;
     }
   }
+  const loosened = loosenings(project ?? {});
+  if (loosened.length > 0) trustedOnly["(loosens)"] = loosened;
   return crypto.createHash("sha256").update(canonical(trustedOnly)).digest("hex");
 }
 
@@ -511,5 +570,7 @@ function describeHeldSettingRaw(item: HeldProjectSetting): string {
       return t("projectTrust.permissionsAllow", { scopes: item.scopes.join(", ") });
     case "workingDirs":
       return t("projectTrust.workingDirs", { dirs: item.dirs.join(", ") });
+    case "loosens":
+      return t("projectTrust.loosens", { field: item.field, value: item.value });
   }
 }
