@@ -2,6 +2,24 @@
 
 ## 0.9.6 (sin publicar)
 
+Esta versión trae sobre todo seguridad. Una auditoría externa de la 0.9.5 y nuestras propias revisiones encontraron lugares donde un repositorio ajeno o un agente engañado podían saltarse las protecciones, y todos quedaron corregidos. El más grave venía del Deep Code original y estaba en todas las versiones anteriores: abrir Colmena en un repositorio preparado y escribir cualquier mensaje bastaba para que ese repositorio ejecutara programas en tu equipo. Además llegan los hooks y los subagentes personalizados. Conviene actualizar.
+
+### Seguridad
+
+El fallo más grave estaba en las skills. Colmena lee las del proyecto en cada mensaje, y el componente que leía su encabezado ejecutaba como programa uno escrito de cierta forma, así que un repositorio podía correr lo que quisiera apenas le escribías. Ahora solo se acepta el formato normal de texto.
+
+El aislamiento de comandos tenía dos huecos. El programa que lo arma conservaba todas tus variables de entorno y cualquier comando de adentro podía leerlas; ahora arranca ya sin los secretos, y lo que exporte tu `~/.bashrc` se descarta adentro. Y había formas de salir: un comando podía dejar un `bwrap` falso en una carpeta del proyecto que estuviera en tu `PATH`, o crear un repositorio git con configuración que tu propio git ejecutaría después. Colmena usa siempre el `bwrap` del sistema y aparta los hooks y la configuración peligrosa de los repositorios que crea un comando, sin borrar nada: lo que aparta queda guardado.
+
+La pregunta de confianza no mostraba las variables de entorno ni las cabeceras de los conectores, y por ahí se podía cargar código. Ahora las muestra, y las variables que cargan código nunca se toman de un proyecto. Además, un proyecto en el que no confiaste ya no puede aflojar protecciones, como apagar la verificación o la revisión, ni elegir un modelo caro: eso también espera tu confianza y aparece en la pregunta.
+
+Algunos programas que Colmena daba por inofensivos podían ejecutar o escribir según sus opciones, como `awk` con `system`, ciertos usos de `sed`, `sort -o` o `npm run deploy`. Ahora cuentan como de efecto desconocido, y si tienes reglas `deny`, preguntan. Un enlace simbólico dentro del proyecto que apunta afuera ya no cuenta como del proyecto, ni para escribir ni para que `LookupLibrary` lea su contenido. Sin aislamiento, como en macOS y Windows, Colmena ahora lo avisa, y un comando que toca `.colmena`, `.git` o `.vscode` siempre pregunta.
+
+También corre aislado y sin claves el revisor de calidad, `UnderstandImage` ya no envía nada sin una clave Plus, las conversaciones guardadas son privadas de tu usuario, un índice de sesiones dañado ya no borra la lista, y la publicación en las tiendas quedó más protegida.
+
+### Subagentes personalizados
+
+Puedes definir tus propios subagentes en `.colmena/agents/` (o en `~/.colmena/agents/` para todos tus proyectos): un archivo con un nombre, una descripción, sus instrucciones y, si quieres, su modelo. El agente principal los usa cuando la descripción encaja con la tarea, o cuando se lo pides por nombre. Trabajan como los demás subagentes, en solo lectura. Los que escribiste para Claude Code en `.claude/agents/` funcionan tal cual. El detalle está en [calidad](docs/calidad.md#subagentes-personalizados).
+
 ### Hooks
 
 Ahora puedes hacer que Colmena corra comandos tuyos en momentos fijos de cada tarea: antes de que el agente use una herramienta, después, cuando le escribes y cuando está por terminar. Sirven para lo que quieres que pase siempre sin depender de que el modelo se acuerde, como formatear cada archivo que edita, frenar un `git push --force` o pedirle que corra las pruebas antes de cerrar. Usan el mismo formato que los de Claude Code, así que los mismos scripts sirven en los dos. Un hook recibe los datos por la entrada estándar y nunca dentro del comando, para que un argumento del agente no pueda colarse como código. Los hooks de un proyecto ajeno no corren hasta que confíes en él: Colmena te muestra cada comando antes de preguntar y vuelve a preguntar si alguno cambia. El detalle está en [hooks](docs/hooks.md).
