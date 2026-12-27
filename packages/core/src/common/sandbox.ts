@@ -1205,7 +1205,7 @@ export function inspectAfterCommand(projectRoot: string, before: ProjectSnapshot
   }
   if (removed.length > 0) {
     notes.push(
-      `[colmena] Removed ${removed.join(", ")} from the project (kept in ${quarantineDir}): sandboxed commands may not create these, because git, editors or other tools would run programs from them outside the sandbox. If the user asked for one, create it with the write tool, which asks the user first.`
+      `[colmena] Removed ${removed.join(", ")} from the project (kept in ${quarantineDir}; renamed in place as .colmena-quarantined-* when that folder is on another disk): sandboxed commands may not create these, because git, editors or other tools would run programs from them outside the sandbox. If the user asked for one, create it with the write tool, which asks the user first.`
     );
   }
   let after: { paths: Set<string>; complete: boolean };

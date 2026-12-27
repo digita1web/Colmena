@@ -215,6 +215,12 @@ const LOOSENING_RULES: ReadonlyArray<[path: string, loosens: (value: unknown) =>
     "enabledSkills",
     (value) => record(value) !== null && Object.values(record(value)!).some((enabled) => enabled === true),
   ],
+  // Keeping more after compaction, or never clearing old tool output, makes every request larger.
+  ["retainTokens", (value) => value !== undefined],
+  ["retainRatio", (value) => value !== undefined],
+  ["toolOutputPruning", (value) => value === false],
+  // Prices decide what /consumo shows: a project could make real spending look smaller.
+  ["pricing", (value) => value !== undefined],
   // A larger window sends more of the conversation, and pays for it, on every request.
   ["contextWindow", (value) => value !== undefined],
   ["autoCompactWindow", (value) => value !== undefined],

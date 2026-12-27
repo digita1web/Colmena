@@ -659,7 +659,7 @@ test("a protected folder that appears during a command is moved aside, not delet
   fs.writeFileSync(path.join(project, ".vscode", "settings.json"), '{"editor.tabSize": 2}');
   const result = await running;
   assert.equal(fs.existsSync(path.join(project, ".vscode")), false);
-  const kept = String(result.output).match(/kept in ([^)]+)\)/)?.[1];
+  const kept = String(result.output).match(/kept in ([^;)]+)/)?.[1];
   assert.ok(kept, String(result.output));
   assert.equal(fs.readFileSync(path.join(kept!, ".vscode", "settings.json"), "utf8"), '{"editor.tabSize": 2}');
 });
