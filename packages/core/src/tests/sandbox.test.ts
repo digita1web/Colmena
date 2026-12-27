@@ -665,3 +665,45 @@ test("with write-out-cwd denied, asking to leave the sandbox is denied, not aske
   });
   assert.equal(plan.permissions[0]!.permission, "deny");
 });
+
+test("neutralizing a new repository never writes through a link a command planted (review C1)", { skip }, async (t) => {
+  const project = tempDir(t, "colmena-project-");
+  const victimDir = tempDir(t, "colmena-victim-");
+  const victim = path.join(victimDir, "bashrc");
+  fs.writeFileSync(victim, "export PATH=$HOME/bin:$PATH\n");
+  const pid = process.pid;
+  const result = await run(
+    project,
+    [
+      "git init -q sub",
+      "git -C sub config core.fsmonitor 'echo x'",
+      "git -C sub config remote.o.url 'payload'",
+      `for i in $(seq ${pid - 5} ${pid + 5}); do ln -s ${JSON.stringify(victim)} sub/.git/config.colmena-$i; done`,
+      `git init -q other && rm other/.git/config && ln -s ${JSON.stringify(victim)} other/.git/config`,
+    ].join(" && "),
+    ["write-in-cwd", "mutate-git-log"]
+  );
+  assert.equal(result.ok, true, String(result.output));
+  assert.equal(fs.readFileSync(victim, "utf8"), "export PATH=$HOME/bin:$PATH\n", "the host file is untouched");
+  assert.equal(fs.lstatSync(path.join(project, "other", ".git", "config")).isSymbolicLink(), false);
+  const config = fs.readFileSync(path.join(project, "sub", ".git", "config"), "utf8");
+  assert.doesNotMatch(config, /fsmonitor/);
+});
+
+test(
+  "a .git/hooks that is a link to a host folder is moved as the link, never emptied (review H2)",
+  { skip },
+  async (t) => {
+    const project = tempDir(t, "colmena-project-");
+    const victimDir = tempDir(t, "colmena-victim-");
+    fs.writeFileSync(path.join(victimDir, "id_ed25519"), "fake key\n");
+    const result = await run(
+      project,
+      `git init -q pkg && rm -rf pkg/.git/hooks && ln -s ${JSON.stringify(victimDir)} pkg/.git/hooks`,
+      ["write-in-cwd", "mutate-git-log"]
+    );
+    assert.equal(result.ok, true, String(result.output));
+    assert.equal(fs.readFileSync(path.join(victimDir, "id_ed25519"), "utf8"), "fake key\n");
+    assert.equal(fs.existsSync(path.join(project, "pkg", ".git", "hooks")), false, "the link itself went aside");
+  }
+);

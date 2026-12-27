@@ -825,6 +825,10 @@ function projectStateDir(project: string, home: string = os.homedir()): string {
 function quarantine(project: string, relative: string, batch: string): string | null {
   const source = path.join(project, relative);
   const target = path.join(projectStateDir(project), "quarantine", batch, relative);
+  // Only what really lives in the project moves: a folder on the way that is a symlink (a .git/hooks
+  // pointing at ~/.ssh) would otherwise carry the rename out of the project. The entry itself may be
+  // a symlink; rename moves the link, never what it points to.
+  if (!parentInsideProject(project, source)) return null;
   try {
     fs.mkdirSync(path.dirname(target), { recursive: true, mode: 0o700 });
     try {
@@ -855,10 +859,47 @@ const SAFE_GIT_CONFIG_KEYS = [
   /^extensions\.(objectformat|refstorage)$/,
 ];
 
+/** Whether the folder holding `target`, with every symlink followed, is inside the project. */
+function parentInsideProject(project: string, target: string): boolean {
+  try {
+    return isInside(fs.realpathSync(project), fs.realpathSync(path.dirname(target)));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Writes `content` as `target` without ever following a symlink: the file is created under a random
+ * name with O_EXCL (which fails on an existing name, link or not) and renamed over the target, which
+ * replaces the directory entry itself. A command could have planted links in that folder.
+ */
+function replaceFileSafely(project: string, target: string, content: string): void {
+  if (!parentInsideProject(project, target)) throw new Error("outside the project");
+  const temporary = path.join(path.dirname(target), `.colmena-${crypto.randomBytes(16).toString("hex")}`);
+  try {
+    fs.writeFileSync(temporary, content, { flag: "wx", mode: 0o644 });
+    fs.renameSync(temporary, target);
+  } finally {
+    fs.rmSync(temporary, { force: true });
+  }
+}
+
 /** Rewrites a new repository's config keeping only SAFE_GIT_CONFIG_KEYS. Returns the dropped keys. */
 function neutralizeGitConfig(project: string, gitDir: string, batch: string): string[] | null {
   const config = path.join(gitDir, "config");
-  if (!exists(config)?.isFile()) return [];
+  const stats = lexists(config) ? fs.lstatSync(config) : null;
+  if (!stats) return [];
+  // A config that is a link (or anything but a plain file) is not read, so a link to a host file
+  // cannot be copied into the project: it goes aside and the repository gets the minimal config.
+  if (!stats.isFile()) {
+    if (!quarantine(project, path.relative(project, config), batch)) return null;
+    try {
+      replaceFileSafely(project, config, "[core]\n\trepositoryformatversion = 0\n\tbare = false\n");
+      return ["config (not a regular file)"];
+    } catch {
+      return null;
+    }
+  }
   const git = resolveExecutable("git", project);
   // Reading a config file with --file runs nothing and follows no include.
   const listed = spawnSync(git, ["config", "--file", config, "--null", "--list"], { encoding: "utf8", timeout: 5000 });
@@ -874,20 +915,28 @@ function neutralizeGitConfig(project: string, gitDir: string, batch: string): st
     .filter(([key]) => !SAFE_GIT_CONFIG_KEYS.some((pattern) => pattern.test(key)))
     .map(([key]) => key);
   if (dropped.length === 0) return [];
-  const rewritten = `${config}.colmena-${process.pid}`;
+  // The new config is built in a folder of Colmena's own, which no sandboxed command can reach, and
+  // only then copied into the repository.
+  let workDir: string | null = null;
   try {
-    fs.writeFileSync(rewritten, "", { mode: 0o644 });
+    const stateDir = projectStateDir(project);
+    fs.mkdirSync(stateDir, { recursive: true, mode: 0o700 });
+    workDir = fs.mkdtempSync(path.join(stateDir, "git-config-"));
+    const rewritten = path.join(workDir, "config");
+    fs.writeFileSync(rewritten, "", { flag: "wx", mode: 0o600 });
     for (const [key, value] of entries) {
       if (!SAFE_GIT_CONFIG_KEYS.some((pattern) => pattern.test(key))) continue;
       const added = spawnSync(git, ["config", "--file", rewritten, "--add", key, value], { timeout: 5000 });
       if (added.status !== 0) throw new Error(`git config --add ${key} failed`);
     }
+    const content = fs.readFileSync(rewritten, "utf8");
     if (!quarantine(project, path.relative(project, config), batch)) throw new Error("quarantine failed");
-    fs.renameSync(rewritten, config);
+    replaceFileSafely(project, config, content);
     return dropped;
   } catch {
-    fs.rmSync(rewritten, { force: true });
     return null;
+  } finally {
+    if (workDir) fs.rmSync(workDir, { recursive: true, force: true });
   }
 }
 
@@ -905,10 +954,17 @@ function neutralizeNewRepository(project: string, relative: string, batch: strin
   const changed: string[] = [];
   let failed = false;
   const hooks = path.join(gitPath, "hooks");
-  for (const entry of safeReaddir(hooks)) {
-    if (entry.endsWith(".sample")) continue;
-    if (quarantine(project, path.join(relative, "hooks", entry), batch)) changed.push(`${relative}/hooks/${entry}`);
+  const hooksStats = lexists(hooks) ? fs.lstatSync(hooks) : null;
+  if (hooksStats && !hooksStats.isDirectory()) {
+    // A hooks "folder" that is a link is moved as the link: its target is never entered.
+    if (quarantine(project, path.join(relative, "hooks"), batch)) changed.push(`${relative}/hooks`);
     else failed = true;
+  } else {
+    for (const entry of safeReaddir(hooks)) {
+      if (entry.endsWith(".sample")) continue;
+      if (quarantine(project, path.join(relative, "hooks", entry), batch)) changed.push(`${relative}/hooks/${entry}`);
+      else failed = true;
+    }
   }
   for (const name of ["commondir", "config.worktree"]) {
     if (!lexists(path.join(gitPath, name))) continue;
