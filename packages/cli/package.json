@@ -1,7 +1,7 @@
 {
   "name": "colmena-cli",
   "version": "0.9.5",
-  "description": "Colmena CLI - agente de programación con IA en la terminal, optimizado para DeepSeek",
+  "description": "Agente de programación para DeepSeek, Claude, GPT y más, en la terminal. No te entrega trabajo a medias.",
   "license": "Apache-2.0",
   "type": "module",
   "repository": {

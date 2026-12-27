@@ -35,7 +35,7 @@ export function prepareCliDist() {
     name: PUBLISHED_NAME,
     version: cli.version,
     description:
-      "Agente de programación con IA para la terminal, pensado para DeepSeek, que comprueba su trabajo antes de darlo por terminado",
+      "Agente de programación para DeepSeek, Claude, GPT y más, en la terminal. No te entrega trabajo a medias: corre las pruebas de tu proyecto antes de decir que terminó",
     keywords: ["ai", "agent", "deepseek", "cli", "coding-assistant", "code-review"],
     license: "Apache-2.0",
     author: "digita1web",
