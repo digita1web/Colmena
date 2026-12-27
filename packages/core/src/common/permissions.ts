@@ -579,7 +579,7 @@ export function describeToolPermissionRequest(options: {
       name: "bash",
       command,
       description,
-      scopes: bashScopes(command, parseBashSideEffects(args.sideEffects)),
+      scopes: bashScopes(command, parseBashSideEffects(args.sideEffects), options.projectRoot),
     };
   }
 
@@ -700,9 +700,9 @@ export function getPermissionScopesRequiringAsk(
  * effects for) that Colmena does not recognize as read-only also counts as having unknown effects:
  * with the default allowAll it still runs, while askAll and "ask before changes" ask about it.
  */
-function bashScopes(command: string, declared: AskPermissionScope[]): AskPermissionScope[] {
+function bashScopes(command: string, declared: AskPermissionScope[], projectRoot?: string): AskPermissionScope[] {
   const readsOnly = declared.every((scope) => scope.startsWith("read-") || scope === "query-git-log");
-  if (!readsOnly || declared.includes("unknown") || isReadOnlyCommand(command)) return declared;
+  if (!readsOnly || declared.includes("unknown") || isReadOnlyCommand(command, projectRoot)) return declared;
   return [...declared, "unknown"];
 }
 

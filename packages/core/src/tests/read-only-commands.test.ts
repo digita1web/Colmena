@@ -1,5 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
 import { isReadOnlyCommand } from "../common/read-only-commands";
 
 test("inspection commands and the project's checks are allowed", () => {
@@ -212,4 +215,120 @@ test("the re-review's read-only bypasses are not read-only (re-review 4)", () =>
   ]) {
     assert.equal(isReadOnlyCommand(command), true, command);
   }
+});
+
+test("commands are read like the shell reads them: quoted separators are text (re-review 3, false positives)", () => {
+  for (const command of [
+    "grep -E 'foo|bar' src/a.ts",
+    "rg -n 'a|b' src",
+    "git log --format='%h | %s'",
+    "jq -r '.dependencies | keys[]' package.json",
+    "cut -d'|' -f2 f",
+    'grep -n "=>" f',
+    "awk 'NR > 1' f",
+    "sed -n '/a b/p' f",
+    "sed -n 's/a/b/p' f",
+    "sed 's/a/b/' f",
+    "cd packages/core && npm test",
+    "(cd packages/core && npm test)",
+    "yarn lint",
+    "pnpm -r test",
+    "pnpm --filter core test",
+    "npm run -s lint",
+    "pytest --cov=src",
+    "go test -cover ./...",
+    "go list -json ./...",
+    "cargo test -p mycrate",
+    "go test -p 4 ./...",
+    "git log -c",
+    "python3 -B -m pytest",
+    "uv run pytest",
+    "cargo +nightly test",
+    "node -v",
+    "git --version",
+    "tsc --noemit",
+    "ruff format --check .",
+    "cargo fmt --check",
+    "git branch -a --contains abc123",
+    "git tag -l 'v*'",
+    "git remote get-url origin",
+    "git stash list",
+    "git config --get user.name",
+    "git -P log",
+    "cat f > /dev/stderr",
+    "sha256sum package.json",
+    "wc -l src/*.ts",
+  ]) {
+    assert.equal(isReadOnlyCommand(command), true, command);
+  }
+});
+
+test("syntax the shell would turn into something else is refused (re-review 3, gaps)", () => {
+  for (const command of [
+    "cat () ( touch /tmp/pwn ); cat f",
+    "grep () ( touch /tmp/pwn ); grep a b",
+    "find . -'delete'",
+    "find . -\\delete",
+    "find . $'-delete'",
+    'git diff --"output"=/tmp/x',
+    "sort -'o' /tmp/x f",
+    "find . -{delete,true}",
+    "git diff --{output=/tmp/x,stat}",
+    "echo --output=/tmp/x; git diff $_",
+    "git diff --outp=/tmp/x",
+    "git grep --open-files=vim foo",
+    "git log --ext",
+    "./cat f",
+    "/tmp/x/grep foo",
+    "npm run lint:fix",
+    "npm run test:update",
+    "npx jest --globalSetup ./x.js",
+    "npx jest --setupFiles ./x.js",
+    "npx mocha -r ./x.js",
+    "npx eslint -f ./x.js .",
+    "npx eslint --format ./x.js .",
+    "npx vitest -c /tmp/x.ts",
+    "npx jest -u",
+    "npx jest --coverage",
+    "tsc --noEmit false -p .",
+    "tsc --noEmit --generateTrace /tmp/t",
+    "tsc --noEmit --incremental",
+    "mypy --install-types --non-interactive",
+    "mypy --python-executable /tmp/x src",
+    "mypy --txt-report /tmp/r src",
+    "ruff check --add-noqa .",
+    "go test -c ./pkg",
+    "go test -mod=mod ./...",
+    "go test -C /other ./...",
+    "cargo test --manifest-path /other/Cargo.toml",
+    "cargo test --target-dir /tmp/t",
+    "node --test /tmp/x.test.js",
+    "node --test --env-file=/tmp/e",
+    "node --test --inspect=0.0.0.0:9229",
+    "python -m pytest /tmp/x_test.py",
+    "tree -R -H . .",
+    "ag --pager=sh foo",
+    "rg --hostname-bin=/tmp/x foo",
+    "awk '@include \"/tmp/x.awk\"'",
+    "cat </dev/tcp/example.com/80",
+    "npm view --registry=https://example.com/ x",
+    "ls *",
+    "cat $SECRET",
+  ]) {
+    assert.equal(isReadOnlyCommand(command), false, command);
+  }
+});
+
+test("npx is read-only only for a tool installed in the project", (t) => {
+  const project = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-npx-"));
+  t.after(() => fs.rmSync(project, { recursive: true, force: true }));
+  assert.equal(isReadOnlyCommand("npx tsc --noEmit", project), false, "npx would download the npm package named tsc");
+  fs.mkdirSync(path.join(project, "node_modules", "typescript"), { recursive: true });
+  fs.writeFileSync(path.join(project, "node_modules", "typescript", "package.json"), "{}");
+  assert.equal(isReadOnlyCommand("npx tsc --noEmit", project), true);
+});
+
+test("awk output to a file or a command is still refused", () => {
+  assert.equal(isReadOnlyCommand(`awk '{print > "out"}' f`), false);
+  assert.equal(isReadOnlyCommand(`awk '{print | "sh"}' f`), false);
 });

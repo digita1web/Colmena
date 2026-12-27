@@ -1,10 +1,19 @@
 /**
- * Commands a read-only subagent may run. The permission system classifies a bash command by the
- * side effects the model declares; here Colmena reads the command itself and allows only programs
- * that inspect the project or run its checks. Anything it cannot read with confidence is refused.
+ * Commands that only inspect the project or run its checks. A read-only subagent may run only these,
+ * and the main agent skips a permission prompt for them. The command is read like the shell reads it
+ * (shell-words.ts), and each program is checked against what it may be given: options that write
+ * files or run other code are refused, also when abbreviated or attached. Anything that cannot be read
+ * with confidence is refused.
+ *
+ * "Checks" (npm test, pytest, cargo test, go test) run the project's own code by design: that is
+ * what a check is. What this file keeps out is a command that looks like a read or a check and does
+ * something else.
  */
+import fs from "fs";
+import path from "path";
+import { parseShellWords } from "./shell-words";
 
-/** Programs that only read, whatever their arguments (apart from the exceptions checked below). */
+/** Programs that only read, apart from the options checked below. */
 const READ_ONLY_PROGRAMS = new Set([
   "cat",
   "head",
@@ -17,8 +26,10 @@ const READ_ONLY_PROGRAMS = new Set([
   "printf",
   "grep",
   "egrep",
+  "fgrep",
   "rg",
   "ag",
+  "fd",
   "awk",
   "sort",
   "uniq",
@@ -26,6 +37,18 @@ const READ_ONLY_PROGRAMS = new Set([
   "tr",
   "diff",
   "cmp",
+  "comm",
+  "paste",
+  "join",
+  "fold",
+  "rev",
+  "tac",
+  "expand",
+  "od",
+  "strings",
+  "sha256sum",
+  "sha1sum",
+  "md5sum",
   "file",
   "stat",
   "du",
@@ -41,9 +64,14 @@ const READ_ONLY_PROGRAMS = new Set([
   "readlink",
   "nl",
   "column",
+  "uname",
+  "date",
+  "printenv",
   "sed",
   "find",
   "git",
+  "cd",
+  "command",
   "node",
   "npm",
   "pnpm",
@@ -59,6 +87,7 @@ const READ_ONLY_PROGRAMS = new Set([
   "eslint",
   "python",
   "python3",
+  "uv",
 ]);
 
 const GIT_READ_SUBCOMMANDS = new Set([
@@ -78,45 +107,86 @@ const GIT_READ_SUBCOMMANDS = new Set([
   "branch",
   "tag",
   "remote",
+  "stash",
+  "reflog",
+  "worktree",
+  "config",
 ]);
 
-/** Package-manager subcommands that run the project's own checks. */
+/** git long options, matched also by prefix (git accepts unambiguous abbreviations), that run or write. */
+const GIT_RISKY = [
+  "output",
+  "ext-diff",
+  "open-files-in-pager",
+  "exec-path",
+  "upload-pack",
+  "receive-pack",
+  "config-env",
+  "textconv",
+  "filters",
+];
+const GIT_LIST_SHORT = { branch: /^-[arvl]+$/, tag: /^-[ln]\d*$/, remote: /^-v$/ } as const;
+const GIT_LIST_LONG =
+  /^--(all|remotes|list|verbose|merged|no-merged|contains|no-contains|points-at|sort|format|show-current|color|no-color|column|no-column|ignore-case|abbrev|no-abbrev)(=|$)/;
+
+/** Package-manager subcommands that read or run the project's checks. */
 const PACKAGE_SUBCOMMANDS = new Set(["test", "t", "run", "ls", "list", "outdated", "audit", "why", "view", "info"]);
+/** Package-manager options that only choose where to run: skipped before the subcommand. */
+const PACKAGE_FLAGS_WITH_VALUE = new Set(["--filter", "-F", "-w", "--workspace", "-C", "--dir"]);
+const PACKAGE_FLAGS = new Set(["-r", "--recursive", "-s", "--silent", "--if-present", "-ws", "--workspaces"]);
+/** Scripts `npm run` may start: the project's checks, never "deploy", "release" or a "fix" variant. */
+const CHECK_SCRIPT = /^(test|tests|lint|typecheck|type-check|types|check|tsc|format:check|fmt:check)(:[\w:.-]+)?$/;
+const WRITING_SCRIPT_PART = /(^|[:._-])(fix|write|update|format|watch|u|snapshot|apply)($|[:._-])/;
+const NPX_TOOLS = new Set(["tsc", "eslint", "vitest", "jest", "mocha", "prettier", "biome", "oxlint", "knip"]);
+/** The npm package behind each npx tool: npx downloads whatever package has the name when it is not installed. */
+const NPX_PACKAGES: Readonly<Record<string, string>> = { tsc: "typescript", biome: "@biomejs/biome" };
+
+/** A sed script that only prints or substitutes to stdout. No e, w, W, r or R commands, nor s///e or s///w. */
+const SED_ADDRESS = String.raw`(\d+|\$|\/[^/]*\/)(,(\d+|\$|\/[^/]*\/))?`;
+const SED_COMMAND = new RegExp(String.raw`^(${SED_ADDRESS})?(p|=|s([/|#:,])((?!\6).)*\6((?!\6).)*\6[gpiI0-9]*)$`);
+
+/** The only variables a command may set in front of it; any other could load code or redirect a config. */
+const HARMLESS_ASSIGNMENT = /^(CI|NODE_ENV|FORCE_COLOR|NO_COLOR|TERM|TZ|LANG|LC_[A-Z]+|COLUMNS|LINES)=/;
+
 /**
- * Long options that make a checker write files or run other code: formatters and fixers, report and
- * output files, build modes, plugins, reporters, loaders, wrappers. Matched also by any unambiguous
- * prefix (npx prettier --wri is --write), as the tools themselves accept them.
+ * Long options that make a checker write files or run other code, compared without dashes or
+ * underscores (--setupFiles and --setup-files are one) and matched by unambiguous prefix.
  */
-const RISKY_LONG_OPTIONS = [
+const RISKY_LONG = [
   "write",
   "fix",
-  "fix-only",
+  "fixonly",
   "apply",
-  "apply-unsafe",
+  "applyunsafe",
   "unsafe",
+  "addnoqa",
   "output",
   "outfile",
-  "output-file",
   "outputfile",
   "out",
   "outdir",
+  "outputdir",
   "declarationdir",
   "tsbuildinfofile",
   "build",
   "init",
   "watch",
+  "incremental",
+  "composite",
+  "generatetrace",
   "junitxml",
-  "junit-xml",
-  "junit-prefix",
-  "result-log",
+  "junitprefix",
+  "resultlog",
   "basetemp",
-  "cov-report",
+  "covreport",
   "html",
-  "html-report",
-  "json-report",
-  "report-log",
-  "xml-report",
-  "linecount-report",
+  "htmlreport",
+  "jsonreport",
+  "reportlog",
+  "xmlreport",
+  "txtreport",
+  "linecountreport",
+  "coberturaxmlreport",
   "emit",
   "coverprofile",
   "cpuprofile",
@@ -127,27 +197,61 @@ const RISKY_LONG_OPTIONS = [
   "exec",
   "toolexec",
   "vettool",
+  "overlay",
+  "pkgdir",
+  "modfile",
+  "mod",
+  "fuzz",
   "config",
-  "script-shell",
+  "configfile",
+  "scriptshell",
   "shell",
   "package",
   "require",
   "import",
   "loader",
-  "experimental-loader",
-  "test-reporter",
-  "test-reporter-destination",
-  "reporter",
-  "plugins",
+  "experimentalloader",
+  "inspect",
+  "inspectbrk",
+  "envfile",
+  "opensslconfig",
+  "testreporterdestination",
+  "reporters",
+  "testresultsprocessor",
+  "testrunner",
+  "runner",
+  "transform",
+  "resolver",
+  "testenvironment",
+  "setupfiles",
+  "setupfilesafterenv",
+  "globalsetup",
+  "globalteardown",
+  "rulesdir",
+  "resolvepluginsrelativeto",
+  "parser",
   "plugin",
-  "setup-files",
-  "global-setup",
+  "plugins",
+  "cachelocation",
+  "cachedir",
+  "updatesnapshot",
+  "coveragedirectory",
+  "installtypes",
+  "pythonexecutable",
+  "manifestpath",
+  "targetdir",
   "prefix",
   "userconfig",
   "globalconfig",
+  "registry",
+  "pager",
+  "hostnamebin",
+  "pre",
 ];
-/** Whole option names that only happen to begin a risky one: --test is not --test-reporter. */
-const COMPLETE_SAFE_OPTIONS = new Set([
+/** Options that are fine with a built-in name but run code when given a path (--reporter=./x.js). */
+const PATH_VALUE_OPTIONS = new Set(["reporter", "testreporter", "format", "formatter"]);
+/** Whole option names that merely begin a risky one. */
+const COMPLETE_SAFE = new Set([
   "test",
   "cache",
   "color",
@@ -158,205 +262,350 @@ const COMPLETE_SAFE_OPTIONS = new Set([
   "help",
   "list",
   "all",
-  "coverage",
   "exit",
   "bail",
   "silent",
   "noemit",
   "pretty",
   "strict",
+  "cov",
+  "cover",
+  "json",
+  "collectonly",
+  "co",
+  "run",
 ]);
 
-/** Short options with the same effect (-o out, -w write, -b build, -p plugin...), attached or not. */
-const RISKY_SHORT_OPTION = /^-(o|w|b|p)/;
+function normalizeOption(name: string): string {
+  return name.toLowerCase().replace(/[-_]/g, "");
+}
 
-/** Whether a tool's arguments carry an option that writes files or runs other code. */
-function hasRiskyOption(args: readonly string[]): boolean {
-  return args.some((arg) => {
+function looksLikePath(value: string | undefined): boolean {
+  return value !== undefined && /[/\\]|^\.|\.(m?js|cjs|ts|py)$/.test(value);
+}
+
+/**
+ * Whether a tool's arguments carry an option that writes files or runs code. `riskyShort` lists the
+ * short options that do so for this tool (-o, -w, -c...), attached values included.
+ */
+function hasRiskyOption(args: readonly string[], riskyShort: RegExp): boolean {
+  for (const [index, arg] of args.entries()) {
     if (arg === "--") return false;
     if (arg.startsWith("--")) {
-      const name = arg.slice(2).split("=")[0]!.toLowerCase();
-      if (RISKY_LONG_OPTIONS.includes(name)) return true;
-      // A complete option that is merely the start of a risky one (--test, --cache) is that option.
-      if (COMPLETE_SAFE_OPTIONS.has(name)) return false;
-      return name.length >= 2 && RISKY_LONG_OPTIONS.some((option) => option.startsWith(name));
+      const [rawName, value] = arg.slice(2).split(/=(.*)/s, 2);
+      const name = normalizeOption(rawName ?? "");
+      if (!name) continue;
+      if (PATH_VALUE_OPTIONS.has(name)) {
+        if (looksLikePath(value ?? args[index + 1])) return true;
+        continue;
+      }
+      if (RISKY_LONG.includes(name)) return true;
+      if (COMPLETE_SAFE.has(name)) continue;
+      if (name.length >= 2 && RISKY_LONG.some((option) => option.startsWith(name))) return true;
+      // Report, cache and output locations by naming convention (--txt-report, --cache-dir, --log-file).
+      if (/(report|xml|dir|directory|file|path|executable|bin)$/.test(name)) return true;
+    } else if (arg.startsWith("-") && arg !== "-" && riskyShort.test(arg)) {
+      return true;
     }
-    return arg.startsWith("-") && RISKY_SHORT_OPTION.test(arg);
-  });
-}
-
-/** Scripts `npm run` may start: the project's checks, never "deploy" or "release". */
-const CHECK_SCRIPT =
-  /^(test|tests|lint|typecheck|type-check|types|check|tsc|format:check|fmt:check|(test|lint|check|typecheck):[\w:.-]+)$/;
-/** A sed script that only prints: `10,20p`, `$p`, `/pattern/p`. No e, w, W or s///e, which run or write. */
-const SED_PRINT_SCRIPT = /^((\d+|\$|\/[^/]*\/)(,(\d+|\$|\/[^/]*\/))?p)(;(\d+|\$|\/[^/]*\/)(,(\d+|\$|\/[^/]*\/))?p)*$/;
-/**
- * What listing a branch, tag or remote may take: short flags and long options from this list only.
- * Anything else may create, delete, rename or retrack one.
- */
-const GIT_LIST_SHORT = { branch: /^-[arvl]+$/, tag: /^-[ln]\d*$/, remote: /^-v$/ } as const;
-const GIT_LIST_LONG =
-  /^--(all|remotes|list|verbose|merged|no-merged|contains|no-contains|points-at|sort|format|show-current|color|no-color|column|no-column|ignore-case|abbrev|no-abbrev)(=|$)/;
-/** git options that run programs or write files: -c (config such as core.pager), --output, external diff, pager for grep. */
-const GIT_UNSAFE_OPTION =
-  /^(-c|--config-env|--exec-path|--output|--ext-diff|-O|--open-files-in-pager|--upload-pack|--receive-pack)/;
-const NPX_TOOLS = new Set(["tsc", "eslint", "vitest", "jest", "mocha", "prettier", "biome", "oxlint", "knip"]);
-
-const SEPARATOR = /&&|\|\||;|\||&|\n/;
-const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=\S*\s+/;
-/**
- * The only variables a read-only command may set in front of it. Any other one could make a program
- * load code (LD_PRELOAD, NODE_OPTIONS, RUSTC_WRAPPER, GOFLAGS...) or read a config elsewhere (HOME,
- * XDG_CONFIG_HOME, RIPGREP_CONFIG_PATH...), and the list of such variables has no end.
- */
-const HARMLESS_ASSIGNMENT =
-  /^(CI|NODE_ENV|FORCE_COLOR|NO_COLOR|TERM|TZ|LANG|LC_[A-Z]+|COLUMNS|LINES|DEBUG_COLORS|PYTEST_ADDOPTS_DISABLED)=/;
-const WRAPPER =
-  /^(?:time|command|nice(?:\s+-n\s*-?\d+)?|timeout(?:\s+-{1,2}[A-Za-z-]+(?:[= ]\S+)?)*\s+\d+(?:\.\d+)?[smhd]?)\s+/;
-// Redirections that cannot write a file: to stderr/stdout or /dev/null, followed by a word boundary
-// (">&2FILE" writes a file named 2FILE, and "/dev/nullx" is a file too).
-const HARMLESS_REDIRECTION = /(\d*>&\d+|\d*>>?\s*\/dev\/null|&>\s*\/dev\/null)(?=$|[\s;&|)])/g;
-
-function words(segment: string): string[] {
-  return segment.trim().split(/\s+/).filter(Boolean);
-}
-
-function segmentIsReadOnly(raw: string): boolean {
-  let text = raw
-    .trim()
-    .replace(/^\(+\s*/, "")
-    .replace(/\s*\)+$/, "");
-  if (!text) return true;
-  for (let previous = ""; previous !== text; ) {
-    previous = text;
-    if (ENV_ASSIGNMENT.test(text) && !HARMLESS_ASSIGNMENT.test(text)) return false;
-    text = text.replace(ENV_ASSIGNMENT, "").replace(WRAPPER, "");
   }
-  const [program, ...args] = words(text);
-  const name = program.split("/").pop() ?? program;
-  if (!READ_ONLY_PROGRAMS.has(name)) return false;
-  switch (name) {
-    case "sed": {
-      // Only `sed -n '<print script>' files`: other scripts can run commands (e) or write files (w).
-      const flags = args.filter((arg) => arg.startsWith("-"));
-      const [script] = args.filter((arg) => !arg.startsWith("-"));
-      const unquoted = (script ?? "").replace(/^(['"])(.*)\1$/, "$2");
-      return flags.length > 0 && flags.every((flag) => flag === "-n") && SED_PRINT_SCRIPT.test(unquoted);
+  return false;
+}
+
+/** Arguments that point a test runner outside the project: an absolute path or one climbing out. */
+function leavesProject(args: readonly string[]): boolean {
+  return args.some((arg) => !arg.startsWith("-") && (path.isAbsolute(arg) || /(^|\/)\.\.(\/|$)/.test(arg)));
+}
+
+const WRAPPERS = new Set(["time", "nice", "timeout"]);
+
+function stripPrefixes(words: string[]): string[] | null {
+  let rest = words;
+  for (;;) {
+    const [first] = rest;
+    if (first === undefined) return rest;
+    if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(first)) {
+      if (!HARMLESS_ASSIGNMENT.test(first)) return null;
+      rest = rest.slice(1);
+    } else if (WRAPPERS.has(first)) {
+      rest = rest.slice(1);
+      if (first === "nice" && rest[0] === "-n") rest = rest.slice(2);
+      if (first === "timeout") {
+        while (rest[0]?.startsWith("-")) rest = rest.slice(1);
+        if (!/^\d+(\.\d+)?[smhd]?$/.test(rest[0] ?? "")) return null;
+        rest = rest.slice(1);
+      }
+    } else {
+      return rest;
     }
-    case "awk":
-      // system() and "cmd" | getline run programs; print > file is refused with every redirection.
-      // A program read from a file (-f) cannot be checked, nor extensions (-l, -i): only -F and -v.
+  }
+}
+
+function segmentIsReadOnly(words: string[], projectRoot: string | undefined): boolean {
+  const stripped = stripPrefixes(words);
+  if (stripped === null) return false;
+  if (stripped.length === 0) return true;
+  const [program, ...args] = stripped as [string, ...string[]];
+  // A program is named bare: ./cat or /tmp/x/grep is whatever binary sits there.
+  const binTool = /^(\.\/)?node_modules\/\.bin\/([\w-]+)$/.exec(program)?.[2];
+  if (program.includes("/") && !(binTool && NPX_TOOLS.has(binTool))) return false;
+  const name = binTool ?? program;
+  if (!READ_ONLY_PROGRAMS.has(name) && !NPX_TOOLS.has(name)) return false;
+  if (NPX_TOOLS.has(name) && !READ_ONLY_PROGRAMS.has(name)) return checkNpxTool(name, args);
+  // Asking a program for its version reads nothing else.
+  if (args.length === 1 && ["--version", "-v", "-V"].includes(args[0]!) && name !== "npx") return true;
+  switch (name) {
+    case "cd":
+      return args.length <= 1;
+    case "command":
+      return args.length === 2 && args[0] === "-v";
+    case "sed": {
+      const scripts: string[] = [];
+      let sawScript = false;
+      for (let index = 0; index < args.length; index += 1) {
+        const arg = args[index]!;
+        if (arg === "-n" || arg === "-E" || arg === "-r") continue;
+        if (arg === "-e") {
+          scripts.push(args[index + 1] ?? "");
+          index += 1;
+          sawScript = true;
+          continue;
+        }
+        if (arg.startsWith("-")) return false;
+        if (!sawScript) {
+          scripts.push(arg);
+          sawScript = true;
+        }
+      }
       return (
-        !args.some((arg) => /system|getline|\|/.test(arg)) &&
-        args.every((arg, index) => !arg.startsWith("-") || /^-[Fv]/.test(arg) || args[index - 1] === "-v")
+        scripts.length > 0 &&
+        scripts.every((script) => script.split(";").every((part) => SED_COMMAND.test(part.trim())))
       );
+    }
+    case "awk": {
+      // system(), "cmd" | getline, @include, @load and indirect calls (@f) run code; print > file is a
+      // redirection inside the program. Only -F and -v options, so no program file.
+      const awkProgram = args.find(
+        (arg, index) => !arg.startsWith("-") && args[index - 1] !== "-v" && args[index - 1] !== "-F"
+      );
+      // A > or | after print or printf sends output to a file or a command; elsewhere it compares.
+      if (
+        awkProgram !== undefined &&
+        (/system|getline|@/.test(awkProgram) || /\bprintf?\b[^;{}]*[>|]/.test(awkProgram))
+      )
+        return false;
+      return args.every(
+        (arg, index) =>
+          !arg.startsWith("-") || /^-[Fv]/.test(arg) || args[index - 1] === "-v" || args[index - 1] === "-F"
+      );
+    }
     case "uniq":
-      // uniq INPUT OUTPUT writes the second file.
-      return args.filter((arg) => !arg.startsWith("-")).length <= 1;
+      return args.filter((arg, index) => !arg.startsWith("-") && !/^-[fsw]$/.test(args[index - 1] ?? "")).length <= 1;
     case "file":
-      // -C compiles a magic file and writes it.
       return !args.some((arg) => /^-[a-zA-Z]*C/.test(arg) || arg === "--compile");
     case "printf":
-      // printf -v (or -vNAME) assigns a variable, which an expansion can then turn into a command.
       return !args.some((arg) => arg.startsWith("-v"));
     case "test":
-      // -v NAME evaluates an array subscript as arithmetic, which can run $(...).
       return !args.some((arg) => arg.startsWith("-v"));
     case "rg":
-      return !args.some((arg) => arg === "--pre" || arg.startsWith("--pre="));
+      return !args.some((arg) => /^--(pre|hostname-bin)/.test(arg));
+    case "ag":
+      return !args.some((arg) => arg.startsWith("--pager"));
+    case "fd":
+      return !args.some((arg) => /^-(x|X)$|^--exec/.test(arg));
     case "sort":
-      // GNU accepts any unambiguous prefix: --out and --comp are --output and --compress-program.
       return !args.some((arg) => /^-[a-zA-Z]*o/.test(arg) || /^--(o|co)/.test(arg));
     case "tree":
-      // -o (also inside a cluster such as -Jox) writes the listing to a file.
-      return !args.some((arg) => /^-[^-]*o/.test(arg) || arg.startsWith("--o"));
+      // -o writes the listing, -R writes an HTML file in each folder; also inside a cluster (-Jox).
+      return !args.some((arg) => /^-[^-]*[oR]/.test(arg) || arg.startsWith("--o"));
     case "find":
       return !args.some(
         (arg) => ["-delete", "-exec", "-execdir", "-ok", "-okdir", "-fls"].includes(arg) || arg.startsWith("-fprint")
       );
-    case "git": {
-      if (args.some((arg) => GIT_UNSAFE_OPTION.test(arg))) return false;
-      // No global options but --no-pager: --git-dir, --work-tree, -C, -c and --paginate all point git
-      // at other configuration or programs.
-      const subIndex = args.findIndex((arg) => !arg.startsWith("-"));
-      if (subIndex === -1 || args.slice(0, subIndex).some((arg) => arg !== "--no-pager")) return false;
-      const sub = args[subIndex]!;
-      if (!GIT_READ_SUBCOMMANDS.has(sub)) return false;
-      const rest = args.slice(subIndex + 1);
-      // cat-file --filters and --textconv run the repository's filter and textconv programs.
-      if (sub === "cat-file" && rest.some((arg) => /^--(filters|textconv)/.test(arg))) return false;
-      // Listing branches, tags or remotes reads; creating, deleting or retracking them does not.
-      if (sub === "branch" || sub === "tag" || sub === "remote")
-        return rest.every((arg) => GIT_LIST_SHORT[sub].test(arg) || GIT_LIST_LONG.test(arg));
-      return true;
-    }
+    case "git":
+      return checkGit(args);
     case "npm":
     case "pnpm":
     case "yarn":
-    case "bun": {
-      const sub = args[0];
-      if (sub === undefined || !PACKAGE_SUBCOMMANDS.has(sub) || hasRiskyOption(args)) return false;
-      if (sub === "run") return CHECK_SCRIPT.test(args[1] ?? "");
-      // "npm audit fix" changes the dependencies.
-      if (sub === "audit") return !args.includes("fix") && !args.some((arg) => arg.startsWith("--f"));
-      return true;
-    }
+    case "bun":
+      return checkPackageManager(name, args);
     case "npx": {
-      const tool = args.find((arg) => !arg.startsWith("-"));
-      const toolArgs = tool === "tsc" ? args.filter((arg, index) => arg !== "-p" && args[index - 1] !== "-p") : args;
-      if (tool === undefined || !NPX_TOOLS.has(tool) || hasRiskyOption(toolArgs)) return false;
-      // npx tsc writes its output files unless told not to.
-      return tool !== "tsc" || args.includes("--noEmit");
+      const toolIndex = args.findIndex((arg) => !arg.startsWith("-"));
+      if (toolIndex === -1 || args.slice(0, toolIndex).some((arg) => arg !== "--no" && arg !== "--no-install"))
+        return false;
+      const tool = args[toolIndex]!;
+      if (!NPX_TOOLS.has(tool)) return false;
+      // Without the package installed, npx would download whatever package has that name.
+      if (projectRoot !== undefined && !installed(projectRoot, tool)) return false;
+      return checkNpxTool(tool, args.slice(toolIndex + 1));
     }
     case "node":
-      // Only running the tests or checking syntax; a loader or a preload runs any code first.
       return (
-        (args[0] === "--test" || args[0] === "--check" || args[0] === "--version") &&
+        (args[0] === "--test" || args[0] === "--check") &&
         !args.some((arg) => /^(-r|-e|-p|--require|--import|--loader|--experimental-loader|--eval|--print)/.test(arg)) &&
-        !hasRiskyOption(args)
+        !hasRiskyOption(args, /^-[rep]/) &&
+        !leavesProject(args.slice(1))
       );
     case "python":
-    case "python3":
+    case "python3": {
+      const rest = args[0] === "-B" ? args.slice(1) : args;
       return (
-        args[0] === "-m" &&
-        ["pytest", "mypy", "ruff", "unittest"].includes(args[1] ?? "") &&
-        !hasRiskyOption(args.slice(2))
+        rest[0] === "-m" &&
+        ["pytest", "mypy", "ruff", "unittest"].includes(rest[1] ?? "") &&
+        !hasRiskyOption(rest.slice(2), /^-[ops]/) &&
+        !leavesProject(rest.slice(2))
       );
-    case "cargo":
-      return ["test", "check", "clippy", "tree", "metadata"].includes(args[0] ?? "") && !hasRiskyOption(args.slice(1));
-    case "go":
-      // go build writes a binary (anywhere with -o), so it is not a read.
-      // go flags take a single dash: -exec, -toolexec, -vettool and -coverprofile run or write.
-      return (
-        ["test", "vet", "list", "version"].includes(args[0] ?? "") &&
-        !hasRiskyOption(args.slice(1).map((arg) => (/^-[a-z]{2,}/.test(arg) ? `-${arg}` : arg)))
-      );
-    case "ruff":
-      return args[0] === "check" && !hasRiskyOption(args.slice(1));
-    case "eslint":
+    }
+    case "uv":
+      return args[0] === "run" && args.length > 1 && segmentIsReadOnly(args.slice(1), projectRoot);
     case "pytest":
+      return !hasRiskyOption(args, /^-[op]/) && !leavesProject(args);
     case "mypy":
-      return !hasRiskyOption(args);
-    case "tsc":
-      // Without --noEmit the compiler writes its output files; -b builds and writes .tsbuildinfo.
-      // tsc's -p names the project, not a plugin.
+    case "eslint":
+      return !hasRiskyOption(args, /^-[ocf]/);
+    case "ruff": {
+      const sub = args[0];
+      if (sub === "check") return !hasRiskyOption(args.slice(1), /^-o/);
+      // ruff format only reports what it would change with --check or --diff.
+      if (sub === "format")
+        return (
+          (args.includes("--check") || args.includes("--diff")) &&
+          !hasRiskyOption(
+            args.slice(1).filter((arg) => arg !== "--check" && arg !== "--diff"),
+            /^-o/
+          )
+        );
+      return false;
+    }
+    case "cargo": {
+      const rest = args[0]?.startsWith("+") ? args.slice(1) : args;
+      const sub = rest[0] ?? "";
+      if (sub === "fmt")
+        return (
+          rest.includes("--check") &&
+          !hasRiskyOption(
+            rest.slice(1).filter((arg) => arg !== "--check"),
+            /^-Z/
+          )
+        );
+      // -p names a package of the workspace here.
+      const options = rest
+        .slice(1)
+        .filter((arg, index, all) => arg !== "-p" && all[index - 1] !== "-p" && !arg.startsWith("--package"));
+      return ["test", "check", "clippy", "tree", "metadata"].includes(sub) && !hasRiskyOption(options, /^-Z/);
+    }
+    case "go": {
+      // go flags take a single dash (-exec, -toolexec, -coverprofile, -C): read them as long options.
+      const sub = args[0] ?? "";
+      const options = args.slice(1).filter((arg, index, all) => arg !== "-p" && all[index - 1] !== "-p");
       return (
-        args.includes("--noEmit") &&
-        !hasRiskyOption(args.filter((arg, index) => arg !== "-p" && args[index - 1] !== "-p"))
+        ["test", "vet", "list", "version"].includes(sub) &&
+        !options.some((arg) => /^-[cC]$|^-o/.test(arg)) &&
+        !hasRiskyOption(
+          options.map((arg) => (/^-[A-Za-z]{2,}/.test(arg) ? `-${arg}` : arg)),
+          /^-o/
+        )
       );
+    }
+    case "tsc":
+      return checkTsc(args);
     default:
       return true;
   }
 }
 
-/** Whether a read-only subagent may run this shell command. */
-export function isReadOnlyCommand(command: string): boolean {
-  // Command and process substitution can hide any program inside an allowed one. So can expansions
-  // beyond a plain ${NAME}: ${x@P} expands a prompt with its $(...), and ${a[x]} or $((x)) evaluate
-  // arithmetic, which runs $(...) inside a variable's value.
-  if (/`|\$\(|<\(|>\(|\$\[|\(\(/.test(command)) return false;
-  if (/\$\{(?![A-Za-z_][A-Za-z0-9_]*\})/.test(command)) return false;
-  const withoutHarmless = command.replace(HARMLESS_REDIRECTION, " ");
-  if (/>/.test(withoutHarmless)) return false;
-  return withoutHarmless.split(SEPARATOR).every(segmentIsReadOnly);
+function checkTsc(args: readonly string[]): boolean {
+  // Without --noEmit the compiler writes its output; "--noEmit false" turns it back on. -p names the project.
+  const noEmit = args.findIndex((arg) => arg.toLowerCase() === "--noemit");
+  if (noEmit === -1 || /^(true|false)$/i.test(args[noEmit + 1] ?? "")) return false;
+  return !hasRiskyOption(
+    args.filter((arg, index) => arg !== "-p" && args[index - 1] !== "-p"),
+    /^-[bwo]/
+  );
+}
+
+function checkNpxTool(tool: string, args: readonly string[]): boolean {
+  switch (tool) {
+    case "tsc":
+      return checkTsc(args);
+    case "jest":
+    case "vitest":
+      // -u updates snapshots; -c names a config that loads code; --coverage writes a coverage folder.
+      return !hasRiskyOption(args, /^-[ucwo]/) && !args.some((arg) => normalizeOption(arg) === "coverage");
+    case "mocha":
+      return !hasRiskyOption(args, /^-[rRO]/);
+    case "eslint":
+      return !hasRiskyOption(args, /^-[ocf]/);
+    default:
+      return !hasRiskyOption(args, /^-[owcu]/);
+  }
+}
+
+function checkGit(args: readonly string[]): boolean {
+  // No global options but --no-pager and -P: --git-dir, --work-tree, -C, -c and --paginate point git
+  // at other configuration or programs.
+  const subIndex = args.findIndex((arg) => !arg.startsWith("-"));
+  if (subIndex === -1 || args.slice(0, subIndex).some((arg) => arg !== "--no-pager" && arg !== "-P")) return false;
+  const sub = args[subIndex]!;
+  if (!GIT_READ_SUBCOMMANDS.has(sub)) return false;
+  const rest = args.slice(subIndex + 1);
+  for (const arg of rest) {
+    if (arg === "--") break;
+    if (arg.startsWith("-O")) return false;
+    if (arg.startsWith("--")) {
+      const name = arg.slice(2).split("=")[0]!;
+      if (name.length >= 2 && GIT_RISKY.some((option) => option.startsWith(name))) return false;
+    }
+  }
+  if (sub === "branch" || sub === "tag" || sub === "remote") {
+    if (sub === "remote" && rest[0] === "get-url") return rest.length === 2;
+    const listing = rest.some((arg) => GIT_LIST_SHORT[sub].test(arg) || GIT_LIST_LONG.test(arg));
+    return rest.every(
+      (arg) => GIT_LIST_SHORT[sub].test(arg) || GIT_LIST_LONG.test(arg) || (listing && !arg.startsWith("-"))
+    );
+  }
+  if (sub === "stash") return rest[0] === "list" || rest[0] === "show";
+  if (sub === "worktree") return rest[0] === "list";
+  if (sub === "reflog") return rest.length === 0 || rest[0] === "show" || rest[0]!.startsWith("-");
+  if (sub === "config") return ["--get", "--get-all", "--get-regexp", "--list", "-l"].includes(rest[0] ?? "");
+  return true;
+}
+
+function checkPackageManager(name: string, args: readonly string[]): boolean {
+  let index = 0;
+  while (index < args.length) {
+    const arg = args[index]!;
+    if (PACKAGE_FLAGS_WITH_VALUE.has(arg)) index += 2;
+    else if (PACKAGE_FLAGS.has(arg) || /^--(filter|workspace)=/.test(arg)) index += 1;
+    else break;
+  }
+  const sub = args[index];
+  const rest = args.slice(index + 1);
+  if (sub === undefined) return false;
+  if (hasRiskyOption(rest, /^-[pwo]/)) return false;
+  const checkScript = (script: string | undefined) =>
+    script !== undefined && CHECK_SCRIPT.test(script) && !WRITING_SCRIPT_PART.test(script.replace(/^[a-z-]+/, ""));
+  if (sub === "run") return checkScript(rest.find((arg) => !arg.startsWith("-")));
+  if (sub === "audit") return !rest.includes("fix") && !rest.some((arg) => arg.startsWith("--f"));
+  if (PACKAGE_SUBCOMMANDS.has(sub)) return true;
+  // yarn lint, pnpm lint: a script run by name.
+  return (name === "yarn" || name === "pnpm" || name === "bun") && checkScript(sub);
+}
+
+function installed(projectRoot: string, tool: string): boolean {
+  const packageName = NPX_PACKAGES[tool] ?? tool;
+  for (let dir = path.resolve(projectRoot); ; dir = path.dirname(dir)) {
+    if (fs.existsSync(path.join(dir, "node_modules", ".bin", tool))) return true;
+    if (fs.existsSync(path.join(dir, "node_modules", packageName, "package.json"))) return true;
+    if (path.dirname(dir) === dir) return false;
+  }
+}
+
+/**
+ * Whether a command only reads or runs the project's checks. `projectRoot`, when given, lets npx be
+ * trusted only for tools installed in the project.
+ */
+export function isReadOnlyCommand(command: string, projectRoot?: string): boolean {
+  const segments = parseShellWords(command);
+  if (segments === null) return false;
+  return segments.every((words) => segmentIsReadOnly(words, projectRoot));
 }

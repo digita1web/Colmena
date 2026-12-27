@@ -4062,7 +4062,7 @@ ${agentInstructions}
     // The executor also runs "Bash": compare the way it does.
     if (!this.isSubagent || toolCall.function.name.toLowerCase() !== "bash") return null;
     const command = readBashCommand(toolCall);
-    if (isReadOnlyCommand(command)) return null;
+    if (isReadOnlyCommand(command, this.projectRoot)) return null;
     return buildSyntheticToolExecution(
       toolCall,
       "This subagent is read-only: it may only inspect the project (git status/diff/log/show, ls, cat, grep, find, sed without -i) and run its checks (npm test, npm run <script>, pytest, cargo test, go test, tsc, eslint). Redirection to files, command substitution and other programs are refused. Report what you found instead."
