@@ -22,6 +22,11 @@ test("standalone setup page preserves paste shortcuts and handles Escape without
     getElementById() {
       return new Element();
     }
+    querySelectorAll(): Element[] {
+      return [];
+    }
+    setAttribute() {}
+    classList = { toggle() {} };
     focus() {}
     select() {}
   }
@@ -194,4 +199,98 @@ test("an environment key configured while the sidebar was open takes precedence"
   await action("submit", "ignored");
   assert.deepEqual(sent.at(-1), { type: "apiKeySetup", step: "done" });
   assert.equal(fs.existsSync(user), false);
+});
+
+/** The same isolated home, with the browser, the model list and the picker replaced by fakes. */
+function providerSetup(t: TestContext, options: { signInFails?: boolean; pick?: string | undefined } = {}) {
+  const base = setup(t);
+  const opened: string[] = [];
+  const saved: unknown[] = [];
+  const picked: Array<{ ids: string[]; suggested: string }> = [];
+  const controller = new ApiKeySetupController(
+    (trace) => resolveCurrentSettings(base.project, undefined, trace),
+    (message) => base.sent.push(message),
+    undefined,
+    {
+      openExternal: async (url) => {
+        opened.push(url);
+      },
+      startSignIn: async () => ({
+        url: new URL("https://openrouter.ai/auth?state=x"),
+        key: options.signInFails ? Promise.reject(new Error("denied")) : Promise.resolve("sk-or-from-browser"),
+        cancel: () => {},
+      }),
+      listModels: async () => [
+        {
+          id: "anthropic/claude-sonnet-4.5",
+          name: "Claude Sonnet 4.5",
+          contextLength: 200000,
+          promptPrice: 3,
+          completionPrice: 15,
+        },
+        { id: "openai/gpt-5", name: "GPT-5", contextLength: 400000, promptPrice: 1.25, completionPrice: 10 },
+      ],
+      pickModel: async (models, suggested) => {
+        picked.push({ ids: models.map((model) => model.id), suggested });
+        return "pick" in options ? options.pick : "openai/gpt-5";
+      },
+      saveConnection: (connection) => saved.push(connection),
+    }
+  );
+  const action = (name: string, key?: string) => controller.handle({ action: name, key });
+  return { ...base, controller, action, opened, saved, picked };
+}
+
+test("OpenRouter: the browser sign-in brings the key, the user picks a model, both are saved", async (t) => {
+  const f = providerSetup(t);
+  assert.equal(f.controller.start(), true);
+  await f.action("ready");
+  assert.equal((f.sent.at(-1) as { provider?: string }).provider, "deepseek");
+  await f.action("connectOpenRouter");
+  assert.deepEqual(f.opened, ["https://openrouter.ai/auth?state=x"]);
+  assert.deepEqual(f.picked, [
+    { ids: ["anthropic/claude-sonnet-4.5", "openai/gpt-5"], suggested: "anthropic/claude-sonnet-4.5" },
+  ]);
+  assert.deepEqual(f.saved, [{ provider: "openrouter", apiKey: "sk-or-from-browser", model: "openai/gpt-5" }]);
+  assert.deepEqual(f.sent.at(-1), { type: "apiKeySetup", step: "done" });
+  assert.ok(!JSON.stringify(f.sent).includes("sk-or-from-browser"), "the key never reaches the page");
+});
+
+test("OpenRouter: a failed sign-in or no model chosen saves nothing and says why", async (t) => {
+  const failed = providerSetup(t, { signInFails: true });
+  failed.controller.start();
+  await failed.action("connectOpenRouter");
+  assert.deepEqual(failed.saved, []);
+  assert.match(String((failed.sent.at(-1) as { error?: string }).error), /denied/);
+  assert.equal((failed.sent.at(-1) as { provider?: string }).provider, "openrouter");
+
+  const none = providerSetup(t, { pick: undefined });
+  none.controller.start();
+  await none.action("submitOpenRouterKey", "sk-or-pasted");
+  assert.deepEqual(none.saved, []);
+  assert.equal((none.sent.at(-1) as { step?: string }).step, "input");
+});
+
+test("OpenRouter: a pasted key works too; a malformed one is refused before anything else", async (t) => {
+  const f = providerSetup(t);
+  f.controller.start();
+  await f.action("submitOpenRouterKey", "sk or bad");
+  assert.deepEqual(f.saved, []);
+  await f.action("submitOpenRouterKey", "  sk-or-pasted  ");
+  assert.deepEqual(f.saved, [{ provider: "openrouter", apiKey: "sk-or-pasted", model: "openai/gpt-5" }]);
+});
+
+test("Configure provider: the page opens even with a key set, and a DeepSeek key replaces OpenRouter", async (t) => {
+  const f = providerSetup(t);
+  fs.mkdirSync(path.dirname(f.user), { recursive: true });
+  fs.writeFileSync(
+    f.user,
+    JSON.stringify({ env: { BASE_URL: "https://openrouter.ai/api/v1", API_KEY: "sk-or-old", MODEL: "openai/gpt-5" } })
+  );
+  assert.equal(f.controller.start(), false, "without the command, a configured key shows the chat");
+  assert.equal(f.controller.start(true), true);
+  await f.action("ready");
+  assert.equal((f.sent.at(-1) as { provider?: string }).provider, "openrouter");
+  await f.action("submit", "sk-deepseek-new");
+  assert.deepEqual(f.saved, [{ provider: "deepseek", apiKey: "sk-deepseek-new", model: "deepseek-flash" }]);
 });

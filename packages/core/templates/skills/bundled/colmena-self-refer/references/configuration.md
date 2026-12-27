@@ -126,7 +126,11 @@ Con el modo de pensamiento encendido, controla cuánto razona el modelo:
 
 #### Otros modelos: Claude, GPT y Gemini con OpenRouter
 
-Colmena está pensada para DeepSeek, pero habla el formato de OpenAI, así que puede trabajar con otros modelos. La forma más simple es [OpenRouter](https://openrouter.ai): con una sola clave llegas a Claude, GPT, Gemini, DeepSeek y muchos más, y cada subagente puede usar un modelo distinto. Crea una clave en OpenRouter, cárgale saldo y ponla en tu configuración personal:
+Colmena está pensada para DeepSeek, pero habla el formato de OpenAI, así que puede trabajar con otros modelos. La forma más simple es [OpenRouter](https://openrouter.ai): con una sola clave llegas a Claude, GPT, Gemini, DeepSeek y muchos más, y cada subagente puede usar un modelo distinto.
+
+La manera fácil de conectarse no necesita copiar ninguna clave. En VS Code, la pantalla de la clave deja elegir OpenRouter; con "Conectar con OpenRouter" se abre el navegador, inicias sesión, autorizas a Colmena y la clave llega sola. Después eliges el modelo en una lista con buscador. Para cambiar más adelante, usa el comando "Colmena: Configurar proveedor y modelo" (Ctrl+Shift+P), y el selector de modelo del panel muestra los modelos de OpenRouter. En la terminal, `colmena --openrouter` hace lo mismo y deja `anthropic/claude-sonnet-4.5`; `colmena --openrouter openai/gpt-5` elige otro. En la página de OpenRouter puedes ponerle a esa clave un límite de gasto y borrarla cuando quieras. La conexión usa PKCE y un código de verificación, como recomienda OpenRouter, y la clave se guarda solo en tu configuración personal, nunca en la de un proyecto.
+
+También puedes crear la clave tú mismo en OpenRouter y ponerla en tu configuración personal:
 
 ```json
 {

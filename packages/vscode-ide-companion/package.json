@@ -61,6 +61,11 @@
           "light": "resources/colmena_activity_light.svg",
           "dark": "resources/colmena_activity.svg"
         }
+      },
+      {
+        "command": "colmena.configureProvider",
+        "title": "%colmena.configureProvider%",
+        "category": "Colmena"
       }
     ],
     "viewsContainers": {

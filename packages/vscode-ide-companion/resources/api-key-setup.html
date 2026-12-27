@@ -25,12 +25,30 @@
         data-verifying="{{t:apiKeySetup.verifying}}"
         data-endpoint="{{t:apiKeySetup.customEndpoint}}"
         data-multiline="{{t:apiKeySetup.errMultiline}}"
+        data-connecting="{{t:apiKeySetup.connecting}}"
+        data-loading-models="{{t:apiKeySetup.loadingModels}}"
+        data-openrouter-title="{{t:apiKeySetup.providerOpenRouter}}"
+        data-deepseek-placeholder="{{t:apiKeySetup.placeholder}}"
+        data-openrouter-placeholder="{{t:apiKeySetup.openRouterPlaceholder}}"
       >
         <h1 id="title" aria-live="polite">{{t:apiKeySetup.title}}</h1>
+        <div id="providers" class="api-key-providers" role="radiogroup" aria-label="{{t:apiKeySetup.providerLabel}}">
+          <button type="button" role="radio" data-provider="deepseek" class="ask-user-question-option">
+            {{t:apiKeySetup.providerDeepseek}}
+          </button>
+          <button type="button" role="radio" data-provider="openrouter" class="ask-user-question-option">
+            {{t:apiKeySetup.providerOpenRouter}}
+          </button>
+        </div>
+        <div id="openrouter" hidden>
+          <button id="connect" class="ask-user-question-submit" type="button">{{t:apiKeySetup.connectOpenRouter}}</button>
+          <div class="ask-user-question-intro">{{t:apiKeySetup.connectHint}}</div>
+          <div class="ask-user-question-intro">{{t:apiKeySetup.pasteOpenRouter}}</div>
+        </div>
         <div id="field">
           <div class="ask-user-question-other">
             <input
-              type="text"
+              type="password"
               aria-labelledby="title"
               aria-describedby="hint endpoint error"
               placeholder="{{t:apiKeySetup.placeholder}}"
@@ -45,7 +63,7 @@
         <div id="error" class="ask-user-question-error" role="alert"></div>
         <div class="api-key-actions">
           <button class="ask-user-question-submit" type="submit" disabled>{{t:apiKeySetup.save}}</button>
-          <button class="ask-user-question-submit" type="button">{{t:apiKeySetup.skip}}</button>
+          <button class="ask-user-question-submit" type="button" data-role="cancel">{{t:apiKeySetup.skip}}</button>
         </div>
       </form>
     </main>
@@ -54,11 +72,15 @@
       const form = document.querySelector("form");
       const input = form.querySelector("input");
       const submit = form.querySelector("button[type=submit]");
-      const cancel = form.querySelector("button[type=button]");
+      const cancel = form.querySelector("button[data-role=cancel]");
+      const connect = document.getElementById("connect");
+      const providers = document.getElementById("providers");
+      const openrouter = document.getElementById("openrouter");
       const title = document.getElementById("title");
       const endpoint = document.getElementById("endpoint");
       const error = document.getElementById("error");
       let step = "input";
+      let provider = "deepseek";
       // Labels in the interface language, filled in by the extension.
       const L = form.dataset;
 
@@ -66,29 +88,44 @@
         vscode.postMessage({ type: "apiKeySetup", action, ...fields });
       }
 
+      function showProvider() {
+        for (const button of providers.querySelectorAll("button")) {
+          const selected = button.dataset.provider === provider;
+          button.setAttribute("aria-checked", String(selected));
+          button.classList.toggle("selected", selected);
+        }
+        openrouter.hidden = provider !== "openrouter" || step !== "input";
+        input.placeholder = provider === "openrouter" ? L.openrouterPlaceholder : L.deepseekPlaceholder;
+        if (step === "input") title.textContent = provider === "openrouter" ? L.openrouterTitle : L.title;
+      }
+
       window.addEventListener("message", ({ data }) => {
         if (data?.type !== "apiKeySetup") return;
         step = data.step;
+        if (data.provider) provider = data.provider;
         if (Object.hasOwn(data, "endpoint")) {
           endpoint.hidden = !data.endpoint;
           endpoint.textContent = data.endpoint ? L.endpoint.replace("{{url}}", data.endpoint) : "";
         }
         const editing = step === "input";
-        const verifying = step === "verifying";
+        const busy = step === "verifying" || step === "connecting" || step === "loadingModels";
         document.getElementById("field").hidden = !editing;
+        providers.hidden = !editing;
         input.disabled = !editing;
         input.readOnly = false;
+        connect.disabled = !editing;
         error.textContent = data.error || "";
-        submit.hidden = verifying;
-        submit.disabled = verifying;
+        submit.hidden = busy;
+        submit.disabled = busy;
+        showProvider();
         if (editing) {
-          title.textContent = L.title;
           submit.textContent = L.save;
           cancel.textContent = L.skip;
           input.focus();
           input.select();
-        } else if (verifying) {
-          title.textContent = L.verifying;
+        } else if (busy) {
+          title.textContent =
+            step === "connecting" ? L.connecting : step === "loadingModels" ? L.loadingModels : L.verifying;
           cancel.textContent = L.cancel;
           cancel.focus();
         } else {
@@ -99,12 +136,25 @@
         }
       });
 
+      providers.addEventListener("click", (event) => {
+        const button = event.target.closest("button[data-provider]");
+        if (!button || step !== "input") return;
+        provider = button.dataset.provider;
+        error.textContent = "";
+        showProvider();
+        input.focus();
+      });
+      connect.addEventListener("click", () => {
+        if (step !== "input") return;
+        connect.disabled = true;
+        send("connectOpenRouter");
+      });
       form.addEventListener("submit", (event) => {
         event.preventDefault();
         if (submit.disabled) return;
         submit.disabled = true;
         input.readOnly = true;
-        if (step === "input") send("submit", { key: input.value });
+        if (step === "input") send(provider === "openrouter" ? "submitOpenRouterKey" : "submit", { key: input.value });
         else send("confirm");
       });
       input.addEventListener("input", () => {
@@ -131,6 +181,7 @@
           (document.activeElement === submit ? cancel : submit).focus();
         }
       });
+      showProvider();
       send("ready");
     </script>
   </body>

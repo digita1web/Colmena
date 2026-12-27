@@ -2433,3 +2433,39 @@ textarea::placeholder {
     max-width: calc(100% - 14px);
   }
 }
+
+/* Provider choice on the API key page: the same honey cards as question options. */
+.api-key-providers {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0 12px;
+}
+
+.api-key-providers button {
+  text-align: left;
+  color: var(--vscode-foreground);
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.api-key-providers button.selected {
+  border-color: #f5a30b;
+  background: rgba(245, 163, 11, 0.1);
+}
+
+.api-key-page #openrouter {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.api-key-page #openrouter[hidden] {
+  display: none;
+}
+
+.api-key-providers[hidden] {
+  display: none;
+}

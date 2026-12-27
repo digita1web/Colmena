@@ -24,6 +24,8 @@ export interface ParsedCliArgs {
   settingsFile: string | undefined;
   /** Configure the DeepCode Plus API key and exit. */
   plus: boolean;
+  /** Connect to OpenRouter through the browser and exit: undefined when unused, the model otherwise ("" for the default). */
+  openrouter: string | undefined;
   /** Diagnose installation, configuration, and API access. */
   doctor: boolean;
   /** Prompt text from -p / --prompt */
@@ -109,6 +111,10 @@ async function configureYargs(argv?: string[]) {
           default: false,
           describe: h("plus"),
         })
+        .option("openrouter", {
+          type: "string",
+          describe: h("openrouter"),
+        })
         .option("settings", {
           alias: "s",
           type: "string",
@@ -186,6 +192,22 @@ async function configureYargs(argv?: string[]) {
               argv["last"] === true)
           ) {
             return h("errPlus");
+          }
+
+          if (
+            argv["openrouter"] !== undefined &&
+            (argv["plus"] === true ||
+              argv["doctor"] === true ||
+              prompt !== undefined ||
+              hasPositionalQuery ||
+              exec ||
+              sessionId !== undefined ||
+              argv["json"] === true ||
+              argv["resume"] !== undefined ||
+              argv["fork"] !== undefined ||
+              argv["last"] === true)
+          ) {
+            return h("errOpenRouter");
           }
 
           if (typeof argv["settings"] === "string" && argv["settings"].trim() === "") {
@@ -300,6 +322,7 @@ export async function parseArguments(argv?: string[]): Promise<ParsedCliArgs> {
   return {
     settingsFile: parsed.settings as string | undefined,
     plus: parsed.plus === true,
+    openrouter: typeof parsed.openrouter === "string" ? parsed.openrouter.trim() : undefined,
     doctor: parsed.doctor === true,
     prompt: parsed.prompt as string | undefined,
     exec: parsed.exec === true,

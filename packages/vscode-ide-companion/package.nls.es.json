@@ -1,4 +1,5 @@
 {
   "colmena.description": "Agente de programación con IA para DeepSeek, en tu editor",
-  "colmena.openView": "Abrir Colmena"
+  "colmena.openView": "Abrir Colmena",
+  "colmena.configureProvider": "Configurar proveedor y modelo (DeepSeek u OpenRouter)"
 }

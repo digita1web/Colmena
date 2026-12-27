@@ -88,6 +88,8 @@ Para compilar desde el código, ver [Desarrollo](#desarrollo).
 
 **Evidencia, no promesas.** Cada tarea deja un informe en Markdown y JSON con lo que se comprobó, lo que encontraron las revisiones y un veredicto, ordenado según la norma ISO/IEC 25010:2023. Es evidencia automática, no una certificación.
 
+**DeepSeek u otros modelos.** Está pensada para DeepSeek, pero con OpenRouter también trabaja con Claude, GPT, Gemini y muchos más, y cada subagente puede usar uno distinto. Conectarse es un botón: se abre el navegador, inicias sesión y la clave llega sola, sin copiarla. Desde la 0.9.5.
+
 **Gasta menos.** Recorta las salidas largas, deja de reenviar las viejas sin romper la caché de DeepSeek y compacta la conversación a tiempo. `/consumo` y `/contexto` muestran los tokens, la caché y el costo de la sesión.
 
 **En español, de principio a fin.** La interfaz, la ayuda, los mensajes y la documentación están en español, con inglés disponible (`COLMENA_LANGUAGE=en`).

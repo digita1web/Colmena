@@ -36,6 +36,12 @@ import {
   trustProject,
   getDefaultSettingsTarget,
 } from "colmena-core";
+import {
+  OPENROUTER_DEFAULT_MODEL,
+  isOpenRouterBaseUrl,
+  listOpenRouterModels,
+  type OpenRouterModel,
+} from "colmena-core";
 import { getNonce, isAllowedExternalUrl } from "./utils.js";
 import { planToolTab } from "./tool-tabs.js";
 
@@ -252,6 +258,11 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
         } else {
           void webviewView.webview.postMessage(message);
         }
+      },
+      undefined,
+      {
+        openExternal: (url) => Promise.resolve(vscode.env.openExternal(vscode.Uri.parse(url))),
+        pickModel: (models, suggested) => pickOpenRouterModel(models, suggested),
       }
     );
     this.apiKeySetup = setup;
@@ -700,8 +711,44 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
   }
 
   /** The composer's model chip: pick the model, then the thinking mode, and save them like /model does. */
+  /** "Colmena: Configure provider and model": the provider page, even when a key is already set. */
+  async configureProvider(): Promise<void> {
+    await vscode.commands.executeCommand("workbench.view.extension.colmena");
+    await vscode.commands.executeCommand("colmena.chatView.focus");
+    const view = this.webviewView;
+    if (!view || !this.apiKeySetup?.start(true)) return;
+    view.webview.html = this.getWebviewHtml(view.webview, "api-key-setup.html");
+  }
+
   private async chooseModel(): Promise<void> {
     const settings = this.resolveCurrentSettings();
+    if (isOpenRouterBaseUrl(settings.baseURL)) {
+      // OpenRouter: its real model list, searchable, instead of DeepSeek's three names.
+      let models: OpenRouterModel[];
+      try {
+        models = await listOpenRouterModels();
+      } catch {
+        void vscode.window.showErrorMessage(t("apiKeySetup.errModels"));
+        return;
+      }
+      const picked = await pickOpenRouterModel(models, settings.model);
+      if (!picked || picked === settings.model) return;
+      try {
+        writeModelConfigSelection(
+          { model: picked, thinkingEnabled: settings.thinkingEnabled, reasoningEffort: settings.reasoningEffort },
+          {
+            model: settings.model,
+            thinkingEnabled: settings.thinkingEnabled,
+            reasoningEffort: settings.reasoningEffort,
+          },
+          this.getWorkspaceRoot(),
+          getDefaultSettingsTarget(this.getWorkspaceRoot())
+        );
+      } catch (error) {
+        void vscode.window.showErrorMessage(error instanceof Error ? error.message : String(error));
+      }
+      return;
+    }
     const models = ["deepseek-flash", "deepseek-v4-pro", "deepseek-v4-flash"];
     if (!models.includes(settings.model)) {
       models.unshift(settings.model);
@@ -1038,8 +1085,41 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("colmena.openView", async () => {
       await vscode.commands.executeCommand("workbench.view.extension.colmena");
       await vscode.commands.executeCommand("colmena.chatView.focus");
-    })
+    }),
+    vscode.commands.registerCommand("colmena.configureProvider", () => provider.configureProvider())
   );
+}
+
+/**
+ * OpenRouter's tool-capable models in VS Code's quick pick, which searches as you type, like Cline's
+ * model dropdown. The suggested model comes first; each shows its context and price per million tokens.
+ */
+async function pickOpenRouterModel(models: OpenRouterModel[], suggested: string): Promise<string | undefined> {
+  const describe = (model: OpenRouterModel) =>
+    [
+      model.contextLength ? `${Math.round(model.contextLength / 1000)}K` : null,
+      model.promptPrice !== null && model.completionPrice !== null
+        ? `$${model.promptPrice} / $${model.completionPrice} ${t("apiKeySetup.perMillion")}`
+        : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  const ordered = [
+    ...models.filter((model) => model.id === suggested),
+    ...models.filter((model) => model.id !== suggested),
+  ];
+  if (suggested && !ordered.some((model) => model.id === suggested)) {
+    ordered.unshift({ id: suggested, name: suggested, contextLength: null, promptPrice: null, completionPrice: null });
+  }
+  const picked = await vscode.window.showQuickPick(
+    ordered.map((model) => ({ label: model.name, description: model.id, detail: describe(model), id: model.id })),
+    {
+      title: t("apiKeySetup.chooseModel"),
+      placeHolder: suggested || OPENROUTER_DEFAULT_MODEL,
+      matchOnDescription: true,
+    }
+  );
+  return picked?.id;
 }
 
 export function deactivate(): void {

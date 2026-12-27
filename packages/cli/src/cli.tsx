@@ -12,6 +12,11 @@ async function main(): Promise<void> {
     process.exitCode = await runDoctor({ settingsFile: parsed.settingsFile });
     return;
   }
+  if (parsed.openrouter !== undefined) {
+    const { runOpenRouterSetup } = await import("./openrouter-setup");
+    process.exitCode = await runOpenRouterSetup(parsed.openrouter);
+    return;
+  }
   if (parsed.plus) {
     const { runPlusSetup } = await import("./plus-setup");
     process.exitCode = await runPlusSetup();

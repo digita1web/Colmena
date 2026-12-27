@@ -126,6 +126,8 @@ When thinking mode is enabled, controls the depth of the model’s reasoning:
 
 #### Other models: Claude, GPT and Gemini through OpenRouter
 
+The easy way to connect needs no key copying. In VS Code, the API key page lets you choose OpenRouter; "Connect with OpenRouter" opens your browser, you sign in and authorize Colmena, and the key arrives by itself. Then you pick the model from a searchable list. To change later, run "Colmena: Configure provider and model" (Ctrl+Shift+P); the panel's model picker shows OpenRouter's models. In the terminal, `colmena --openrouter` does the same and sets `anthropic/claude-sonnet-4.5`; `colmena --openrouter openai/gpt-5` picks another. On OpenRouter you can give that key a spending limit and delete it any time. The connection uses PKCE and a state value, as OpenRouter recommends, and the key is stored only in your user settings, never a project's.
+
 Colmena is built for DeepSeek, but it speaks the OpenAI format, so it can work with other models. The simplest route is [OpenRouter](https://openrouter.ai): one key reaches Claude, GPT, Gemini, DeepSeek and many more, and each subagent can use a different model. Create a key on OpenRouter, add credit and put it in your user settings:
 
 ```json

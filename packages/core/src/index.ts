@@ -191,6 +191,18 @@ export { GitFileHistory } from "./common/file-history";
 export { killProcessTree } from "./common/process-tree";
 export { TENCENT_MIRROR_REGISTRY } from "./common/npm-registry";
 export { resolveExecutable, quoteForCmd } from "./common/executable";
+export {
+  OPENROUTER_BASE_URL,
+  OPENROUTER_DEFAULT_MODEL,
+  isOpenRouterBaseUrl,
+  listOpenRouterModels,
+  startOpenRouterSignIn,
+  writeProviderConnection,
+  type OpenRouterModel,
+  type OpenRouterSignIn,
+  type ProviderConnection,
+} from "./common/openrouter-auth";
+export { openInBrowser } from "./mcp/mcp-oauth";
 export { launchNotifyScript } from "./common/notify";
 export { DEEPSEEK_V4_MODELS, supportsMultimodal, defaultsToThinkingMode } from "./common/model-capabilities";
 export type { MultimodalMode } from "./common/model-capabilities";
