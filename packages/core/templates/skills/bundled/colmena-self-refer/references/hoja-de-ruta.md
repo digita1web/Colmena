@@ -33,17 +33,15 @@ La aprobamos el 23 de diciembre de 2026 y avanzamos en este orden.
 
 ## Siguiente
 
-La 0.9.6 reúne lo que falta, con las correcciones y mejoras que vayan apareciendo: los hooks (con revisión adversarial antes de publicarse, porque ejecutan programas), los subagentes personalizados y el resto de esta lista que alcance.
+La 0.9.6, todavía sin publicar, trae los hooks, los subagentes personalizados y los arreglos de una auditoría de seguridad de la 0.9.5 (ver el [CHANGELOG](../CHANGELOG.md)). Lo que sigue:
 
-1. Hooks: acciones tuyas que se disparan solas en momentos fijos, como formatear después de editar o bloquear un comando antes de que corra. Los de un proyecto ajeno esperarán tu confianza, igual que hoy los conectores.
-2. Subagentes personalizados, definidos en archivos con su propio prompt, modelo y herramientas.
-3. Red a través de un intermediario para los comandos aislados que piden internet, para que tampoco alcancen el escritorio ni los servicios locales del equipo.
-4. Dar al modelo herramientas para buscar en el código, en vez de que lo haga todo con comandos de terminal, para que no se pierda en proyectos grandes.
-5. Revisar los paquetes antes de instalarlos. Los modelos a veces inventan nombres de paquetes, y hay quien registra esos nombres con código malicioso. Antes de un `npm install` o `pip install` de algo nuevo, Colmena comprobaría que el paquete existe, cuánto tiempo tiene y cuánta gente lo usa, y preguntaría si algo se ve raro.
-6. Hacer más sólido el trabajo con imágenes. Pegarlas ya funciona; falta la vista previa y confirmar que el modelo de verdad las vio, en la terminal y en VS Code.
-7. Subagentes que puedan editar. Los de solo lectura ya trabajan en segundo plano y en paralelo desde la 0.9.4, y desde la 0.9.5 cada uno puede usar otro modelo.
-8. El selector `/model` de la terminal con la lista de modelos de OpenRouter, como ya tiene el panel de VS Code.
-9. Agregar al banco tareas más difíciles, donde flash se equivoque de verdad, para medir cada uno de estos pasos y saber si el plan automático ayuda. Entre ellas, tareas con librerías que cambiaron después del entrenamiento de DeepSeek, para medir `LookupLibrary` y la revisión al editar.
+1. Red a través de un intermediario para los comandos aislados que piden internet, para que tampoco alcancen el escritorio ni los servicios locales del equipo.
+2. Dar al modelo herramientas para buscar en el código, en vez de que lo haga todo con comandos de terminal, para que no se pierda en proyectos grandes.
+3. Revisar los paquetes antes de instalarlos. Los modelos a veces inventan nombres de paquetes, y hay quien registra esos nombres con código malicioso. Antes de un `npm install` o `pip install` de algo nuevo, Colmena comprobaría que el paquete existe, cuánto tiempo tiene y cuánta gente lo usa, y preguntaría si algo se ve raro.
+4. Hacer más sólido el trabajo con imágenes. Pegarlas ya funciona; falta la vista previa y confirmar que el modelo de verdad las vio, en la terminal y en VS Code.
+5. Subagentes que puedan editar. Los de solo lectura ya trabajan en segundo plano y en paralelo desde la 0.9.4, y desde la 0.9.5 cada uno puede usar otro modelo.
+6. El selector `/model` de la terminal con la lista de modelos de OpenRouter, como ya tiene el panel de VS Code.
+7. Agregar al banco tareas más difíciles, donde flash se equivoque de verdad, para medir cada uno de estos pasos y saber si el plan automático ayuda. Entre ellas, tareas con librerías que cambiaron después del entrenamiento de DeepSeek, para medir `LookupLibrary` y la revisión al editar.
 
 ## Después
 
