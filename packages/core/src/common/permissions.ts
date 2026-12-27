@@ -293,22 +293,16 @@ function bashNamesGuardedPath(toolCall: PermissionToolCall): boolean {
   if (toolCall.function.name.toLowerCase() !== "bash") return false;
   const command = parseToolArgumentsForPermissions(toolCall.function.arguments).command;
   if (typeof command !== "string") return false;
-  // Quotes and backslashes the shell removes are removed here too: .colm''ena is .colmena.
-  const normalized = command.replace(/['"\\]/g, "");
-  const names = [...GUARDED_PROJECT_NAMES, ".git"];
+  // Quotes and backslashes the shell removes are removed here too: .colm''ena is .colmena. Names are
+  // compared without case, for case-insensitive file systems.
+  const normalized = command.replace(/['"\\]/g, "").toLowerCase();
+  const names = new Set([...GUARDED_PROJECT_NAMES, ".git"].map((name) => name.toLowerCase()));
   for (const word of normalized.split(/[\s/=:;&|()<>]+/)) {
-    if (!word.startsWith(".") && !/^[?*[]/.test(word)) continue;
-    if (names.includes(word)) return true;
-    // A glob the shell would expand to a guarded name (.colmen?, .c*mena, .g?t) counts as naming it.
-    if (/[?*[]/.test(word)) {
-      const pattern = new RegExp(
-        `^${word
-          .replace(/[.+^${}()|\\]/g, "\\$&")
-          .replace(/\*/g, ".*")
-          .replace(/\?/g, ".")}$`
-      );
-      if (names.some((name) => pattern.test(name))) return true;
-    }
+    if (names.has(word)) return true;
+    // A word the shell would expand (a glob, braces, $'...' or a variable) that starts with a dot or
+    // a brace could name a guarded path: .colmen?, .g[!x]t, .{colmena,}, {.,x}git, $'\x2ecolmena'.
+    // It counts as naming one. No pattern is built from the text, so this stays linear.
+    if ((word.startsWith(".") || word.startsWith("{") || word.startsWith("$")) && /[?*[\]{}$]/.test(word)) return true;
   }
   return false;
 }

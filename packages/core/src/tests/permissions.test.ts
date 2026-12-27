@@ -1003,6 +1003,20 @@ test("without a sandbox, a command that names a guarded path always asks (audit 
   assert.equal(plan("cp x.sh .g?t/hooks/pre-commit"), "ask");
   assert.equal(plan("cd .c*mena && cp ../x settings.json"), "ask");
   assert.equal(plan("cp x $HOME/.colmena/settings.json"), "ask");
+  for (const command of [
+    "cp hook .g[!x]t/hooks/x",
+    "cp x .{colmena,}/s",
+    "cp x .colm{e,}na/s",
+    "cp x {.,x}git/hooks/y",
+    "cp x $'\\x2ecolmena'/s",
+    "cp x .VSCODE/tasks.json",
+    "cp hook .gi[[:alpha:]]/x",
+  ])
+    assert.equal(plan(command), "ask", command);
+  // Model-controlled text cannot make the check slow (re-review 6).
+  const started = Date.now();
+  plan(`ls .${"*".repeat(40)}zzz`);
+  assert.ok(Date.now() - started < 200);
   // Names that only look alike, and the same command inside the sandbox, do not ask.
   assert.equal(plan("cat .gitignore && ls .github"), "allow");
   assert.equal(plan("echo x > src/a.ts"), "allow");
