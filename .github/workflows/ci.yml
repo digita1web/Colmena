@@ -1,7 +1,9 @@
 name: CI
 
-# Branches only: a release tag points at a commit this already checked, so it is not tested twice.
-# Changes to documentation and the website alone do not run the matrix.
+# A push tests on Linux only (Node 22 and 24): quick, and where Colmena is developed. Pull requests and a
+# manual run test on Linux, Windows and macOS, and so does every release before it reaches the stores
+# (release.yml). Branches only: a release tag is not tested twice. Documentation and the website alone
+# do not run anything.
 on:
   push:
     branches: ["**"]
@@ -9,6 +11,7 @@ on:
   pull_request:
     branches: [main]
     paths-ignore: ["**/*.md", "docs/**", "site/**"]
+  workflow_dispatch:
 
 # The workflow only reads the repository; nothing it runs can write to it.
 permissions:
@@ -23,10 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os:
-          - ubuntu-latest
-          - windows-latest
-          - macos-latest
+        os: ${{ github.event_name == 'push' && fromJSON('["ubuntu-latest"]') || fromJSON('["ubuntu-latest", "windows-latest", "macos-latest"]') }}
         node-version:
           - "22"
           - "24"

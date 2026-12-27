@@ -35,11 +35,39 @@ jobs:
       - run: npm run build
       - run: npm test
 
+  # Pushes test on Linux only (ci.yml): a release is tested on Windows and macOS too before any store
+  # gets it. Nothing here has more than read access.
+  check-other-systems:
+    name: Node ${{ matrix.node-version }} / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            node-version: "22"
+          - os: windows-latest
+            node-version: "24"
+          - os: macos-latest
+            node-version: "24"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+      - run: npm ci
+      - run: npm run build --workspace=colmena-core
+      - run: npm run bundle
+      - run: npm run build:vscode
+      - run: npm test
+
   # The package is built in a job without an identity token: npm ci runs the dependencies' install
   # scripts, and none of them may obtain the token that publishes to npm.
   npm-build:
     name: Build the npm package
-    needs: check
+    needs: [check, check-other-systems]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -95,7 +123,7 @@ jobs:
 
   vscode-build:
     name: Build the VS Code extension
-    needs: check
+    needs: [check, check-other-systems]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
