@@ -7,6 +7,7 @@
 import fs from "fs";
 import path from "path";
 import { similarNames } from "./code-intel";
+import { readFileInside } from "./safe-read";
 
 const VIRTUALENV_DIRS = [".venv", "venv", "env"];
 const MAX_FILES = 600;
@@ -50,24 +51,10 @@ function normalizeName(name: string): string {
  */
 let readableRoot: string | null = null;
 
-function insideReadableRoot(file: string): boolean {
-  if (readableRoot === null) return false;
-  try {
-    const relative = path.relative(readableRoot, fs.realpathSync(file));
-    return relative === "" || (!/^\.\.(?:[\\/]|$)/.test(relative) && !path.isAbsolute(relative));
-  } catch {
-    return false;
-  }
-}
-
 function readText(file: string): string | null {
-  try {
-    if (!insideReadableRoot(file)) return null;
-    if (fs.statSync(file).size > MAX_FILE_BYTES) return null;
-    return fs.readFileSync(file, "utf8");
-  } catch {
-    return null;
-  }
+  // Checked on the opened file, not the path, so a swap to a symlink in between reads nothing.
+  if (readableRoot === null) return null;
+  return readFileInside(file, [readableRoot], MAX_FILE_BYTES) ?? null;
 }
 
 type Distribution = { name: string; version: string; summary: string; topLevel: string[] };

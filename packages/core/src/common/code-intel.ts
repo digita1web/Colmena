@@ -7,6 +7,7 @@
  * The compiler module is passed in, so this file can run in a worker thread or, in tests, inline.
  */
 import fs from "fs";
+import { readFileInside } from "./safe-read";
 import path from "path";
 import type * as TS from "typescript";
 
@@ -249,8 +250,8 @@ export class CodeIntel {
           : undefined;
     host.fileExists = (fileName) =>
       normalize(fileName) === virtual || (original.fileExists(fileName) && readable(fileName));
-    host.readFile = (fileName) =>
-      normalize(fileName) === virtual ? source : readable(fileName) ? original.readFile(fileName) : undefined;
+    // The text is read from the opened file, checked to be inside, not from a path checked earlier.
+    host.readFile = (fileName) => (normalize(fileName) === virtual ? source : readFileInside(fileName, roots));
     host.getDefaultLibFileName = (compilerOptions) => path.join(this.libDir, ts.getDefaultLibFileName(compilerOptions));
     host.getDefaultLibLocation = () => this.libDir;
 
