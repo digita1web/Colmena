@@ -86,3 +86,6 @@ Un hook corre como tú, fuera del aislamiento de comandos, igual que un script d
 - Los hooks de tu configuración personal (`~/.colmena/settings.json`) corren siempre.
 - Los hooks de un proyecto (`.colmena/settings.json` dentro del repositorio) no corren hasta que confíes en el proyecto. Colmena te muestra cada comando antes de preguntarte, y si después cambia alguno, vuelve a preguntar. Así, abrir un repositorio ajeno no ejecuta nada por su cuenta.
 - Los hooks de herramientas también corren para los subagentes, de modo que una regla como la del push forzado vale para todos. `UserPromptSubmit` y `Stop` son solo del agente principal.
+- Si usas un hook `PreToolUse` como control de seguridad, ten en cuenta que solo frena cuando termina con código 2. Si falla, se pasa de tiempo o no puede arrancar (por ejemplo, sin Git Bash en Windows), la herramienta corre igual y Colmena te avisa del fallo.
+- Que el hook no reciba las claves de Colmena se refiere a su entorno. Como corre con tu usuario, puede leer tus archivos, incluido el `settings.json` donde guardas la clave.
+- La confianza fija el comando, no el contenido de los scripts que llama. Si un hook de proyecto corre `./scripts/hook.sh` y ese archivo cambia con un `git pull`, Colmena no vuelve a preguntar.

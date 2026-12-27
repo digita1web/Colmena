@@ -86,3 +86,6 @@ A hook runs as you, outside the command sandbox, like a `notify` script: it can 
 - Hooks in your user settings (`~/.colmena/settings.json`) always run.
 - A project's hooks (`.colmena/settings.json` inside the repository) do not run until you trust the project. Colmena shows each command before asking, and asks again if one changes later. Opening someone else's repository runs nothing on its own.
 - Tool hooks also run for subagents, so a rule like the force-push one applies to all of them. `UserPromptSubmit` and `Stop` belong to the main agent only.
+- If you use a `PreToolUse` hook as a security control, note that it only stops a tool when it exits with code 2. If it fails, runs out of time or cannot start (without Git Bash on Windows, say), the tool runs anyway and Colmena tells you about the failure.
+- Keeping Colmena's keys away from a hook is about its environment. It runs as your user, so it can read your files, including the `settings.json` that holds the key.
+- Trust covers the command, not the scripts it calls. If a project hook runs `./scripts/hook.sh` and a `git pull` changes that file, Colmena does not ask again.
