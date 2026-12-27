@@ -63,6 +63,8 @@ Common fields:
 
 A project can have its own `.colmena/settings.json` to change the model, permissions or MCP servers for that project only. For all configuration options, see [configuration_en.md](configuration_en.md).
 
+Want Claude, GPT or Gemini? Colmena also works with [OpenRouter](https://openrouter.ai), which reaches many models with one key. In VS Code, choose OpenRouter on the API key page (or run "Colmena: Configure provider and model") and click "Connect with OpenRouter": your browser opens, you sign in and the key arrives by itself. In the terminal, run `colmena --openrouter`. Details are in [configuration_en.md](configuration_en.md#other-models-claude-gpt-and-gemini-through-openrouter).
+
 ## Start
 
 Open your project directory:

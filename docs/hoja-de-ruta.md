@@ -27,11 +27,13 @@ La aprobamos el 23 de diciembre de 2026 y avanzamos en este orden.
 - Comandos aislados en Linux con bubblewrap, encendidos por defecto, revisados por cuatro rondas adversariales (0.9.4; ver [permisos](permission.md#aislamiento-de-comandos)).
 - Colmena ya no ejecuta por su cuenta código del proyecto abierto: `sharp` en VS Code, programas de Windows, la actualización con npm y la revisión automática (0.9.4).
 - Que el agente no invente (0.9.4): la herramienta `LookupLibrary` le muestra qué trae de verdad una librería instalada, y cada edición de TypeScript se revisa en el acto y le devuelve los errores que introdujo (ver [calidad](calidad.md#que-el-agente-no-invente)).
+- Varios modelos con OpenRouter (0.9.5, sin publicar): Claude, GPT, Gemini y muchos más con una sola clave, y cada subagente, también los de segundo plano, puede usar uno distinto. Conectarse es como en Cline pero sin copiar la clave: en VS Code un botón abre el navegador, inicias sesión y la clave llega sola, con PKCE; después eliges el modelo en una lista con buscador. En la terminal, `colmena --openrouter`. `/consumo` muestra lo que cobra OpenRouter de verdad (ver [configuración](configuration.md#otros-modelos-claude-gpt-y-gemini-con-openrouter)).
+- El paquete de npm trae otra vez el comprobador de TypeScript que le faltó a la 0.9.4, y cada versión se prueba instalando el paquete tal como lo recibe un usuario (0.9.5, sin publicar).
 - En VS Code cada herramienta muestra lo que entró y lo que salió, las ediciones en rojo y verde, y al tocarla se abre en una pestaña. La terminal pasó a los colores miel de Colmena.
 
 ## Siguiente
 
-La 0.9.5 corrige el paquete de npm de la 0.9.4 y suma varios modelos de IA trabajando juntos. Para eso usa OpenRouter, un servicio ya existente y documentado que da acceso a Claude, GPT, Gemini, DeepSeek y otros con una sola clave en el mismo formato que Colmena ya habla: el agente principal puede seguir en DeepSeek y, por ejemplo, el revisor correr en Claude. Falta que Colmena mande las opciones propias de DeepSeek solo a DeepSeek, que muestre el costo de los otros modelos y que esté documentado paso a paso. Los demás puntos se reparten en versiones siguientes, que el dueño confirmará. Los hooks ejecutan programas, así que antes de publicarse pasarán por una revisión adversarial como la del aislamiento.
+La 0.9.5 está hecha y probada. Antes de publicarla falta probarla con una cuenta real de OpenRouter (Claude y Gemini usando herramientas), cosa que hace el dueño con el botón de conexión, sin pasar la clave por ningún chat. Lo que viene después se reparte en versiones que el dueño confirmará.
 
 1. Hooks: acciones tuyas que se disparan solas en momentos fijos, como formatear después de editar o bloquear un comando antes de que corra. Los de un proyecto ajeno esperarán tu confianza, igual que hoy los conectores.
 2. Subagentes personalizados, definidos en archivos con su propio prompt, modelo y herramientas.
@@ -39,12 +41,15 @@ La 0.9.5 corrige el paquete de npm de la 0.9.4 y suma varios modelos de IA traba
 4. Dar al modelo herramientas para buscar en el código, en vez de que lo haga todo con comandos de terminal, para que no se pierda en proyectos grandes.
 5. Revisar los paquetes antes de instalarlos. Los modelos a veces inventan nombres de paquetes, y hay quien registra esos nombres con código malicioso. Antes de un `npm install` o `pip install` de algo nuevo, Colmena comprobaría que el paquete existe, cuánto tiempo tiene y cuánta gente lo usa, y preguntaría si algo se ve raro.
 6. Hacer más sólido el trabajo con imágenes. Pegarlas ya funciona; falta la vista previa y confirmar que el modelo de verdad las vio, en la terminal y en VS Code.
-7. Subagentes que puedan editar. Los de solo lectura ya trabajan en segundo plano y en paralelo desde la 0.9.4.
-8. Agregar al banco tareas más difíciles, donde flash se equivoque de verdad, para medir cada uno de estos pasos y saber si el plan automático ayuda. Entre ellas, tareas con librerías que cambiaron después del entrenamiento de DeepSeek, para medir `LookupLibrary` y la revisión al editar.
+7. Subagentes que puedan editar. Los de solo lectura ya trabajan en segundo plano y en paralelo desde la 0.9.4, y desde la 0.9.5 cada uno puede usar otro modelo.
+8. El selector `/model` de la terminal con la lista de modelos de OpenRouter, como ya tiene el panel de VS Code.
+9. Agregar al banco tareas más difíciles, donde flash se equivoque de verdad, para medir cada uno de estos pasos y saber si el plan automático ayuda. Entre ellas, tareas con librerías que cambiaron después del entrenamiento de DeepSeek, para medir `LookupLibrary` y la revisión al editar.
 
 ## Después
 
 - Plan Colmena Plus: una suscripción con clave propia que incluya saldo de DeepSeek y servicios, sobre la base de la suscripción Plus que trae el código. Antes hay que revisar si las condiciones de DeepSeek permiten revender.
+- Un proveedor distinto por subagente, con su propia dirección y clave (por ejemplo DeepSeek directo para el trabajo principal y Anthropic directo para revisar). Con OpenRouter hoy no hace falta, porque una sola clave llega a todos.
+- Búsqueda web y subida de imágenes por archivos con otros modelos: hoy son solo de DeepSeek.
 - Aislamiento de comandos en macOS.
 - Plugins que reúnan skills, hooks, subagentes y conectores en una sola instalación.
 - Leer documentación de internet cuando la librería no está instalada: una herramienta para abrir páginas, que aproveche los `llms.txt` que publican muchos sitios, y que el agente sepa cuándo usar Context7 si está conectado.
