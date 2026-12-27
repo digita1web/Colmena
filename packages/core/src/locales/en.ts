@@ -849,7 +849,7 @@ export const en = {
     npmCache: "npm cache directory",
     routing: "Update routing",
     routingDetail:
-      "Version checks try {{mirror}} first, then npm's configured registry. Installation uses {{registry}}. Registry probes check public metadata without npm authentication.",
+      "Version checks use the official npm registry ({{mirror}}), never a mirror. Your npm is configured with {{registry}}. Registry probes check public metadata without npm authentication.",
     unknownRegistry: "the npm registry (could not determine its address)",
     pending: "Pending update",
     pendingVersion: "Version {{version}}.",

@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { resolveShellPath, resolveWindowsGitBashPath } from "colmena-core/common/shell-utils";
-import { TENCENT_MIRROR_REGISTRY } from "colmena-core/common/npm-registry";
+import { OFFICIAL_NPM_REGISTRY } from "colmena-core/common/npm-registry";
 import { killProcessTree } from "colmena-core/common/process-tree";
 import { describeNetworkError } from "colmena-core/common/doctor-api";
 import { inspectJsonFile, type DiagnosticCheck } from "colmena-core/settings-diagnostics";
@@ -377,13 +377,13 @@ export async function inspectUpdates(options: {
   }
   if (cache) checks.push(checkWritable(cache, t("doctorSystem.npmCache"), false));
   const registryProbe = options.registryProbe ?? inspectRegistry;
-  const registries = [...new Set([TENCENT_MIRROR_REGISTRY, ...(registry ? [registry] : [])])];
+  const registries = [...new Set([OFFICIAL_NPM_REGISTRY, ...(registry ? [registry] : [])])];
   checks.push(...(await Promise.all(registries.map(registryProbe))));
   checks.push({
     status: "PASS",
     name: t("doctorSystem.routing"),
     detail: t("doctorSystem.routingDetail", {
-      mirror: TENCENT_MIRROR_REGISTRY,
+      mirror: OFFICIAL_NPM_REGISTRY,
       registry: registry ?? t("doctorSystem.unknownRegistry"),
     }),
   });

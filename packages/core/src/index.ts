@@ -189,7 +189,7 @@ export { readTextFileWithMetadata, writeTextFile, buildDiffPreview, ensureParent
 export { normalizeFilePath, getSnippet, clearSessionState, recordFileState, getFileState } from "./common/state";
 export { GitFileHistory } from "./common/file-history";
 export { killProcessTree } from "./common/process-tree";
-export { TENCENT_MIRROR_REGISTRY } from "./common/npm-registry";
+export { OFFICIAL_NPM_REGISTRY } from "./common/npm-registry";
 export { resolveExecutable, quoteForCmd } from "./common/executable";
 export {
   OPENROUTER_BASE_URL,

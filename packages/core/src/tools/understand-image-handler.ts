@@ -53,6 +53,15 @@ export async function handleUnderstandImageTool(
     return toolError("Image file exceeds the 10 MiB limit.");
   }
 
+  // The image goes to the Plus service only for a Plus subscriber. Without the key nothing is sent,
+  // not even the machine id: the tool is offered only with Plus, but a model can call it anyway.
+  const clientContext = context.createOpenAIClient?.();
+  const plusApiKey = clientContext?.plusApiKey;
+  if (!plusApiKey) {
+    return toolError("UnderstandImage needs a Colmena Plus key; it is not available with this configuration.");
+  }
+  const machineId = clientContext?.machineId;
+
   const activityId = `understand-image-${randomUUID()}`;
   context.onProcessStart?.(activityId, `UnderstandImage: ${path.basename(imagePath)}`);
   try {
@@ -62,19 +71,10 @@ export async function handleUnderstandImageTool(
     form.append("prompt", prompt);
     form.append("image", new Blob([new Uint8Array(image)], { type: mimeType }), path.basename(imagePath));
 
-    const clientContext = context.createOpenAIClient?.();
-    const machineId = clientContext?.machineId;
-    const plusApiKey = clientContext?.plusApiKey;
     const response = await fetch(`${resolvePlusHost(plusApiKey)}/api/plugin/understand-image`, {
       method: "POST",
       signal: context.signal,
-      headers:
-        machineId || plusApiKey
-          ? {
-              ...(machineId ? { Token: machineId } : {}),
-              ...(plusApiKey ? { "PLUS-API-KEY": plusApiKey } : {}),
-            }
-          : undefined,
+      headers: { ...(machineId ? { Token: machineId } : {}), "PLUS-API-KEY": plusApiKey },
       body: form,
     });
     if (!response.ok) {

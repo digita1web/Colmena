@@ -233,7 +233,7 @@ function spawnNpm(npm: NpmInvocation) {
 async function installSharp(installRoot: string, version: string, report: SharpInstallProgressReporter): Promise<void> {
   fs.mkdirSync(installRoot, { recursive: true });
   const npm = buildNpmInvocation(buildSharpInstallArgs(installRoot, version));
-  report({ percent: 20, message: "Downloading from npm mirror..." });
+  report({ percent: 20, message: "Downloading from the npm registry..." });
 
   await new Promise<void>((resolve, reject) => {
     const child = spawnNpm(npm);

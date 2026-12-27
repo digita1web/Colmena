@@ -16,12 +16,32 @@ afterEach(() => {
   }
 });
 
+test("without a Plus key UnderstandImage sends nothing, not even the machine id (audit M5)", async () => {
+  const workspace = createTempDir("deepcode-understand-image-nokey-");
+  const imagePath = path.join(workspace, "pixel.png");
+  fs.writeFileSync(imagePath, Buffer.from([1, 2, 3]));
+  let requested = false;
+  globalThis.fetch = (async () => {
+    requested = true;
+    return new Response("{}");
+  }) as typeof fetch;
+  const result = await handleUnderstandImageTool(
+    { prompt: "Describe it", image_path: imagePath },
+    {
+      ...createContext(workspace),
+      createOpenAIClient: () => ({ client: null, model: "test", thinkingEnabled: false, machineId: "machine-id-123" }),
+    }
+  );
+  assert.equal(result.ok, false);
+  assert.match(result.error ?? "", /Plus key/);
+  assert.equal(requested, false);
+});
+
 for (const [key, host] of [
-  [undefined, "https://deepcode.vegamo.cn"],
   ["sk-aaaaaaaaaaaaaaaaaaaaaaaa", "https://deepcode.vegamo.cn"],
   ["sk-bbbbbbbbbbbbbbbbbbbbbbbbbb", "https://www.deepcodeplus.com"],
 ] as const) {
-  test(`UnderstandImage uploads prompt and image to the default API (${key?.length ?? "absent"})`, async () => {
+  test(`UnderstandImage uploads prompt and image to the default API (${key.length})`, async () => {
     const workspace = createTempDir("deepcode-understand-image-");
     const imagePath = path.join(workspace, "pixel.png");
     fs.writeFileSync(imagePath, Buffer.from([1, 2, 3]));
@@ -93,13 +113,14 @@ test("UnderstandImage reports an HTTP 200 business error", async () => {
     model: "deepseek-chat",
     thinkingEnabled: false,
     machineId: "machine-id-123",
+    plusApiKey: "sk-aaaaaaaaaaaaaaaaaaaaaaaa",
   });
   const result = await handleUnderstandImageTool({ prompt: "Describe it", image_path: imagePath }, context);
 
   assert.equal(result.ok, false);
   assert.equal(result.error, "UnderstandImage API failed: UnderstandImage rate limit exceeded.");
   assert.deepEqual(rateLimitedTools, ["UnderstandImage"]);
-  assert.equal((requestHeaders as Record<string, string>)["PLUS-API-KEY"], undefined);
+  assert.equal((requestHeaders as Record<string, string>)["PLUS-API-KEY"], "sk-aaaaaaaaaaaaaaaaaaaaaaaa");
 });
 
 test("UnderstandImage matches rate limit errors case-sensitively", async () => {

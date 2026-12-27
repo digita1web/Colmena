@@ -856,7 +856,7 @@ export const es: Messages = {
     npmCache: "Carpeta de caché de npm",
     routing: "Ruta de las actualizaciones",
     routingDetail:
-      "Las revisiones de versión prueban primero {{mirror}} y después el registro configurado en npm. La instalación usa {{registry}}. Las pruebas del registro leen datos públicos sin autenticarse en npm.",
+      "Las revisiones de versión usan el registro oficial de npm ({{mirror}}), nunca un espejo. Tu npm tiene configurado {{registry}}. Las pruebas del registro leen datos públicos sin autenticarse en npm.",
     unknownRegistry: "el registro de npm (no se pudo saber su dirección)",
     pending: "Actualización pendiente",
     pendingVersion: "Versión {{version}}.",
