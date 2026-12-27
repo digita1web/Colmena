@@ -92,6 +92,13 @@ export async function handleBashTool(
   const before = launch.sandboxed ? snapshotProject(context.projectRoot) : null;
   const execution = await executeShellCommand(shellPath, launch, startCwd, command, context);
   const inspection = before ? inspectAfterCommand(context.projectRoot, before) : { notes: [], warnings: [] };
+  // A background command still running may have created something before this command's snapshot,
+  // which this inspection alone would take for the project's: check against its own snapshot too.
+  if (before) {
+    const background = inspectRunningBackground(context.projectRoot);
+    inspection.notes.push(...background.notes);
+    inspection.warnings.push(...background.warnings);
+  }
   const sandboxNotes = inspection.notes;
   context.signal?.throwIfAborted();
   const result = buildToolCommandResult(
@@ -132,6 +139,19 @@ function withSandboxWarnings(result: ToolExecutionResult, warnings: string[]): T
 
 /** Background commands still running, so what they leave can be checked when Colmena closes. */
 const unfinishedBackground = new Map<string, { projectRoot: string; before: ReturnType<typeof snapshotProject> }>();
+
+/** Inspects what the background commands still running in a project have left so far. */
+function inspectRunningBackground(projectRoot: string): { notes: string[]; warnings: string[] } {
+  const notes: string[] = [];
+  const warnings: string[] = [];
+  for (const pending of unfinishedBackground.values()) {
+    if (pending.projectRoot !== projectRoot) continue;
+    const inspection = inspectAfterCommand(pending.projectRoot, pending.before);
+    notes.push(...inspection.notes);
+    for (const warning of inspection.warnings) if (!warnings.includes(warning)) warnings.push(warning);
+  }
+  return { notes, warnings };
+}
 
 /**
  * Checks what background commands that are still running have left so far, as their own close

@@ -1013,6 +1013,22 @@ test("without a sandbox, a command that names a guarded path always asks (audit 
     "cp hook .gi[[:alpha:]]/x",
   ])
     assert.equal(plan(command), "ask", command);
+  for (const command of [
+    "cp x.sh `printf .git`/hooks/pre-commit",
+    "git config core.fsmonitor ./run.sh",
+    "git config core.hooksPath scripts",
+    "x=.colmena; cp a $x/b",
+  ])
+    assert.equal(plan(command), "ask", command);
+  for (const command of [
+    "echo $PATH",
+    "cd $HOME/proj && npm test",
+    "awk '{print $1}' file.txt",
+    "jq '.items[0].name' data.json",
+    "find . -name x -exec cat {} +",
+    "git config --get user.name",
+  ])
+    assert.equal(plan(command), "allow", command);
   // Model-controlled text cannot make the check slow (re-review 6).
   const started = Date.now();
   plan(`ls .${"*".repeat(40)}zzz`);

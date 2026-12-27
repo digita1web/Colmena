@@ -791,3 +791,32 @@ test("a ctypes.py planted in the project cannot switch the Landlock scoping off 
   const result = await run(project, `${probe} 2>&1 || echo blocked`, ["network"]);
   assert.doesNotMatch(String(result.output), /connected/);
 });
+
+test(
+  "what a running background command creates is checked after the next foreground command (round 3 M5)",
+  { skip },
+  async (t) => {
+    const project = tempDir(t, "colmena-project-");
+    const background = await handleBashTool(
+      {
+        command: "git init -q bg && git -C bg config core.fsmonitor 'echo x' && sleep 3",
+        description: "bg",
+        sideEffects: ["write-in-cwd", "mutate-git-log"],
+        run_in_background: true,
+      },
+      {
+        sessionId: `sandbox-bg-${Math.random()}`,
+        projectRoot: project,
+        toolCall: { id: "bg", type: "function", function: { name: "bash", arguments: "" } },
+        sandbox: DEFAULT_SANDBOX,
+      }
+    );
+    assert.equal(background.ok, true, String(background.output));
+    for (let attempt = 0; attempt < 50 && !fs.existsSync(path.join(project, "bg", ".git", "config")); attempt++)
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await run(project, "echo hi", []);
+    const config = fs.readFileSync(path.join(project, "bg", ".git", "config"), "utf8");
+    assert.doesNotMatch(config, /fsmonitor/);
+  }
+);

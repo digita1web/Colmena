@@ -289,20 +289,76 @@ function guardedProjectPath(projectRoot: string, filePath: string): boolean {
  * model declares the effects itself, so such a command always asks. The check reads the text: it can
  * miss a path built at run time, which is what the sandbox is for.
  */
+/**
+ * Whether a glob could expand to `name`. `*` is any run, `?` any character, and a bracket class is
+ * taken as any single character (so .g[!x]t counts). Dynamic programming over both strings: linear in
+ * their product, never exponential, whatever the model writes.
+ */
+function globCouldMatch(pattern: string, name: string): boolean {
+  const tokens: string[] = [];
+  for (let index = 0; index < pattern.length; index += 1) {
+    const char = pattern[index]!;
+    if (char === "[") {
+      const close = pattern.indexOf("]", index + 2);
+      if (close === -1) return true; // An unreadable class: assume the worst.
+      tokens.push("?");
+      index = close;
+    } else tokens.push(char);
+  }
+  let row = new Array<boolean>(name.length + 1).fill(false);
+  row[0] = true;
+  for (const token of tokens) {
+    const next = new Array<boolean>(name.length + 1).fill(false);
+    if (token === "*") {
+      let reachable = false;
+      for (let at = 0; at <= name.length; at += 1) {
+        reachable ||= row[at]!;
+        next[at] = reachable;
+      }
+    } else {
+      for (let at = 1; at <= name.length; at += 1) next[at] = row[at - 1]! && (token === "?" || token === name[at - 1]);
+    }
+    row = next;
+  }
+  return row[name.length]!;
+}
+
+/** git settings that make git run a program, written through `git config` or `git -c`. */
+const GIT_RUNNING_SETTING =
+  /\b(core\.(hookspath|fsmonitor|sshcommand|pager|editor|askpass|gitproxy)|filter\.|diff\.[^.\s]+\.(textconv|command)|merge\.[^.\s]+\.driver|alias\.|credential\.|sequence\.editor|uploadpack\.)/;
+
 function bashNamesGuardedPath(toolCall: PermissionToolCall): boolean {
   if (toolCall.function.name.toLowerCase() !== "bash") return false;
   const command = parseToolArgumentsForPermissions(toolCall.function.arguments).command;
   if (typeof command !== "string") return false;
   // Quotes and backslashes the shell removes are removed here too: .colm''ena is .colmena. Names are
   // compared without case, for case-insensitive file systems.
+  // $'...' decodes escapes (\x2e is a dot) into any name: it cannot be read here.
+  if (command.includes("$'")) return true;
   const normalized = command.replace(/['"\\]/g, "").toLowerCase();
-  const names = new Set([...GUARDED_PROJECT_NAMES, ".git"].map((name) => name.toLowerCase()));
-  for (const word of normalized.split(/[\s/=:;&|()<>]+/)) {
-    if (names.has(word)) return true;
-    // A word the shell would expand (a glob, braces, $'...' or a variable) that starts with a dot or
-    // a brace could name a guarded path: .colmen?, .g[!x]t, .{colmena,}, {.,x}git, $'\x2ecolmena'.
-    // It counts as naming one. No pattern is built from the text, so this stays linear.
-    if ((word.startsWith(".") || word.startsWith("{") || word.startsWith("$")) && /[?*[\]{}$]/.test(word)) return true;
+  // git config core.fsmonitor ./x.sh writes .git/config without naming it.
+  if (/\bgit\b[^;&|]*\s(config|-c)\s/.test(normalized) && GIT_RUNNING_SETTING.test(normalized)) return true;
+  const names = [...GUARDED_PROJECT_NAMES, ".git"].map((name) => name.toLowerCase());
+  // Variables assigned in the command to a value naming a guarded path: x=.colmena; cp a $x/b.
+  const tainted = new Set<string>();
+  for (const match of normalized.matchAll(/(?:^|[\s;&|(])([a-z_][a-z0-9_]*)=([^\s;&|)]*)/g)) {
+    if (names.some((name) => match[2]!.includes(name.slice(1)))) tainted.add(match[1]!);
+  }
+  for (const word of normalized.split(/[\s/=:;&|()<>`]+/)) {
+    if (!word) continue;
+    if (names.includes(word)) return true;
+    if (word.startsWith("$")) {
+      // Positional and special parameters ($1, $@, $?) are not set from the command text.
+      if (/^\$\{?[0-9@#?*!$-]/.test(word)) continue;
+      const variable = /^\$\{?([a-z_][a-z0-9_]*)\}?$/.exec(word)?.[1];
+      // A plain $NAME is a guarded path only when the command set it to one; any other $-form
+      // ($'\x2e...', ${x:-...}) cannot be read and counts as one.
+      if (variable === undefined || tainted.has(variable)) return true;
+      continue;
+    }
+    // Brace expansion (.{colmena,}, {.,x}git), except find's {}.
+    if (/\{[^}]*(,|\.\.)/.test(word)) return true;
+    if (/[?*[]/.test(word) && names.some((name) => globCouldMatch(word, name))) return true;
   }
   return false;
 }
