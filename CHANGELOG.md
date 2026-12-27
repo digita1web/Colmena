@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.9.6 (sin publicar)
+
+### Hooks
+
+Ahora puedes hacer que Colmena corra comandos tuyos en momentos fijos de cada tarea: antes de que el agente use una herramienta, después, cuando le escribes y cuando está por terminar. Sirven para lo que quieres que pase siempre sin depender de que el modelo se acuerde, como formatear cada archivo que edita, frenar un `git push --force` o pedirle que corra las pruebas antes de cerrar. Usan el mismo formato que los de Claude Code, así que los mismos scripts sirven en los dos. Un hook recibe los datos por la entrada estándar y nunca dentro del comando, para que un argumento del agente no pueda colarse como código. Los hooks de un proyecto ajeno no corren hasta que confíes en él: Colmena te muestra cada comando antes de preguntar y vuelve a preguntar si alguno cambia. El detalle está en [hooks](docs/hooks.md).
+
 ## 0.9.5 (26 de diciembre de 2026)
 
 Colmena ahora trabaja con otros modelos además de DeepSeek. Con una clave de OpenRouter llegas a Claude, GPT, Gemini y muchos más, y cada subagente puede usar uno distinto: por ejemplo, Claude para el trabajo principal, GPT para revisar y Gemini para explorar el código. Además se corrige el paquete de npm de la 0.9.4.

@@ -35,10 +35,11 @@ Use this Skill when the user asks anything about Colmena itself, for example:
 | **MCP setup & usage** | `references/mcp.md` | MCP server config format, GitHub/Playwright/Filesystem examples, tool naming (`mcp__<name>__<tool>`), troubleshooting |
 | **Permissions** | `references/permission.md` | Permission scopes, allow/deny/ask/defaultMode, priority rules, persistence |
 | **Notifications** | `references/notify.md` | Notify script path, injected env vars, Slack/Feishu/desktop examples |
+| **Hooks** | `references/hooks.md`, `references/hooks_en.md` | `hooks` setting: PreToolUse, PostToolUse, UserPromptSubmit, Stop; matchers, JSON input, exit code 2, timeouts, project hooks waiting for trust |
 | **Session persistence** | `references/session-persistence.md` | Storage paths, JSONL format, session index, compaction, `/undo`, code snapshots |
 | **Quality, verification, security, report** | `references/calidad.md` (Spanish), `references/quality_en.md` | `qualityGate`, `verificationGate` (`requireTests`, `commands`, `checkOnEdit`), the `LookupLibrary` tool, `qualityReport`, credential and dependency checks, ISO/IEC 25010 report, known limits, `bench/` |
 
-Documents without `_en` are in Chinese; `*_en.md` are in English. `references/README.md` and `references/calidad.md` are in Spanish. Answer in the user's language whatever the language of the source.
+Documents without `_en` are in Spanish; `*_en.md` are in English. Answer in the user's language whatever the language of the source.
 
 ### Step 2: Read the relevant document(s)
 

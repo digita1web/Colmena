@@ -143,6 +143,7 @@ Escribe `/` dentro de Colmena para ver todos.
 | Skills | [Flujos de trabajo reutilizables](docs/agent-skills.md) |
 | Instrucciones del proyecto | [AGENTS.md](docs/agents-md.md) |
 | Avisos | [Notificaciones al terminar](docs/notify.md) |
+| Hooks | [Comandos que corren solos en cada paso](docs/hooks.md) |
 | Arquitectura | [Cómo está hecha](docs/architecture.md) |
 | Hoja de ruta | [Lo que viene](docs/hoja-de-ruta.md) |
 

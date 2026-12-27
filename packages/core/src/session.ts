@@ -20,6 +20,14 @@ import { launchNotifyScript } from "./common/notify";
 import { buildThinkingRequestOptions, isOpenRouterBaseURL } from "./common/openai-thinking";
 import { mergeReasoningDetails, readReasoningDetails, type ReasoningDetail } from "./common/reasoning-details";
 import {
+  MAX_STOP_HOOK_BLOCKS,
+  runHooks,
+  selectHooks,
+  type HookEvent,
+  type HookOutcome,
+  type HooksConfig,
+} from "./common/hooks";
+import {
   PLAN_CLASSIFIER_PROMPT,
   buildAutoPlanPrompt,
   formatAutoPlanFeedback,
@@ -588,6 +596,7 @@ export type SessionManagerOptions = {
     enabledSkills?: Record<string, boolean>;
     history?: ResolvedHistorySettings;
     experimental?: ResolvedExperimentalSettings;
+    hooks?: HooksConfig;
   };
   renderMarkdown: (text: string) => string;
   onAssistantMessage: (message: SessionMessage, shouldConnect: boolean) => void;
@@ -655,6 +664,7 @@ export class SessionManager {
     enabledSkills?: Record<string, boolean>;
     history?: ResolvedHistorySettings;
     experimental?: ResolvedExperimentalSettings;
+    hooks?: HooksConfig;
   };
   private readonly onAssistantMessage: (message: SessionMessage, shouldConnect: boolean) => void;
   private readonly onUserMessage?: (message: SessionMessage) => void;
@@ -1849,7 +1859,10 @@ ${agentInstructions}
         runtime.preparingPrompt = queued;
         this.notifyRuntimeChanged();
       }
-      if (!(await this.appendUserPrompt(sessionId, queued.content, signal, queued))) break;
+      const appended = await this.appendUserPrompt(sessionId, queued.content, signal, queued);
+      // A prompt a UserPromptSubmit hook refused is gone from the queue but gives the model nothing new.
+      if (appended === "blocked") continue;
+      if (!appended) break;
       consumed++;
     }
     runtime.preparingPrompt = undefined;
@@ -1861,12 +1874,21 @@ ${agentInstructions}
     content: UserPromptContent,
     signal: AbortSignal,
     queued?: QueuedMessage
-  ): Promise<boolean> {
+  ): Promise<boolean | "blocked"> {
     let prompt = structuredClone(content);
     const queue = this.getRuntime(sessionId).queue;
     const canCommit = () => !queued || (queue.canCommit(queued) && !this.getQueuePausedReason(sessionId));
     signal.throwIfAborted();
     if (!canCommit()) return false;
+    // First, before anything spends a model request on this prompt.
+    const promptHook = await this.runUserPromptSubmitHooks(sessionId, prompt, signal);
+    signal.throwIfAborted();
+    if (!canCommit()) return false;
+    if (promptHook?.blocked) {
+      if (queued) queue.remove(queued.id);
+      this.showQualityNotice(sessionId, t("hooks.promptBlocked", { reason: promptHook.feedback || "-" }), true);
+      return "blocked";
+    }
     const skills = prompt.text ? await this.listSkills(sessionId) : [];
     const names = prompt.text ? await this.identifyMatchingSkillNames(skills, prompt.text, { signal, sessionId }) : [];
     prompt.skills = await this.normalizeSkills(prompt.skills, sessionId);
@@ -1911,6 +1933,11 @@ ${agentInstructions}
       queue.remove(queued.id);
       this.onUserMessage?.(message);
     }
+    if (promptHook?.output)
+      this.appendSessionMessage(
+        sessionId,
+        this.buildSystemMessage(sessionId, `A UserPromptSubmit hook added this context:\n${promptHook.output}`)
+      );
     this.appendSkillMessages(sessionId, prompt.skills);
     this.appendSkillCatalogMessage(
       sessionId,
@@ -2428,6 +2455,8 @@ ${agentInstructions}
       let toolCalls: unknown[] | null = null;
       // Set when quality findings were sent back: the model must answer them even without new input.
       let qualityFollowUp = false;
+      // Times a Stop hook sent the agent back to work this turn.
+      let stopHookBlocks = 0;
 
       for (let iteration = 0; iteration < maxIterations; iteration++) {
         if (this.isInterrupted(sessionId)) {
@@ -2597,7 +2626,8 @@ ${agentInstructions}
             (await this.runQualityGate(sessionId, sessionController.signal)) ||
             (await this.runVerificationGate(sessionId)) ||
             this.runPlanCompletionCheck(sessionId) ||
-            (await this.runAutoReview(sessionId))
+            (await this.runAutoReview(sessionId)) ||
+            (await this.runStopHooks(sessionId, stopHookBlocks++))
           ) {
             qualityFollowUp = true;
             continue;
@@ -4992,6 +5022,120 @@ ${agentInstructions}
     return result;
   }
 
+  /**
+   * Runs the hooks configured for `event` (see common/hooks.ts). Returns null when none applies.
+   * Failures that do not block are shown to the user, so a broken hook is not silently ignored.
+   */
+  private async runSessionHooks(
+    sessionId: string,
+    event: HookEvent,
+    input: Record<string, unknown>,
+    toolName?: string,
+    signal?: AbortSignal
+  ): Promise<HookOutcome | null> {
+    const settings = this.getResolvedSettings();
+    const selected = selectHooks(settings.hooks ?? {}, event, toolName);
+    if (selected.length === 0) return null;
+    const outcome = await runHooks(
+      selected,
+      { session_id: sessionId, cwd: this.projectRoot, hook_event_name: event, ...input },
+      {
+        cwd: this.projectRoot,
+        env: this.createOpenAIClient().env,
+        signal: signal ?? this.runtimes.get(sessionId)?.controller?.signal,
+      }
+    );
+    for (const failure of outcome.failures) {
+      const reason = failure.timedOut
+        ? t("hooks.timedOut")
+        : (failure.error ??
+          (failure.stderr.trim().slice(0, 500) || t("hooks.exitCode", { code: String(failure.exitCode) })));
+      this.showQualityNotice(sessionId, t("hooks.failed", { event, command: failure.command, reason }), true);
+    }
+    return outcome;
+  }
+
+  private toolCallInput(toolCall: PermissionToolCall): Record<string, unknown> {
+    try {
+      const parsed = JSON.parse(toolCall.function.arguments || "{}");
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+
+  /** A PreToolUse hook that exits with 2 refuses the tool; the model gets the hook's reason. */
+  private async runPreToolUseHooks(sessionId: string, toolCall: PermissionToolCall) {
+    const toolName = toolCall.function.name;
+    const outcome = await this.runSessionHooks(
+      sessionId,
+      "PreToolUse",
+      { tool_name: toolName, tool_input: this.toolCallInput(toolCall) },
+      toolName
+    );
+    if (!outcome?.blocked) return null;
+    this.showQualityNotice(
+      sessionId,
+      t("hooks.toolBlocked", { tool: toolName, reason: outcome.feedback || "-" }),
+      true
+    );
+    return buildSyntheticToolExecution(
+      toolCall,
+      `A PreToolUse hook blocked this tool call. Do not try to bypass it.${outcome.feedback ? `\nHook said: ${outcome.feedback}` : ""}`
+    );
+  }
+
+  /** A PostToolUse hook that exits with 2 adds its message next to the tool's result. */
+  private async runPostToolUseHooks(
+    sessionId: string,
+    toolCall: PermissionToolCall,
+    execution: ToolCallExecution
+  ): Promise<void> {
+    const toolName = toolCall.function.name;
+    const { followUpMessages: _followUps, ...response } = execution.result;
+    void _followUps;
+    const outcome = await this.runSessionHooks(
+      sessionId,
+      "PostToolUse",
+      { tool_name: toolName, tool_input: this.toolCallInput(toolCall), tool_response: response },
+      toolName
+    );
+    if (!outcome?.blocked || !outcome.feedback) return;
+    execution.result = {
+      ...execution.result,
+      metadata: { ...(execution.result.metadata ?? {}), post_tool_use_hook: outcome.feedback },
+    };
+    execution.content = formatToolResultContent(execution.result);
+  }
+
+  private async runUserPromptSubmitHooks(sessionId: string, prompt: UserPromptContent, signal: AbortSignal) {
+    // Answers to the agent's questions and permission replies are not new prompts, and a subagent's
+    // task comes from the agent, not from the user.
+    if (this.isSubagent || prompt.isAnswers || hasUserPermissionReplies(prompt)) return null;
+    return this.runSessionHooks(sessionId, "UserPromptSubmit", { prompt: prompt.text ?? "" }, undefined, signal);
+  }
+
+  /**
+   * A Stop hook that exits with 2 sends the agent back to work with the hook's message, at most
+   * MAX_STOP_HOOK_BLOCKS times per turn so a hook cannot keep a turn running forever.
+   */
+  private async runStopHooks(sessionId: string, blocksSoFar: number): Promise<boolean> {
+    // The agent finishing is the stop; a subagent's answer is only one step of its turn.
+    if (this.isSubagent) return false;
+    const outcome = await this.runSessionHooks(sessionId, "Stop", { stop_hook_active: blocksSoFar > 0 });
+    if (!outcome?.blocked) return false;
+    if (blocksSoFar >= MAX_STOP_HOOK_BLOCKS) {
+      this.showQualityNotice(sessionId, t("hooks.stopLimit", { max: String(MAX_STOP_HOOK_BLOCKS) }), true);
+      return false;
+    }
+    this.showQualityNotice(sessionId, t("hooks.stopBlocked", { reason: outcome.feedback || "-" }));
+    this.appendVerificationFeedback(
+      sessionId,
+      `A Stop hook asked you to keep working before finishing.${outcome.feedback ? `\nHook said: ${outcome.feedback}` : ""}`
+    );
+    return true;
+  }
+
   private async appendToolMessages(
     sessionId: string,
     toolCalls: unknown[],
@@ -5031,7 +5175,11 @@ ${agentInstructions}
     for (const toolCall of parsedToolCalls) {
       if (hooks.shouldStop?.()) break;
       if (toolCall.function.name.toLowerCase() === "bash") this.noticeSandboxUnavailable(sessionId);
-      const blockedResult = buildPermissionToolExecution(toolCall, options) ?? this.blockWritingCommand(toolCall);
+      const blockedResult =
+        buildPermissionToolExecution(toolCall, options) ??
+        this.blockWritingCommand(toolCall) ??
+        (await this.runPreToolUseHooks(sessionId, toolCall));
+      if (this.isInterrupted(sessionId)) return { waitingForUser: false };
       const executions = blockedResult
         ? [blockedResult]
         : await this.toolExecutor.executeToolCalls(sessionId, [toolCall], {
@@ -5039,6 +5187,10 @@ ${agentInstructions}
             onProcessStart: (pid, command) => this.addSessionProcess(sessionId, pid, command, toolCall),
           });
       if (this.isInterrupted(sessionId)) return { waitingForUser: false };
+      if (!blockedResult) {
+        for (const execution of executions) await this.runPostToolUseHooks(sessionId, toolCall, execution);
+        if (this.isInterrupted(sessionId)) return { waitingForUser: false };
+      }
 
       // Publish each result before starting the next command so Process Output can retain it.
       for (const execution of executions) {

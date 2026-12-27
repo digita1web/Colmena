@@ -45,6 +45,7 @@ Estos son todos los campos de primer nivel, seguidos de los que van dentro de `e
 | `debugLogEnabled` | booleano | Registro de depuración (por defecto `false`) |
 | `telemetryEnabled` | booleano | Sin efecto: Colmena no envía reportes de uso. Se acepta para que los archivos viejos sigan siendo válidos |
 | `notify` | texto | Ruta completa de un script que avisa cuando cambia el estado de una tarea (por ejemplo, un mensaje de Slack) |
+| `hooks` | objeto | Comandos tuyos que corren solos antes o después de una herramienta, al mandar un mensaje o al terminar; los de un proyecto esperan tu confianza (ver [hooks.md](./hooks.md)) |
 | `webSearchTool` | texto | Ruta completa de un script de búsqueda web propio |
 | `deepseekSearchApiEnabled` | booleano | Usa la búsqueda web oficial de DeepSeek (por defecto `true`) |
 | `mcpServers` | objeto | Los servidores MCP, locales (`command`) o remotos (`url` y `headers`), con `approval` para decidir cuándo preguntan; la clave es el nombre del servicio y el valor su configuración (ver [mcp.md](./mcp.md)) |

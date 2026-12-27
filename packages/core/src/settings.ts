@@ -6,6 +6,7 @@ import * as fs from "fs";
 import * as path from "path";
 import { compactBudget, validateCompactRetention } from "./common/compaction";
 import { parseModelPrices, type ModelPrice } from "./common/usage-pricing";
+import { mergeHooksConfigs, parseHooksConfig, type HooksConfig } from "./common/hooks";
 import { DEFAULT_LANGUAGE, parseLanguage, type Language } from "./common/i18n";
 import { resolveQualityGate, type QualityGateConfig, type ResolvedQualityGate } from "./common/quality-gate";
 import { resolveSubagents, type ResolvedSubagents, type SubagentsConfig } from "./common/subagent";
@@ -169,6 +170,8 @@ export type DeepcodingSettings = {
   permissions?: PermissionSettings;
   enabledSkills?: EnabledSkillsSettings;
   statusline?: StatusLineSettings;
+  /** The user's commands that run at fixed moments of a turn (see common/hooks.ts). */
+  hooks?: HooksConfig;
 };
 
 export type ResolvedDeepcodingSettings = {
@@ -213,6 +216,8 @@ export type ResolvedDeepcodingSettings = {
   permissions: Required<PermissionSettings>;
   enabledSkills: EnabledSkillsSettings;
   statusline: ResolvedStatusLineSettings;
+  /** Optional so hand-built settings keep compiling; undefined means no hooks. */
+  hooks?: HooksConfig;
 };
 
 export type ModelConfigSelection = {
@@ -1273,6 +1278,7 @@ export function resolveSettingsSources(
     permissions: mergePermissions(userSettings, projectSettings),
     enabledSkills: mergeEnabledSkills(userSettings, projectSettings),
     statusline: mergeStatusLine(userSettings, projectSettings),
+    hooks: mergeHooksConfigs(parseHooksConfig(userSettings?.hooks), parseHooksConfig(projectSettings?.hooks)),
     history: resolveHistorySettings(userSettings?.history, projectSettings?.history),
   };
 }

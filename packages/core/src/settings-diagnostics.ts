@@ -182,6 +182,7 @@ export function inspectSettings(options: {
       "debugLogEnabled",
       "telemetryEnabled",
       "notify",
+      "hooks",
       "webSearchTool",
       "deepseekSearchApiEnabled",
       "toolOutputPruning",

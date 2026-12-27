@@ -45,6 +45,7 @@ The following are all the top-level fields supported in `settings.json`, along w
 | `debugLogEnabled`  | boolean | Enable debug log output (default `false`)                                   |
 | `telemetryEnabled` | boolean | No effect: Colmena sends no usage reports. Accepted so older settings files stay valid |
 | `notify`           | string  | Full path to a task-status notification script (e.g., Slack notification script) |
+| `hooks` | object | Your commands that run on their own before or after a tool, when you send a message or when a task ends; a project's wait for your trust (see [hooks_en.md](./hooks_en.md)) |
 | `webSearchTool`    | string  | Full path to a custom web search script                                     |
 | `deepseekSearchApiEnabled` | boolean | Use DeepSeek official web search (default `true`) |
 | `mcpServers`       | object  | MCP servers, local (`command`) or remote (`url` and `headers`), with `approval` for when they ask first; keys are service names (see [mcp_en.md](mcp_en.md)) |

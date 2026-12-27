@@ -113,6 +113,8 @@ export type HeldProjectSetting =
   | { kind: "reportDir"; dir: string }
   | { kind: "otherField"; field: string }
   | { kind: "notify"; command: string }
+  | { kind: "hook"; event: string; matcher: string; command: string }
+  | { kind: "hookOther"; event: string }
   | { kind: "webSearchTool"; command: string }
   | { kind: "env"; names: string[] }
   | { kind: "permissionsAllow"; scopes: string[] }
@@ -213,6 +215,27 @@ export function heldProjectSettings(project: DeepcodingSettings | null | undefin
     else held.push({ kind: "statuslineOther", id: shown(entry.id) || String(index) });
   }
   if (text(project.notify)) held.push({ kind: "notify", command: text(project.notify) });
+  // Every hook command is listed, whatever shape it has: the user decides on what would run.
+  const hooks = record(project.hooks);
+  if (project.hooks !== undefined && project.hooks !== null && !hooks)
+    held.push({ kind: "hookOther", event: shown(project.hooks) || "hooks" });
+  for (const event of Object.keys(hooks ?? {}).sort()) {
+    const matchers = Array.isArray(hooks![event]) ? (hooks![event] as unknown[]) : [];
+    let listed = false;
+    for (const entry of matchers) {
+      const matcher = shown(record(entry)?.matcher);
+      const commands = Array.isArray(record(entry)?.hooks) ? (record(entry)!.hooks as unknown[]) : [];
+      for (const hook of commands) {
+        const command = shown(record(hook)?.command);
+        if (!command) continue;
+        held.push({ kind: "hook", event, matcher, command });
+        listed = true;
+      }
+    }
+    // An empty list runs nothing; anything else unrecognized is still named, never skipped.
+    const empty = Array.isArray(hooks![event]) && matchers.length === 0;
+    if (!listed && !empty) held.push({ kind: "hookOther", event });
+  }
   if (text(project.webSearchTool)) held.push({ kind: "webSearchTool", command: text(project.webSearchTool) });
   const envNames = heldEnvNames(project.env);
   if (envNames.length > 0) held.push({ kind: "env", names: envNames });
@@ -224,7 +247,7 @@ export function heldProjectSettings(project: DeepcodingSettings | null | undefin
   const reportDir = record(project.qualityReport)?.dir;
   if (reportDir !== undefined) held.push({ kind: "reportDir", dir: shown(reportDir) });
   // Any other field outside the harmless list also waits, so nothing is dropped without saying so.
-  const described = new Set(["mcpServers", "notify", "webSearchTool", "env", "permissions"]);
+  const described = new Set(["mcpServers", "notify", "hooks", "webSearchTool", "env", "permissions"]);
   for (const key of Object.keys(project).sort()) {
     if (UNTRUSTED_PROJECT_FIELDS.has(key) || described.has(key)) continue;
     if (
@@ -458,6 +481,14 @@ function describeHeldSettingRaw(item: HeldProjectSetting): string {
       return t("projectTrust.otherField", { field: item.field });
     case "notify":
       return t("projectTrust.notify", { command: item.command });
+    case "hook":
+      return t("projectTrust.hook", {
+        event: item.event,
+        matcher: item.matcher ? ` (${item.matcher})` : "",
+        command: item.command,
+      });
+    case "hookOther":
+      return t("projectTrust.hookOther", { event: item.event });
     case "webSearchTool":
       return t("projectTrust.webSearchTool", { command: item.command });
     case "env":
