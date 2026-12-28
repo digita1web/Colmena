@@ -1,5 +1,6 @@
 import { getProjectTrust, trustProject } from "./project-trust";
 import { LoopDetector, loopFeedback } from "./common/loop-detection";
+import { parseDsmlToolCalls } from "./common/dsml-tool-calls";
 import { readRegularFile } from "./common/safe-read";
 import {
   getProjectConfigDir,
@@ -2486,6 +2487,8 @@ ${agentInstructions}
       let qualityFollowUp = false;
       // Times a Stop hook sent the agent back to work this turn.
       let stopHookBlocks = 0;
+      // A tool call written as text and cut short is asked for again once per user message.
+      let dsmlRetried = false;
       // Each user message starts the loop count over (see common/loop-detection.ts).
       this.loopDetectors.set(sessionId, { detector: new LoopDetector(), warned: false });
 
@@ -2559,13 +2562,31 @@ ${agentInstructions}
 
         const message = response.choices?.[0]?.message;
         const rawContent = message?.content;
-        const content = typeof rawContent === "string" ? rawContent : "";
+        let content = typeof rawContent === "string" ? rawContent : "";
         const rawToolCalls = (message as { tool_calls?: unknown[] } | undefined)?.tool_calls ?? null;
         toolCalls = this.normalizeLlmToolCalls(rawToolCalls);
         const reasoningFields = message as { reasoning_content?: unknown; reasoning?: unknown } | undefined;
         // OpenRouter names the field `reasoning` in non-streamed answers.
         const rawThinking = reasoningFields?.reasoning_content ?? reasoningFields?.reasoning;
         const thinking = typeof rawThinking === "string" ? rawThinking : null;
+        // DeepSeek's own tool-call markup (DSML) that reached us as text: the server did not turn it
+        // into calls. Read back, the calls go through the same permissions, sandbox and hooks.
+        let dsmlIncomplete = false;
+        if (!toolCalls) {
+          const fromContent = parseDsmlToolCalls(content);
+          const parsed = fromContent.status === "none" && thinking ? parseDsmlToolCalls(thinking) : fromContent;
+          if (parsed.status === "calls") {
+            toolCalls = parsed.calls.map((call) => ({
+              id: generateToolCallId(),
+              type: "function",
+              function: { name: call.name, arguments: call.arguments },
+            }));
+            if (fromContent.status === "calls") content = parsed.text;
+          } else if (parsed.status === "incomplete") {
+            if (fromContent.status === "incomplete") content = parsed.text;
+            dsmlIncomplete = true;
+          }
+        }
         const reasoningDetails = readReasoningDetails(
           (message as { reasoning_details?: unknown } | undefined)?.reasoning_details
         );
@@ -2649,6 +2670,17 @@ ${agentInstructions}
 
         if (waitingForUser) {
           return;
+        }
+
+        // Half a tool call written as text: nothing ran; ask for it again, once per turn.
+        if (dsmlIncomplete && !dsmlRetried) {
+          dsmlRetried = true;
+          this.appendVerificationFeedback(
+            sessionId,
+            "[colmena] Your last message contained a tool call written as text that was cut short, so nothing ran. Make the call again as a normal tool call."
+          );
+          qualityFollowUp = true;
+          continue;
         }
 
         // After the tool results are in, so the conversation stays valid: warn the first time,
