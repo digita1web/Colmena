@@ -2,9 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseArguments, isValidSessionId } from "../cli-args";
 
-test("parseArguments supports --plus as an independent configuration command", async () => {
-  assert.equal((await parseArguments(["--plus"])).plus, true);
-  assert.equal((await parseArguments([])).plus, false);
+test("--plus no longer exists: the original Deep Code's paid service was removed", async () => {
+  assert.equal("plus" in (await parseArguments([])), false);
 });
 
 for (const flags of [

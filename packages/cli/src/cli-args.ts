@@ -22,8 +22,6 @@ export { isValidSessionId };
 export interface ParsedCliArgs {
   /** Replace the project-level settings input. */
   settingsFile: string | undefined;
-  /** Configure the DeepCode Plus API key and exit. */
-  plus: boolean;
   /** Connect to OpenRouter through the browser and exit: undefined when unused, the model otherwise ("" for the default). */
   openrouter: string | undefined;
   /** Diagnose installation, configuration, and API access. */
@@ -106,11 +104,6 @@ async function configureYargs(argv?: string[]) {
           default: false,
           describe: h("doctor"),
         })
-        .option("plus", {
-          type: "boolean",
-          default: false,
-          describe: h("plus"),
-        })
         .option("openrouter", {
           type: "string",
           describe: h("openrouter"),
@@ -167,8 +160,7 @@ async function configureYargs(argv?: string[]) {
 
           if (
             argv["doctor"] === true &&
-            (argv["plus"] === true ||
-              prompt !== undefined ||
+            (prompt !== undefined ||
               hasPositionalQuery ||
               exec ||
               sessionId !== undefined ||
@@ -180,24 +172,8 @@ async function configureYargs(argv?: string[]) {
             return h("errDoctor");
 
           if (
-            argv["plus"] === true &&
-            (argv["settings"] !== undefined ||
-              prompt !== undefined ||
-              hasPositionalQuery ||
-              exec ||
-              sessionId !== undefined ||
-              argv["json"] === true ||
-              argv["resume"] !== undefined ||
-              argv["fork"] !== undefined ||
-              argv["last"] === true)
-          ) {
-            return h("errPlus");
-          }
-
-          if (
             argv["openrouter"] !== undefined &&
-            (argv["plus"] === true ||
-              argv["doctor"] === true ||
+            (argv["doctor"] === true ||
               prompt !== undefined ||
               hasPositionalQuery ||
               exec ||
@@ -264,7 +240,6 @@ async function configureYargs(argv?: string[]) {
     )
     .example("colmena", h("exLaunch"))
     .example("colmena --doctor", h("exDoctor"))
-    .example("colmena --plus", h("exPlus"))
     .example("colmena -p <prompt>", h("exPrompt"))
     .example("colmena -x -p <prompt>", h("exExec"))
     .example("colmena -r, --resume [sessionId]", h("exResume"))
@@ -321,7 +296,6 @@ export async function parseArguments(argv?: string[]): Promise<ParsedCliArgs> {
 
   return {
     settingsFile: parsed.settings as string | undefined,
-    plus: parsed.plus === true,
     openrouter: typeof parsed.openrouter === "string" ? parsed.openrouter.trim() : undefined,
     doctor: parsed.doctor === true,
     prompt: parsed.prompt as string | undefined,

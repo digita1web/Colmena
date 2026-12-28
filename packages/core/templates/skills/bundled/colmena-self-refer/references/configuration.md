@@ -189,7 +189,7 @@ Indica si el modelo acepta imágenes:
 | ----- | -------- |
 | `default` | Lo decide según la lista de modelos conocidos (por defecto) |
 | `on` | El modelo siempre recibe las imágenes directamente, como `image_url` |
-| `off` | El modelo nunca las recibe directamente; las lee cuando las necesita con la herramienta UnderstandImage |
+| `off` | El modelo nunca recibe las imágenes |
 
 Sirve cuando tu modelo no está en la lista o cuando lo que de verdad puede hacer no coincide con lo que Colmena supone.
 
@@ -249,7 +249,7 @@ El script recibe la búsqueda como argumento y devuelve los resultados en JSON.
 
 Colmena usa la [búsqueda web oficial de DeepSeek](https://api-docs.deepseek.com/guides/search) cuando `BASE_URL` es `https://api.deepseek.com`. Según la documentación oficial al 30 de octubre de 2026, se cobra por búsqueda y no por tokens ni por resultados: 0,75 USD cada 1.000 búsquedas exitosas.
 
-`deepseekSearchApiEnabled` viene en `true`. Un script en `webSearchTool` tiene prioridad. El servicio de búsqueda del Deep Code original, que recibe lo que buscas, solo se usa si configuraste una clave de DeepCode Plus. Sin esa clave, y con la búsqueda de DeepSeek apagada o con otra dirección de API, la búsqueda web avisa que no está configurada.
+`deepseekSearchApiEnabled` viene en `true`. Un script en `webSearchTool` tiene prioridad. Con la búsqueda de DeepSeek apagada o con otra dirección de API, y sin script, la búsqueda web avisa que no está configurada: lo que buscas no se manda a ningún otro lado.
 
 #### `enabledSkills`: qué skills están activas
 
@@ -304,7 +304,7 @@ Con `true` se guarda un registro detallado (por defecto `false`), útil para inv
 
 Colmena no envía reportes de uso. Deep Code, el proyecto del que viene, mandaba uno a su propio servicio en cada petición, con un identificador de la máquina que incluía el nombre del equipo; Colmena lo quitó. El campo se sigue aceptando para que los archivos viejos sean válidos, y no hace nada.
 
-Solo dos herramientas pueden contactar el servicio del Deep Code original, y solo con una clave de DeepCode Plus configurada: la búsqueda web, como último recurso después de un script de `webSearchTool` y de la búsqueda de DeepSeek, y UnderstandImage, que describe imágenes para los modelos que no pueden verlas y que sin esa clave no se ofrece.
+Desde la 0.9.7 Colmena tampoco contacta el servicio del Deep Code original para nada (ver [DeepCode Plus ya no se usa](#deepcode-plus-ya-no-se-usa)).
 
 ## Variables de entorno
 
@@ -381,29 +381,14 @@ El historial guarda solo lo que tú enviaste, sin resúmenes, sin lo que agregar
 - El tamaño se revisa después de cada entrada nueva. Si se pasa del límite, se borran las entradas más viejas hasta quedar en cerca del 80 % del límite. La más nueva siempre se conserva, aunque sola ocupe más que el límite.
 - Lo que diga el proyecto reemplaza lo del usuario, campo por campo. Las sesiones viejas no se copian solas al historial global; al retomar una, lo que escribiste en ella se puede buscar.
 
-## Suscripción DeepCode Plus
+## DeepCode Plus ya no se usa
 
-DeepCode Plus es el servicio de pago del Deep Code original. Colmena no lo necesita, pero lo admite. Se configura aparte, en `~/.deepcode-plus/settings.json`:
-
-```json
-{
-  "subscriptionPlan": "default",
-  "env": { "PLUS_API_KEY": "sk-..." }
-}
-```
-
-`subscriptionPlan` acepta `default`, `on` u `off`; si falta o no es válido, vale `default`. La conexión normal sigue el orden de prioridad de arriba.
-
-- `default`: si tienes una suscripción de DeepCode Plus, cuenta como `on`; si no, como `off`.
-- `on`: usa la clave de Plus sin revisar la suscripción. Si falta la clave, da un error y no cae en la conexión normal.
-- `off`: siempre usa la conexión normal, sin revisar la suscripción.
-
-También puedes poner `env.PLUS_API_KEY` en la configuración del usuario o del proyecto. Las skills de generación de imágenes y video leen solo el archivo aparte de Plus. `colmena --plus` te pide la clave de DeepCode Plus, la comprueba y la guarda en `~/.deepcode-plus/settings.json`.
+DeepCode Plus era el servicio de pago del Deep Code original, de otra persona. Hasta la 0.9.6, con una clave suya, Colmena podía mandar a ese servicio la conversación con el modelo, las búsquedas web y las imágenes, y consultaba el estado de la suscripción antes de cada respuesta. Desde la 0.9.7 no se usa en ningún caso: ya no existen `colmena --plus`, la herramienta UnderstandImage ni las skills de generación de imágenes y video que dependían de él. Si te quedó una clave `PLUS_API_KEY` o el archivo `~/.deepcode-plus/settings.json`, Colmena la ignora y la sigue tratando como secreta, y `colmena --doctor` te avisa para que la borres.
 
 ## Diagnóstico
 
 `colmena --doctor` revisa la configuración, el acceso a la API y la instalación. Con `colmena --doctor -s ./settings.json` revisa un archivo en particular.
 
-El informe muestra dónde está cada archivo de configuración, si cargó bien, los valores que quedaron y de dónde salió cada uno, incluida la configuración de DeepCode Plus. Las claves y los valores propios quedan ocultos. El diagnóstico no cambia la configuración ni instala actualizaciones.
+El informe muestra dónde está cada archivo de configuración, si cargó bien, los valores que quedaron y de dónde salió cada uno. Las claves y los valores propios quedan ocultos. El diagnóstico no cambia la configuración ni instala actualizaciones.
 
 Cada revisión termina en `PASS`, `WARN`, `FAIL` o `SKIP`. El código de salida es 1 si alguna falló y 0 si no; un aviso puede querer decir que una revisión no se pudo completar. Funciona sin terminal interactiva y no se puede combinar con `--json` ni con opciones de conversación.

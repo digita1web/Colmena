@@ -1,19 +1,8 @@
-import { getUserConfigDir } from "./paths";
-import * as fs from "fs";
-import * as os from "os";
-import * as path from "path";
 import OpenAI from "openai";
 import { fetch as undiciFetch } from "undici";
 import { createDispatcher } from "./network-dispatcher";
 import { resolveCurrentSettings, type ReasoningEffort } from "../settings";
-import {
-  resolveEffectivePlusSettings,
-  resolveOpenAIConnection,
-  withPlusSubscription,
-  type OpenAIConnectionContext,
-} from "./plus-subscription";
 import type { CreateOpenAIClient } from "./tool-types";
-export { resolveOpenAIConnection, DEEPCODE_PLUS_BASE_URL } from "./plus-subscription";
 
 // Custom undici Agent with a 180-second keepAlive timeout.  The default
 // global fetch (undici) only keeps connections alive for 4 seconds, which
@@ -33,15 +22,11 @@ export function createOpenAIClientFactory(
   projectRoot: string = process.cwd(),
   settingsFile?: string
 ): CreateOpenAIClient {
-  return withPlusSubscription(
-    () => resolveCurrentSettings(projectRoot, settingsFile),
-    (context) => createOpenAIClient(projectRoot, context, settingsFile)
-  );
+  return () => createOpenAIClient(projectRoot, settingsFile);
 }
 
 export function createOpenAIClient(
   projectRoot: string = process.cwd(),
-  context?: OpenAIConnectionContext,
   settingsFile?: string
 ): {
   client: OpenAI | null;
@@ -57,16 +42,9 @@ export function createOpenAIClient(
   webSearchTool?: string;
   deepseekSearchApiEnabled?: boolean;
   env: Record<string, string>;
-  machineId?: string;
-  plusApiKey?: string;
-  usingPlus: boolean;
-  configurationError?: string;
 } {
   const settings = resolveCurrentSettings(projectRoot, settingsFile);
-  const plusSettings = context ? undefined : resolveEffectivePlusSettings(settings);
-  const plusApiKey = context ? context.plusApiKey : plusSettings?.apiKey;
-  const connection =
-    context?.connection ?? resolveOpenAIConnection(settings, plusApiKey, plusSettings?.subscriptionPlan);
+  const connection = { apiKey: settings.apiKey, baseURL: settings.baseURL };
   if (!connection.apiKey) {
     return {
       client: null,
@@ -82,10 +60,6 @@ export function createOpenAIClient(
       webSearchTool: settings.webSearchTool,
       deepseekSearchApiEnabled: settings.deepseekSearchApiEnabled,
       env: settings.env,
-      machineId: getMachineId(),
-      plusApiKey,
-      usingPlus: connection.usingPlus,
-      configurationError: connection.configurationError,
     };
   }
 
@@ -105,10 +79,6 @@ export function createOpenAIClient(
       webSearchTool: settings.webSearchTool,
       deepseekSearchApiEnabled: settings.deepseekSearchApiEnabled,
       env: settings.env,
-      machineId: getMachineId(),
-      plusApiKey,
-      usingPlus: connection.usingPlus,
-      configurationError: connection.configurationError,
     };
   }
 
@@ -147,28 +117,5 @@ export function createOpenAIClient(
     webSearchTool: settings.webSearchTool,
     deepseekSearchApiEnabled: settings.deepseekSearchApiEnabled,
     env: settings.env,
-    machineId: getMachineId(),
-    plusApiKey,
-    usingPlus: connection.usingPlus,
-    configurationError: connection.configurationError,
   };
-}
-
-function getMachineId(): string | undefined {
-  try {
-    const idPath = path.join(getUserConfigDir(), "machine-id");
-    if (fs.existsSync(idPath)) {
-      const raw = fs.readFileSync(idPath, "utf8").trim();
-      // Ids made before Colmena started with the host name; replace those with a random one.
-      if (raw && !raw.startsWith(`${os.hostname()}-`)) {
-        return raw;
-      }
-    }
-    const generated = crypto.randomUUID();
-    fs.mkdirSync(path.dirname(idPath), { recursive: true });
-    fs.writeFileSync(idPath, generated, "utf8");
-    return generated;
-  } catch {
-    return undefined;
-  }
 }

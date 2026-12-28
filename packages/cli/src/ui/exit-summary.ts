@@ -151,15 +151,3 @@ export function buildResumeHintText(sessionId?: string): string | null {
   // The CLI binary was renamed to colmena; suggesting deepcode would run a different program.
   return chalk.dim(t("exitSummary.resume")) + chalk.hex("#f5a30b")(`colmena --resume ${sessionId}`);
 }
-
-export function buildPluginRateLimitHintText(session: SessionEntry | null): string | null {
-  const tool = session?.pluginRateLimitedTool;
-  if (!tool) {
-    return null;
-  }
-  return (
-    chalk.dim(t("exitSummary.rateLimit", { tool })) +
-    chalk.hex("#f5a30b")("https://deepcode.vegamo.cn/plus/packages") +
-    chalk.dim(t("exitSummary.rateLimitEnd"))
-  );
-}

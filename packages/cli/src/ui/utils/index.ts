@@ -154,7 +154,7 @@ export function buildStatusLine(
   const model = settings.model.trim();
   if (model) {
     const modelLabel = settings.thinkingEnabled ? `${model} ${settings.reasoningEffort}` : model;
-    parts.push(`${modelLabel}${entry.usingPlus ? " plus" : ""}`);
+    parts.push(modelLabel);
   }
   if (usage) {
     parts.push(usage);

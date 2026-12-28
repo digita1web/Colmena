@@ -40,7 +40,6 @@ function setup(t: TestContext) {
     createOpenAIClient: () => client,
     onProcessStart: (id) => starts.push(id),
     onProcessExit: (id) => exits.push(id),
-    onPluginRateLimitExceeded: () => assert.fail("Official search must not trigger Plus rate limit hints"),
   };
   t.mock.method(globalThis, "fetch", async (url: string, init?: RequestInit) => {
     requests.push({ url, init });
@@ -70,31 +69,7 @@ test("official search sends the original query and formats sources", async (t) =
   assert.deepEqual(f.exits, f.starts);
 });
 
-for (const [baseURL, enabled] of [
-  ["https://api.deepseek.com", false],
-  ["https://api.deepseek.com", undefined],
-  ["https://api.deepseek.com/", true],
-  ["https://api.deepseek.com/v1", true],
-  ["https://example.com", true],
-  ["https://chat.deepcodeplus.com/plugin/openai", true],
-] as const) {
-  test(`the DeepCode search service is used with a Plus key for ${baseURL}, enabled=${enabled}`, async (t) => {
-    const f = setup(t);
-    f.client.baseURL = baseURL;
-    f.client.deepseekSearchApiEnabled = enabled;
-    f.client.plusApiKey = "sk-" + "a".repeat(24);
-    const fetchMock = t.mock.method(globalThis, "fetch", async (url: string) => {
-      assert.match(url, /\/api\/plugin\/web-search$/);
-      return Response.json({ success: true, result: "existing result" });
-    });
-    const result = await handleWebSearchTool({ query: "query" }, f.context);
-    assert.equal(result.output, "existing result");
-    assert.equal(f.chat.mock.callCount(), 1);
-    assert.equal(fetchMock.mock.callCount(), 1);
-  });
-}
-
-test("without a Plus key the DeepCode search service is never contacted", async (t) => {
+test("outside DeepSeek's own search, without a script, the query is sent nowhere", async (t) => {
   const f = setup(t);
   f.client.baseURL = "https://example.com";
   const result = await handleWebSearchTool({ query: "query" }, f.context);

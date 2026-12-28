@@ -11,11 +11,6 @@ import {
   type ResolvedVerificationGate,
 } from "colmena-core/common/verification-gate";
 import { detectSandboxSupport, type ResolvedSandbox, type SandboxSupport } from "colmena-core/common/sandbox";
-import {
-  resolveOpenAIConnection,
-  resolvePlusLlmHost,
-  type PlusSubscriptionStatus,
-} from "colmena-core/common/plus-subscription";
 import { inspectRuntime, inspectUpdates } from "./doctor-system";
 import { getDefaultMcpAuthStore, mcpAuthKey, type McpAuthStore } from "colmena-core/mcp/mcp-auth-store";
 import { parseRemoteMcpUrl } from "colmena-core/mcp/mcp-remote-client";
@@ -99,7 +94,7 @@ export async function inspectApi(
   inspection: SettingsInspection,
   probe: typeof probeModels = probeModels
 ): Promise<DiagnosticCheck[]> {
-  const { settings, plusSettings } = inspection;
+  const { settings } = inspection;
   if (!settings) return [{ status: "SKIP", name: t("doctor.apiChecks"), detail: t("doctor.fixConfigFirst") }];
   const checks: DiagnosticCheck[] = [];
   const proxyVariables = ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"].filter(
@@ -117,7 +112,6 @@ export async function inspectApi(
     });
   }
   const regularURL = settings.baseURL;
-  const plusURL = plusSettings?.apiKey ? `${resolvePlusLlmHost(plusSettings.apiKey)}/plugin/openai` : undefined;
   const validURL = (baseURL: string) => {
     try {
       const url = new URL(baseURL);
@@ -137,50 +131,18 @@ export async function inspectApi(
       };
     }
   };
-  const [regularResult, plusResult] = await Promise.all([
-    safeProbe(settings.apiKey, regularURL),
-    plusURL ? safeProbe(plusSettings?.apiKey, plusURL) : Promise.resolve(undefined),
-  ]);
-  // Match runtime's HTTP-only subscription decision even when a 200 body is malformed.
-  const subscriptionStatus: PlusSubscriptionStatus =
-    plusResult?.httpStatus === 200
-      ? "full ability"
-      : plusResult?.httpStatus === 401 || plusResult?.httpStatus === 403
-        ? "api only"
-        : "unknown";
-  const connection = plusSettings
-    ? resolveOpenAIConnection(settings, plusSettings.apiKey, plusSettings.subscriptionPlan, subscriptionStatus)
-    : undefined;
-  if (connection) {
-    checks.push({
-      status: connection.apiKey && !connection.configurationError ? "PASS" : "FAIL",
-      name: t("doctor.selectedApi"),
-      detail: t("doctor.selectedDetail", {
-        service:
-          connection.usingPlus || plusSettings!.subscriptionPlan === "on" ? "DeepCode Plus" : t("doctor.regularApi"),
-        url: connection.baseURL,
-        plan: plusSettings!.subscriptionPlan,
-        access: subscriptionStatus,
-        extra: connection.configurationError
-          ? ` ${connection.configurationError}`
-          : !connection.apiKey
-            ? t("doctor.noCredential")
-            : "",
-      }),
-    });
-  } else
-    checks.push({
-      status: "FAIL",
-      name: t("doctor.selectedApi"),
-      detail: t("doctor.invalidPlus"),
-    });
+  const regularResult = await safeProbe(settings.apiKey, regularURL);
+  checks.push({
+    status: settings.apiKey ? "PASS" : "FAIL",
+    name: t("doctor.selectedApi"),
+    detail: `${regularURL}${settings.apiKey ? "" : t("doctor.noCredential")}`,
+  });
   const add = (
     name: string,
     apiKey: string | undefined,
     baseURL: string,
     result: ModelsProbe | undefined,
-    selected: boolean,
-    isPlus: boolean
+    selected: boolean
   ) => {
     if (!validURL(baseURL)) {
       checks.push({
@@ -199,7 +161,7 @@ export async function inspectApi(
     checks.push({
       status: result.outcome === "available" ? "PASS" : selected && rejected ? "FAIL" : "WARN",
       name,
-      detail: `${baseURL}: ${result.detail}${isPlus && rejected ? t("doctor.plusNotConclusive") : ""}`,
+      detail: `${baseURL}: ${result.detail}`,
     });
     if (result.modelListed !== undefined)
       checks.push({
@@ -216,16 +178,7 @@ export async function inspectApi(
         detail: t("doctor.modelUnverified"),
       });
   };
-  add(
-    t("doctor.regularApi"),
-    settings.apiKey,
-    regularURL,
-    regularResult,
-    connection?.usingPlus === false && !connection.configurationError,
-    false
-  );
-  if (plusURL) add("Plus API", plusSettings?.apiKey, plusURL, plusResult, connection?.usingPlus === true, true);
-  else checks.push({ status: "SKIP", name: "Plus API", detail: t("doctor.noPlusKey") });
+  add(t("doctor.regularApi"), settings.apiKey, regularURL, regularResult, true);
   return checks;
 }
 

@@ -130,7 +130,7 @@ Trust is stored per folder in `~/.colmena/trusted-projects.json`, with a fingerp
 
 Some things are never taken from a project, even a trusted one:
 
-- The API address (`BASE_URL`) and the keys (`API_KEY`, `PLUS_API_KEY`): your key only goes to the server you set.
+- The API address (`BASE_URL`) and the key (`API_KEY`): your key only goes to the server you set.
 - Variables that make a shell, a runtime or a tool run code or read other configuration: `BASH_ENV`, `ENV`, `ZDOTDIR`, `PATH`, `NODE_OPTIONS`, `LD_*`, `DYLD_*`, `GIT_*`, `XDG_*`, `NPM_CONFIG_*`, `PYTHON*`, `PERL*`, `RUBY*`, `JAVA*`, `SSH_*`, `OPENSSL_*` and similar ones, and any name that is not a plain variable (such as `BASH_FUNC_ls%%`).
 - A `defaultMode` looser than yours: a project can switch to `askAll`, never to `allowAll`.
 - Changes to an MCP server you defined: a project server with the same name is ignored. A project's server keeps its sign-in apart, so even at the address of one of yours it does not use your session.

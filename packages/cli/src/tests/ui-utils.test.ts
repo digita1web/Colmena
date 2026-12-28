@@ -123,20 +123,18 @@ function buildMessage(role: SessionMessage["role"], content: string, visible: bo
   };
 }
 
-test("buildStatusLine appends plus only for the selected PLUS connection", () => {
-  for (const usingPlus of [undefined, false, true]) {
-    for (const thinkingEnabled of [false, true]) {
-      const entry = { status: "completed", activeTokens: 0, failReason: null, usingPlus } as SessionEntry;
-      assert.equal(
-        buildStatusLine(entry, {
-          model: "deepseek-flash",
-          thinkingEnabled,
-          reasoningEffort: "max",
-          contextWindow: 1024 * 1024,
-        }),
-        `status: completed · deepseek-flash${thinkingEnabled ? " max" : ""}${usingPlus ? " plus" : ""}`
-      );
-    }
+test("buildStatusLine shows the model and its effort", () => {
+  for (const thinkingEnabled of [false, true]) {
+    const entry = { status: "completed", activeTokens: 0, failReason: null } as unknown as SessionEntry;
+    assert.equal(
+      buildStatusLine(entry, {
+        model: "deepseek-flash",
+        thinkingEnabled,
+        reasoningEffort: "max",
+        contextWindow: 1024 * 1024,
+      }),
+      `status: completed · deepseek-flash${thinkingEnabled ? " max" : ""}`
+    );
   }
 });
 

@@ -443,9 +443,8 @@ function sandboxFileGuard(toolCall: PermissionToolCall, options: ComputeToolCall
     return [...scopes];
   }
 
-  if (name === "read" || name === "readimage" || name === "understandimage") {
-    // Each tool's own argument: UnderstandImage reads image_path, the others file_path.
-    const target = fileToolTarget(name === "understandimage" ? args.image_path : args.file_path, project);
+  if (name === "read" || name === "readimage") {
+    const target = fileToolTarget(args.file_path, project);
     if (!target) return [];
     const real = realPathOfTarget(target);
     if (inProject(real)) return [];
@@ -652,20 +651,6 @@ export function describeToolPermissionRequest(options: {
       name,
       command: query,
       scopes: ["network"],
-    };
-  }
-
-  if (name === "UnderstandImage") {
-    const imagePath = typeof args.image_path === "string" ? args.image_path : "";
-    const scopes: AskPermissionScope[] = ["network"];
-    if (imagePath && !isPathInAnyDirectory(options.projectRoot, imagePath, options.readPermissionExemptPaths)) {
-      scopes.unshift(classifyFilePermissionScope(options.projectRoot, imagePath, "read", options.addWorkingDirs));
-    }
-    return {
-      toolCallId: options.toolCall.id,
-      name,
-      command: imagePath ? `understand-image ${imagePath}` : "understand-image",
-      scopes,
     };
   }
 

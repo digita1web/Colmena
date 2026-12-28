@@ -130,7 +130,7 @@ La confianza se guarda por carpeta en `~/.colmena/trusted-projects.json`, con un
 
 Algunas cosas nunca se toman del proyecto, aunque confíes en él:
 
-- La dirección de la API (`BASE_URL`) y las claves (`API_KEY`, `PLUS_API_KEY`): tu clave solo va al servidor que pusiste tú.
+- La dirección de la API (`BASE_URL`) y la clave (`API_KEY`): tu clave solo va al servidor que pusiste tú.
 - Variables que hacen que una shell, un lenguaje o una herramienta ejecuten código o lean otra configuración: `BASH_ENV`, `ENV`, `ZDOTDIR`, `PATH`, `NODE_OPTIONS`, `LD_*`, `DYLD_*`, `GIT_*`, `XDG_*`, `NPM_CONFIG_*`, `PYTHON*`, `PERL*`, `RUBY*`, `JAVA*`, `SSH_*`, `OPENSSL_*` y otras parecidas, y cualquier nombre que no sea una variable común (como `BASH_FUNC_ls%%`).
 - Un `defaultMode` más permisivo que el tuyo: el proyecto puede pasar a `askAll`, nunca a `allowAll`.
 - Cambios a un servidor MCP que definiste tú: si el proyecto define uno con el mismo nombre, se ignora. Un servidor del proyecto guarda su inicio de sesión aparte, así que aunque apunte a la misma dirección que uno tuyo no usa tu sesión.

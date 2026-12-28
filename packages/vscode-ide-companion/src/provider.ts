@@ -407,7 +407,6 @@ export function loadSession(
     summary: session.summary || t("sessionList.untitled"),
     status: session.status,
     planMode: session.planMode === true,
-    pluginRateLimitedTool: session.pluginRateLimitedTool ?? null,
     askPermissions: session.askPermissions,
     processes: serializeProcesses(session.processes),
     sessions: toSessionList(sessions),
@@ -466,7 +465,6 @@ export function refreshSessionHistory(
     summary: session.summary || t("sessionList.untitled"),
     status: session.status,
     askPermissions: session.askPermissions,
-    pluginRateLimitedTool: session.pluginRateLimitedTool ?? null,
     ...readLatestHistory(manager, sessionId, renderMarkdown),
     sessions: toSessionList(manager.listSessions()),
   });
@@ -604,7 +602,6 @@ async function handlePrompt(
         sessionId: activeSessionId,
         status: activeSession.status,
         planMode: activeSession.planMode === true,
-        pluginRateLimitedTool: activeSession.pluginRateLimitedTool ?? null,
         askPermissions: activeSession.askPermissions,
         processes: serializeProcesses(activeSession.processes),
       });
@@ -647,7 +644,6 @@ function handlePermissionDenied(
       sessionId,
       status: session.status,
       planMode: session.planMode === true,
-      pluginRateLimitedTool: session.pluginRateLimitedTool ?? null,
       askPermissions: session.askPermissions,
       processes: serializeProcesses(session.processes),
     });

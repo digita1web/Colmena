@@ -200,7 +200,6 @@ export async function inspectRuntime(options: {
       detail: process.stdin.isTTY && process.stdout.isTTY ? t("doctorSystem.tty") : t("doctorSystem.noTty"),
     },
     checkWritable(getUserConfigDir(options.home), t("doctorSystem.stateDir")),
-    checkWritable(path.join(options.home, ".deepcode-plus"), t("doctorSystem.plusDir"), false),
   ];
   checks.push(await inspectShell(run));
   const git = await run("git", ["--version"]);

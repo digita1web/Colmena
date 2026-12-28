@@ -1,43 +1,13 @@
 import { childProcessEnv } from "../common/child-env";
 import { DEFAULT_BASE_URL } from "../settings";
 import { executeDeepSeekWebSearch } from "./deepseek-search";
-import { resolvePlusHost } from "../common/plus-subscription";
 import { bindProcessAbort } from "../common/process-abort";
-import { buildThinkingRequestOptions } from "../common/openai-thinking";
-import { randomUUID } from "crypto";
 import { spawn } from "child_process";
-import type OpenAI from "openai";
-import type { CreateOpenAIClient, ToolExecutionContext, ToolExecutionResult } from "./executor";
+import type { ToolExecutionContext, ToolExecutionResult } from "./executor";
 
 const MAX_OUTPUT_CHARS = 30000;
 const MAX_CAPTURE_CHARS = 10 * 1024 * 1024;
 const WEB_SEARCH_TOOL_ACTIVITY_PREFIX = "WebSearch:";
-
-type SearchLanguage = "en" | "zh";
-
-type SearchDecision = {
-  dominantLanguage: SearchLanguage;
-  reason: string;
-};
-
-type SearchPreparation = {
-  resolvedQuery: string;
-  decision: SearchDecision;
-  translated: boolean;
-};
-
-type LLMClientContext = {
-  signal?: AbortSignal;
-  client: OpenAI;
-  model: string;
-  baseURL?: string;
-  thinkingEnabled: boolean;
-  notify?: string;
-  webSearchTool?: string;
-  env?: Record<string, string>;
-  machineId?: string;
-  plusApiKey?: string;
-};
 
 export async function handleWebSearchTool(
   args: Record<string, unknown>,
@@ -61,30 +31,12 @@ export async function handleWebSearchTool(
   if (llmContext?.deepseekSearchApiEnabled === true && llmContext.baseURL === DEFAULT_BASE_URL) {
     return executeDeepSeekWebSearch(query, llmContext, context, formatWebSearchActivityLabel(query));
   }
-  // The upstream DeepCode service receives the query: use it only when its Plus key is configured.
-  if (!llmContext?.plusApiKey) {
-    return {
-      ok: false,
-      name: "WebSearch",
-      error:
-        "WebSearch is not configured: it uses DeepSeek's own search when BASE_URL is the DeepSeek API, or a script set in webSearchTool.",
-    };
-  }
-
-  if (!hasUsableClient(llmContext)) {
-    return {
-      ok: false,
-      name: "WebSearch",
-      error:
-        "WebSearch default mode requires a valid LLM configuration in ~/.colmena/settings.json or ./.colmena/settings.json.",
-    };
-  }
-
-  return executeDefaultWebSearch(query, { ...llmContext, signal: context.signal }, context);
-}
-
-function hasUsableClient(value: ReturnType<CreateOpenAIClient> | undefined): value is LLMClientContext {
-  return Boolean(value?.client);
+  return {
+    ok: false,
+    name: "WebSearch",
+    error:
+      "WebSearch is not configured: it uses DeepSeek's own search when BASE_URL is the DeepSeek API, or a script set in webSearchTool.",
+  };
 }
 
 async function executeConfiguredWebSearch(
@@ -142,45 +94,6 @@ async function executeConfiguredWebSearch(
   };
 }
 
-async function executeDefaultWebSearch(
-  query: string,
-  llmContext: LLMClientContext,
-  context: ToolExecutionContext
-): Promise<ToolExecutionResult> {
-  context.signal?.throwIfAborted();
-  try {
-    const prepared = await prepareSearchQuery(query, llmContext);
-    context.signal?.throwIfAborted();
-    const output = await runDefaultWebSearchRequest(
-      prepared.resolvedQuery,
-      llmContext.machineId,
-      llmContext.plusApiKey,
-      context
-    );
-
-    return {
-      ok: true,
-      name: "WebSearch",
-      output,
-      metadata: {
-        originalQuery: query,
-        resolvedQuery: prepared.resolvedQuery,
-        translated: prepared.translated,
-        dominantLanguage: prepared.decision.dominantLanguage,
-        languageReason: prepared.decision.reason,
-      },
-    };
-  } catch (error) {
-    context.signal?.throwIfAborted();
-    const message = error instanceof Error ? error.message : String(error);
-    return {
-      ok: false,
-      name: "WebSearch",
-      error: `WebSearch default mode failed: ${message}`,
-    };
-  }
-}
-
 async function runWebSearchScript(
   scriptPath: string,
   query: string,
@@ -229,190 +142,6 @@ async function runWebSearchScript(
       });
     });
   });
-}
-
-async function prepareSearchQuery(query: string, llmContext: LLMClientContext): Promise<SearchPreparation> {
-  const decision = await decideSearchLanguage(query, llmContext);
-  const containsChinese = containsChineseChar(query);
-
-  if (decision.dominantLanguage === "en" && containsChinese) {
-    const translatedQuery = await translateQuery(query, "English", llmContext);
-    if (translatedQuery) {
-      return {
-        resolvedQuery: translatedQuery,
-        decision,
-        translated: true,
-      };
-    }
-  }
-
-  if (decision.dominantLanguage === "zh" && !containsChinese) {
-    const translatedQuery = await translateQuery(query, "Chinese", llmContext);
-    if (translatedQuery) {
-      return {
-        resolvedQuery: translatedQuery,
-        decision,
-        translated: true,
-      };
-    }
-  }
-
-  return {
-    resolvedQuery: query,
-    decision,
-    translated: false,
-  };
-}
-
-function containsChineseChar(text: string): boolean {
-  return /[\u4e00-\u9fff]/.test(text);
-}
-
-async function decideSearchLanguage(query: string, llmContext: LLMClientContext): Promise<SearchDecision> {
-  const prompt = `Decide whether the topic below has more useful online material in English or Chinese.
-
-Topic:
-\`\`\`text
-${query}
-\`\`\`
-
-Return strict JSON:
-{"dominant_language":"en"|"zh","reason":"one short sentence"}
-Do not include markdown or any extra text.`;
-
-  const result = parseJsonResponse(await chat(llmContext, prompt));
-  const dominantLanguage = result.dominant_language;
-
-  if (dominantLanguage !== "en" && dominantLanguage !== "zh") {
-    throw new Error(`Unexpected dominant language: ${String(dominantLanguage)}`);
-  }
-
-  return {
-    dominantLanguage,
-    reason: typeof result.reason === "string" ? result.reason : "",
-  };
-}
-
-async function translateQuery(
-  query: string,
-  targetLanguage: "English" | "Chinese",
-  llmContext: LLMClientContext
-): Promise<string> {
-  const prompt = `Translate the query text below into ${targetLanguage}.
-
-Requirements:
-- Preserve product names, library names, API names, versions, and abbreviations when appropriate.
-- Return only the translated query, without quotes or explanation.
-
-Query:
-\`\`\`text
-${query}
-\`\`\``;
-
-  return stripCodeFence(await chat(llmContext, prompt))
-    .trim()
-    .replace(/^['"]|['"]$/g, "");
-}
-
-async function chat(llmContext: LLMClientContext, prompt: string): Promise<string> {
-  llmContext.signal?.throwIfAborted();
-  const response = await llmContext.client.chat.completions.create(
-    {
-      model: llmContext.model,
-      messages: [{ role: "user", content: prompt }],
-      ...buildThinkingRequestOptions(false, llmContext.baseURL),
-    },
-    { signal: llmContext.signal }
-  );
-  llmContext.signal?.throwIfAborted();
-
-  const content = response.choices?.[0]?.message?.content as unknown;
-  if (typeof content === "string") {
-    return content.trim();
-  }
-  if (Array.isArray(content)) {
-    return (content as Array<{ text?: string }>)
-      .map((part) => (typeof part.text === "string" ? part.text : ""))
-      .join("\n")
-      .trim();
-  }
-  return "";
-}
-
-function parseJsonResponse(text: string): Record<string, unknown> {
-  const cleaned = stripCodeFence(text).trim();
-  try {
-    return JSON.parse(cleaned) as Record<string, unknown>;
-  } catch {
-    const firstBrace = cleaned.indexOf("{");
-    const lastBrace = cleaned.lastIndexOf("}");
-    if (firstBrace >= 0 && lastBrace > firstBrace) {
-      return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1)) as Record<string, unknown>;
-    }
-    throw new Error(`Failed to parse JSON response: ${cleaned || "<empty>"}`);
-  }
-}
-
-function stripCodeFence(text: string): string {
-  const trimmed = text.trim();
-  const fenceMatch = trimmed.match(/^```(?:[\w-]+)?\n([\s\S]*?)\n```$/);
-  return fenceMatch ? fenceMatch[1] : trimmed;
-}
-
-async function runDefaultWebSearchRequest(
-  query: string,
-  machineId: string | undefined,
-  plusApiKey: string | undefined,
-  context: ToolExecutionContext
-): Promise<string> {
-  if (!machineId) {
-    throw new Error("Missing vscode.env.machineId for the default WebSearch request.");
-  }
-
-  const activityId = `web-search-${randomUUID()}`;
-  context.onProcessStart?.(activityId, formatWebSearchActivityLabel(query));
-  try {
-    const response = await fetch(`${resolvePlusHost(plusApiKey)}/api/plugin/web-search`, {
-      method: "POST",
-      signal: context.signal,
-      headers: {
-        "Content-Type": "application/json",
-        Token: machineId,
-        ...(plusApiKey ? { "PLUS-API-KEY": plusApiKey } : {}),
-      },
-      body: JSON.stringify({ query }),
-    });
-
-    if (!response.ok) {
-      const body = await response.text().catch(() => "");
-      throw new Error(`WebSearch API request failed with status ${response.status}${body ? `: ${body}` : ""}`);
-    }
-
-    context.signal?.throwIfAborted();
-    const payload = (await response.json()) as {
-      success?: unknown;
-      result?: unknown;
-      reason?: unknown;
-    };
-
-    context.signal?.throwIfAborted();
-    if (payload.success !== true) {
-      const reason =
-        typeof payload.reason === "string" && payload.reason.trim() ? payload.reason.trim() : "Unknown error";
-      if (reason.includes("rate limit exceeded")) {
-        context.onPluginRateLimitExceeded?.("WebSearch");
-      }
-      throw new Error(`WebSearch API failed: ${reason}`);
-    }
-
-    if (typeof payload.result === "string" && payload.result.trim()) {
-      return payload.result.trim();
-    }
-  } finally {
-    context.onProcessExit?.(activityId);
-  }
-
-  throw new Error("The web search response was empty.");
 }
 
 function appendChunk(existing: string, chunk: string | Buffer): string {

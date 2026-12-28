@@ -7,7 +7,6 @@ import { handleReadImageTool } from "./read-image-handler";
 import { handleReadTool } from "./read-handler";
 import { handleSkillTool } from "./skill-handler";
 import { handleUpdatePlanTool } from "./update-plan-handler";
-import { handleUnderstandImageTool } from "./understand-image-handler";
 import { handleWebSearchTool } from "./web-search-handler";
 import { handleWriteTool } from "./write-handler";
 import type { McpManager } from "../mcp/mcp-manager";
@@ -34,7 +33,6 @@ export type {
   ProcessTimeoutControl,
   BackgroundProcessCompletion,
   ToolExecutionFollowUpMessage,
-  PluginRateLimitedTool,
   SubagentRequest,
 } from "../common/tool-types";
 
@@ -101,7 +99,6 @@ export class ToolExecutor {
     this.toolHandlers.set("skill", handleSkillTool);
     this.toolHandlers.set("AskUserQuestion", handleAskUserQuestionTool);
     this.toolHandlers.set("UpdatePlan", handleUpdatePlanTool);
-    this.toolHandlers.set("UnderstandImage", handleUnderstandImageTool);
     this.toolHandlers.set("WebSearch", handleWebSearchTool);
     this.toolHandlers.set("LookupLibrary", handleLookupLibraryTool);
     this.toolHandlers.set("Agent", handleAgentTool);
@@ -189,7 +186,6 @@ export class ToolExecutor {
         onBackgroundProcessComplete: hooks?.onBackgroundProcessComplete,
         onBeforeFileMutation: hooks?.onBeforeFileMutation,
         onAfterFileMutation: hooks?.onAfterFileMutation,
-        onPluginRateLimitExceeded: hooks?.onPluginRateLimitExceeded,
         onLoadSkill: hooks?.onLoadSkill,
         onRunSubagent: hooks?.onRunSubagent,
         onStartBackgroundSubagent: hooks?.onStartBackgroundSubagent,

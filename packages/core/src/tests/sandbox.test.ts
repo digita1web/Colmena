@@ -468,15 +468,6 @@ test(
     assert.equal(plan("read", { file_path: "/proc/self/environ" }), "ask");
     assert.equal(plan("read", { file_path: "/tmp/someone-elses-file" }), "ask");
     assert.equal(
-      plan("UnderstandImage", {
-        prompt: "x",
-        file_path: path.join(project, "a.png"),
-        image_path: ` ${path.join(home, "p.png")}`,
-      }),
-      "ask",
-      "UnderstandImage is judged by image_path"
-    );
-    assert.equal(
       plan("write", { file_path: path.join(project, "vsdir", "tasks.json"), content: "{}" }),
       "ask",
       "through a guarded symlink"

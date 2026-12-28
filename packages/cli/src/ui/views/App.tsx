@@ -40,7 +40,7 @@ import {
   getImplementationPrompt,
   type PlanImplementationChoice,
 } from "./PlanImplementationPrompt";
-import { buildExitSummaryText, buildPluginRateLimitHintText, buildResumeHintText } from "../exit-summary";
+import { buildExitSummaryText, buildResumeHintText } from "../exit-summary";
 import { RawMode, useRawModeContext } from "../contexts";
 import { renderMessageToStdout } from "../components/MessageView/utils";
 import {
@@ -520,7 +520,6 @@ function App({
         const activeSessionId = sessionManager.getActiveSessionId();
         const session = activeSessionId ? sessionManager.getSession(activeSessionId) : null;
         const resumeHint = buildResumeHintText(activeSessionId ?? undefined);
-        const rateLimitHint = buildPluginRateLimitHintText(session);
 
         writeStdoutLine("\n");
         if (showCommand) {
@@ -534,9 +533,6 @@ function App({
         }
         if (resumeHint) {
           writeStdoutLine(resumeHint);
-          if (rateLimitHint) {
-            writeStdoutLine(rateLimitHint);
-          }
           writeStdoutLine("\n");
         }
       } catch {

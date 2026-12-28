@@ -63,7 +63,6 @@ import {
   type CreateOpenAIClient,
   type ProcessTimeoutControl,
   type ProcessTimeoutInfo,
-  type PluginRateLimitedTool,
   type SharpLoader,
   type SubagentRequest,
   type ToolExecutionHooks,
@@ -481,9 +480,7 @@ export type SessionEntry = {
   processes: Map<string, SessionProcessEntry> | null; // {pid: process info}
   askPermissions?: AskPermissionRequest[];
   planMode?: boolean;
-  pluginRateLimitedTool?: PluginRateLimitedTool;
   autoTitlePending?: boolean;
-  usingPlus?: boolean;
   forkedFrom?: {
     sessionId: string;
     messageId: string;
@@ -2194,7 +2191,6 @@ ${agentInstructions}
     const index = this.loadSessionsIndex();
     const entry: SessionEntry = {
       id: sessionId,
-      usingPlus: this.createOpenAIClient().usingPlus === true,
       summary: originalSummary,
       assistantReply: null,
       assistantThinking: null,
@@ -2438,23 +2434,21 @@ ${agentInstructions}
     permissionPrompt?: UserPromptContent
   ): Promise<void> {
     const startedAt = Date.now();
-    const { client, usingPlus, configurationError, notify, env } = this.createOpenAIClient();
+    const { client, notify, env } = this.createOpenAIClient();
     const now = new Date().toISOString();
     rebuildSessionStateFromHistory(sessionId, this.listSessionMessages(sessionId));
 
-    this.updateSessionEntry(sessionId, (entry) => ({ ...entry, usingPlus: usingPlus === true }));
     if (!client) {
       this.updateSessionEntry(sessionId, (entry) => ({
         ...entry,
         status: "failed",
-        failReason: configurationError ?? "API key not found",
+        failReason: "API key not found",
         updateTime: now,
       }));
       this.onAssistantMessage(
         this.buildAssistantMessage(
           sessionId,
-          configurationError ??
-            "API key not found. Please configure ~/.colmena/settings.json or ./.colmena/settings.json.",
+          "API key not found. Please configure ~/.colmena/settings.json or ./.colmena/settings.json.",
           null
         ),
         false
@@ -3206,7 +3200,6 @@ ${agentInstructions}
     multimodal?: MultimodalMode;
     webSearchEnabled: boolean;
     nonInteractive: boolean;
-    plusServiceEnabled: boolean;
     subagentsEnabled: boolean;
     customAgents: Array<{ name: string; description: string }>;
   } {
@@ -3216,7 +3209,6 @@ ${agentInstructions}
       multimodal: this.getResolvedSettings().multimodal,
       webSearchEnabled: true,
       nonInteractive: this.nonInteractive,
-      plusServiceEnabled: this.hasPlusApiKey(),
       subagentsEnabled,
       customAgents: subagentsEnabled
         ? [...this.customAgents().values()].map(({ name, description }) => ({ name, description }))
@@ -3233,15 +3225,6 @@ ${agentInstructions}
       // Unreadable settings: nothing of the project's is trusted.
     }
     return loadCustomAgents(this.projectRoot, { projectTrusted });
-  }
-
-  /** Whether a DeepCode Plus key is configured: only then may images go to that service. */
-  private hasPlusApiKey(): boolean {
-    try {
-      return Boolean(this.createOpenAIClient().plusApiKey);
-    } catch {
-      return false;
-    }
   }
 
   private prepareSessionMessagesForRequest(messages: SessionMessage[]): SessionMessage[] {
@@ -3456,7 +3439,6 @@ ${agentInstructions}
       processes: null,
       planMode: source.planMode,
       autoTitlePending: true,
-      usingPlus: source.usingPlus,
       forkedFrom: {
         sessionId: sourceSessionId,
         messageId: sourceMessage.id,
@@ -5318,7 +5300,6 @@ ${agentInstructions}
         this.prepareFileMutationCheckpoint(sessionId, filePath);
       },
       onAfterFileMutation: (filePath) => this.recordFileMutationCheckpoint(sessionId, filePath),
-      onPluginRateLimitExceeded: (tool) => this.recordPluginRateLimitExceeded(sessionId, tool),
       onLoadSkill: (skillName) => this.loadSkillForToolBatch(sessionId, skillName, loadedSkillNames),
       onRunSubagent: (request) => this.runSubagent(sessionId, request),
       onStartBackgroundSubagent: (request, done) => this.startBackgroundSubagent(sessionId, request, done),
@@ -5607,8 +5588,6 @@ ${agentInstructions}
       return typeof args.explanation === "string" ? args.explanation.trim() : "";
     } else if (toolName === "write") {
       return typeof args.file_path === "string" ? this.projectRelativePath(args.file_path.trim()) : "";
-    } else if (toolName === "UnderstandImage") {
-      return typeof args.image_path === "string" ? this.projectRelativePath(args.image_path.trim()) : "";
     } else if (toolName === "edit") {
       const filePath = typeof args.file_path === "string" ? args.file_path.trim() : "";
       if (filePath) {
@@ -5824,14 +5803,6 @@ ${agentInstructions}
     return remainingSeconds > 0 ? `${minutes}m ${remainingSeconds}s` : `${minutes}m`;
   }
 
-  private recordPluginRateLimitExceeded(sessionId: string, tool: PluginRateLimitedTool): void {
-    this.updateSessionEntry(sessionId, (entry) => ({
-      ...entry,
-      pluginRateLimitedTool: entry.pluginRateLimitedTool === "UnderstandImage" ? entry.pluginRateLimitedTool : tool,
-      updateTime: new Date().toISOString(),
-    }));
-  }
-
   private removeSessionProcess(sessionId: string, processId: string | number): void {
     const now = new Date().toISOString();
     const processControlKey = this.getProcessControlKey(sessionId, processId);
@@ -5964,14 +5935,8 @@ ${agentInstructions}
       processes: this.deserializeProcesses(value.processes),
       askPermissions: normalizeAskPermissions(value.askPermissions),
       planMode: value.planMode === true,
-      usingPlus: value.usingPlus === true,
-      pluginRateLimitedTool: this.normalizePluginRateLimitedTool(value.pluginRateLimitedTool),
       forkedFrom: this.normalizeForkedFrom(value.forkedFrom),
     };
-  }
-
-  private normalizePluginRateLimitedTool(value: unknown): PluginRateLimitedTool | undefined {
-    return value === "UnderstandImage" || value === "WebSearch" ? value : undefined;
   }
 
   private normalizeForkedFrom(value: unknown): SessionEntry["forkedFrom"] {
