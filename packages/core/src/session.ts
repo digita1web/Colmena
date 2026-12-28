@@ -221,6 +221,11 @@ const MAX_EDIT_CHECK_BYTES = 1024 * 1024;
 const EDIT_CHECK_TIMEOUT_MS = 15_000;
 /** Background subagents one session may run at the same time. */
 const MAX_BACKGROUND_AGENTS = 4;
+/**
+ * Up to this many tokens of conversation, a changed tool list is sent at once: billing that much
+ * again without cache costs well under a cent (0.0024 USD on deepseek-flash at peak).
+ */
+const TOOL_REFRESH_FREE_TOKENS = 8000;
 import {
   appendUsageRecord,
   readUsageRecords,
@@ -704,6 +709,17 @@ export class SessionManager {
   private readonly loadSharp?: SharpLoader;
   private readonly mcpManager = new McpManager();
   private mcpToolDefinitions: ToolDefinition[] = [];
+  /**
+   * The tool list each session last sent. DeepSeek places the tools between the system prompt and
+   * the conversation, so any change to the list (a connector finishing its connection, changing its
+   * tools or reconnecting, a new custom agent) makes it bill the whole conversation again: measured
+   * at about 30 times the cost of that request in a long session (docs/investigacion/trabajos-grandes.md).
+   * The list is kept as it was and changes only when re-caching is cheap or wanted: see toolsFor.
+   */
+  private readonly sessionToolLists = new Map<string, { tools: ToolDefinition[]; key: string }>();
+  /** Sessions whose next request may take the new tool list: after compaction, or a connector change the user made. */
+  private readonly toolRefreshAllowed = new Set<string>();
+  private readonly toolChangeNoticeShown = new Set<string>();
   private readonly messageConverter: OpenAIMessageConverter;
   private readonly deepSeekFiles = new DeepSeekFileStore();
 
@@ -745,6 +761,42 @@ export class SessionManager {
     return this.messageConverter.buildMessages(messages, thinkingEnabled, model, multimodal);
   }
 
+  /** A connector change the user asked for (connect, reconnect, sign out, remove): it applies right away. */
+  private allowToolRefreshEverywhere(): void {
+    for (const sessionId of this.sessionToolLists.keys()) this.toolRefreshAllowed.add(sessionId);
+  }
+
+  /**
+   * The tools to send for a session. The first request takes the current list; later ones keep it
+   * unless the conversation is still short (re-caching it costs little), the conversation was just
+   * compacted (its cache is rebuilt anyway), or the user changed a connector. Otherwise the change
+   * waits for one of those moments, and the user is told once.
+   */
+  private toolsFor(sessionId: string | undefined, messages?: ChatCompletionMessageParam[]): ToolDefinition[] {
+    const current = getTools(this.getPromptToolOptions(), this.mcpToolDefinitions);
+    if (!sessionId) return current;
+    const key = JSON.stringify(current);
+    const held = this.sessionToolLists.get(sessionId);
+    if (held?.key === key) return held.tools;
+    const conversationTokens = messages
+      ? estimateRequestTokens(
+          messages.filter((message) => message.role !== "system"),
+          []
+        )
+      : Number.POSITIVE_INFINITY;
+    if (!held || this.toolRefreshAllowed.has(sessionId) || conversationTokens <= TOOL_REFRESH_FREE_TOKENS) {
+      this.toolRefreshAllowed.delete(sessionId);
+      this.toolChangeNoticeShown.delete(sessionId);
+      this.sessionToolLists.set(sessionId, { tools: current, key });
+      return current;
+    }
+    if (!this.toolChangeNoticeShown.has(sessionId) && !this.isSubagent) {
+      this.toolChangeNoticeShown.add(sessionId);
+      this.showQualityNotice(sessionId, t("tools.deferred"), true);
+    }
+    return held.tools;
+  }
+
   async initMcpServers(servers?: Record<string, McpServerConfig>): Promise<void> {
     this.mcpManager.setOnToolsListChanged(() => {
       this.mcpToolDefinitions = this.mcpManager.getMcpToolDefinitions();
@@ -765,23 +817,27 @@ export class SessionManager {
   async addMcpServers(servers?: Record<string, McpServerConfig>): Promise<void> {
     await this.mcpManager.addServers(servers);
     this.mcpToolDefinitions = this.mcpManager.getMcpToolDefinitions();
+    this.allowToolRefreshEverywhere();
   }
 
   async reconnectMcpServer(name: string, config?: McpServerConfig): Promise<void> {
     await this.mcpManager.reconnect(name, config);
     this.mcpToolDefinitions = this.mcpManager.getMcpToolDefinitions();
+    this.allowToolRefreshEverywhere();
   }
 
   /** Forgets a remote server's saved sign-in and disconnects it. */
   signOutMcpServer(name: string): void {
     this.mcpManager.signOut(name);
     this.mcpToolDefinitions = this.mcpManager.getMcpToolDefinitions();
+    this.allowToolRefreshEverywhere();
   }
 
   /** Disconnects a server and removes it from the user's settings; returns whether it was there. */
   removeMcpServer(name: string): boolean {
     this.mcpManager.removeServer(name);
     this.mcpToolDefinitions = this.mcpManager.getMcpToolDefinitions();
+    this.allowToolRefreshEverywhere();
     return removeConnectorFromUserSettings(name);
   }
 
@@ -2794,7 +2850,7 @@ ${agentInstructions}
   }
 
   private measureRequest(sessionId: string, messages: ChatCompletionMessageParam[], model: string) {
-    const tools = getTools(this.getPromptToolOptions(), this.mcpToolDefinitions);
+    const tools = this.toolsFor(sessionId, messages);
     const client = this.createOpenAIClient();
     const route = JSON.stringify([model, client.baseURL, client.thinkingEnabled, client.reasoningEffort, tools]);
     const hashes = messages.map((message) => crypto.createHash("sha256").update(JSON.stringify(message)).digest("hex"));
@@ -2838,7 +2894,7 @@ ${agentInstructions}
           model,
           ...(temperature !== undefined ? { temperature } : {}),
           messages: [...prepared.messages, ...suffix],
-          tools: getTools(this.getPromptToolOptions(), this.mcpToolDefinitions),
+          tools: this.toolsFor(sessionId, prepared.messages),
           ...buildThinkingRequestOptions(thinkingEnabled, baseURL, reasoningEffort),
           ...requestExtra,
         },
@@ -3010,10 +3066,7 @@ ${agentInstructions}
             ...candidate.messages,
             { role: "user", content: getCompactPrompt() },
           ];
-          const cost = estimateRequestTokens(
-            summaryMessages,
-            getTools(this.getPromptToolOptions(), this.mcpToolDefinitions)
-          );
+          const cost = estimateRequestTokens(summaryMessages, this.toolsFor(sessionId, summaryMessages));
           if (cost <= budget.input && estimateRequestBytes(summaryMessages) <= budget.byteThreshold) {
             selected = prefix;
             replay = candidate;
@@ -3110,10 +3163,7 @@ ${agentInstructions}
           message.id === firstSelectedId ? [summary] : selectedIds.has(message.id) ? [] : [message]
         );
         const next = await this.prepareContext(replacement, model, thinkingEnabled);
-        const tokens = estimateRequestTokens(
-          next.messages,
-          getTools(this.getPromptToolOptions(), this.mcpToolDefinitions)
-        );
+        const tokens = estimateRequestTokens(next.messages, this.toolsFor(sessionId, next.messages));
         const previousBytes = estimateRequestBytes(context.messages);
         const reduced =
           previousBytes > budget.byteThreshold
@@ -3133,6 +3183,8 @@ ${agentInstructions}
         });
         this.saveSessionMessages(sessionId, committed);
         this.requestUsageAnchors.delete(sessionId);
+        // The conversation's cache is rebuilt after compaction anyway: a pending tool change applies now.
+        this.toolRefreshAllowed.add(sessionId);
         this.updateSessionEntry(sessionId, (entry) => ({ ...entry, activeTokens: tokens, updateTime: now }));
         return true;
       }

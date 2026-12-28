@@ -1,0 +1,129 @@
+import { test, type TestContext } from "node:test";
+import assert from "node:assert/strict";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import { SessionManager } from "../session";
+import { DEFAULT_SUBAGENTS } from "../common/subagent";
+import { DEFAULT_QUALITY_GATE } from "../common/quality-gate";
+import { DEFAULT_VERIFICATION_GATE } from "../common/verification-gate";
+
+/**
+ * DeepSeek bills the whole conversation again when the tool list changes (measured: about 30 times
+ * the cost of that request in a long session; docs/investigacion/trabajos-grandes.md). These tests
+ * check that a session keeps its tool list until re-caching is cheap or the user asked for it.
+ */
+function fixture(t: TestContext) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-tools-"));
+  const project = path.join(root, "project");
+  fs.mkdirSync(project, { recursive: true });
+  const toolNames: string[][] = [];
+  const notices: string[] = [];
+  const client = {
+    chat: {
+      completions: {
+        create: async (request: any) => {
+          if (request?.response_format?.type === "json_object") {
+            return { choices: [{ message: { content: JSON.stringify({ skillNames: [] }) } }] };
+          }
+          toolNames.push((request.tools ?? []).map((tool: any) => tool.function.name));
+          return {
+            choices: [{ message: { content: "ok" } }],
+            usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+          };
+        },
+      },
+    },
+  };
+  const manager = new SessionManager({
+    projectRoot: project,
+    createOpenAIClient: () => ({
+      client: client as any,
+      model: "deepseek-flash",
+      baseURL: "https://api.deepseek.com",
+      thinkingEnabled: false,
+    }),
+    getResolvedSettings: () => ({
+      model: "deepseek-flash",
+      history: { persistence: "none", maxBytes: 0 },
+      subagents: { ...DEFAULT_SUBAGENTS, enabled: false },
+      qualityGate: { ...DEFAULT_QUALITY_GATE, enabled: false },
+      verificationGate: { ...DEFAULT_VERIFICATION_GATE, enabled: false },
+    }),
+    renderMarkdown: (text) => text,
+    onAssistantMessage: (message) => notices.push(String(message.content ?? "")),
+  });
+  t.after(() => {
+    manager.dispose();
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+  const internal = manager as any;
+  internal.getProjectStorage = () => ({
+    projectCode: "test",
+    projectDir: path.join(root, "storage"),
+    sessionsIndexPath: path.join(root, "storage", "sessions-index.json"),
+  });
+  internal.maybeGenerateSessionTitle = () => {};
+  manager.listSkills = async () => [];
+  const connectorTool = (name: string) => ({
+    type: "function",
+    function: { name, description: "A connector tool.", parameters: { type: "object", properties: {} } },
+  });
+  return { manager, internal, toolNames, notices, connectorTool };
+}
+
+const long = "Contexto del proyecto. ".repeat(4000); // well over 8000 tokens
+
+test("in a long conversation a connector's new tools wait, so the conversation is not billed again", async (t) => {
+  const f = fixture(t);
+  const id = await f.manager.createSession({ text: long });
+  f.internal.mcpToolDefinitions = [f.connectorTool("mcp__github__create_issue")];
+  await f.manager.replySession(id, { text: "second turn" });
+  assert.deepEqual(f.toolNames[1], f.toolNames[0], "the tool list stays the same");
+  assert.ok(
+    f.notices.some((text) => /Tools: a connector|Herramientas: un conector/.test(text)),
+    "the user is told once"
+  );
+  await f.manager.replySession(id, { text: "third turn" });
+  assert.deepEqual(f.toolNames[2], f.toolNames[0]);
+  assert.equal(f.notices.filter((text) => /Tools: a connector|Herramientas: un conector/.test(text)).length, 1);
+});
+
+test("a connector change the user makes, or a compaction, lets the new tools in", async (t) => {
+  const f = fixture(t);
+  const id = await f.manager.createSession({ text: long });
+  f.internal.mcpToolDefinitions = [f.connectorTool("mcp__github__create_issue")];
+  f.internal.allowToolRefreshEverywhere();
+  await f.manager.replySession(id, { text: "after connecting it myself" });
+  assert.ok(f.toolNames[1]!.includes("mcp__github__create_issue"));
+
+  f.internal.mcpToolDefinitions = [f.connectorTool("mcp__github__create_issue"), f.connectorTool("mcp__slack__post")];
+  await f.manager.replySession(id, { text: "held" });
+  assert.ok(!f.toolNames[2]!.includes("mcp__slack__post"));
+  f.internal.toolRefreshAllowed.add(id); // what a finished compaction does
+  await f.manager.replySession(id, { text: "after compaction" });
+  assert.ok(f.toolNames[3]!.includes("mcp__slack__post"));
+});
+
+test("in a short conversation the new tools apply at once: re-caching it costs almost nothing", async (t) => {
+  const f = fixture(t);
+  const id = await f.manager.createSession({ text: "hola" });
+  f.internal.mcpToolDefinitions = [f.connectorTool("mcp__github__create_issue")];
+  await f.manager.replySession(id, { text: "second" });
+  assert.ok(f.toolNames[1]!.includes("mcp__github__create_issue"));
+  assert.equal(
+    f.notices.some((text) => /Tools: a connector|Herramientas: un conector/.test(text)),
+    false
+  );
+});
+
+test("each session keeps its own list", async (t) => {
+  const f = fixture(t);
+  const first = await f.manager.createSession({ text: long });
+  f.internal.mcpToolDefinitions = [f.connectorTool("mcp__github__create_issue")];
+  const second = await f.manager.createSession({ text: "new session" });
+  assert.ok(f.toolNames.at(-1)!.includes("mcp__github__create_issue"), "a new session starts with the current tools");
+  await f.manager.replySession(first, { text: "back to the first" });
+  assert.ok(!f.toolNames.at(-1)!.includes("mcp__github__create_issue"), "the long one keeps its list");
+  assert.notEqual(first, second);
+});

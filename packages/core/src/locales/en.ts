@@ -1101,6 +1101,10 @@ export const en = {
     cExit: "Quit",
     kQuit: "Quit",
   },
+  tools: {
+    deferred:
+      "Tools: a connector or custom agent changed its tools during this conversation. The change applies after the conversation is compacted (/compact), in a new session, or when you change a connector yourself, so the whole conversation is not billed again.",
+  },
   loop: {
     malformed:
       "The agent kept sending tool calls Colmena could not read, so this task was stopped. Try again, or switch models with /model.",

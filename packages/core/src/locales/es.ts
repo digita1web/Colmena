@@ -1108,6 +1108,10 @@ export const es: Messages = {
     cExit: "Sale",
     kQuit: "Sale",
   },
+  tools: {
+    deferred:
+      "Herramientas: un conector o un agente personalizado cambió sus herramientas durante esta conversación. El cambio se aplica después de resumir la conversación (/compact), en una sesión nueva o cuando tú cambies un conector, para no volver a cobrar toda la conversación.",
+  },
   loop: {
     malformed:
       "El agente siguió mandando llamadas a herramientas que Colmena no pudo leer, así que se detuvo esta tarea. Inténtalo de nuevo o cambia de modelo con /model.",
