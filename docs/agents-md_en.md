@@ -1,6 +1,6 @@
 # AGENTS.md
 
-`AGENTS.md` is a project instruction file for AI coding assistants. Use it to record long-lived repository rules so Colmena knows how to install dependencies, run tests, edit code, prepare changes, and follow team conventions.
+`AGENTS.md` is a project instruction file for coding agents. Use it to record long-lived repository rules so Colmena knows how to install dependencies, run tests, edit code, prepare changes, and follow team conventions.
 
 If you often repeat instructions such as "run this test first", "do not edit that directory", or "include these details in the PR summary", put them in `AGENTS.md`.
 
@@ -48,7 +48,7 @@ Common choices:
 
 | File | Best for |
 | ---- | -------- |
-| `AGENTS.md` | Rules that should be visible to multiple AI coding tools |
+| `AGENTS.md` | Rules that several coding agents should see |
 | `.colmena/AGENTS.md` | Rules intended only for Colmena |
 | `~/.colmena/AGENTS.md` | Personal defaults for repositories without project instructions |
 
@@ -83,7 +83,7 @@ Describe commit style, PR checklist, screenshots, or release notes.
 
 ## Agent Notes
 
-List rules for AI assistants, such as files to avoid or checks to run before finishing.
+Rules for coding agents, such as files to avoid or checks to run before finishing.
 ```
 
 You do not need every section. Keep only what helps in this repository.
