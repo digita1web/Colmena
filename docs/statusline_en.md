@@ -41,7 +41,7 @@ Add a `statusline` field to `~/.colmena/settings.json` (or the project-level `.c
 
 ## Provider Types
 
-### `command` — Run an External Command
+### `command`: Run an External Command
 
 Executes a shell command every `refreshMs` and uses the first line of stdout as the status segment.
 
@@ -62,7 +62,7 @@ Examples:
 { "type": "command", "id": "node", "command": "node -v", "color": "green" }
 ```
 
-### `module` — Load a JS Module
+### `module`: Load a JS Module
 
 Loads a local JS/MJS module and calls its default-exported function. The return value becomes the segment text.
 

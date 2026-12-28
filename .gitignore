@@ -15,6 +15,7 @@ out/
 *.tgz
 *.log
 *.vsix
+.colmena/settings.json
 .deepcode/settings.json
 
 # TypeScript build info files

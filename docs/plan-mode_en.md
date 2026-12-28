@@ -1,6 +1,6 @@
 # Plan Mode
 
-Plan Mode is a built-in collaboration mode in Colmena. When Plan Mode is active, the AI assistant works with you to create a detailed implementation plan, but does not perform any code-modifying actions. Plan first, implement later—giving every step of a complex task a clear rationale.
+Plan Mode is a built-in collaboration mode in Colmena. When Plan Mode is active, the AI assistant works with you to create a detailed implementation plan, but does not perform any code-modifying actions. Plan first and implement later, giving every step of a complex task a clear rationale.
 
 ## Why Plan Mode
 
@@ -32,9 +32,9 @@ To leave Plan Mode, toggle again with `Shift+Tab`, or select "switch to Default 
 
 In Plan Mode, the AI follows a three-phase collaboration workflow:
 
-1. **Ground in the environment (Phase 1)** — Understand the current project state by reading files, searching code, and checking configuration. Resolve unknowns through exploration before asking questions.
-2. **Intent chat (Phase 2)** — Ask about goals and preferences to clarify success criteria, scope boundaries, constraints, and key tradeoffs.
-3. **Implementation chat (Phase 3)** — Once intent is stable, discuss the concrete implementation approach: API design, data flow, edge cases, testing strategy, and so on, until the spec is "decision complete."
+1. **Ground in the environment (Phase 1)**: Understand the current project state by reading files, searching code, and checking configuration. Resolve unknowns through exploration before asking questions.
+2. **Intent chat (Phase 2)**: Ask about goals and preferences to clarify success criteria, scope boundaries, constraints, and key tradeoffs.
+3. **Implementation chat (Phase 3)**: Once intent is stable, discuss the concrete implementation approach: API design, data flow, edge cases, testing strategy, and so on, until the spec is "decision complete."
 
 In each phase, the AI interacts with you through the `AskUserQuestion` tool, offering concrete options to choose from.
 
@@ -70,7 +70,7 @@ This ensures that Plan Mode won't modify your code before you confirm, even with
 
 ## The Proposed Plan
 
-When the AI considers the plan decision-complete—meaning an implementer needs to make no further decisions—it outputs a `<proposed_plan>` block in the response:
+When the AI considers the plan decision-complete (an implementer needs to make no further decisions), it outputs a `<proposed_plan>` block in the response:
 
 ```xml
 <proposed_plan>
@@ -86,7 +86,7 @@ A plan typically includes:
 - **Test Plan**: Test cases and scenarios
 - **Assumptions**: Assumptions made and defaults chosen
 
-After the plan is output, Colmena automatically shows a choice dialog—no extra input needed:
+After the plan is output, Colmena automatically shows a choice dialog, with no extra input needed:
 
 | Option | Effect |
 | ------ | ------ |

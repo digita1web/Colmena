@@ -107,7 +107,7 @@ Options:
 
 Environment:
   VSCE_PAT           Required. Azure DevOps Personal Access Token for marketplace auth.
-                     Generate at: https://dev.azure.com/vegamo/_usersSettings/tokens
+                     Generate at: https://dev.azure.com/<your-organization>/_usersSettings/tokens
                      Can also be set in .env file (auto-loaded).
 
 Examples:
@@ -165,7 +165,7 @@ step(2, TOTAL_STEPS, "Checking VSCE_PAT...");
 if (!dryRun) {
   if (!process.env.VSCE_PAT) {
     fail(
-      "VSCE_PAT environment variable is not set.\n  Generate a Personal Access Token at:\n  https://dev.azure.com/vegamo/_usersSettings/tokens\n  Then: VSCE_PAT=<token> node scripts/prepare-vscode.js <version>"
+      "VSCE_PAT environment variable is not set.\n  Generate a Personal Access Token at:\n  https://dev.azure.com/<your-organization>/_usersSettings/tokens\n  Then: VSCE_PAT=<token> node scripts/prepare-vscode.js <version>"
     );
   }
   ok("VSCE_PAT is set");

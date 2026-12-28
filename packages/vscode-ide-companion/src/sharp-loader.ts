@@ -109,7 +109,7 @@ function findCliAnchors(workspaceRoot: string): string[] {
         anchors.push(executable);
       }
       if (process.platform === "win32") {
-        anchors.push(path.join(directory, "node_modules", "@vegamo", "deepcode-cli", "package.json"));
+        anchors.push(path.join(directory, "node_modules", "@digita1web", "colmena", "package.json"));
       }
     }
   }

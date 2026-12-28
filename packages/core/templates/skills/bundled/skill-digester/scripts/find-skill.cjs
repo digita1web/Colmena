@@ -119,16 +119,21 @@ function main() {
     process.exit(2);
   }
 
-  const projectNativeRoot = path.join(projectRoot, ".deepcode", "skills");
-  const userNativeRoot = path.join(os.homedir(), ".deepcode", "skills");
+  // Colmena's own folders: .colmena, or a project's legacy .deepcode when only that one exists.
+  const projectDir =
+    !fs.existsSync(path.join(projectRoot, ".colmena")) && fs.existsSync(path.join(projectRoot, ".deepcode"))
+      ? ".deepcode"
+      : ".colmena";
+  const projectNativeRoot = path.join(projectRoot, projectDir, "skills");
+  const userNativeRoot = path.join(os.homedir(), ".colmena", "skills");
   const roots = [
     {
       root: projectNativeRoot,
-      displayRoot: "./.deepcode/skills",
+      displayRoot: `./${projectDir}/skills`,
       scope: "project",
       kind: "native",
       digestRoot: projectNativeRoot,
-      digestDisplayRoot: "./.deepcode/skills",
+      digestDisplayRoot: `./${projectDir}/skills`,
     },
     {
       root: path.join(projectRoot, ".agents", "skills"),
@@ -136,15 +141,15 @@ function main() {
       scope: "project",
       kind: "interoperable",
       digestRoot: projectNativeRoot,
-      digestDisplayRoot: "./.deepcode/skills",
+      digestDisplayRoot: `./${projectDir}/skills`,
     },
     {
       root: userNativeRoot,
-      displayRoot: "~/.deepcode/skills",
+      displayRoot: "~/.colmena/skills",
       scope: "user",
       kind: "native",
       digestRoot: userNativeRoot,
-      digestDisplayRoot: "~/.deepcode/skills",
+      digestDisplayRoot: "~/.colmena/skills",
     },
     {
       root: path.join(os.homedir(), ".agents", "skills"),
@@ -152,7 +157,7 @@ function main() {
       scope: "user",
       kind: "interoperable",
       digestRoot: userNativeRoot,
-      digestDisplayRoot: "~/.deepcode/skills",
+      digestDisplayRoot: "~/.colmena/skills",
     },
   ];
 

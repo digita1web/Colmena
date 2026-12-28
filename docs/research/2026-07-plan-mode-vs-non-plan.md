@@ -1,159 +1,123 @@
-# Plan Mode 对比实验：同一任务下的质量、效率与成本分析
+# El modo plan contra trabajar sin plan: calidad, tiempo y costo en la misma tarea
 
-> **模型**: deepseek-v4-pro
-> **实验日期**: 2026-07-17
-> **会话记录**: Plan Mode (`5fa1934d`), Non-Plan (`ce7157e1`)
+Este estudio lo hizo el equipo de Deep Code, el proyecto del que nace Colmena, en julio de 2026. Lo traduje de su versión original en chino; la versión en inglés está en [2026-07-plan-mode-vs-non-plan_en.md](2026-07-plan-mode-vs-non-plan_en.md).
 
----
+Modelo: `deepseek-v4-pro`. Fecha: 17 de julio de 2026. Sesiones: con plan (`5fa1934d`) y sin plan (`ce7157e1`).
 
-## 摘要
+## Resumen
 
-我们设计了一组受控对比实验，在完全相同的任务上同时启动两个 Deep Code 会话，其中一个开启 Plan Mode（`/plan`），另一个未开启，以评估 Deep Code 的 Plan Mode 在**结果质量、执行效率、Token 消耗与真实费用**四个维度的影响。两个会话同时启动并使用 `deepseek-v4-pro` 模型，从而排除了算力波动带来的干扰。
+Se abrieron dos sesiones de Deep Code al mismo tiempo, con la misma tarea y el mismo modelo, una con el modo plan (`/plan`) y otra sin él, para comparar la calidad del resultado, el tiempo, los tokens y el costo. Arrancarlas a la vez evita que las diferencias de carga de la API de DeepSeek entre una hora y otra cambien el resultado.
 
-核心发现：Plan Mode 以 **26% 的成本增幅** 和 **32% 的时间增幅**，换取了 **从完全不可用到 75% 可用的质量跃迁**；同时其推理密度（Reasoning Ratio）几乎是非 Plan 模式的 **1.5 倍**，表明 Plan Mode 有效引导了模型的深度思考行为。
+Con el modo plan, la sesión costó un 26 % más y tardó un 32 % más, pero pasó de 0 % a 75 % de respuestas correctas. Además dedicó casi 1,5 veces más de su salida a razonar, lo que indica que el plan empuja al modelo a analizar más antes de actuar.
 
----
+## 1. Cómo se hizo
 
-## 1. 实验设计
+La tarea era un problema real y difícil de Python: leer códigos QR a partir de imágenes. El enunciado y los datos de prueba están en [qorzj/deepcode-qrcode-benchmark](https://github.com/qorzj/deepcode-qrcode-benchmark).
 
-### 1.1 任务描述
+| Variable | Con plan | Sin plan |
+|----------|----------|----------|
+| Modelo | `deepseek-v4-pro` | `deepseek-v4-pro` |
+| Modo de pensamiento | Encendido | Encendido |
+| Esfuerzo de razonamiento | max | max |
+| Inicio | 17-07-2026 03:07:49 UTC | 17-07-2026 03:07:45 UTC |
+| Primer mensaje | Idéntico | Idéntico |
+| Carpeta de trabajo | Copia idéntica del proyecto | Copia idéntica del proyecto |
+| Modo plan | Encendido | Apagado |
 
-要求 Agent 解决一个真实且有难度的 Python 任务。
+## 2. Calidad del resultado
 
-完整任务描述与测试数据见 GitHub：[qorzj/deepcode-qrcode-benchmark](https://github.com/qorzj/deepcode-qrcode-benchmark)
+| Imagen | Con plan | Sin plan |
+|--------|----------|----------|
+| `1.png` | Mal, texto ilegible | Mal, solo dígitos |
+| `2.png` | Bien | Mal, solo dígitos |
+| `3.png` | Bien | Mal, solo dígitos |
+| `4.jpg` | Bien | Mal, letras y números sin sentido |
+| **Aciertos** | **75 % (3 de 4)** | **0 % (0 de 4)** |
 
-### 1.2 控制变量
+Sin plan, el agente cayó en un fallo típico: se lanzó a programar y escribió el sistema completo (unos 34 KB de código, con la aritmética GF(256), la corrección de errores Reed-Solomon, la detección de los patrones de búsqueda y todo lo demás), pero sin pensarlo antes desalineó la cuadrícula con que lee los módulos. Las cuatro imágenes "corrieron" sin errores, pero todas dieron una serie de dígitos sin sentido, y el agente nunca se dio cuenta de que estaban mal.
 
-| 变量 | Plan Mode 组 | 对照组 |
-|------|-------------|--------|
-| 模型 | `deepseek-v4-pro` | `deepseek-v4-pro` |
-| 思考模式 | 开启 | 开启 |
-| 推理强度 | max | max |
-| 启动时间 | 2026-07-17 03:07:49 UTC | 2026-07-17 03:07:45 UTC |
-| 初始 Prompt | 相同 | 相同 |
-| 工作目录 | 相同项目副本 | 相同项目副本 |
-| Plan Mode | ✅ 开启 | ❌ 未开启 |
+Con plan, el agente dedicó los primeros dos minutos a escribir un plan detallado, con la tarea de cada parte, cómo dependen unas de otras y cómo probarlas. Eso le dio rumbo durante toda la implementación. La única imagen que falló (`1.png`), según concluyó el propio agente al final, se debió a un desfase de medio módulo al ubicar el centro de un patrón de búsqueda.
 
-两组同时启动，有效规避了 DeepSeek 官方模型在不同时段因负载和算力变化导致的性能差异。
+## 3. Tiempo
 
----
+| Medida | Con plan | Sin plan | Diferencia |
+|--------|----------|----------|------------|
+| Tiempo total | **41,9 min** | **31,7 min** | **+32 %** |
 
-## 2. 结果质量
+Sin plan, el agente no espera ninguna aprobación y empieza a programar de inmediato, así que termina antes. Los diez minutos de diferencia vienen de dos cosas: los dos minutos del plan, y que con plan el agente analiza con más cuidado en vez de probar y corregir rápido, lo que alarga un poco cada ronda.
 
-### 2.1 解码结果对比
+Lo que vale es lo que se obtiene por ese tiempo: sin plan, 31,7 minutos dieron una solución inservible; con plan, 41,9 minutos dieron una que acierta el 75 %.
 
-| 测试图片 | Plan Mode | Non-Plan |
-|----------|-----------|----------|
-| `1.png` | ❌ 乱码 | ❌ 纯数字串 |
-| `2.png` | ✅ 正确 | ❌ 纯数字串 |
-| `3.png` | ✅ 正确 | ❌ 纯数字串 |
-| `4.jpg` | ✅ 正确 | ❌ 字母数字混合乱码 |
-| **整体通过率** | **75% (3/4)** | **0% (0/4)** |
+## 4. Pedidos al modelo y tokens
 
-### 2.2 定性分析
+### 4.1 Cantidad de pedidos
 
-**Non-Plan 组（对照组）** 的问题模式非常典型：Agent 匆忙进入编码阶段，实现了完整的算法框架（约 34 KB 代码，涵盖 GF(256)、RS 纠错、Finder 检测等所有模块），但由于缺乏前期规划，在模块采样网格的对齐精度上存在系统性偏差。结果是：4 张图片均能"跑通"（不报错），但全部输出为无意义的数字序列，Agent 甚至没有意识到结果是错误的。
+| Medida | Con plan | Sin plan | Diferencia |
+|--------|----------|----------|------------|
+| Pedidos al modelo | 155 | 122 | +27 % |
+| Llamadas a herramientas | 158 | 132 | +20 % |
+| Tiempo medio por pedido | 16,2 s | 15,6 s | +4 % |
 
-**Plan Mode 组** 在初期花费约 2 分钟生成了详细的实施计划，明确列出了每个子模块的职责、依赖关系和测试策略。这一前期投入使得 Agent 在整个实现过程中保持了清晰的方向感。最终的 3/4 成功率证明了计划驱动的方法论优势。唯一的失败案例（`1.png`），Agent 在结束时判断是由 finder pattern 检测的中心定位存在约半个模块的偏移导致的。
+Con plan hubo más pedidos, no por ser menos eficiente, sino porque comprobó más: corrió pruebas y revisó resultados intermedios al terminar cada etapa. Sin plan, el agente prefirió escribir todo y probar una sola vez al final.
 
----
+### 4.2 Tokens
 
-## 3. 墙钟时间
+| Medida | Con plan | Sin plan | Diferencia |
+|--------|----------|----------|------------|
+| Tokens de entrada | 22.105.976 | 16.624.843 | +33 % |
+| Tokens de salida | 173.907 | 140.742 | +24 % |
+| Entrada desde caché | 22.004.992 | 16.540.800 | +33 % |
+| Entrada sin caché | 100.984 | 84.043 | +20 % |
+| Tokens de razonamiento | 84.743 | 44.839 | +89 % |
+| Contexto activo | 251.937 | 218.876 | +15 % |
 
-| 指标 | Plan Mode | Non-Plan | 增幅 |
-|------|-----------|----------|------|
-| 墙钟时间 | **41.9 min** | **31.7 min** | **+32%** |
+### 4.3 Proporciones
 
-Non-Plan 模式下 Agent 无需等待用户审批，直接进入实现，因此在总耗时上领先。这 10 分钟的差距主要来自两个方面：(a) Plan Mode 前期约 2 分钟的计划生成时间；(b) Plan Mode 在遇到问题时倾向于更审慎地分析而非快速试错，导致每一轮推理时间略长。
+| Medida | Con plan | Sin plan | Nota |
+|--------|----------|----------|------|
+| Aprovechamiento de caché | 99,54 % | 99,49 % | Casi igual |
+| Entrada por pedido | 142.619 | 136.269 | Con plan, +5 % |
+| Salida por pedido | 1.122 | 1.154 | Sin plan, +3 % |
+| Razonamiento por pedido | 547 | 368 | Con plan, +49 % |
+| **Parte de la salida dedicada a razonar** | **48,7 %** | **31,9 %** | **Con plan, +16,8 puntos** |
 
-值得注意的是，Plan Mode 的 **"产出/时间" 比实际更高**：Non-Plan 花费 31.7 分钟产出了一个不可用的方案，而 Plan Mode 的 41.9 分钟产出了 75% 可用的方案。从有效产出角度，前者完全无法与后者相比。
+La diferencia más grande está en la última fila. Con plan, el agente dedicó casi la mitad de su salida a razonar en vez de escribir código o texto directamente: pasó más tiempo analizando el problema, comparando caminos y comprobando supuestos. Esa forma de trabajar va de la mano con el mejor resultado.
 
----
+## 5. Costo
 
-## 4. LLM 请求与 Token 消耗
+Con los precios oficiales de DeepSeek de julio de 2026:
 
-### 4.1 请求规模
+| Concepto | Precio por millón de tokens |
+|----------|-----------------------------|
+| Entrada desde caché | ¥0,025 |
+| Entrada sin caché | ¥3,00 |
+| Salida | ¥6,00 |
 
-| 指标 | Plan Mode | Non-Plan | 增幅 |
-|------|-----------|----------|------|
-| LLM 请求数 (Reqs) | 155 | 122 | +27% |
-| 工具调用数 | 158 | 132 | +20% |
-| 平均每次请求耗时 | 16.2 s | 15.6 s | +4% |
+| Concepto | Con plan | Sin plan | Diferencia |
+|----------|----------|----------|------------|
+| Entrada desde caché | ¥0,55 | ¥0,41 | +¥0,14 |
+| Entrada sin caché | ¥0,30 | ¥0,25 | +¥0,05 |
+| Salida | ¥1,04 | ¥0,84 | +¥0,20 |
+| **Total** | **¥1,90** | **¥1,51** | **+¥0,39 (+26 %)** |
 
-Plan Mode 产生了更多的 LLM 请求，并非因为"效率更低"，而是因为其**实施了更多的验证步骤**——在每一阶段完成后主动运行测试、检查中间结果。Non-Plan 组则倾向于"猛写代码然后一次性测试"。
+Con plan, la sesión costó ¥1,90, un 26 % más que los ¥1,51 de la sesión sin plan: ¥0,39 de diferencia, unos 0,05 dólares. Pero la sesión sin plan no sirvió para nada, así que esos ¥1,51 se perdieron, mientras que la otra entregó una solución que acierta el 75 %. Pagar un poco más dio mucho más.
 
-### 4.2 Token 消耗
+## 6. Conclusiones
 
-| 指标 | Plan Mode | Non-Plan | 增幅 |
-|------|-----------|----------|------|
-| 输入 Token（总计） | 22,105,976 | 16,624,843 | +33% |
-| 输出 Token（总计） | 173,907 | 140,742 | +24% |
-| 缓存命中 Token | 22,004,992 | 16,540,800 | +33% |
-| 缓存未命中 Token | 100,984 | 84,043 | +20% |
-| 推理 Token | 84,743 | 44,839 | +89% |
-| 活跃上下文 (Active Tokens) | 251,937 | 218,876 | +15% |
+### 6.1 Por qué funciona el modo plan
 
-### 4.3 效率指标
+Los datos muestran tres razones:
 
-| 指标 | Plan Mode | Non-Plan | 说明 |
-|------|-----------|----------|------|
-| 缓存命中率 | 99.54% | 99.49% | 两者近乎相同 |
-| 每次请求输入 Token | 142,619 | 136,269 | Plan Mode 略高（+5%） |
-| 每次请求输出 Token | 1,122 | 1,154 | Non-Plan 略高（-3%） |
-| 每次请求推理 Token | 547 | 368 | Plan Mode 高出 49% |
-| **推理占比 (Reasoning Ratio)** | **48.7%** | **31.9%** | **Plan Mode 高出 16.8个百分点** |
+1. **Obliga a planear antes.** El agente tiene que entregar un `<proposed_plan>` antes de escribir código, así que razona cuando todavía está entendiendo el problema. Se ve en la parte de la salida dedicada a razonar: 48,7 % con plan contra 31,9 % sin él.
+2. **Comprueba por partes.** Con plan, el agente tiende a correr las pruebas al terminar cada etapa en vez de escribir todo de una vez; entre sus llamadas hay muchas más ejecuciones de pruebas (`bash python test_*.py`). Avanzar en pasos cortos con respuesta rápida evita que los errores se acumulen.
+3. **Mantiene el rumbo.** El plan sirve de referencia durante toda la sesión. Sin plan, hacia el final el agente perdió de vista que el objetivo era decodificar bien y se conformó con que el código corriera.
 
-最引人注目的差异在**推理占比**：Plan Mode 下的 Agent 将其 48.7% 的输出 Token 用于推理思考，而非直接生成代码或文本。这意味着在 Plan Mode 中，模型花费了更多的"脑力"来分析问题、评估方案和验证假设，而非仅仅"动手写"。这种审慎的思考模式直接关联到更好的结果质量。
+### 6.2 Cuándo usarlo
 
----
+El modo plan no sirve para todo. Según estos datos:
 
-## 5. 真实费用
+- **Conviene mucho** en algoritmos complejos, diseño de arquitectura, trabajos que tocan varios módulos y tareas que hay que verificar de punta a punta.
+- **Se puede omitir** en scripts simples, procesamientos de datos de una sola vez y cambios de poco riesgo, como corregir una errata o un valor de configuración.
+- **Deja de compensar** cuando la tarea es tan simple que el agente la resuelve en tres turnos o menos: ahí el costo de planear probablemente supera el beneficio.
 
-根据 DeepSeek 官方定价（2026年7月）：
-
-| 计费项 | 单价（每百万 Token） |
-|--------|---------------------|
-| 输入（缓存命中） | ¥0.025 |
-| 输入（缓存未命中） | ¥3.00 |
-| 输出 | ¥6.00 |
-
-### 费用明细
-
-| 费用项 | Plan Mode | Non-Plan | 差额 |
-|--------|-----------|----------|------|
-| 输入 - 缓存命中 | ¥0.55 | ¥0.41 | +¥0.14 |
-| 输入 - 缓存未命中 | ¥0.30 | ¥0.25 | +¥0.05 |
-| 输出 | ¥1.04 | ¥0.84 | +¥0.20 |
-| **合计** | **¥1.90** | **¥1.51** | **+¥0.39 (+26%)** |
-
-Plan Mode 的总费用为 ¥1.90，相比 Non-Plan 的 ¥1.51 增加了 26%（约0.4元钱）。考虑到：
-- Non-Plan 产出的是**完全不可用**的方案（¥1.51 打水漂）
-- Plan Mode 产出的是 **75% 可用**的方案
-
-边际成本 ¥0.39 换取的增量价值是巨大的。
-
----
-
-## 6. 结论
-
-### 6.1 Plan Mode 为什么有效？
-
-从数据中可归纳出三个机制：
-
-1. **强制前置规划（Forced Upfront Planning）**：Plan Mode 要求 Agent 在写代码之前先输出 `<proposed_plan>`，这相当于将模型的推理能力前置到"理解问题"阶段。数据佐证：Plan Mode 的推理 Token 占比为 48.7%，远超 Non-Plan 的 31.9%。
-
-2. **分阶段验证（Incremental Validation）**：Plan Mode 的 Agent 倾向于在每个阶段完成后运行测试，而非一次性写完再测。证据：Plan Mode 的工具调用中，测试类命令（`bash python test_*.py`）的比例明显更高。这种小步快跑的策略降低了错误积累的风险。
-
-3. **上下文聚焦（Context Focus）**：Plan Mode 中生成的计划充当了"锚点"，帮助模型在长会话中保持目标一致性。Non-Plan 组在后期出现了明显的"目标漂移"——Agent 忘记了任务的核心是"正确解码"，而陷入了"让代码能跑"的局部最优。
-
-### 6.2 适用场景判断
-
-Plan Mode 并非银弹。基于本次实验数据，我们建议：
-
-- **强烈推荐 Plan Mode**：高难度算法实现、架构设计、多模块协同开发、需要端到端验证的任务
-- **可考虑跳过 Plan Mode**：简单脚本、一次性数据处理、fix typo / update config 等低风险变更
-- **边际收益递减线**：当任务复杂度低到 Agent 可以在 3 轮以内完成时，Plan Mode 的前置规划成本可能超过其收益
-
----
-
-*实验数据可在 Deep Code 会话记录中复验。Plan Mode 会话 ID: `5fa1934d-d738-4f07-aaae-8e0b80f7b2ae`；对照组会话 ID: `ce7157e1-bf12-404b-9e35-72027a4a55ed`。*
+Los datos se pueden reproducir con los registros de las sesiones de Deep Code. Sesión con plan: `5fa1934d-d738-4f07-aaae-8e0b80f7b2ae`; sesión sin plan: `ce7157e1-bf12-404b-9e35-72027a4a55ed`.

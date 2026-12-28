@@ -108,14 +108,14 @@ The resulting budget must be strictly below the effective auto-compaction thresh
 
 These settings apply to automatic compaction. Tool calls and their results stay together, so the retained tail may exceed the budget. Manual compaction and context-overflow recovery continue to use no extra tail retention.
 
-#### `thinkingEnabled` — Thinking Mode
+#### `thinkingEnabled`: Thinking Mode
 
 Whether to enable DeepSeek thinking mode. Set to `true` to enable, `false` to disable.
 
 - For `deepseek-flash`, `deepseek-v4-pro`, `deepseek-v4-flash`, and `deepseek-v4-flash-vision-exp`, thinking mode is **enabled by default**.
 - For other models, thinking mode is **disabled by default**.
 
-#### `reasoningEffort` — Reasoning Intensity
+#### `reasoningEffort`: Reasoning Intensity
 
 When thinking mode is enabled, controls the depth of the model’s reasoning:
 
@@ -155,7 +155,7 @@ You can also point `BASE_URL` straight at OpenAI (`https://api.openai.com/v1`) o
 
 For now every subagent shares the address and key. With OpenRouter that does not limit the choice of models; a separate provider per subagent is left for a future version.
 
-#### `experimental` — Experimental Features
+#### `experimental`: Experimental Features
 
 Use `/experimental`, select **Reasoning summary**, then choose `on` / `off` to enable or disable reasoning summaries.
 
@@ -179,7 +179,7 @@ When enabled, if the model returns at least 400 characters of reasoning with no 
 
 Summary requests always disable thinking mode, regardless of the main conversation's thinking settings. If summary generation fails, times out, or returns empty text, the conversation continues as usual.
 
-#### `multimodal` — Multimodal (Image) Capability
+#### `multimodal`: Multimodal (Image) Capability
 
 Controls whether the current model is treated as a multimodal model that accepts image input:
 
@@ -208,7 +208,7 @@ When `BASE_URL` is `https://api.deepseek.com`, enabling `filesApiEnabled` upload
 
 Each file is limited to 64 MiB, and the upload timeout cannot exceed DeepSeek's 10-minute limit. Remote IDs are cached in `~/.colmena/files-api-cache.json` without storing the plaintext API key. On a remote storage-quota error, only the oldest files whose names start with `deepcode-` are removed before one retry.
 
-#### `notify` — Task Status Notifications
+#### `notify`: Task Status Notifications
 
 Set a full path to a shell script. When a session completes, fails, waits for user input, or waits for permission approval, the script is executed automatically to send notifications (e.g., a Slack message). After the session resumes, another notification is sent when it pauses or ends again.
 
@@ -231,7 +231,7 @@ The following context is injected as environment variables when the notify scrip
 
 > For detailed configuration examples (Slack, Feishu, terminal notifications, system notifications, etc.), see [notify_en.md](notify_en.md).
 
-#### `webSearchTool` — Custom Web Search
+#### `webSearchTool`: Custom Web Search
 
 Colmena has a built-in, free-to-use Web Search tool. If you need custom search logic, set `webSearchTool` to the full path of an executable script:
 
@@ -243,13 +243,13 @@ Colmena has a built-in, free-to-use Web Search tool. If you need custom search l
 
 The script receives a search query as an argument and outputs results in JSON format for the AI.
 
-#### `deepseekSearchApiEnabled` — Enable the DeepSeek Web Search API
+#### `deepseekSearchApiEnabled`: Enable the DeepSeek Web Search API
 
 Colmena supports the latest [DeepSeek official web search API](https://api-docs.deepseek.com/guides/search). Set `deepseekSearchApiEnabled: true` to enable it when the `BASE_URL` is `https://api.deepseek.com`. According to the official documentation as of October 30, 2026, web search is billed per request, rather than by tokens or the number of results returned, at $0.75 per 1,000 successful requests.
 
 `deepseekSearchApiEnabled` defaults to `true`. A script set in `webSearchTool` takes precedence. With DeepSeek search disabled or another API address, and no script, WebSearch reports that it is not configured: the query is sent nowhere else.
 
-#### `enabledSkills` — Skill Enablement
+#### `enabledSkills`: Skill Enablement
 
 Controls whether skills are included during skill scanning. Keys are resolved skill names, and values must be booleans:
 
@@ -266,7 +266,7 @@ Controls whether skills are included during skill scanning. Keys are resolved sk
 - Setting a skill to `false` hides every skill with that resolved `name`, across project and user skill roots.
 - Project settings override user settings per skill. If the project setting omits a skill, the user setting is used.
 
-#### `mcpServers` — MCP Servers
+#### `mcpServers`: MCP Servers
 
 Configuration for MCP (Model Context Protocol) servers. The value is a key-value pair, where the key is the service name and the value is a server configuration object.
 
@@ -294,11 +294,11 @@ Configuration for MCP (Model Context Protocol) servers. The value is a key-value
 
 For detailed MCP usage instructions, refer to [mcp.md](mcp.md).
 
-#### `debugLogEnabled` — Debug Log
+#### `debugLogEnabled`: Debug Log
 
 Set to `true` to enable detailed debug logging (default `false`), useful for troubleshooting API calls and tool execution.
 
-#### `telemetryEnabled` — No usage reports
+#### `telemetryEnabled`: No usage reports
 
 Colmena sends no usage reports. Deep Code, the project it comes from, sent one to its own service on every request, with a machine identifier that included the computer's host name; Colmena removed it. The setting is still accepted so older settings files stay valid, and it has no effect.
 

@@ -129,7 +129,7 @@ curl -s -X POST "$WEBHOOK_URL" \
 }
 ```
 
-Replace `WEBHOOK_URL` with your Feishu bot webhook URL. This pattern also works for other webhook-based notifications (Slack, WeCom, etc.) — just adjust the JSON payload format.
+Replace `WEBHOOK_URL` with your Feishu bot webhook URL. This pattern also works for other webhook-based notifications (Slack, WeCom, etc.); just adjust the JSON payload format.
 
 ## Terminal Notification (iTerm2 / Windows Terminal)
 

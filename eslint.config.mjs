@@ -67,7 +67,7 @@ export default tseslint.config(
   },
   // Statusline plugins: Node.js environment
   {
-    files: [".deepcode/plugins/**/*.mjs", ".deepcode/plugins/**/*.js"],
+    files: [".colmena/plugins/**/*.mjs", ".colmena/plugins/**/*.js"],
     languageOptions: {
       globals: {
         process: "readonly",

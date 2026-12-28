@@ -40,6 +40,19 @@ for (const type of ["module", "commonjs"]) {
       assert.equal(output.activeMatches[0].description, "Project work log");
       assert.equal(
         output.activeMatches[0].digestTarget.path,
+        join(project, ".colmena", "skills", "work-log", "SKILL.md")
+      );
+
+      // A project that still has only the legacy .deepcode folder keeps using it.
+      mkdirSync(join(project, ".deepcode"));
+      const legacy = spawnSync(process.execPath, [join(installed, documentedScript), "worklog", project], {
+        cwd: project,
+        encoding: "utf8",
+        timeout: 10000,
+        env: { ...process.env, HOME: home, USERPROFILE: home, NODE_PATH: "" },
+      });
+      assert.equal(
+        JSON.parse(legacy.stdout).activeMatches[0].digestTarget.path,
         join(project, ".deepcode", "skills", "work-log", "SKILL.md")
       );
     } finally {

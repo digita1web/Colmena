@@ -6,7 +6,7 @@ La idea es que Colmena, con DeepSeek, sirva para aprender y practicar hacking é
 
 ## Proyectos estudiados
 
-Se leyeron los README y las licencias en sus repositorios.
+Leí los README y las licencias en sus repositorios.
 
 | Proyecto                                                       | Estrellas | Licencia                                              | Qué es                                                                          |
 | -------------------------------------------------------------- | --------- | ----------------------------------------------------- | ------------------------------------------------------------------------------- |
@@ -34,8 +34,8 @@ Laboratorios y bancos de prueba:
 
 ## Licencias
 
-- **CAI no se puede usar.** Su parte propia solo se permite para investigación no comercial, y prohíbe el uso comercial sin una licencia de Alias Robotics. De CAI solo se pueden estudiar las ideas y los artículos, sin copiar su código.
-- **PentestGPT y hackingBuddyGPT son MIT.** Se pueden adaptar en cualquier producto, también comercial, citándolos en `NOTICE`.
+- CAI no se puede usar: Su parte propia solo se permite para investigación no comercial, y prohíbe el uso comercial sin una licencia de Alias Robotics. De CAI solo se pueden estudiar las ideas y los artículos, sin copiar su código.
+- PentestGPT y hackingBuddyGPT son MIT: Se pueden adaptar en cualquier producto, también comercial, citándolos en `NOTICE`.
 - **Juice Shop (MIT) y DVWA (GPL-3.0)** se pueden ofrecer como laboratorios que corren aparte, en su propio contenedor. Correr DVWA como programa separado no obliga a cambiar la licencia de Colmena.
 - **El banco de escalada de privilegios** no declara licencia, así que no se puede redistribuir sin pedir permiso.
 
@@ -43,19 +43,19 @@ Además del código, hace falta una revisión legal antes de ofrecer la función
 
 ## Riesgos que el diseño tiene que cubrir
 
-1. **Atacar algo sin permiso.** El agente no debe poder dirigirse a un objetivo que el usuario no declaró.
-2. **Inyección de instrucciones desde el objetivo.** La salida de una herramienta o el contenido de una página atacada no son órdenes. Es el mismo principio que ya sigue Colmena con las herramientas y los conectores, pero aquí el contenido es hostil a propósito.
-3. **Negativas del modelo.** DeepSeek puede negarse a tareas ofensivas legítimas. Hay que medir cuánto, con retos educativos, antes de prometer la función.
-4. **El propio equipo del usuario.** Las herramientas de ataque y los laboratorios vulnerables no deben exponer la máquina del usuario a su red.
+1. Atacar algo sin permiso: El agente no debe poder dirigirse a un objetivo que el usuario no declaró.
+2. Inyección de instrucciones desde el objetivo: La salida de una herramienta o el contenido de una página atacada no son órdenes. Es el mismo principio que ya sigue Colmena con las herramientas y los conectores, pero aquí el contenido es hostil a propósito.
+3. Negativas del modelo: DeepSeek puede negarse a tareas ofensivas legítimas. Hay que medir cuánto, con retos educativos, antes de prometer la función.
+4. El propio equipo del usuario: Las herramientas de ataque y los laboratorios vulnerables no deben exponer la máquina del usuario a su red.
 
 ## Diseño propuesto
 
-- **Modo laboratorio con lista de objetivos.** El usuario declara qué direcciones o dominios tiene permiso de probar, por ejemplo su laboratorio local. Colmena bloquea cualquier comando con red hacia algo que no esté en la lista, aunque el modelo lo pida.
+- Modo laboratorio con lista de objetivos: El usuario declara qué direcciones o dominios tiene permiso de probar, por ejemplo su laboratorio local. Colmena bloquea cualquier comando con red hacia algo que no esté en la lista, aunque el modelo lo pida.
   - Para hacerlo cumplir de verdad, y no solo leyendo el comando, hace falta el intermediario de red de la hoja de ruta: el aislamiento solo dejaría salir hacia los objetivos declarados.
-- **Laboratorios incluidos.** Un comando para levantar Juice Shop o DVWA en Docker, en una red solo local, para practicar sin tocar nada ajeno.
-- **Trabajo por etapas, como PentestGPT.** Reconocimiento, búsqueda de vulnerabilidades, explotación e informe, con skills que expliquen cada paso. Así enseña y no solo ejecuta.
-- **Registro completo, como hackingBuddyGPT.** Cada comando y cada resultado quedan guardados. Sirve como informe del ejercicio y como prueba de que se trabajó dentro del permiso.
-- **Resultados verificados.** Que una bandera de un CTF se encontró se comprueba contra el reto, no con la palabra del modelo, como hace `task_solved`.
+- Laboratorios incluidos: Un comando para levantar Juice Shop o DVWA en Docker, en una red solo local, para practicar sin tocar nada ajeno.
+- Trabajo por etapas, como PentestGPT: Reconocimiento, búsqueda de vulnerabilidades, explotación e informe, con skills que expliquen cada paso. Así enseña y no solo ejecuta.
+- Registro completo, como hackingBuddyGPT: Cada comando y cada resultado quedan guardados. Sirve como informe del ejercicio y como prueba de que se trabajó dentro del permiso.
+- Resultados verificados: Que una bandera de un CTF se encontró se comprueba contra el reto, no con la palabra del modelo, como hace `task_solved`.
 - **Contenido del objetivo marcado como no confiable** en todo lo que se le pasa al modelo, siguiendo las ideas del artículo de CAI.
 
 ## Antes de implementar

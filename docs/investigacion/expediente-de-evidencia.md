@@ -6,9 +6,9 @@ Fecha: 28 de diciembre de 2026.
 
 Las empresas adoptan agentes de código mucho más rápido de lo que pueden controlarlos:
 
-- **Black Duck, junio de 2026:** de 831 ingenieros de empresa, el 97 % usa asistentes de IA, pero solo el 30 % tiene control formal sobre el código que generan: seguimiento, análisis y revisión.
-- **Encuesta de Stack Overflow de 2026:** con 30 903 respuestas, el 48 % confía en lo que produce la IA solo cuando es fácil de verificar.
-- **Grant Thornton, citado por IBM:** el 78 % de los directivos no está seguro de poder pasar una auditoría independiente de gobierno de IA en 90 días.
+- Black Duck, junio de 2026: de 831 ingenieros de empresa, el 97 % usa asistentes de IA, pero solo el 30 % tiene control formal sobre el código que generan: seguimiento, análisis y revisión.
+- Encuesta de Stack Overflow de 2026: con 30 903 respuestas, el 48 % confía en lo que produce la IA solo cuando es fácil de verificar.
+- Grant Thornton, citado por IBM: el 78 % de los directivos no está seguro de poder pasar una auditoría independiente de gobierno de IA en 90 días.
 
 Fuentes: [nerdleveltech](https://nerdleveltech.com/ai-coding-governance-gap), [flynaut](https://www.flynaut.com/insights/ai-coding-tools-governance-developer-survey), [remio](https://www.remio.ai/post/the-ai-agent-governance-paradox-96-of-enterprises-use-them-12-can-govern-them).
 
@@ -19,7 +19,7 @@ Herramientas de código abierto que registran qué agente escribió cada línea:
 - **Git AI** (Apache-2.0): los agentes marcan lo que escriben y el registro se guarda en git notes, en `refs/notes/ai`. Sobrevive a rebase, squash y cherry-pick, y trae `git ai blame` y `git ai stats`.
 - **agentdiff** (Apache-2.0): registra cada atribución firmada con ed25519, en referencias propias de git, y puede exigir reglas con `agentdiff policy check`.
 - **Agent Blame** (Apache-2.0): guarda la atribución junto a git blame, con extensiones para navegador.
-- **Agent Trace:** un formato JSON abierto, en borrador v0.1.0, que une rangos de código con el modelo y la conversación que los produjo.
+- Agent Trace: un formato JSON abierto, en borrador v0.1.0, que une rangos de código con el modelo y la conversación que los produjo.
 
 Ninguna de las cuatro registra si se corrieron las pruebas ni si pasaron, ni qué permisos aprobó una persona, y ninguna produce un informe de auditoría ([repowise](https://repowise.dev/blog/engineering/ai-code-provenance-which-code-agents-wrote)). Dicen quién escribió el código, no si se comprobó que funciona.
 
@@ -27,11 +27,11 @@ Ninguna de las cuatro registra si se corrieron las pruebas ni si pasaron, ni qu�
 
 Colmena ya guarda, en cada tarea, la mayor parte de lo que falta:
 
-- **Verificación:** qué comprobaciones del proyecto corrió el agente (pruebas, lint, tipos), cuáles pasaron y cuáles no.
-- **Calidad:** el informe ISO 25010 de cada tarea.
-- **Permisos:** cada permiso que la persona aprobó o negó, y para qué comando.
-- **Aislamiento:** cómo corrió cada comando, si dentro del aislamiento o fuera con aprobación.
-- **Modelo y conversación:** qué modelo trabajó y en qué sesión.
+- Verificación: qué comprobaciones del proyecto corrió el agente (pruebas, lint, tipos), cuáles pasaron y cuáles no.
+- Calidad: el informe ISO 25010 de cada tarea.
+- Permisos: cada permiso que la persona aprobó o negó, y para qué comando.
+- Aislamiento: cómo corrió cada comando, si dentro del aislamiento o fuera con aprobación.
+- Modelo y conversación: qué modelo trabajó y en qué sesión.
 
 ## La idea
 

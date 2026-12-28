@@ -4,11 +4,13 @@
 > **Date**: 2026-07-17
 > **Sessions**: Plan Mode (`5fa1934d`), Non-Plan (`ce7157e1`)
 
+This study was done by the Deep Code team, the project Colmena grew out of, in July 2026.
+
 ---
 
 ## Abstract
 
-We conducted a controlled A/B experiment to evaluate the impact of Deep Code's Plan Mode on four dimensions: **result quality, wall-clock time, token consumption, and real cost**. Two sessions were launched simultaneously on the same task using the same model (`deepseek-v4-pro`) — one with Plan Mode enabled, one without. This simultaneous setup eliminates the confounding effect of API-side compute fluctuations across time windows.
+We conducted a controlled A/B experiment to evaluate the impact of Deep Code's Plan Mode on four dimensions: **result quality, wall-clock time, token consumption, and real cost**. Two sessions were launched simultaneously on the same task using the same model (`deepseek-v4-pro`), one with Plan Mode enabled, one without. This simultaneous setup eliminates the confounding effect of API-side compute fluctuations across time windows.
 
 **Core finding**: Plan Mode traded a **26% cost increase** and **32% time increase** for a **quality leap from 0% to 75% correctness**. Additionally, its reasoning density (Reasoning Ratio) was nearly **1.5×** that of the non-Plan session, indicating that Plan Mode effectively steers the model toward deeper analytical behavior.
 
@@ -52,7 +54,7 @@ Both sessions launched simultaneously, effectively controlling for performance v
 
 ### 2.2 Qualitative Analysis
 
-**Non-Plan (control)** exhibited a classic failure pattern: the agent rushed into coding, implementing a complete algorithmic framework (~34 KB of code covering GF(256), RS error correction, finder detection, and every other sub-module), but due to the absence of upfront planning, it suffered from a systematic misalignment in the module sampling grid. The result: all 4 images "ran" without errors, yet every output was a meaningless digit sequence — the agent never realized its results were wrong.
+**Non-Plan (control)** exhibited a classic failure pattern: the agent rushed into coding, implementing a complete algorithmic framework (~34 KB of code covering GF(256), RS error correction, finder detection, and every other sub-module), but due to the absence of upfront planning, it suffered from a systematic misalignment in the module sampling grid. The result: all 4 images "ran" without errors, yet every output was a meaningless digit sequence, and the agent never realized its results were wrong.
 
 **Plan Mode** spent its first ~2 minutes generating a detailed implementation plan that explicitly identified each sub-module's responsibilities, interdependencies, and testing strategy. This upfront investment gave the agent clear directional awareness throughout the implementation. The 3/4 success rate demonstrates the advantage of a plan-driven methodology. The sole failure (`1.png`), the agent concluded at the end, was caused by a ~0.5 module offset in finder pattern center localization.
 
@@ -66,7 +68,7 @@ Both sessions launched simultaneously, effectively controlling for performance v
 
 Without Plan Mode, the agent requires no user approval and dives directly into implementation, leading in total elapsed time. The ~10 minute gap stems from two sources: (a) Plan Mode's ~2 minutes of upfront planning; (b) Plan Mode's tendency to analyze problems more carefully rather than trial-and-error quickly, resulting in slightly longer per-round reasoning times.
 
-Notably, Plan Mode's **output-per-time ratio is actually higher**: Non-Plan spent 31.7 minutes producing an unusable solution, while Plan Mode's 41.9 minutes yielded a 75%-correct solution — in terms of effective output, the former simply cannot compare to the latter.
+Notably, Plan Mode's **output-per-time ratio is actually higher**: Non-Plan spent 31.7 minutes producing an unusable solution, while Plan Mode's 41.9 minutes yielded a 75%-correct solution. In terms of effective output, the former simply cannot compare to the latter.
 
 ---
 
@@ -80,7 +82,7 @@ Notably, Plan Mode's **output-per-time ratio is actually higher**: Non-Plan spen
 | Tool Calls | 158 | 132 | +20% |
 | Avg. Time per Request | 16.2 s | 15.6 s | +4% |
 
-Plan Mode generated more LLM requests not because it was "less efficient," but because it **performed more validation steps** — proactively running tests and checking intermediate results after each stage. The Non-Plan session favored "write everything, then test once."
+Plan Mode generated more LLM requests not because it was "less efficient," but because it **performed more validation steps**: proactively running tests and checking intermediate results after each stage. The Non-Plan session favored "write everything, then test once."
 
 ### 4.2 Token Consumption
 
@@ -103,7 +105,7 @@ Plan Mode generated more LLM requests not because it was "less efficient," but b
 | Reasoning Tokens / Request | 547 | 368 | Plan Mode +49% |
 | **Reasoning Ratio** | **48.7%** | **31.9%** | **Plan Mode +16.8pp** |
 
-The most striking difference lies in the **Reasoning Ratio**: Plan Mode's agent devoted 48.7% of its output tokens to chain-of-thought reasoning rather than direct code generation or text output. This means that under Plan Mode, the model spent significantly more "brainpower" analyzing problems, evaluating approaches, and verifying assumptions — not merely "doing." This deliberative thinking pattern directly correlates with superior result quality.
+The most striking difference lies in the **Reasoning Ratio**: Plan Mode's agent devoted 48.7% of its output tokens to chain-of-thought reasoning rather than direct code generation or text output. This means that under Plan Mode, the model spent significantly more "brainpower" analyzing problems, evaluating approaches, and verifying assumptions, not merely "doing." This deliberative thinking pattern directly correlates with superior result quality.
 
 ---
 
@@ -121,8 +123,8 @@ Per DeepSeek official pricing (July 2026):
 
 | Line Item | Plan Mode | Non-Plan | Delta |
 |-----------|-----------|----------|-------|
-| Input — cache hit | ¥0.55 | ¥0.41 | +¥0.14 |
-| Input — cache miss | ¥0.30 | ¥0.25 | +¥0.05 |
+| Input cache hit | ¥0.55 | ¥0.41 | +¥0.14 |
+| Input cache miss | ¥0.30 | ¥0.25 | +¥0.05 |
 | Output | ¥1.04 | ¥0.84 | +¥0.20 |
 | **Total** | **¥1.90** | **¥1.51** | **+¥0.39 (+26%)** |
 
@@ -130,7 +132,7 @@ Plan Mode's total cost was ¥1.90, a 26% increase over Non-Plan's ¥1.51 (about 
 - Non-Plan produced a **completely unusable** solution (¥1.51 wasted)
 - Plan Mode produced a **75%-correct** solution
 
-The marginal cost of ¥0.39 unlocks enormous incremental value — a textbook case of "spending peanuts to buy steak."
+The marginal cost of ¥0.39 unlocks enormous incremental value, a textbook case of "spending peanuts to buy steak."
 
 ---
 
@@ -144,7 +146,7 @@ Three mechanisms emerge from the data:
 
 2. **Incremental Validation**: Plan Mode agents tend to run tests after completing each stage rather than writing everything in one go. Evidence: Plan Mode's tool call mix shows a notably higher proportion of test-execution commands (`bash python test_*.py`). This "small-step, fast-feedback" strategy reduces the risk of compounding errors.
 
-3. **Context Anchoring**: The plan generated during Plan Mode serves as a cognitive anchor, helping the model maintain goal consistency throughout long sessions. The Non-Plan session exhibited noticeable "goal drift" in later stages — the agent forgot that the core objective was "correct decoding" and fell into a local optimum of "make the code run."
+3. **Context Anchoring**: The plan generated during Plan Mode serves as a cognitive anchor, helping the model maintain goal consistency throughout long sessions. The Non-Plan session exhibited noticeable "goal drift" in later stages: the agent forgot that the core objective was "correct decoding" and fell into a local optimum of "make the code run."
 
 ### 6.2 When to Use Plan Mode
 

@@ -33,8 +33,8 @@ La búsqueda de Anthropic corre en sus servidores y solo sirve para Claude, pero
 ## 3. Trabajos grandes con reglas que se cumplen ("spec-driven")
 
 **Cómo lo hacen.**
-- **Kiro, de AWS (cerrado):** obliga a escribir requisitos, diseño y lista de tareas antes del código, y una persona aprueba cada etapa. Con la lista de tareas arma un grafo de dependencias y corre en paralelo las tareas que no dependen entre sí.
-- **Las alternativas abiertas (licencia MIT):** GitHub Spec Kit, OpenSpec, cc-sdd y BMAD producen los mismos archivos.
+- Kiro, de AWS (cerrado): obliga a escribir requisitos, diseño y lista de tareas antes del código, y una persona aprueba cada etapa. Con la lista de tareas arma un grafo de dependencias y corre en paralelo las tareas que no dependen entre sí.
+- Las alternativas abiertas (licencia MIT): GitHub Spec Kit, OpenSpec, cc-sdd y BMAD producen los mismos archivos.
 
 **El hueco.** Una comparación señala que escribir la especificación y hacerla cumplir son problemas distintos. En las herramientas abiertas, la especificación es un archivo de texto que el agente puede seguir o no. Ninguna obliga a cumplir el flujo como lo hace Kiro con sus aprobaciones ([MarkTechPost, mayo de 2026](https://www.marktechpost.com/2026/05/08/9-best-ai-tools-for-spec-driven-development-in-2026-kiro-bmad-gsd-and-more-compare/), [testmuai](https://www.testmuai.com/blog/spec-driven-development-tools/)).
 
@@ -93,4 +93,4 @@ Con la API real de DeepSeek (`deepseek-flash`), el prompt y las herramientas rea
 2. llamó `CallTool` con el nombre exacto `mcp__github__create_issue` y los argumentos correctos (`repo` y `title`, sin inventar `body`);
 3. respondió en español que el issue estaba creado.
 
-Costo: 0,0014 dólares. La corrió el dueño en su terminal, porque el clasificador de seguridad no dejó correrla a Claude.
+Costo: 0,0014 dólares.

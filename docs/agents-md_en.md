@@ -65,9 +65,9 @@ Describe the main directories and where new code should go.
 
 ## Development Commands
 
-- `npm install` — Install dependencies.
-- `npm test` — Run the test suite.
-- `npm run build` — Build the project.
+- `npm install`: Install dependencies.
+- `npm test`: Run the test suite.
+- `npm run build`: Build the project.
 
 ## Coding Style
 
@@ -97,9 +97,9 @@ Good:
 ```markdown
 ## Development Commands
 
-- `npm install` — Install dependencies.
-- `npm test` — Run all tests.
-- `npm run build` — Type-check and build the CLI.
+- `npm install`: Install dependencies.
+- `npm test`: Run all tests.
+- `npm run build`: Type-check and build the CLI.
 ```
 
 Avoid:
@@ -176,9 +176,9 @@ Here is a complete `AGENTS.md` example:
 
 ## Development Commands
 
-- `npm install` — Install dependencies.
-- `npm test` — Run automated tests.
-- `npm run build` — Run checks and build the CLI.
+- `npm install`: Install dependencies.
+- `npm test`: Run automated tests.
+- `npm run build`: Run checks and build the CLI.
 
 ## Coding Style
 

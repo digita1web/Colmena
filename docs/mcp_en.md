@@ -246,8 +246,8 @@ On Windows, Colmena automatically adds shell support for `.cmd` commands. If you
 
 MCP servers follow the [Model Context Protocol](https://modelcontextprotocol.io/) specification and communicate using JSON‑RPC 2.0. You can write an MCP server in any language as long as it implements the following methods:
 
-1. `initialize` — Handshake and protocol negotiation
-2. `tools/list` — Return the list of available tools
-3. `tools/call` — Execute a tool call
+1. `initialize`: Handshake and protocol negotiation
+2. `tools/list`: Return the list of available tools
+3. `tools/call`: Execute a tool call
 
 For more information, see the [official MCP documentation](https://modelcontextprotocol.io/).

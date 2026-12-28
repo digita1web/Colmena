@@ -6,10 +6,10 @@ Colmena includes a fine-grained permission control mechanism. Before the AI assi
 
 Each time the AI assistant invokes a tool, the system automatically analyzes the **permission scopes** involved and makes a decision based on the permission configuration in `settings.json`. For operations requiring user confirmation, an interactive prompt appears in the terminal with the following choices:
 
-- **Yes** — Allow this one time only
-- **Yes, during this session** — Do not ask again for the same kind of operation during this run of the current session, without writing to permission configuration
-- **Yes, and always allow** — Allow this time and save the scope to the project configuration so future calls skip the prompt; this option is unavailable in Plan Mode
-- **No** — Deny this operation
+- **Yes**: Allow this one time only
+- **Yes, during this session**: Do not ask again for the same kind of operation during this run of the current session, without writing to permission configuration
+- **Yes, and always allow**: Allow this time and save the scope to the project configuration so future calls skip the prompt; this option is unavailable in Plan Mode
+- **No**: Deny this operation
 
 The `unknown` scope offers only **Yes** and **No**. Operations configured as denied remain denied.
 
