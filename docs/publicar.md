@@ -6,11 +6,11 @@ Publicar es crear una versión ("release") en GitHub. El flujo `.github/workflow
 
 Las cuentas son estas, con estos nombres:
 
-| Dónde | Nombre | Qué guardar en GitHub |
-|---|---|---|
-| npm | usuario `digita1web` | nada: el flujo usa Trusted Publishing (ver abajo) |
+| Dónde                  | Nombre                 | Qué guardar en GitHub                              |
+| ---------------------- | ---------------------- | -------------------------------------------------- |
+| npm                    | usuario `digita1web`   | nada: el flujo usa Trusted Publishing (ver abajo)  |
 | Marketplace de VS Code | publisher `digita1web` | variable `MARKETPLACE_TRUSTED_PUBLISHING` = `true` |
-| Open VSX | namespace `digita1web` | variable `OPENVSX_TRUSTED_PUBLISHING` = `true` |
+| Open VSX               | namespace `digita1web` | variable `OPENVSX_TRUSTED_PUBLISHING` = `true`     |
 
 Las variables se crean en https://github.com/digita1web/Colmena/settings/variables/actions (pestaña **Variables**, no **Secrets**): no son secretas, solo le avisan al flujo que esa tienda ya está configurada. Si alguna vez hiciera falta un secreto, se guarda en la pestaña **Secrets** y nunca se pega en un chat ni en el código.
 
@@ -43,6 +43,19 @@ El flujo publica con `vsce publish --oidc` desde un trabajo aparte que solo desc
 Estado: hecho. La 0.9.2 se subió a mano el 26 de diciembre de 2026; desde la 0.9.3 publica el flujo, y la 0.9.4 salió por el mismo camino ese mismo día. Antes de cada versión hay que armar el paquete con `node scripts/pack-cli.mjs`, instalar el `.tgz` en una carpeta aparte y correr el `colmena` instalado: la 0.9.4 salió a npm sin el comprobador de TypeScript porque ese paso se saltó, y la 0.9.5 lo corrige.
 
 El flujo publica con `ovsx publish --trusted-publishing`.
+
+## Antes de implementar
+
+Ninguna función nueva se empieza escribiendo código. Primero se estudia cómo la resuelven los proyectos de código abierto que ya la tienen y que mucha gente usa, por ejemplo Claude Code, Codex, Gemini CLI, sandbox-runtime de Anthropic, Cline o Aider, según el tema. Es obligatorio. En la 0.9.6, el aislamiento de macOS salió con huecos que sandbox-runtime ya tenía resueltos: nombres en mayúsculas, carpetas peligrosas en subcarpetas y repositorios git anidados. Se encontraron recién después de publicar.
+
+La investigación se hace sobre el código de esos proyectos, no solo sobre su documentación, porque los casos difíciles suelen estar en el código y en sus comentarios. Se miran dos o tres proyectos y se anota:
+
+- qué protege o resuelve cada uno, y cómo;
+- los casos borde que cubren y por qué;
+- lo que admiten que no resuelven;
+- qué se toma de cada uno y con qué licencia; si se adapta código, se cita en `NOTICE`.
+
+Todo eso queda escrito en `docs/investigacion/<función>.md` antes de implementar. Después, el diseño de Colmena se compara contra cada caso borde de la lista, y cada uno queda resuelto, probado o anotado como límite en la documentación. El commit cita la investigación.
 
 ## Probar un arreglo antes de publicarlo
 
