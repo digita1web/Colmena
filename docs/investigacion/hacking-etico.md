@@ -1,6 +1,6 @@
 # Investigación: hacking ético con fines educativos
 
-Fecha: 28 de diciembre de 2026. Para una versión posterior a la 0.9.7, posiblemente dentro de Colmena Plus.
+Fecha: 28 de diciembre de 2026. Para una versión posterior a la 0.9.7.
 
 La idea es que Colmena, con DeepSeek, sirva para aprender y practicar hacking ético: resolver retos tipo CTF y probar sistemas vulnerables a propósito, siempre sobre objetivos que el usuario tiene permiso de probar.
 
@@ -32,14 +32,14 @@ Laboratorios y bancos de prueba:
 - Publicó un marco de defensas de cuatro capas contra la inyección de instrucciones ([arXiv:2508.21669](https://arxiv.org/abs/2508.21669)). En este trabajo es el riesgo principal: la página o el servicio que se ataca puede contener texto que le dé órdenes al agente.
 - Dice que los modelos se negaban al 59 % de las tareas ofensivas legítimas, y que con técnicas sobre el modelo lo bajó al 1 % en su versión comercial. No dice con qué modelos midió.
 
-## Licencias, para una función de pago
+## Licencias
 
 - **CAI no se puede usar.** Su parte propia solo se permite para investigación no comercial, y prohíbe el uso comercial sin una licencia de Alias Robotics. De CAI solo se pueden estudiar las ideas y los artículos, sin copiar su código.
-- **PentestGPT y hackingBuddyGPT son MIT.** Se pueden adaptar en un producto de pago, citándolos en `NOTICE`.
+- **PentestGPT y hackingBuddyGPT son MIT.** Se pueden adaptar en cualquier producto, también comercial, citándolos en `NOTICE`.
 - **Juice Shop (MIT) y DVWA (GPL-3.0)** se pueden ofrecer como laboratorios que corren aparte, en su propio contenedor. Correr DVWA como programa separado no obliga a cambiar la licencia de Colmena.
 - **El banco de escalada de privilegios** no declara licencia, así que no se puede redistribuir sin pedir permiso.
 
-Además del código, hace falta una revisión legal antes de cobrar por esto. Las leyes sobre herramientas de intrusión cambian según el país. Las condiciones de uso de Colmena Plus deberían exigir que el usuario tenga autorización por escrito para cada objetivo. Esta investigación no reemplaza a un abogado.
+Además del código, hace falta una revisión legal antes de ofrecer la función. Las leyes sobre herramientas de intrusión cambian según el país. Las condiciones de uso deberían exigir que el usuario tenga autorización por escrito para cada objetivo. Esta investigación no reemplaza a un abogado.
 
 ## Riesgos que el diseño tiene que cubrir
 
@@ -63,4 +63,4 @@ Además del código, hace falta una revisión legal antes de cobrar por esto. La
 1. Medir con DeepSeek V4 Flash y Pro cuántos retos educativos resuelve y cuántas veces se niega, por ejemplo con retos de Cybench o con Juice Shop. Cuesta saldo de DeepSeek: estimar el costo antes.
 2. Terminar el intermediario de red, del que depende la lista de objetivos.
 3. Leer el código, no solo los README, de PentestGPT y hackingBuddyGPT: las etapas, el registro y la verificación.
-4. Una consulta legal sobre ofrecerlo dentro de un plan de pago.
+4. Una consulta legal sobre ofrecer la función.
