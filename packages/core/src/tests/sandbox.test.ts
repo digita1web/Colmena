@@ -259,7 +259,11 @@ test('a command that asks to leave the sandbox ("sandbox": false) always needs a
 });
 
 const support = detectSandboxSupport();
-const skip = support.available ? false : `bubblewrap is not usable here (${support.available ? "" : support.reason})`;
+// These run the real bubblewrap; macOS's sandbox has tests of its own (seatbelt.test.ts).
+const skip =
+  support.available && support.kind !== "seatbelt"
+    ? false
+    : `bubblewrap is not usable here (${support.available ? "macOS uses sandbox-exec" : support.reason})`;
 
 async function run(project: string, command: string, sideEffects: string[], extra: Record<string, unknown> = {}) {
   return handleBashTool(

@@ -299,13 +299,18 @@ export function inspectSandbox(
 ): DiagnosticCheck[] {
   const name = t("doctor.sandbox");
   if (settings?.sandbox && !settings.sandbox.enabled) return [{ status: "SKIP", name, detail: t("doctor.sandboxOff") }];
-  if (support.available) return [{ status: "PASS", name, detail: t("doctor.sandboxOk") }];
+  if (support.available)
+    return [
+      { status: "PASS", name, detail: t(support.kind === "seatbelt" ? "doctor.sandboxOkMac" : "doctor.sandboxOk") },
+    ];
   const detail =
-    support.reason === "missing"
-      ? t("doctor.sandboxMissing")
-      : support.reason === "blocked"
-        ? t("doctor.sandboxBlocked")
-        : t("doctor.sandboxPlatform");
+    support.reason === "seatbeltBlocked"
+      ? t("doctor.sandboxBlockedMac")
+      : support.reason === "missing"
+        ? t("doctor.sandboxMissing")
+        : support.reason === "blocked"
+          ? t("doctor.sandboxBlocked")
+          : t("doctor.sandboxPlatform");
   return [{ status: support.reason === "platform" ? "SKIP" : "WARN", name, detail }];
 }
 

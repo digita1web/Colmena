@@ -7,8 +7,7 @@ import * as path from "path";
 import { DEFAULT_BASH_TIMEOUT_MS, clampBashTimeoutMs } from "../common/bash-timeout";
 import { killProcessTree } from "../common/process-tree";
 import {
-  buildSandboxArgs,
-  sandboxProcessEnv,
+  buildSandboxLaunch,
   detectSandboxSupport,
   inspectAfterCommand,
   sandboxFailureHint,
@@ -167,7 +166,7 @@ export function inspectUnfinishedBackgroundCommands(): string[] {
   return warnings;
 }
 
-/** `env`, when set, replaces the shell environment: the filtered one bwrap must start with. */
+/** `env`, when set, replaces the shell environment: the filtered one the sandbox must start with. */
 type Launch = { file: string; args: string[]; sandboxed: boolean; network: boolean; env?: NodeJS.ProcessEnv };
 
 /** Whether planLaunch will run the command in the sandbox. */
@@ -178,7 +177,7 @@ function willSandbox(args: Record<string, unknown>, context: ToolExecutionContex
 }
 
 /**
- * The program to start: the shell itself, or bwrap running the shell when the sandbox is on and
+ * The program to start: the shell itself, or the sandbox (bwrap, or sandbox-exec on macOS) running the shell when it is on and
  * available. The command gets the network only when it declared "network" (or unknown effects)
  * in sideEffects; `"sandbox": false` runs it outside, which the permission check asks the user about.
  */
@@ -198,7 +197,7 @@ function planLaunch(
   const env = buildShellEnv(shellPath, context.createOpenAIClient?.().env ?? {});
   // The rc file is not visible inside; the PATH it builds (nvm, pyenv...) is computed outside.
   env.PATH = shellRcPath(shellPath, env);
-  const sandboxArgs = buildSandboxArgs(
+  const sandboxed = buildSandboxLaunch(
     {
       projectRoot: context.projectRoot,
       network,
@@ -212,12 +211,10 @@ function planLaunch(
       pathValue: env.PATH ?? "",
     },
     shellPath,
-    shellArgs
+    shellArgs,
+    env
   );
-  const support = detectSandboxSupport();
-  // The absolute path found when the sandbox was probed, never a "bwrap" looked up on PATH now.
-  const bwrap = support.available ? support.command : "bwrap";
-  return { file: bwrap, args: sandboxArgs, sandboxed: true, network, env: sandboxProcessEnv(env) };
+  return { file: sandboxed.file, args: sandboxed.args, sandboxed: true, network, env: sandboxed.env };
 }
 
 function isTrue(value: unknown): boolean {

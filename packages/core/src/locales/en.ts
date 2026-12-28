@@ -785,7 +785,12 @@ export const en = {
       "bubblewrap is not installed, so the agent's commands run unsandboxed. Install it with: sudo apt install bubblewrap (or your system's package manager).",
     sandboxBlocked:
       "bubblewrap is installed, but the system does not let it create sandboxes (unprivileged namespaces are blocked). The agent's commands run unsandboxed.",
-    sandboxPlatform: "The sandbox exists only on Linux for now. On this system the agent's commands run unsandboxed.",
+    sandboxOkMac:
+      "The agent's commands run in macOS's sandbox (sandbox-exec): they write only to the project, temporary folders and package caches, cannot see your keys or the keychain, and have no network unless they ask for it.",
+    sandboxBlockedMac:
+      "macOS refused to start sandbox-exec here (Colmena may be running inside another sandbox), so the agent's commands run unsandboxed.",
+    sandboxPlatform:
+      "The sandbox exists only on Linux and macOS for now. On Windows, run Colmena inside WSL to have it; here the agent's commands run unsandboxed.",
     verificationGate: "Verification gate",
     verificationOff: "Disabled by the verificationGate.enabled setting.",
     verificationNone:
@@ -1140,6 +1145,8 @@ export const en = {
       "Sandbox: an agent command created {{paths}} inside the project. Colmena moved aside what would make git or your editor run programs from there and kept it in the sandbox folder; still, check it before using git in that folder.",
     unavailableMissing:
       "Sandbox: bubblewrap is not installed, so the agent's commands run unsandboxed. Install it with sudo apt install bubblewrap, or turn this notice off with sandbox.enabled set to false.",
+    unavailableSeatbelt:
+      "Sandbox: macOS refused to start sandbox-exec, so the agent's commands run unsandboxed. See colmena --doctor.",
     unavailableBlocked:
       "Sandbox: the system does not let bubblewrap create sandboxes, so the agent's commands run unsandboxed. See colmena --doctor.",
     networkUnscoped:
@@ -1147,7 +1154,7 @@ export const en = {
     walkIncomplete:
       "Sandbox: the project is so large that Colmena could not check every folder for Git repositories a command may have created. If the agent could have created one deep inside, check it before using git there.",
     unavailablePlatform:
-      "Sandbox: Colmena does not sandbox the agent's commands on this system yet (only on Linux), so they run with all your permissions. To be asked before every command that changes something, set permissions.defaultMode to askAll. Turn this notice off with sandbox.enabled set to false.",
+      "Sandbox: Colmena does not sandbox the agent's commands on this system yet (only on Linux and macOS; on Windows, inside WSL), so they run with all your permissions. To be asked before every command that changes something, set permissions.defaultMode to askAll. Turn this notice off with sandbox.enabled set to false.",
   },
   verificationGate: {
     notice:

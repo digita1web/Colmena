@@ -3,7 +3,7 @@ import fs from "fs";
 import crossSpawn from "cross-spawn";
 import { childProcessEnv } from "./child-env";
 import { resolveExecutable } from "./executable";
-import { buildSandboxArgs, detectSandboxSupport, sandboxProcessEnv, type ResolvedSandbox } from "./sandbox";
+import { buildSandboxLaunch, detectSandboxSupport, sandboxProcessEnv, type ResolvedSandbox } from "./sandbox";
 import { killProcessTree } from "./process-tree";
 import { parseAislopReport, type QualityFinding } from "./quality-gate";
 
@@ -76,38 +76,38 @@ export function runQualityCheck(request: QualityCheckRequest): Promise<QualityCh
     };
     const support = request.sandbox?.enabled ? detectSandboxSupport() : null;
     const checker = resolveChecker(request.command, request.projectRoot, env);
-    const child =
+    const launch =
       support?.available && fs.existsSync(checker)
-        ? spawn(
-            support.command,
-            buildSandboxArgs(
-              {
-                projectRoot: request.projectRoot,
-                network: false,
-                readOnlyProject: true,
-                cwd: request.projectRoot,
-                allowWrite: [],
-                allowRead: request.sandbox?.allowRead,
-                envNames: Object.keys(env),
-                env,
-                pathValue: env.PATH ?? "",
-              },
-              checker,
-              buildAislopArgs(request.files)
-            ),
+        ? buildSandboxLaunch(
             {
+              projectRoot: request.projectRoot,
+              network: false,
+              readOnlyProject: true,
               cwd: request.projectRoot,
-              stdio: ["ignore", "pipe", "ignore"],
+              allowWrite: [],
+              allowRead: request.sandbox?.allowRead,
+              envNames: Object.keys(env),
               env,
-              detached: process.platform !== "win32",
-            }
+              pathValue: env.PATH ?? "",
+            },
+            checker,
+            buildAislopArgs(request.files),
+            env
           )
-        : spawnChecker(request.command, buildAislopArgs(request.files), {
-            cwd: request.projectRoot,
-            shell: false,
-            stdio: ["ignore", "pipe", "ignore"],
-            env,
-          });
+        : null;
+    const child = launch
+      ? spawn(launch.file, launch.args, {
+          cwd: request.projectRoot,
+          stdio: ["ignore", "pipe", "ignore"],
+          env: launch.env,
+          detached: process.platform !== "win32",
+        })
+      : spawnChecker(request.command, buildAislopArgs(request.files), {
+          cwd: request.projectRoot,
+          shell: false,
+          stdio: ["ignore", "pipe", "ignore"],
+          env,
+        });
     const stop = () => {
       if (typeof child.pid === "number") killProcessTree(child.pid, "SIGTERM", { killGroupOnNonWindows: false });
       else child.kill();

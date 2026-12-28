@@ -4122,7 +4122,8 @@ ${agentInstructions}
     if (!this.sandboxPolicy() || !detectSandboxSupport().available) {
       return {
         ok: false,
-        reason: "background agents need the command sandbox (bubblewrap on Linux), which is not active",
+        reason:
+          "background agents need the command sandbox (bubblewrap on Linux, sandbox-exec on macOS), which is not active",
       };
     }
     const running = this.backgroundAgents.get(sessionId) ?? new Map<string, Promise<void>>();
@@ -5372,7 +5373,9 @@ ${agentInstructions}
    */
   private noticeNetworkUnscoped(sessionId: string, toolCall: PermissionToolCall): void {
     if (this.networkNoticeShown || this.isSubagent || !this.sandboxPolicy()) return;
-    if (!detectSandboxSupport().available || abstractSocketsScoped()) return;
+    // Abstract sockets and X11 are a Linux matter; on macOS the profile keeps Unix sockets in.
+    const support = detectSandboxSupport();
+    if (!support.available || support.kind === "seatbelt" || abstractSocketsScoped()) return;
     const effects = parseBashSideEffects(parseToolArgumentsForPermissions(toolCall.function.arguments).sideEffects);
     if (!effects.includes("network") && !effects.includes("unknown")) return;
     this.networkNoticeShown = true;
@@ -5391,11 +5394,13 @@ ${agentInstructions}
     if (support.available) return;
     this.sandboxNoticeShown = true;
     const key =
-      support.reason === "missing"
-        ? "sandbox.unavailableMissing"
-        : support.reason === "platform"
-          ? "sandbox.unavailablePlatform"
-          : "sandbox.unavailableBlocked";
+      support.reason === "seatbeltBlocked"
+        ? "sandbox.unavailableSeatbelt"
+        : support.reason === "missing"
+          ? "sandbox.unavailableMissing"
+          : support.reason === "platform"
+            ? "sandbox.unavailablePlatform"
+            : "sandbox.unavailableBlocked";
     this.showQualityNotice(sessionId, t(key));
   }
 

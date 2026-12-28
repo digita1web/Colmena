@@ -24,6 +24,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { resolveExecutable } from "./executable";
+import { buildSeatbeltProfile, regexPath, type SeatbeltPolicy } from "./seatbelt";
 
 export type SandboxConfig = {
   enabled?: boolean;
@@ -73,7 +74,13 @@ export function resolveSandbox(userConfig: unknown, projectConfig: unknown): Res
   return { enabled, allowWrite: absolutePaths(user.allowWrite), allowRead: absolutePaths(user.allowRead) };
 }
 
-export type SandboxSupport = { available: true; command: string } | { available: false; reason: string };
+/**
+ * `kind` says which sandbox runs: bubblewrap on Linux (the default when absent), Seatbelt
+ * (sandbox-exec) on macOS.
+ */
+export type SandboxSupport =
+  | { available: true; command: string; kind?: "bubblewrap" | "seatbelt" }
+  | { available: false; reason: string };
 
 let cachedSupport: SandboxSupport | null = null;
 
@@ -92,6 +99,10 @@ function locateBwrap(): string {
 /** Whether bubblewrap is installed and allowed to create namespaces here. Probed once per process. */
 export function detectSandboxSupport(): SandboxSupport {
   if (cachedSupport) return cachedSupport;
+  if (process.platform === "darwin") {
+    cachedSupport = detectSeatbelt();
+    return cachedSupport;
+  }
   if (process.platform !== "linux") {
     cachedSupport = { available: false, reason: "platform" };
     return cachedSupport;
@@ -111,6 +122,39 @@ export function detectSandboxSupport(): SandboxSupport {
     cachedSupport = { available: true, command: bwrap };
   }
   return cachedSupport;
+}
+
+/** sandbox-exec ships with macOS; always this path, never one found on PATH. */
+const SANDBOX_EXEC = "/usr/bin/sandbox-exec";
+
+/**
+ * Whether sandbox-exec runs here with a profile like the real one. A profile the system refuses
+ * would make every command fail; this way the user is told the sandbox is off instead.
+ */
+function detectSeatbelt(): SandboxSupport {
+  if (!exists(SANDBOX_EXEC)?.isFile()) return { available: false, reason: "missing" };
+  const probe = spawnSync(
+    SANDBOX_EXEC,
+    [
+      "-p",
+      buildSeatbeltProfile({
+        network: false,
+        writable: [os.tmpdir()],
+        readOnly: [path.join(os.tmpdir(), ".colmena-probe")],
+        readOnlyPatterns: [`^${regexPath(os.tmpdir())}/[^/]+\\.code-workspace$`],
+        hidden: [os.homedir()],
+        readable: [path.join(os.homedir(), ".nvm")],
+        neverVisible: [path.join(os.homedir(), ".ssh")],
+        socketDirs: [os.tmpdir()],
+      }),
+      "/usr/bin/true",
+    ],
+    { stdio: "ignore", timeout: 10_000 }
+  );
+  // Inside another sandbox (an app's terminal), macOS refuses to apply a second one.
+  return probe.status === 0
+    ? { available: true, command: SANDBOX_EXEC, kind: "seatbelt" }
+    : { available: false, reason: "seatbeltBlocked" };
 }
 
 /**
@@ -680,6 +724,138 @@ function seedCorepack(home: string, stateDir: string): void {
   } catch {
     // Without the copy, corepack downloads the package manager when the command has the network.
   }
+}
+
+/** The program, arguments and environment that run a shell command in the sandbox of this system. */
+export type SandboxLaunch = { file: string; args: string[]; env: NodeJS.ProcessEnv };
+
+/**
+ * How to start `shellPath shellArgs` in the sandbox: bubblewrap on Linux, sandbox-exec on macOS.
+ * `env` is the environment the command would get; secrets are removed from it either way.
+ */
+export function buildSandboxLaunch(
+  options: SandboxCommand,
+  shellPath: string,
+  shellArgs: readonly string[],
+  env: NodeJS.ProcessEnv
+): SandboxLaunch {
+  const support = detectSandboxSupport();
+  if (support.available && support.kind === "seatbelt") {
+    const seatbelt = buildSeatbeltLaunch(options, env);
+    return { file: support.command, args: [...seatbelt.args, shellPath, ...shellArgs], env: seatbelt.env };
+  }
+  // The absolute path found when the sandbox was probed, never a "bwrap" looked up on PATH now.
+  return {
+    file: support.available ? support.command : "bwrap",
+    args: buildSandboxArgs(options, shellPath, shellArgs),
+    env: sandboxProcessEnv(env),
+  };
+}
+
+/** Variables that send package caches to the sandbox's own folders, as the mounts do on Linux. */
+const SEATBELT_CACHE_VARIABLES: Array<[variable: string, cache: string]> = [
+  ["XDG_CACHE_HOME", "cache"],
+  ["npm_config_cache", "npm"],
+  ["npm_config_store_dir", "pnpm-store"],
+  ["YARN_CACHE_FOLDER", "yarn-berry"],
+  ["BUN_INSTALL_CACHE_DIR", "bun-cache"],
+  ["GOMODCACHE", "go-mod"],
+  ["GRADLE_USER_HOME", "gradle"],
+];
+
+/**
+ * The sandbox-exec arguments (up to the program to run) and environment for one command on macOS,
+ * with the same rules as buildSandboxArgs: see seatbelt.ts for how they become a profile.
+ */
+export function buildSeatbeltLaunch(
+  options: SandboxCommand,
+  env: NodeJS.ProcessEnv
+): { args: string[]; env: NodeJS.ProcessEnv; policy: SeatbeltPolicy } {
+  const home = realOrSelf(path.resolve(options.home ?? os.homedir()));
+  const project = realOrSelf(path.resolve(options.projectRoot));
+  const stateDir = path.join(
+    options.stateDir ?? defaultStateDir(home),
+    "projects",
+    crypto.createHash("sha256").update(path.resolve(options.projectRoot)).digest("hex").slice(0, 16)
+  );
+  fs.mkdirSync(stateDir, { recursive: true, mode: 0o700 });
+  const state = realOrSelf(stateDir);
+  const projectCoversHome = isInside(project, home);
+
+  // The sandbox's caches and private temporary folder, writable; the rest of its folder (the
+  // sanitized git config) only readable.
+  const caches = SANDBOX_CACHES.map(([name]) => path.join(state, name));
+  const tmp = path.join(state, "tmp");
+  for (const dir of [...caches, tmp]) fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  seedCorepack(home, stateDir);
+
+  const writable = [...caches, tmp, ...options.allowWrite.filter((dir) => exists(dir)).map(realOrSelf)];
+  if (!projectCoversHome && !options.readOnlyProject) writable.push(project);
+  // The user's own temporary folder (/var/folders/.../T and its cache sibling): system tools such as
+  // xcrun and clang keep files there whatever TMPDIR says.
+  const userTemp = realOrSelf(os.tmpdir());
+  if (userTemp.startsWith("/private/var/folders/")) writable.push(path.dirname(userTemp));
+
+  const readable = new Set<string>([
+    ...HOME_CONFIG_FILES.map((relative) => path.join(home, relative)),
+    ...HOME_TOOLCHAINS.map((relative) => path.join(home, relative)),
+    ...pathToolchainRoots(home, options.pathValue ?? env.PATH ?? "").map(realOrSelf),
+    ...(options.allowRead ?? []).map(realOrSelf),
+    state,
+  ]);
+  if (!projectCoversHome) readable.add(project);
+
+  const git = seatbeltGitReadOnly(project, options.gitWrite === true && !options.readOnlyProject);
+  const readOnly = [...PROTECTED_PROJECT_PATHS.map((relative) => path.join(project, relative)), ...git.paths];
+
+  const policy: SeatbeltPolicy = {
+    network: options.network,
+    writable,
+    readOnly,
+    readOnlyPatterns: [`^${regexPath(project)}/[^/]+\\.code-workspace$`, ...git.patterns],
+    hidden: [home, "/private/tmp", "/private/var/tmp"],
+    readable: [...readable].filter((target) => !neverVisible(home, target)),
+    neverVisible: HOME_NEVER_VISIBLE.map((relative) => path.join(home, relative)),
+    socketDirs: [tmp, ...(options.readOnlyProject || projectCoversHome ? [] : [project])],
+  };
+
+  const variables: NodeJS.ProcessEnv = { ...sandboxProcessEnv(env), TMPDIR: tmp };
+  for (const [variable, cache] of SEATBELT_CACHE_VARIABLES) variables[variable] = path.join(state, cache);
+  variables.COREPACK_HOME = path.join(state, "cache", "node", "corepack");
+  // Git still knows the user's name and settings, from a copy without credentials.
+  const gitConfig = HOME_GIT_CONFIG_FILES.map((relative) => path.join(home, relative)).find((source) =>
+    exists(source)?.isFile()
+  );
+  variables.GIT_CONFIG_GLOBAL = (gitConfig && sanitizedGitConfig(gitConfig, stateDir)) || "/dev/null";
+  return { args: ["-p", buildSeatbeltProfile(policy)], env: variables, policy };
+}
+
+/**
+ * What stays read-only of git on macOS, as protectGit mounts it on Linux: the whole .git, or with
+ * `gitWrite` its config, hooks and info (and those of every submodule) and the .git entry itself, so
+ * it cannot be renamed and replaced. Every other .git in the tree, the files its config includes and
+ * the hooks folder it names are read-only too.
+ */
+function seatbeltGitReadOnly(project: string, gitWrite: boolean): { paths: string[]; patterns: string[] } {
+  const gitPath = path.join(project, ".git");
+  const targets: string[] = [];
+  const patterns: string[] = [];
+  const stats = exists(gitPath);
+  if (!stats || stats.isFile() || !gitWrite) {
+    targets.push(gitPath);
+  } else {
+    patterns.push(`^${regexPath(gitPath)}$`);
+    for (const name of ["config", "hooks", "config.worktree", "info"]) targets.push(path.join(gitPath, name));
+    targets.push(...submoduleGitFiles(gitPath));
+  }
+  for (const relative of gitEntries(project).paths) {
+    if (relative !== ".git") targets.push(path.join(project, ...relative.split("/")));
+  }
+  const { includes, hooks } = gitConfigTargets(project);
+  for (const target of [...includes, ...hooks]) {
+    if (isInside(project, resolvePathFully(target))) targets.push(resolvePathFully(target));
+  }
+  return { paths: targets, patterns };
 }
 
 /** Folders a walk of the project never enters: dependencies git ignores, and git's own folders. */

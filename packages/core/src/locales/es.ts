@@ -790,8 +790,12 @@ export const es: Messages = {
       "bubblewrap no está instalado, así que los comandos del agente corren sin aislar. Instálalo con: sudo apt install bubblewrap (o el gestor de paquetes de tu sistema).",
     sandboxBlocked:
       "bubblewrap está instalado, pero el sistema no le deja crear espacios aislados (namespaces sin privilegios bloqueados). Los comandos del agente corren sin aislar.",
+    sandboxOkMac:
+      "Los comandos del agente corren en el aislamiento de macOS (sandbox-exec): solo escriben en el proyecto, las carpetas temporales y las cachés de paquetes, no ven tus claves ni el llavero y no tienen red salvo que la pidan.",
+    sandboxBlockedMac:
+      "macOS no dejó arrancar sandbox-exec aquí (puede que Colmena corra dentro de otro aislamiento), así que los comandos del agente corren sin aislar.",
     sandboxPlatform:
-      "Por ahora el aislamiento solo existe en Linux. En este sistema los comandos del agente corren sin aislar.",
+      "Por ahora el aislamiento existe en Linux y macOS. En Windows, usa Colmena dentro de WSL para tenerlo; aquí los comandos del agente corren sin aislar.",
     verificationGate: "Puerta de verificación",
     verificationOff: "Desactivada con verificationGate.enabled.",
     verificationNone:
@@ -1148,6 +1152,8 @@ export const es: Messages = {
       "Aislamiento: un comando del agente creó {{paths}} dentro del proyecto. Colmena apartó lo que haría que git o tu editor ejecutaran programas desde ahí y lo guardó en la carpeta del aislamiento; igual conviene revisarlo antes de usar git en esa carpeta.",
     unavailableMissing:
       "Aislamiento: bubblewrap no está instalado, así que los comandos del agente corren sin aislar. Instálalo con sudo apt install bubblewrap, o apaga este aviso con sandbox.enabled en false.",
+    unavailableSeatbelt:
+      "Aislamiento: macOS no dejó arrancar sandbox-exec, así que los comandos del agente corren sin aislar. Revisa colmena --doctor.",
     unavailableBlocked:
       "Aislamiento: el sistema no deja a bubblewrap crear espacios aislados, así que los comandos del agente corren sin aislar. Revisa colmena --doctor.",
     networkUnscoped:
@@ -1155,7 +1161,7 @@ export const es: Messages = {
     walkIncomplete:
       "Aislamiento: el proyecto es tan grande que Colmena no pudo revisar todas sus carpetas en busca de repositorios git que haya creado un comando. Si algo del agente pudo crear uno muy adentro, revísalo antes de usar git ahí.",
     unavailablePlatform:
-      "Aislamiento: en este sistema Colmena todavía no aísla los comandos del agente (solo lo hace en Linux), así que corren con todos tus permisos. Si quieres que te pregunte antes de cada comando que cambia algo, pon permissions.defaultMode en askAll. Apaga este aviso con sandbox.enabled en false.",
+      "Aislamiento: en este sistema Colmena todavía no aísla los comandos del agente (solo lo hace en Linux y macOS; en Windows, dentro de WSL), así que corren con todos tus permisos. Si quieres que te pregunte antes de cada comando que cambia algo, pon permissions.defaultMode en askAll. Apaga este aviso con sandbox.enabled en false.",
   },
   verificationGate: {
     notice:
