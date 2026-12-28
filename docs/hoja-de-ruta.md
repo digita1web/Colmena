@@ -24,7 +24,7 @@ La aprobamos el 23 de diciembre de 2026 y avanzamos en este orden.
 - Plan automático antes de las tareas grandes, apagado por defecto: en la medición del 26 de diciembre (`bench/results/2026-12-26-plan/ANALISIS.md`) flash resolvió igual de bien con y sin plan, y el plan costó un 60 % más. Se enciende con `"subagents": { "autoPlan": true }`.
 - Proyectos de confianza (0.9.3): un repositorio ajeno ya no puede ejecutar programas ni llevarse tu clave con solo abrir Colmena en su carpeta (ver [permisos](permission.md#proyectos-de-confianza)).
 - Subagentes en segundo plano, como en Claude Code, hasta cuatro a la vez y de solo lectura (0.9.4).
-- Comandos aislados en Linux con bubblewrap, encendidos por defecto, revisados por cuatro rondas adversariales (0.9.4; ver [permisos](permission.md#aislamiento-de-comandos)).
+- Comandos aislados en Linux con bubblewrap, encendidos por defecto, revisados por cuatro rondas adversariales (0.9.4; ver [permisos](permission.md#aislamiento-de-comandos)), y en macOS con el aislamiento del sistema (0.9.6).
 - Colmena ya no ejecuta por su cuenta código del proyecto abierto: `sharp` en VS Code, programas de Windows, la actualización con npm y la revisión automática (0.9.4).
 - Que el agente no invente (0.9.4): la herramienta `LookupLibrary` le muestra qué trae de verdad una librería instalada, y cada edición de TypeScript se revisa en el acto y le devuelve los errores que introdujo (ver [calidad](calidad.md#que-el-agente-no-invente)).
 - Varios modelos con OpenRouter (0.9.5): Claude, GPT, Gemini y muchos más con una sola clave, y cada subagente, también los de segundo plano, puede usar uno distinto. Conectarse es como en Cline pero sin copiar la clave: en VS Code un botón abre el navegador, inicias sesión y la clave llega sola, con PKCE; después eliges el modelo en una lista con buscador. En la terminal, `colmena --openrouter`. `/consumo` muestra lo que cobra OpenRouter de verdad (ver [configuración](configuration.md#otros-modelos-claude-gpt-y-gemini-con-openrouter)).
@@ -33,7 +33,7 @@ La aprobamos el 23 de diciembre de 2026 y avanzamos en este orden.
 
 ## Siguiente
 
-La 0.9.6 trae los hooks, los subagentes personalizados y los arreglos de una auditoría de seguridad de la 0.9.5 (ver el [CHANGELOG](../CHANGELOG.md)). Lo que sigue:
+La 0.9.6 trae los hooks, los subagentes personalizados, el aislamiento en macOS y los arreglos de una auditoría de seguridad de la 0.9.5 (ver el [CHANGELOG](../CHANGELOG.md)). Lo que sigue:
 
 1. Red a través de un intermediario para los comandos aislados que piden internet, para que tampoco alcancen el escritorio ni los servicios locales del equipo.
 2. Dar al modelo herramientas para buscar en el código, en vez de que lo haga todo con comandos de terminal, para que no se pierda en proyectos grandes.
@@ -48,7 +48,7 @@ La 0.9.6 trae los hooks, los subagentes personalizados y los arreglos de una aud
 - Plan Colmena Plus: una suscripción con clave propia que incluya saldo de DeepSeek y servicios, sobre la base de la suscripción Plus que trae el código. Antes hay que revisar si las condiciones de DeepSeek permiten revender.
 - Un proveedor distinto por subagente, con su propia dirección y clave (por ejemplo DeepSeek directo para el trabajo principal y Anthropic directo para revisar). Con OpenRouter hoy no hace falta, porque una sola clave llega a todos.
 - Búsqueda web y subida de imágenes por archivos con otros modelos: hoy son solo de DeepSeek.
-- Aislamiento de comandos en macOS.
+- Aislamiento de comandos nativo en Windows. Hoy hay que usar WSL; hacerlo nativo exige un usuario aparte, permisos de carpetas y reglas de firewall instaladas como administrador, como hacen Codex y sandbox-runtime.
 - Plugins que reúnan skills, hooks, subagentes y conectores en una sola instalación.
 - Leer documentación de internet cuando la librería no está instalada: una herramienta para abrir páginas, que aproveche los `llms.txt` que publican muchos sitios, y que el agente sepa cuándo usar Context7 si está conectado.
 - Una biblioteca del proyecto en `.colmena/conocimiento/`, con lo que ya se comprobó sobre el proyecto y de dónde salió cada nota.

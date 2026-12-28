@@ -59,6 +59,13 @@ MIT License as described in that project's LICENSE file.
 
 -------------------------------------------------------------------------------
 
+The macOS sandbox profile (packages/core/src/common/seatbelt.ts) adapts the
+base of the "allow by default" Seatbelt profile of Anthropic's sandbox-runtime
+(https://github.com/anthropics/sandbox-runtime), licensed under the Apache
+License, Version 2.0.
+
+-------------------------------------------------------------------------------
+
 The command-line package and the VS Code extension bundle the TypeScript
 compiler (https://github.com/microsoft/TypeScript) in code-intel-worker.cjs
 and ship its lib.*.d.ts files in ts-lib/. TypeScript is Copyright (c) Microsoft

@@ -141,7 +141,7 @@ Also, no program Colmena starts (the agent's commands, MCP servers, `notify` and
 
 ## Command sandbox
 
-On Linux, every command the agent runs goes inside a sandbox made with bubblewrap (`bwrap`). It is meant for a deceived agent: a README, a web page or a tool result that tells it to read a key and send it somewhere, or to leave something that runs later outside the sandbox.
+On Linux and macOS, every command the agent runs goes inside a sandbox. On Linux bubblewrap (`bwrap`) builds it; on macOS, the system's own sandbox (`sandbox-exec`), as Codex and Gemini CLI do. The rules are the same on both, and what differs on macOS is explained below. It is meant for a deceived agent: a README, a web page or a tool result that tells it to read a key and send it somewhere, or to leave something that runs later outside the sandbox.
 
 Inside, your home folder is empty. Only the toolchains on your PATH (such as `~/.nvm` or `~/.cargo/bin`) and your shell and git settings come back, read-only. Keys, tokens, shell history, browser profiles and every other file there are out of sight, whether or not anyone listed them. Environment variables that look like secrets (names with `TOKEN`, `SECRET`, `KEY` or `PASSWORD`, among others) are removed. The command cannot see the machine's other processes, your SSH agent, the keyring, the desktop session, the Docker socket or the system services under `/run` (such as NetworkManager, which holds Wi-Fi passwords). And it has no network unless the agent declared `"network"` for it, as it does for `npm install` or `curl`.
 
@@ -159,7 +159,19 @@ Some limits are worth knowing. The project is writable, so what the agent writes
 
 Another limit: a command that asked for the network uses the machine's network. On Linux 6.12 or later, with `python3` installed system-wide, Colmena keeps it from connecting to the desktop's internal sockets, such as the X11 display server's, which would otherwise let it read windows and type into them. On older kernels that gap stays open, and on all of them the command can reach the machine's own network services (those listening on `localhost`). Closing it fully needs the network through a proxy, planned for a later version.
 
-It is on by default. If the machine has no bubblewrap, Colmena tells you once and commands run unsandboxed as before; `colmena --doctor` shows the state. It exists only on Linux for now. A project can turn it on, never off or wider. From your user settings you can turn it off, add folders commands may write to, or show a file from your home folder, such as an `~/.npmrc` for a private registry:
+### On macOS
+
+On macOS there is nothing to install. The system cannot hide a folder behind an empty one as bubblewrap does, so Colmena writes a profile of rules for each command: reading your home folder is denied, the toolchains, the project and the sandbox's caches are allowed again, and credential folders are denied once more at the end. Writing works the same way: only the project, the caches and a temporary folder of the project's own (the one the command gets in `TMPDIR`). The result is nearly the same as on Linux, with these differences:
+
+Protected folders and `.code-workspace` files cannot even be created, so there is nothing to move aside afterwards. The macOS keychain is out of reach, as are the SSH agent's, Docker's and the editor's sockets. Other processes on the machine exist, but the command cannot look at them or signal them, nor read the arguments or environment of Colmena's own process, where your key could be. The shared `/tmp` can be neither read nor written. Your user temporary folder under `/var/folders` is writable, because system tools such as `xcrun` and `clang` use it whatever `TMPDIR` says.
+
+Three things macOS does worse than Linux. A command without the network still reaches the services on your machine that listen on `localhost`, because tests often start servers there and the system cannot keep them apart. If a command creates a Git repository inside the project, Colmena warns you but does not move its hooks and config aside, since that cleanup uses features only Linux has. And cargo's and Maven's caches cannot be redirected to the sandbox's, so a `cargo build` that downloads packages fails inside and the agent has to ask with `"sandbox": false`, which asks you first.
+
+Windows has no sandbox yet. The projects that have one (Codex, Anthropic's sandbox-runtime) need a separate Windows user, folder permission changes and firewall rules set up with administrator rights. Meanwhile, running Colmena inside WSL gives you the full Linux sandbox.
+
+### Turning it on and off
+
+It is on by default. If the machine cannot use it (on Linux, because bubblewrap is missing), Colmena tells you once and commands run unsandboxed as before; `colmena --doctor` shows the state. A project can turn it on, never off or wider. From your user settings you can turn it off, add folders commands may write to, or show a file from your home folder, such as an `~/.npmrc` for a private registry:
 
 ```json
 { "sandbox": { "enabled": true, "allowWrite": ["~/other-folder"], "allowRead": ["~/.npmrc"] } }

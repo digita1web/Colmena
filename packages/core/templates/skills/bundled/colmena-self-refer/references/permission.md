@@ -141,7 +141,7 @@ Además, ningún programa que Colmena arranca (los comandos del agente, los serv
 
 ## Aislamiento de comandos
 
-En Linux, cada comando que corre el agente va dentro de un espacio aislado hecho con bubblewrap (`bwrap`). La idea es protegerte de un agente engañado, por ejemplo por un README, una página o la respuesta de una herramienta que le pide leer una clave y mandarla a otro lado, o dejar preparado algo que se ejecute después fuera del aislamiento.
+En Linux y en macOS, cada comando que corre el agente va dentro de un espacio aislado. En Linux lo arma bubblewrap (`bwrap`); en macOS, el aislamiento que trae el propio sistema (`sandbox-exec`), igual que hacen Codex y Gemini CLI. Las reglas son las mismas en los dos, y más abajo se explica en qué cambia macOS. La idea es protegerte de un agente engañado, por ejemplo por un README, una página o la respuesta de una herramienta que le pide leer una clave y mandarla a otro lado, o dejar preparado algo que se ejecute después fuera del aislamiento.
 
 Adentro, tu carpeta personal aparece vacía. Solo vuelven, en modo lectura, las herramientas de tu PATH (como `~/.nvm` o `~/.cargo/bin`) y la configuración de la terminal y de git. Tus claves, tus tokens, el historial de la terminal, los perfiles del navegador y cualquier otro archivo de ahí no están a la vista, aunque nadie los haya puesto en una lista. Las variables de entorno que parecen secretos (las que contienen `TOKEN`, `SECRET`, `KEY` o `PASSWORD`, entre otras) se quitan. El comando no ve los demás procesos del equipo, ni tu agente SSH, el llavero, el escritorio, el socket de Docker o los servicios del sistema que viven en `/run` (como NetworkManager, que guarda las contraseñas del Wi-Fi). Y no tiene red, salvo que el agente haya declarado `"network"` para ese comando, como hace con `npm install` o `curl`.
 
@@ -159,7 +159,19 @@ Hay límites que conviene conocer. El proyecto es escribible, así que lo que el
 
 Otro límite: un comando que pidió red usa la red del equipo. En Linux 6.12 o más nuevo, con `python3` instalado en el sistema, Colmena le impide conectarse a los sockets internos del escritorio, como el del servidor gráfico X11, que de otro modo le dejaría leer ventanas y escribir en ellas. En kernels más viejos ese hueco sigue abierto, y en todos el comando puede alcanzar los servicios de red del propio equipo (los que escuchan en `localhost`). Para cerrarlo del todo hace falta darle la red a través de un intermediario, y eso queda para una versión próxima.
 
-Viene encendido. Si el equipo no tiene bubblewrap, Colmena te avisa una vez y los comandos corren sin aislar como antes; `colmena --doctor` dice en qué estado está. Por ahora solo existe en Linux. Un proyecto puede encenderlo, pero nunca apagarlo ni ampliarlo. Desde tu configuración personal puedes apagarlo, sumar carpetas donde los comandos puedan escribir, o dejar ver algún archivo de tu carpeta personal, por ejemplo un `~/.npmrc` para un registro privado:
+### En macOS
+
+En macOS no hace falta instalar nada. El sistema no permite esconder una carpeta detrás de otra vacía como hace bubblewrap, así que Colmena escribe para cada comando un perfil de reglas: niega leer tu carpeta personal, vuelve a permitir las herramientas, el proyecto y las cachés del aislamiento, y al final vuelve a negar las carpetas de claves. Con la escritura hace lo mismo: solo el proyecto, las cachés y una carpeta temporal propia del proyecto (la que recibe el comando en `TMPDIR`). El resultado es casi el mismo que en Linux, con estas diferencias:
+
+Las carpetas protegidas y los `.code-workspace` ni siquiera se pueden crear, así que no hay nada que apartar después. El llavero de macOS queda fuera, igual que los sockets del agente SSH, de Docker y del editor. Los demás procesos del equipo existen, pero el comando no puede mirarlos ni mandarles señales, ni leer los argumentos o el entorno del proceso de Colmena, donde podría estar tu clave. El `/tmp` compartido no se puede leer ni escribir. Sí se puede escribir en tu carpeta temporal de usuario dentro de `/var/folders`, porque herramientas del sistema como `xcrun` y `clang` la usan aunque `TMPDIR` diga otra cosa.
+
+Hay tres cosas que macOS hace peor que Linux. Un comando sin red igual alcanza los servicios de tu equipo que escuchan en `localhost`, porque las pruebas suelen levantar servidores ahí y el sistema no permite separarlos. Si un comando crea un repositorio git dentro del proyecto, Colmena te avisa pero no aparta sus hooks ni su configuración, porque esa limpieza usa funciones que solo tiene Linux. Y las cachés de cargo y Maven no se pueden redirigir a las del aislamiento, así que un `cargo build` que descarga paquetes falla adentro y el agente tiene que pedirlo con `"sandbox": false`, que te pregunta antes.
+
+En Windows todavía no hay aislamiento. Los proyectos que lo tienen (Codex, sandbox-runtime de Anthropic) necesitan crear un usuario de Windows aparte, cambiar permisos de carpetas y reglas del firewall con permisos de administrador. Mientras tanto, si usas Colmena dentro de WSL tienes el aislamiento de Linux completo.
+
+### Encenderlo y apagarlo
+
+Viene encendido. Si el equipo no lo puede usar (en Linux, porque falta bubblewrap), Colmena te avisa una vez y los comandos corren sin aislar como antes; `colmena --doctor` dice en qué estado está. Un proyecto puede encenderlo, pero nunca apagarlo ni ampliarlo. Desde tu configuración personal puedes apagarlo, sumar carpetas donde los comandos puedan escribir, o dejar ver algún archivo de tu carpeta personal, por ejemplo un `~/.npmrc` para un registro privado:
 
 ```json
 { "sandbox": { "enabled": true, "allowWrite": ["~/otra-carpeta"], "allowRead": ["~/.npmrc"] } }

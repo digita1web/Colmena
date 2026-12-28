@@ -2,7 +2,11 @@
 
 ## 0.9.6 (27 de diciembre de 2026)
 
-Esta versión trae sobre todo seguridad. Una auditoría externa de la 0.9.5 y nuestras propias revisiones encontraron lugares donde un repositorio ajeno o un agente engañado podían saltarse las protecciones, y todos quedaron corregidos. El más grave venía del Deep Code original y estaba en todas las versiones anteriores: abrir Colmena en un repositorio preparado y escribir cualquier mensaje bastaba para que ese repositorio ejecutara programas en tu equipo. Además llegan los hooks y los subagentes personalizados. Conviene actualizar.
+Esta versión trae sobre todo seguridad. Una auditoría externa de la 0.9.5 y nuestras propias revisiones encontraron lugares donde un repositorio ajeno o un agente engañado podían saltarse las protecciones, y todos quedaron corregidos. El más grave venía del Deep Code original y estaba en todas las versiones anteriores: abrir Colmena en un repositorio preparado y escribir cualquier mensaje bastaba para que ese repositorio ejecutara programas en tu equipo. Además llegan los hooks, los subagentes personalizados y el aislamiento de comandos en macOS. Conviene actualizar.
+
+### Aislamiento en macOS
+
+Los comandos del agente ahora también corren aislados en macOS, con el aislamiento que trae el sistema (`sandbox-exec`), como hacen Codex y Gemini CLI. No hay que instalar nada. Las reglas son las de Linux: tu carpeta personal oculta salvo las herramientas, escritura solo en el proyecto y en cachés propias, `.git` y las carpetas protegidas en solo lectura, y sin red salvo que el comando la pida. Además, el llavero de macOS y los demás procesos del equipo quedan fuera. Hay algunas diferencias con Linux, que están en [permisos](docs/permission.md#en-macos). En Windows todavía no hay aislamiento; dentro de WSL funciona el de Linux.
 
 ### Seguridad
 

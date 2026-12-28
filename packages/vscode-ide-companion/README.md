@@ -14,7 +14,7 @@ El chat vive en la barra lateral, en el ícono de la abeja, y comparte configura
 - **Revisa la seguridad de cada cambio.** Detiene claves escritas en el código, comandos de terminal armados con texto variable y dependencias con vulnerabilidades conocidas.
 - **Un segundo par de ojos.** Los cambios grandes los revisa otro agente con `deepseek-v4-pro`, que no vio la conversación. El mismo modelo planea las tareas grandes y busca la causa de una prueba que sigue fallando.
 - **Otros modelos.** Con OpenRouter trabaja con Claude, GPT, Gemini y muchos más, y cada subagente puede usar uno distinto. El engranaje de la barra del panel abre el proveedor y el modelo: inicias sesión en el navegador y la clave llega sola.
-- **Comandos aislados.** En Linux, cada comando del agente corre aislado: solo escribe en el proyecto, no ve los archivos de claves de tu carpeta personal y no tiene internet salvo que lo pida. Salir del aislamiento siempre te pregunta.
+- **Comandos aislados.** En Linux y macOS, cada comando del agente corre aislado: solo escribe en el proyecto, no ve los archivos de claves de tu carpeta personal y no tiene internet salvo que lo pida. Salir del aislamiento siempre te pregunta.
 - **Proyectos ajenos sin sorpresas.** Un repositorio clonado no arranca programas ni afloja protecciones hasta que confíes en él.
 - **Hooks y subagentes a tu medida.** Comandos tuyos que corren solos en cada paso, como formatear lo que el agente edita o frenar un comando peligroso, y revisores con tus propias instrucciones y modelo en `.colmena/agents/`. En el formato de Claude Code.
 - **Informe de calidad.** Cada tarea deja un informe de lo que se comprobó, ordenado según la norma ISO/IEC 25010:2023.
