@@ -6,7 +6,7 @@ import path from "node:path";
 import { test, type TestContext } from "node:test";
 import React from "react";
 import { Models } from "openai/resources/models";
-import { DEFAULT_BASE_URL, SessionManager, resolveCurrentSettings, verifyAndSavePlusKey } from "colmena-core";
+import { DEFAULT_BASE_URL, SessionManager, resolveCurrentSettings } from "colmena-core";
 import { ApiKeySetupPrompt } from "../ui/views/ApiKeySetupPrompt";
 import AppContainer from "../ui/views/AppContainer";
 import { terminal } from "./terminal-helper";
@@ -68,9 +68,6 @@ for (const action of ["save", "skip"] as const) {
     assert.match(contents(), /Colmena\s+\(vtest\)[\s\S]*deepseek-v4-pro[\s\S]*Tips:[\s\S]*DeepSeek API Key/);
     assert.doesNotMatch(contents(), /Type your message/);
     if (action === "skip") {
-      await h.send("sk-" + "x".repeat(24) + "\r");
-      assert.match(contents(), /Colmena\s+\(vtest\)[\s\S]*enable a DeepCode Plus/);
-      await h.send("\x1b");
       await h.send("\x1b");
     } else {
       await h.send("sk-ordinary-key\r");
@@ -147,85 +144,27 @@ test("malformed settings are preserved, and Esc skips without saving", async (t)
   assert.equal(fs.readFileSync(user, "utf8"), '{"secret":"hidden",oops}');
 });
 
-for (const length of [24, 26]) {
-  test(`Plus key with ${length} suffix characters requires localized confirmation before verification`, async (t) => {
-    const { user, plus } = setup(t);
-    const key = "sk-" + "x".repeat(length);
-    const verified: string[] = [];
-    let done = false;
-    const h = await terminal(
-      t,
-      React.createElement(ApiKeySetupPrompt, {
-        baseURL: DEFAULT_BASE_URL,
-        subscriptionPlan: "default",
-        onDone: () => {
-          done = true;
-        },
-        verifyPlus: (value, signal) =>
-          verifyAndSavePlusKey(value, signal, {
-            checkSubscription: async (input) => {
-              verified.push(input);
-              return "full ability";
-            },
-          }),
-      })
-    );
-    await h.send("  " + key + "  \r");
-    assert.match(h.frame(), /enable a DeepCode Plus subscription API Key/);
-    assert.doesNotMatch(h.frame(), /sk-xxx/);
-    assert.match(h.frame(), /No, re-enter API Key/);
-    await h.send("\x1b[B");
-    await h.send("\r");
-    assert.match(h.frame(), /DeepSeek API Key/);
-    assert.deepEqual(verified, []);
-    assert.equal(fs.existsSync(plus), false);
-    assert.doesNotMatch(h.frame(), /sk-xxx/);
-    await h.send(key + "\r");
-    await h.send("\r");
-    assert.deepEqual(verified, [key]);
-    assert.equal(done, true);
-    assert.deepEqual(JSON.parse(fs.readFileSync(plus, "utf8")), { env: { PLUS_API_KEY: key } });
-    assert.equal(fs.existsSync(user), false);
-  });
-}
-
-test("cancelled and failed Plus checks leave both files untouched", async (t) => {
+test("a key that looks like a DeepCode Plus key is saved as the ordinary key: Plus is gone", async (t) => {
   const { user, plus } = setup(t);
-  let finish!: () => void;
-  let checks = 0;
+  const key = "sk-" + "x".repeat(26);
+  let done = false;
   const h = await terminal(
     t,
     React.createElement(ApiKeySetupPrompt, {
       baseURL: DEFAULT_BASE_URL,
-      subscriptionPlan: "default",
-      onDone: () => assert.fail("unexpected success"),
-      verifyPlus: (value, signal) =>
-        verifyAndSavePlusKey(value, signal, {
-          checkSubscription: async () => {
-            if (++checks === 1) {
-              await new Promise<void>((resolve) => {
-                finish = resolve;
-              });
-              return "full ability";
-            }
-            return "api only";
-          },
-        }),
+      onDone: () => {
+        done = true;
+      },
     })
   );
-  await h.send("sk-" + "x".repeat(26) + "\r");
-  await h.send("\r");
-  assert.match(h.frame(), /Verifying Plus/);
-  await h.send("\x1b");
-  finish();
-  await h.send("\r");
-  await h.send("\r");
-  assert.match(h.frame(), /cannot use DeepCode Plus/);
+  await h.send(key + "\r");
+  assert.equal(done, true);
+  assert.doesNotMatch(h.frame(), /DeepCode Plus/);
+  assert.equal(JSON.parse(fs.readFileSync(user, "utf8")).env.API_KEY, key);
   assert.equal(fs.existsSync(plus), false);
-  assert.equal(fs.existsSync(user), false);
 });
 
-test("environment and enabled Plus credentials bypass the prompt; a project's key does not", async (t) => {
+test("environment credentials bypass the prompt; a project's key and a DeepCode Plus key do not", async (t) => {
   const { app, project, plus } = setup(t);
   process.env.DEEPCODE_API_KEY = "example";
   const h = await terminal(t, app());
@@ -237,13 +176,9 @@ test("environment and enabled Plus credentials bypass the prompt; a project's ke
   await h.send("");
   assert.match(h.frame(), /DeepSeek API Key/);
   write(project, {});
-  const env = { PLUS_API_KEY: "sk-" + "x".repeat(26) };
-  write(plus, { env });
+  // A DeepCode Plus key is no longer used (0.9.7): the prompt still appears.
+  write(plus, { env: { PLUS_API_KEY: "sk-" + "x".repeat(26) } });
   h.rerender(app(2));
-  await h.send("");
-  assert.doesNotMatch(h.frame(), /DeepSeek API Key/);
-  write(plus, { env, subscriptionPlan: "off" });
-  h.rerender(app(3));
   await h.send("");
   assert.match(h.frame(), /DeepSeek API Key/);
 });

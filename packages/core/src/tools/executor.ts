@@ -7,10 +7,10 @@ import { handleReadImageTool } from "./read-image-handler";
 import { handleReadTool } from "./read-handler";
 import { handleSkillTool } from "./skill-handler";
 import { handleUpdatePlanTool } from "./update-plan-handler";
-import { handleUnderstandImageTool } from "./understand-image-handler";
 import { handleWebSearchTool } from "./web-search-handler";
 import { handleWriteTool } from "./write-handler";
 import type { McpManager } from "../mcp/mcp-manager";
+import { CALL_TOOL_NAME, TOOL_SEARCH_NAME, searchTools } from "../common/tool-library";
 import type {
   CreateOpenAIClient,
   SharpLoader,
@@ -34,7 +34,6 @@ export type {
   ProcessTimeoutControl,
   BackgroundProcessCompletion,
   ToolExecutionFollowUpMessage,
-  PluginRateLimitedTool,
   SubagentRequest,
 } from "../common/tool-types";
 
@@ -101,10 +100,45 @@ export class ToolExecutor {
     this.toolHandlers.set("skill", handleSkillTool);
     this.toolHandlers.set("AskUserQuestion", handleAskUserQuestionTool);
     this.toolHandlers.set("UpdatePlan", handleUpdatePlanTool);
-    this.toolHandlers.set("UnderstandImage", handleUnderstandImageTool);
     this.toolHandlers.set("WebSearch", handleWebSearchTool);
     this.toolHandlers.set("LookupLibrary", handleLookupLibraryTool);
     this.toolHandlers.set("Agent", handleAgentTool);
+    this.toolHandlers.set(TOOL_SEARCH_NAME, async (args) => {
+      const query = typeof args.query === "string" ? args.query : "";
+      const library = this.mcpManager?.getMcpToolDefinitions() ?? [];
+      if (library.length === 0) {
+        return {
+          ok: true,
+          name: TOOL_SEARCH_NAME,
+          output: "The tool library is empty: no connector (MCP server) is connected.",
+        };
+      }
+      const found = searchTools(library, query, {
+        limit: typeof args.limit === "number" ? args.limit : undefined,
+        offset: typeof args.offset === "number" ? args.offset : undefined,
+      });
+      return {
+        ok: true,
+        name: TOOL_SEARCH_NAME,
+        output: JSON.stringify(
+          {
+            results: found.results,
+            total: found.total,
+            ...(found.nextOffset !== null ? { nextOffset: found.nextOffset } : {}),
+            howToUse: "Run one with CallTool: { name: <exact name>, arguments: <object following its parameters> }.",
+          },
+          null,
+          2
+        ),
+      };
+    });
+    // Reached only when a CallTool call does not name a connector tool (`mcp__server__tool`): the
+    // session rewrites every other CallTool call as the connector tool itself (expandLibraryCall).
+    this.toolHandlers.set(CALL_TOOL_NAME, async (args) => ({
+      ok: false,
+      name: CALL_TOOL_NAME,
+      error: `CallTool runs only tools from the tool library, named like mcp__server__tool; "${String(args.name ?? "")}" is not one. Find the exact name with ToolSearch.`,
+    }));
   }
 
   private parseToolCall(toolCall: unknown): ToolCall | null {
@@ -189,7 +223,6 @@ export class ToolExecutor {
         onBackgroundProcessComplete: hooks?.onBackgroundProcessComplete,
         onBeforeFileMutation: hooks?.onBeforeFileMutation,
         onAfterFileMutation: hooks?.onAfterFileMutation,
-        onPluginRateLimitExceeded: hooks?.onPluginRateLimitExceeded,
         onLoadSkill: hooks?.onLoadSkill,
         onRunSubagent: hooks?.onRunSubagent,
         onStartBackgroundSubagent: hooks?.onStartBackgroundSubagent,

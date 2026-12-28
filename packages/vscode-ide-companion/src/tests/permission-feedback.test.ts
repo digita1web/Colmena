@@ -80,8 +80,6 @@ test("a persisted denial displays a reason after load without a temporary permis
     Object.assign(context, {
       message: { sessionId: "s1", status: "permission_denied", askPermissions: context.currentAskPermissions },
       currentSessionId: null,
-      currentPluginRateLimitedTool: null,
-      normalizePluginRateLimitedTool: () => null,
       normalizeAskPermissions: (value: unknown) => value,
     })
   );

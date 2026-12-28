@@ -267,6 +267,12 @@ Busca los issues abiertos del repositorio de Colmena en GitHub
 
 El agente usa solo la herramienta que corresponde, en este caso `mcp__github__search_issues`.
 
+### La biblioteca de herramientas
+
+Las herramientas de los conectores no van en la lista de herramientas que Colmena le manda al modelo en cada pedido, sino en una biblioteca. Un aviso dentro de la conversación le dice al modelo qué conectores están conectados; el modelo busca la herramienta con `ToolSearch` y la usa con `CallTool`. Así la lista queda igual toda la conversación, y DeepSeek no vuelve a cobrar la conversación entera cuando un conector se conecta, se desconecta o cambia sus herramientas: en una conversación larga, ese pedido costaba unas 30 veces más. Codex hace lo mismo con una función de la API de OpenAI.
+
+Para ti no cambia nada: una herramienta usada por la biblioteca pide los mismos permisos (ver [Cuándo pregunta un conector](#cuándo-pregunta-un-conector)), corre los mismos hooks y aparece con su nombre real. Por `CallTool` solo se pueden usar herramientas de conectores, nunca las propias de Colmena.
+
 ## Nombres de las herramientas
 
 El nombre de una herramienta MCP tiene tres partes: `mcp__<servicio>__<herramienta>`.

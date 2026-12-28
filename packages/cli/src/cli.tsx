@@ -17,11 +17,6 @@ async function main(): Promise<void> {
     process.exitCode = await runOpenRouterSetup(parsed.openrouter);
     return;
   }
-  if (parsed.plus) {
-    const { runPlusSetup } = await import("./plus-setup");
-    process.exitCode = await runPlusSetup();
-    return;
-  }
   const { runCliApp } = await import("./cli-app");
   await runCliApp(parsed, await getPackageJson());
 }

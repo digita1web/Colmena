@@ -1,4 +1,5 @@
 import { createHash } from "crypto";
+import { childProcessEnv } from "../common/child-env";
 import { McpClient, type McpToolDefinition, type McpPromptDefinition, type McpResourceDefinition } from "./mcp-client";
 import { McpRemoteClient } from "./mcp-remote-client";
 import { getDefaultMcpAuthStore, mcpAuthKey, type McpAuthStore } from "./mcp-auth-store";
@@ -289,7 +290,8 @@ export class McpManager {
           config.url,
           config.headers,
           // A project server expands ${VAR} in its headers only from its own env: no user secrets.
-          config.source === "project" ? { ...config.env } : { ...process.env, ...config.env },
+          // A user server can use the user's variables, never Colmena's own keys.
+          config.source === "project" ? { ...config.env } : { ...childProcessEnv(process.env), ...config.env },
           onNotification,
           onDisconnect,
           {
@@ -465,7 +467,9 @@ export class McpManager {
   /** Whether a call to this MCP tool needs the user's approval under its server's approval setting. */
   toolNeedsApproval(namespacedName: string): boolean {
     const tool = this.tools.find((entry) => entry.namespacedName === namespacedName);
-    if (!tool) return false;
+    // A tool not known yet (its server still connecting, or a name the model made up) asks: the call
+    // may run later, once the server is up, and its readOnlyHint cannot be checked now.
+    if (!tool) return true;
     const approval = this.serverConfigs[tool.serverName]?.approval ?? "writes";
     if (approval === "never") return false;
     if (approval === "always") return true;

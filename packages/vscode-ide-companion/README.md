@@ -20,8 +20,9 @@ El chat vive en la barra lateral, en el ícono de la abeja, y comparte configura
 - **Informe de calidad.** Cada tarea deja un informe de lo que se comprobó, ordenado según la norma ISO/IEC 25010:2023.
 - **Tres modos.** **Preguntar** pide permiso antes de cambiar archivos, usar internet o conectores; **Automático** sigue tus permisos; **Plan** propone un plan antes de tocar algo. `Shift+Tab` cambia de modo.
 - **Conectores.** Se conecta a GitHub, Supabase, Cloudflare, Vercel, Sentry, Linear, Notion y otros servicios con el estándar MCP, y pide permiso antes de que un conector cambie algo en tu cuenta.
-- **Gasta menos.** Usa el modelo rápido y barato para el trabajo de todos los días, recorta las salidas largas y compacta la conversación a tiempo.
-- **Privada.** No envía reportes de uso.
+- **Gasta menos.** Usa el modelo rápido y barato para el trabajo de todos los días, recorta las salidas largas y compacta la conversación a tiempo. Las herramientas de los conectores van en una biblioteca, como en Codex, para que DeepSeek no vuelva a cobrar toda la conversación cuando un conector se conecta.
+- **Corrige los fallos de DeepSeek.** Frena los bucles, rescata las llamadas que escribe como texto y no reenvía las mal formadas.
+- **Privada.** No envía reportes de uso ni usa servicios de terceros: tu código solo va al modelo que configuras.
 
 ## Para empezar
 

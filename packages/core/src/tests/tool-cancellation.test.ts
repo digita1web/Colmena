@@ -9,7 +9,6 @@ import { handleReadTool } from "../tools/read-handler";
 import { handleEditTool } from "../tools/edit-handler";
 import { handleBashTool } from "../tools/bash-handler";
 import { handleWebSearchTool } from "../tools/web-search-handler";
-import { handleUnderstandImageTool } from "../tools/understand-image-handler";
 
 function setup(t: TestContext) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "tool-cancel-"));
@@ -24,7 +23,9 @@ function setup(t: TestContext) {
   return { root, controller, context };
 }
 
-for (const stage of ["diagnosis", "escape", "language", "translation", "search", "image", "search-deepseek"] as const) {
+// The language, translation, search and image stages tested the original Deep Code's paid service,
+// removed in 0.9.7; DeepSeek's own search remains.
+for (const stage of ["diagnosis", "escape", "search-deepseek"] as const) {
   test(`cancellation reaches pending ${stage} request`, { timeout: 3000 }, async (t) => {
     const { root, controller, context } = setup(t);
     let calls = 0;
@@ -42,10 +43,7 @@ for (const stage of ["diagnosis", "escape", "language", "translation", "search",
         completions: {
           create: (body: unknown, options: { signal?: AbortSignal }) => {
             chatCalls++;
-            if (
-              ["search", "image", "search-deepseek"].includes(stage) ||
-              (stage === "translation" && chatCalls === 1)
-            ) {
+            if (stage === "search-deepseek") {
               return Promise.resolve({ choices: [{ message: { content: '{"dominant_language":"en"}' } }] });
             }
             return pending(body, options);
@@ -56,10 +54,9 @@ for (const stage of ["diagnosis", "escape", "language", "translation", "search",
     context.createOpenAIClient = () => ({
       client,
       model: "test",
-      machineId: "test-machine",
-      // The default search and image services are reached only with a Plus key.
-      plusApiKey: "sk-" + "a".repeat(24),
       thinkingEnabled: false,
+      deepseekSearchApiEnabled: stage === "search-deepseek",
+      apiKey: "sk-test",
       baseURL: stage === "search-deepseek" ? "https://api.deepseek.com" : "https://example.com",
     });
     const originalFetch = globalThis.fetch;
@@ -83,13 +80,8 @@ for (const stage of ["diagnosis", "escape", "language", "translation", "search",
       );
       await assert.rejects(result, { name: "AbortError" });
       assert.equal(fs.readFileSync(file, "utf8"), content);
-    } else if (stage === "image") {
-      const file = path.join(root, "image.png");
-      fs.writeFileSync(file, "image");
-      result = handleUnderstandImageTool({ prompt: "describe", image_path: file }, context);
-      await assert.rejects(result, { name: "AbortError" });
     } else {
-      result = handleWebSearchTool({ query: stage === "translation" ? "中文" : "query" }, context);
+      result = handleWebSearchTool({ query: "query" }, context);
       await assert.rejects(result, { name: "AbortError" });
     }
     assert.equal(calls, 1);

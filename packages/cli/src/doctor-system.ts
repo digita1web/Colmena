@@ -1,4 +1,5 @@
 import { t } from "colmena-core";
+import { childProcessEnv } from "colmena-core/common/child-env";
 import { PUBLISHED_PACKAGE_NAME } from "./common/published-package";
 import { getUserConfigDir } from "colmena-core/common/paths";
 import fs from "node:fs";
@@ -52,7 +53,7 @@ export const runDoctorCommand: CommandRunner = (command, args) =>
       windowsHide: true,
       detached: process.platform !== "win32",
       stdio: ["ignore", "pipe", "pipe"],
-      env: { ...process.env, npm_config_logs_max: "0", npm_config_update_notifier: "false" },
+      env: { ...childProcessEnv(process.env), npm_config_logs_max: "0", npm_config_update_notifier: "false" },
     });
     let stdout = "";
     let stderr = "";
@@ -200,7 +201,6 @@ export async function inspectRuntime(options: {
       detail: process.stdin.isTTY && process.stdout.isTTY ? t("doctorSystem.tty") : t("doctorSystem.noTty"),
     },
     checkWritable(getUserConfigDir(options.home), t("doctorSystem.stateDir")),
-    checkWritable(path.join(options.home, ".deepcode-plus"), t("doctorSystem.plusDir"), false),
   ];
   checks.push(await inspectShell(run));
   const git = await run("git", ["--version"]);

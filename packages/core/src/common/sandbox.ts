@@ -32,12 +32,18 @@ export type SandboxConfig = {
   allowWrite?: string[];
   /** Extra files or folders in the home folder commands may read, such as ~/.npmrc. User settings only. */
   allowRead?: string[];
+  /**
+   * macOS: commands without the network may still use localhost (tests that start a server). Off by
+   * default, since localhost also reaches the user's own services. User settings only.
+   */
+  allowLocalhost?: boolean;
 };
 
 export type ResolvedSandbox = {
   enabled: boolean;
   allowWrite: string[];
   allowRead?: string[];
+  allowLocalhost?: boolean;
   /** The project itself is read-only too: a background subagent must not change anything. */
   readOnlyProject?: boolean;
 };
@@ -57,6 +63,7 @@ function pick(config: unknown): SandboxConfig {
     enabled: typeof record.enabled === "boolean" ? record.enabled : undefined,
     allowWrite: paths(record.allowWrite),
     allowRead: paths(record.allowRead),
+    allowLocalhost: typeof record.allowLocalhost === "boolean" ? record.allowLocalhost : undefined,
   };
 }
 
@@ -71,7 +78,13 @@ export function resolveSandbox(userConfig: unknown, projectConfig: unknown): Res
   const user = pick(userConfig);
   const project = pick(projectConfig);
   const enabled = (user.enabled ?? DEFAULT_SANDBOX.enabled) || project.enabled === true;
-  return { enabled, allowWrite: absolutePaths(user.allowWrite), allowRead: absolutePaths(user.allowRead) };
+  return {
+    enabled,
+    allowWrite: absolutePaths(user.allowWrite),
+    allowRead: absolutePaths(user.allowRead),
+    // A project cannot open it: only the user's own settings count.
+    ...(user.allowLocalhost === true ? { allowLocalhost: true } : {}),
+  };
 }
 
 /**
@@ -142,6 +155,10 @@ function detectSeatbelt(): SandboxSupport {
         writable: [os.tmpdir()],
         readOnly: [path.join(os.tmpdir(), ".colmena-probe")],
         readOnlyPatterns: [`^${regexPath(os.tmpdir())}/[^/]+\\.code-workspace$`],
+        readOnlyUnless: [
+          { pattern: `^${regexPath(os.tmpdir())}/(.+/)?(\\.vscode|\\.idea)(/|$)`, except: "/node_modules/" },
+        ],
+        pinnedFolders: [path.join(os.tmpdir(), ".colmena-probe-pinned")],
         hidden: [os.homedir()],
         readable: [path.join(os.homedir(), ".nvm")],
         neverVisible: [path.join(os.homedir(), ".ssh")],
@@ -502,6 +519,14 @@ function lexists(target: string): boolean {
   }
 }
 
+function lexistsStats(target: string): fs.Stats | null {
+  try {
+    return fs.lstatSync(target);
+  } catch {
+    return null;
+  }
+}
+
 function isSymlink(target: string): boolean {
   try {
     return fs.lstatSync(target).isSymbolicLink();
@@ -530,6 +555,8 @@ export type SandboxCommand = {
   cwd?: string;
   allowWrite: readonly string[];
   allowRead?: readonly string[];
+  /** macOS: localhost stays reachable without the network (sandbox.allowLocalhost). */
+  allowLocalhost?: boolean;
   /** Names of the variables the command would get; those that look like secrets are removed. */
   envNames?: Iterable<string>;
   /** Their values, to catch passwords inside URLs. */
@@ -682,6 +709,13 @@ export function buildSandboxArgs(options: SandboxCommand, shellPath: string, she
     // name is left to the write guard, which follows it.
     if (exists(target) && !isSymlink(target)) args.push("--ro-bind", target, target);
   }
+  // The protected names that already exist in subfolders (outside node_modules) are read-only too: a
+  // package of a monorepo with its own .vscode or .claude must not be changed either (review round,
+  // 0.9.7). A mount point also cannot be removed and created again.
+  for (const relative of gitEntries(project).names) {
+    const target = path.join(project, ...relative.split("/"));
+    if (exists(target) && !isSymlink(target)) args.push("--ro-bind", target, target);
+  }
   for (const entry of safeReaddir(project)) {
     if (entry.endsWith(".code-workspace")) args.push("--ro-bind", path.join(project, entry), path.join(project, entry));
   }
@@ -815,7 +849,22 @@ export function buildSeatbeltLaunch(
     network: options.network,
     writable,
     readOnly,
-    readOnlyPatterns: [`^${regexPath(project)}/[^/]+\\.code-workspace$`, ...git.patterns],
+    readOnlyPatterns: [
+      `^${regexPath(project)}/[^/]+\\.code-workspace$`,
+      // A node_modules inside a protected folder is not an exception: `.vscode/node_modules/x` would
+      // otherwise slip past the rule below (review round, 0.9.7).
+      `^${regexPath(project)}/(.+/)?(${PROTECTED_PROJECT_PATHS.map(regexPath).join("|")})/(.+/)?node_modules(/|$)`,
+      ...git.patterns,
+    ],
+    // The protected names at any depth, outside node_modules (packages ship a .vscode or .idea of their own).
+    readOnlyUnless: [
+      {
+        pattern: `^${regexPath(project)}/(.+/)?(${PROTECTED_PROJECT_PATHS.map(regexPath).join("|")})(/|$)`,
+        except: `^${regexPath(project)}/(.+/)?node_modules/`,
+      },
+    ],
+    pinnedFolders: git.pinned,
+    allowLocalhost: options.allowLocalhost === true,
     hidden: [home, "/private/tmp", "/private/var/tmp"],
     readable: [...readable].filter((target) => !neverVisible(home, target)),
     neverVisible: HOME_NEVER_VISIBLE.map((relative) => path.join(home, relative)),
@@ -839,26 +888,58 @@ export function buildSeatbeltLaunch(
  * it cannot be renamed and replaced. Every other .git in the tree, the files its config includes and
  * the hooks folder it names are read-only too.
  */
-function seatbeltGitReadOnly(project: string, gitWrite: boolean): { paths: string[]; patterns: string[] } {
+function seatbeltGitReadOnly(
+  project: string,
+  gitWrite: boolean
+): { paths: string[]; patterns: string[]; pinned: string[] } {
   const gitPath = path.join(project, ".git");
   const targets: string[] = [];
-  const patterns: string[] = [];
+  // Any .git entry in the tree (a folder, or a file pointing elsewhere) cannot be created, renamed
+  // or replaced, nor the hooks, config and info of any repository or submodule, at any depth: a
+  // repository a command creates could otherwise make the user's git run programs. This also means
+  // `git init` and `git clone` inside the project need "sandbox": false, as in sandbox-runtime.
+  const patterns: string[] = [
+    `^${regexPath(project)}/(.+/)?\\.git(/((modules|worktrees)/.+/)?(hooks|config|config\\.worktree|info|commondir)(/|$)|$)`,
+  ];
+  // Files the config includes and the hooks folder it names are read-only by their fixed path, so
+  // the folders holding them cannot be renamed (which would move them out of the rule).
+  const pinned: string[] = [];
   const stats = exists(gitPath);
   if (!stats || stats.isFile() || !gitWrite) {
     targets.push(gitPath);
   } else {
     patterns.push(`^${regexPath(gitPath)}$`);
-    for (const name of ["config", "hooks", "config.worktree", "info"]) targets.push(path.join(gitPath, name));
+    for (const name of GIT_RUNNING_PARTS) targets.push(path.join(gitPath, name));
     targets.push(...submoduleGitFiles(gitPath));
   }
   for (const relative of gitEntries(project).paths) {
     if (relative !== ".git") targets.push(path.join(project, ...relative.split("/")));
   }
   const { includes, hooks } = gitConfigTargets(project);
-  for (const target of [...includes, ...hooks]) {
-    if (isInside(project, resolvePathFully(target))) targets.push(resolvePathFully(target));
+  for (const [target, isFolder] of [
+    ...includes.map((item) => [item, false] as const),
+    ...hooks.map((item) => [item, true] as const),
+  ]) {
+    const real = resolvePathFully(target);
+    if (!isInside(project, real) || real === path.join(gitPath, "config")) continue;
+    // A missing target is created (an empty include file, an empty hooks folder), as on Linux: its
+    // folders then exist and can be pinned, so a command cannot create them with something inside.
+    if (!exists(real)) {
+      try {
+        if (isFolder) fs.mkdirSync(real, { recursive: true });
+        else {
+          fs.mkdirSync(path.dirname(real), { recursive: true });
+          fs.writeFileSync(real, "", { flag: "wx" });
+        }
+      } catch {
+        // Still read-only by its path: creating it is then denied, whatever the folders above.
+      }
+    }
+    targets.push(real);
+    for (let dir = path.dirname(real); dir !== project && isInside(project, dir); dir = path.dirname(dir))
+      pinned.push(dir);
   }
-  return { paths: targets, patterns };
+  return { paths: targets, patterns, pinned };
 }
 
 /** Folders a walk of the project never enters: dependencies git ignores, and git's own folders. */
@@ -874,12 +955,27 @@ const WALK_MAX_ENTRIES = 400_000;
 export const SANDBOX_WALK_INCOMPLETE = "(colmena: not every folder could be checked)";
 
 /** Every .git (folder or file) in the project, by a bounded walk that follows no symlink. */
-function gitEntries(project: string): { paths: Set<string>; complete: boolean } {
+/**
+ * Protected names looked for in subfolders too, whatever their case: a subfolder can be opened as a
+ * project of its own (a package of a monorepo), and on a disk that ignores case `.VSCODE` is `.vscode`.
+ */
+const NESTED_PROTECTED_NAMES = new Set(PROTECTED_PROJECT_PATHS.map((name) => name.toLowerCase()));
+
+/**
+ * Every .git (folder or file) in the project, by a bounded walk that follows no symlink, and the
+ * protected names below the project's top folder (`names`). Inside node_modules only .git counts:
+ * packages often ship a .vscode or .idea of their own, and nothing opens them as a project.
+ */
+function gitEntries(project: string): { paths: Set<string>; names: Set<string>; complete: boolean } {
   const paths = new Set<string>();
-  let visited = 0;
+  const names = new Set<string>();
+  // node_modules has a budget of its own: a large one must not hide the rest of the project from
+  // the check (review round, 0.9.7).
+  const visited = { project: 0, dependencies: 0 };
   let complete = true;
-  const walk = (dir: string, depth: number) => {
-    if (depth > WALK_MAX_DEPTH || visited > WALK_MAX_ENTRIES) {
+  const walk = (dir: string, depth: number, inDependencies: boolean) => {
+    const budget = inDependencies ? "dependencies" : "project";
+    if (depth > WALK_MAX_DEPTH || visited[budget] > WALK_MAX_ENTRIES) {
       complete = false;
       return;
     }
@@ -890,15 +986,18 @@ function gitEntries(project: string): { paths: Set<string>; complete: boolean } 
       return;
     }
     for (const entry of entries) {
-      visited += 1;
+      visited[budget] += 1;
       // "/" on every system: these paths go into notes and warnings, and compare across snapshots.
-      if (entry.name === ".git")
-        paths.add(path.relative(project, path.join(dir, entry.name)).split(path.sep).join("/"));
-      if (entry.isDirectory() && !WALK_SKIP.has(entry.name)) walk(path.join(dir, entry.name), depth + 1);
+      const relative = () => path.relative(project, path.join(dir, entry.name)).split(path.sep).join("/");
+      if (entry.name === ".git") paths.add(relative());
+      else if (depth > 0 && !inDependencies && NESTED_PROTECTED_NAMES.has(entry.name.toLowerCase()))
+        names.add(relative());
+      if (entry.isDirectory() && !WALK_SKIP.has(entry.name))
+        walk(path.join(dir, entry.name), depth + 1, inDependencies || entry.name === "node_modules");
     }
   };
-  walk(project, 0);
-  return { paths, complete };
+  walk(project, 0, false);
+  return { paths, names, complete };
 }
 
 /**
@@ -952,6 +1051,13 @@ function gitConfigTargets(project: string): { includes: string[]; hooks: string[
 }
 
 /** config and hooks of every submodule under .git/modules, at any depth. */
+/**
+ * The parts of a git directory that make the user's git run programs, or point it at a directory
+ * that does: config and config.worktree (core.fsmonitor, core.hooksPath, aliases...), hooks, info,
+ * and commondir, which names another directory whose config git then reads (review round, 0.9.7).
+ */
+const GIT_RUNNING_PARTS = ["config", "hooks", "config.worktree", "info", "commondir"];
+
 function submoduleGitFiles(gitDir: string): string[] {
   const found: string[] = [];
   const walk = (dir: string, depth: number) => {
@@ -959,13 +1065,19 @@ function submoduleGitFiles(gitDir: string): string[] {
     for (const entry of safeReaddir(dir)) {
       const module = path.join(dir, entry);
       if (!exists(module)?.isDirectory()) continue;
-      for (const name of ["config", "hooks", "config.worktree", "info"]) {
+      for (const name of GIT_RUNNING_PARTS) {
         if (exists(path.join(module, name))) found.push(path.join(module, name));
       }
       walk(path.join(module, "modules"), depth + 1);
     }
   };
   walk(path.join(gitDir, "modules"), 0);
+  // Linked worktrees keep the same parts under .git/worktrees/<name>.
+  for (const entry of safeReaddir(path.join(gitDir, "worktrees"))) {
+    const worktree = path.join(gitDir, "worktrees", entry);
+    if (!exists(worktree)?.isDirectory()) continue;
+    for (const name of GIT_RUNNING_PARTS) if (exists(path.join(worktree, name))) found.push(path.join(worktree, name));
+  }
   return found;
 }
 
@@ -997,7 +1109,7 @@ function protectGit(args: string[], project: string, gitWrite: boolean): void {
       // A mount point cannot be renamed, so .git/modules cannot be swapped for a planted copy.
       const modules = path.join(gitPath, "modules");
       if (exists(modules)?.isDirectory() && !isSymlink(modules)) args.push("--bind", modules, modules);
-      for (const name of ["config", "hooks", "config.worktree", "info"]) {
+      for (const name of GIT_RUNNING_PARTS) {
         const target = path.join(gitPath, name);
         if (exists(target)) args.push("--ro-bind", target, target);
       }
@@ -1090,7 +1202,7 @@ export function snapshotProject(projectRoot: string): ProjectSnapshot {
   const repositories = gitEntries(project);
   return {
     takenAt: Date.now(),
-    existing: protectedNamesPresent(project),
+    existing: new Set([...protectedNamesPresent(project), ...repositories.names]),
     gitInode: exists(path.join(project, ".git"))?.ino ?? null,
     repositories: repositories.paths,
     complete: repositories.complete,
@@ -1111,39 +1223,83 @@ function projectStateDir(project: string, home: string = os.homedir()): string {
 
 /**
  * Everything below changes files a sandboxed command may still be touching (a background command
- * keeps running): it could swap a folder for a symlink between a check and a use. So nothing is done
- * by path. Each folder is opened component by component with O_NOFOLLOW from the project's own
- * descriptor, and every rename, read and write goes through /proc/self/fd/N/<name>, which names that
- * opened folder and nothing else. This needs Linux, as the sandbox itself does.
+ * keeps running): it could swap a folder for a symlink between a check and a use. So, on Linux,
+ * nothing is done by path. Each folder is opened component by component with O_NOFOLLOW from the
+ * project's own descriptor, and every rename, read and write goes through /proc/self/fd/N/<name>,
+ * which names that opened folder and nothing else.
+ *
+ * macOS has no /proc. There a folder is a path whose every component was checked with lstat to be a
+ * real folder and not a symlink. A command still running could swap one in between the check and the
+ * rename; that narrow window is accepted, since leaving the entry in place is the worse outcome (a
+ * .vscode task or a git hook would run outside the sandbox the next time the user opens the folder).
  */
 const DIR_FLAGS = fs.constants.O_RDONLY | fs.constants.O_DIRECTORY | fs.constants.O_NOFOLLOW;
+let hasProcFd = process.platform === "linux";
 
-/** An open folder of the project, reached without following any symlink; null if one is in the way. */
-function openProjectDir(project: string, relativeDir: string): number | null {
-  let fd: number;
-  try {
-    fd = fs.openSync(project, fs.constants.O_RDONLY | fs.constants.O_DIRECTORY);
-  } catch {
-    return null;
-  }
-  for (const part of relativeDir.split(/[\\/]/).filter(Boolean)) {
+/** Tests only: runs the cleanup after a command as on macOS (by checked paths), or back (null). */
+export function useProcFdForTests(value: boolean | null): void {
+  hasProcFd = value ?? process.platform === "linux";
+}
+
+/** An opened folder: a descriptor on Linux, a checked path elsewhere. */
+type DirRef = number | string;
+
+/** A real subfolder `name` of an opened folder, never through a symlink; null otherwise. */
+function openSubdir(dir: DirRef, name: string): DirRef | null {
+  if (typeof dir === "number") {
     try {
-      const next = fs.openSync(`/proc/self/fd/${fd}/${part}`, DIR_FLAGS);
-      fs.closeSync(fd);
-      fd = next;
+      return fs.openSync(inDir(dir, name), DIR_FLAGS);
     } catch {
-      fs.closeSync(fd);
       return null;
     }
   }
-  return fd;
+  const next = path.join(dir, name);
+  try {
+    return fs.lstatSync(next).isDirectory() ? next : null;
+  } catch {
+    return null;
+  }
 }
 
-function inDir(fd: number, name: string): string {
-  return `/proc/self/fd/${fd}/${name}`;
+function closeDir(dir: DirRef): void {
+  if (typeof dir === "number") fs.closeSync(dir);
 }
 
-function lstatIn(fd: number, name: string): fs.Stats | null {
+/** An open folder of the project, reached without following any symlink; null if one is in the way. */
+function openProjectDir(project: string, relativeDir: string): DirRef | null {
+  let dir: DirRef;
+  if (hasProcFd) {
+    try {
+      dir = fs.openSync(project, fs.constants.O_RDONLY | fs.constants.O_DIRECTORY);
+    } catch {
+      return null;
+    }
+  } else {
+    try {
+      dir = fs.realpathSync.native(project);
+      if (!fs.statSync(dir).isDirectory()) return null;
+    } catch {
+      return null;
+    }
+  }
+  for (const part of relativeDir.split(/[\\/]/).filter((item) => item && item !== ".")) {
+    if (part === "..") {
+      closeDir(dir);
+      return null;
+    }
+    const next = openSubdir(dir, part);
+    closeDir(dir);
+    if (next === null) return null;
+    dir = next;
+  }
+  return dir;
+}
+
+function inDir(dir: DirRef, name: string): string {
+  return typeof dir === "number" ? `/proc/self/fd/${dir}/${name}` : path.join(dir, name);
+}
+
+function lstatIn(fd: DirRef, name: string): fs.Stats | null {
   try {
     return fs.lstatSync(inDir(fd, name));
   } catch {
@@ -1162,7 +1318,7 @@ function randomName(prefix: string): string {
  * nothing is copied and deleted, which a swap during the copy could turn against the user's files.
  * Returns where it went, or null when it could not be moved.
  */
-function quarantineIn(project: string, fd: number, name: string, relative: string, batch: string): string | null {
+function quarantineIn(project: string, fd: DirRef, name: string, relative: string, batch: string): string | null {
   const target = path.join(projectStateDir(project), "quarantine", batch, relative);
   try {
     fs.mkdirSync(path.dirname(target), { recursive: true, mode: 0o700 });
@@ -1188,7 +1344,7 @@ function quarantine(project: string, relative: string, batch: string): string | 
   try {
     return quarantineIn(project, fd, path.basename(relative), relative, batch);
   } finally {
-    fs.closeSync(fd);
+    closeDir(fd);
   }
 }
 
@@ -1210,7 +1366,7 @@ const SAFE_GIT_CONFIG_KEYS = [
 const MINIMAL_GIT_CONFIG = "[core]\n\trepositoryformatversion = 0\n\tbare = false\n";
 
 /** Writes `content` as `name` in an opened folder: a new random name with O_EXCL, renamed over it. */
-function replaceIn(fd: number, name: string, content: string): void {
+function replaceIn(fd: DirRef, name: string, content: string): void {
   const temporary = randomName(".colmena-");
   try {
     fs.writeFileSync(inDir(fd, temporary), content, { flag: "wx", mode: 0o644 });
@@ -1221,7 +1377,7 @@ function replaceIn(fd: number, name: string, content: string): void {
 }
 
 /** The text of a regular file of an opened folder, without following a link or waiting on a FIFO. */
-function readRegularIn(fd: number, name: string, maxBytes = 1_000_000): string | null {
+function readRegularIn(fd: DirRef, name: string, maxBytes = 1_000_000): string | null {
   let file: number | undefined;
   try {
     file = fs.openSync(inDir(fd, name), fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
@@ -1236,7 +1392,7 @@ function readRegularIn(fd: number, name: string, maxBytes = 1_000_000): string |
 }
 
 /** Rewrites a new repository's config keeping only SAFE_GIT_CONFIG_KEYS. Returns the dropped keys. */
-function neutralizeGitConfig(project: string, gitFd: number, relative: string, batch: string): string[] | null {
+function neutralizeGitConfig(project: string, gitFd: DirRef, relative: string, batch: string): string[] | null {
   const stats = lstatIn(gitFd, "config");
   if (!stats) return [];
   const text = stats.isFile() ? readRegularIn(gitFd, "config") : null;
@@ -1309,12 +1465,8 @@ function neutralizeNewRepository(project: string, relative: string, batch: strin
     const stats = lstatIn(parentFd, name);
     if (!stats) return [];
     if (!stats.isDirectory()) return quarantineIn(project, parentFd, name, relative, batch) ? [relative] : null;
-    let gitFd: number;
-    try {
-      gitFd = fs.openSync(inDir(parentFd, name), DIR_FLAGS);
-    } catch {
-      return null;
-    }
+    const gitFd = openSubdir(parentFd, name);
+    if (gitFd === null) return null;
     try {
       const changed: string[] = [];
       let failed = false;
@@ -1324,9 +1476,10 @@ function neutralizeNewRepository(project: string, relative: string, batch: strin
         if (quarantineIn(project, gitFd, "hooks", `${relative}/hooks`, batch)) changed.push(`${relative}/hooks`);
         else failed = true;
       } else if (hooks) {
-        let hooksFd: number | null = null;
+        let hooksFd: DirRef | null = null;
         try {
-          hooksFd = fs.openSync(inDir(gitFd, "hooks"), DIR_FLAGS);
+          hooksFd = openSubdir(gitFd, "hooks");
+          if (hooksFd === null) throw new Error("hooks");
           for (const entry of fs.readdirSync(inDir(hooksFd, "."))) {
             if (entry.endsWith(".sample")) continue;
             if (quarantineIn(project, hooksFd, entry, `${relative}/hooks/${entry}`, batch))
@@ -1336,7 +1489,7 @@ function neutralizeNewRepository(project: string, relative: string, batch: strin
         } catch {
           failed = true;
         } finally {
-          if (hooksFd !== null) fs.closeSync(hooksFd);
+          if (hooksFd !== null) closeDir(hooksFd);
         }
       }
       for (const entry of ["commondir", "config.worktree"]) {
@@ -1349,12 +1502,12 @@ function neutralizeNewRepository(project: string, relative: string, batch: strin
       else changed.push(...dropped.map((key) => `${relative}/config: ${key}`));
       return failed ? null : changed;
     } finally {
-      fs.closeSync(gitFd);
+      closeDir(gitFd);
     }
   } catch {
     return null;
   } finally {
-    fs.closeSync(parentFd);
+    closeDir(parentFd);
   }
 }
 
@@ -1373,9 +1526,28 @@ export function inspectAfterCommand(projectRoot: string, before: ProjectSnapshot
   const removed: string[] = [];
   const batch = `${new Date().toISOString().replace(/[:.]/g, "-")}-${crypto.randomBytes(4).toString("hex")}`;
   const quarantineDir = path.join(projectStateDir(project), "quarantine", batch);
+  let after: { paths: Set<string>; names: Set<string>; complete: boolean };
   try {
-    for (const relative of protectedNamesPresent(project)) {
+    after = gitEntries(project);
+  } catch {
+    after = { paths: new Set(), names: new Set(), complete: false };
+  }
+  try {
+    // Shallowest first: a name inside a folder that is moved aside goes with it.
+    const present = [...new Set([...protectedNamesPresent(project), ...after.names])].sort(
+      (a, b) => a.split("/").length - b.split("/").length
+    );
+    for (const relative of present) {
+      // Inside a folder already moved aside in this pass: gone with it.
+      if (removed.some((moved) => relative.startsWith(`${moved}/`))) continue;
       if (before.existing.has(relative) || writtenByFileTool(path.join(project, relative), before.takenAt)) continue;
+      // A name in a subfolder counts as new only if it was created or moved during the command: its
+      // change time (which a command cannot set back) is after the snapshot. Otherwise a snapshot cut
+      // short in a large project could take the user's own folder for a new one (review round).
+      if (relative.includes("/")) {
+        const changed = lexistsStats(path.join(project, ...relative.split("/")))?.ctimeMs ?? Number.POSITIVE_INFINITY;
+        if (changed < before.takenAt - 1000) continue;
+      }
       if (quarantine(project, relative, batch)) removed.push(relative);
       else warnings.push(relative);
     }
@@ -1386,12 +1558,6 @@ export function inspectAfterCommand(projectRoot: string, before: ProjectSnapshot
     notes.push(
       `[colmena] Removed ${removed.join(", ")} from the project (kept in ${quarantineDir}; renamed in place as .colmena-quarantined-* when that folder is on another disk): sandboxed commands may not create these, because git, editors or other tools would run programs from them outside the sandbox. If the user asked for one, create it with the write tool, which asks the user first.`
     );
-  }
-  let after: { paths: Set<string>; complete: boolean };
-  try {
-    after = gitEntries(project);
-  } catch {
-    after = { paths: new Set(), complete: false };
   }
   if (!before.complete || !after.complete) {
     // A repository created past the limits would go unnoticed: say so instead of implying all is well.
@@ -1434,12 +1600,21 @@ export function inspectAfterCommand(projectRoot: string, before: ProjectSnapshot
 
 /** Added to a failed sandboxed command's output. Written for the model, so it stays in English. */
 export function sandboxFailureHint(network: boolean): string {
+  const support = detectSandboxSupport();
+  const seatbelt = support.available && support.kind === "seatbelt";
   return [
     "[colmena] This command ran in the sandbox: it can write only inside the project, a private /tmp and package caches of its own; ",
     "the home folder shows only toolchains and shell and git settings, read-only, so keys and tokens are not there",
     network ? "." : ', and the network is off because sideEffects did not include "network".',
     ' If it failed for one of these reasons, run it again with "network" in sideEffects (or "mutate-git-log" to change Git history), or, only if it truly needs files',
     ' outside the sandbox (for example git push with SSH keys), with "sandbox": false, which asks the user first.',
+    ...(seatbelt
+      ? [
+          " On macOS the sandbox also keeps .git entries, hooks and config of any repository read-only, so git init and git clone inside the project need",
+          ' "sandbox": false; and without "network" localhost is off too: if tests fail because they cannot reach a local server, tell the user that',
+          ' setting "sandbox": { "allowLocalhost": true } in their user settings allows it.',
+        ]
+      : []),
   ].join("");
 }
 

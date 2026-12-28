@@ -54,6 +54,14 @@ Ninguna de las dos ejecuta nada del proyecto ni usa la red. Colmena trae su prop
 { "verificationGate": { "checkOnEdit": false } }
 ```
 
+## Cuando DeepSeek se equivoca
+
+DeepSeek V4 tiene fallos conocidos en sesiones largas, reportados en otros agentes (ver `docs/investigacion/deepseek-agente.md`). Colmena los corrige sin que tengas que hacer nada:
+
+- **Bucles.** A veces repite la misma herramienta sin avanzar, o el mismo texto. Colmena lo detecta como Gemini CLI: la misma llamada, o un ciclo de hasta cinco llamadas iguales, repetido cinco veces, o el mismo texto muchas veces seguidas. La primera vez le pide al modelo que cambie de enfoque; la segunda detiene la tarea y te avisa.
+- **Llamadas escritas como texto.** A veces escribe una llamada a herramienta en su formato interno (DSML) en vez de hacerla. Colmena la reconoce y la ejecuta con los permisos, el aislamiento y los hooks de siempre. Si viene incompleta, no ejecuta nada y le pide que la repita.
+- **Llamadas mal formadas.** Una llamada sin nombre o sin identificador no se vuelve a mandar a DeepSeek, que rechazaría todos los pedidos siguientes. El modelo se entera de que se ignoró, y si insiste tres veces en la misma tarea, la tarea se detiene.
+
 ## Revisor independiente y modelo para cada tarea (`subagents`)
 
 El agente puede lanzar un subagente, que es una sesión nueva con el contexto limpio. Como no vio la conversación, no arrastra las ideas con las que el primer agente se convenció de que todo estaba bien.

@@ -20,9 +20,6 @@
         data-save="{{t:apiKeySetup.save}}"
         data-skip="{{t:apiKeySetup.skip}}"
         data-cancel="{{t:apiKeySetup.cancel}}"
-        data-yes="{{t:apiKeySetup.yes}}"
-        data-reenter="{{t:apiKeySetup.reenter}}"
-        data-verifying="{{t:apiKeySetup.verifying}}"
         data-endpoint="{{t:apiKeySetup.customEndpoint}}"
         data-multiline="{{t:apiKeySetup.errMultiline}}"
         data-connecting="{{t:apiKeySetup.connecting}}"
@@ -41,7 +38,9 @@
           </button>
         </div>
         <div id="openrouter" hidden>
-          <button id="connect" class="ask-user-question-submit" type="button">{{t:apiKeySetup.connectOpenRouter}}</button>
+          <button id="connect" class="ask-user-question-submit" type="button">
+            {{t:apiKeySetup.connectOpenRouter}}
+          </button>
           <div class="ask-user-question-intro">{{t:apiKeySetup.connectHint}}</div>
           <div class="ask-user-question-intro">{{t:apiKeySetup.pasteOpenRouter}}</div>
         </div>
@@ -108,7 +107,7 @@
           endpoint.textContent = data.endpoint ? L.endpoint.replace("{{url}}", data.endpoint) : "";
         }
         const editing = step === "input";
-        const busy = step === "verifying" || step === "connecting" || step === "loadingModels";
+        const busy = step === "connecting" || step === "loadingModels";
         document.getElementById("field").hidden = !editing;
         providers.hidden = !editing;
         input.disabled = !editing;
@@ -124,15 +123,9 @@
           input.focus();
           input.select();
         } else if (busy) {
-          title.textContent =
-            step === "connecting" ? L.connecting : step === "loadingModels" ? L.loadingModels : L.verifying;
+          title.textContent = step === "connecting" ? L.connecting : L.loadingModels;
           cancel.textContent = L.cancel;
           cancel.focus();
-        } else {
-          title.textContent = data.question;
-          submit.textContent = L.yes;
-          cancel.textContent = L.reenter;
-          submit.focus();
         }
       });
 
@@ -155,7 +148,6 @@
         submit.disabled = true;
         input.readOnly = true;
         if (step === "input") send(provider === "openrouter" ? "submitOpenRouterKey" : "submit", { key: input.value });
-        else send("confirm");
       });
       input.addEventListener("input", () => {
         error.textContent = "";
@@ -168,7 +160,6 @@
         }
       });
       cancel.addEventListener("click", () => {
-        if (step === "confirm") input.value = "";
         send(step === "input" ? "skip" : "back");
       });
       document.addEventListener("keydown", (event) => {
@@ -176,9 +167,6 @@
         if (event.key === "Escape" && !event.isComposing) {
           event.preventDefault();
           send(step === "input" ? "skip" : "back");
-        } else if (step === "confirm" && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) {
-          event.preventDefault();
-          (document.activeElement === submit ? cancel : submit).focus();
         }
       });
       showProvider();

@@ -115,18 +115,21 @@ test("doctor loads same user/project path once and exposes ignored optional JSON
   assert.ok(invalid.checks.some((check) => check.status === "FAIL" && check.detail.includes(f.project)));
 });
 
-test("doctor follows Plus overrides, plan fallback, and catches malformed keys with source", (t) => {
+test("doctor says a DeepCode Plus key left behind is no longer used, wherever it is", (t) => {
   const f = fixture(t);
   const key = "sk-" + "a".repeat(26);
-  f.write(f.plus, { env: { PLUS_API_KEY: key }, subscriptionPlan: "off" });
-  assert.deepEqual(inspectSettings(f).plusSettings, { apiKey: key, subscriptionPlan: "off" });
+  assert.equal(
+    inspectSettings(f).checks.some((check) => check.name === "DeepCode Plus"),
+    false
+  );
+  f.write(f.plus, { env: { PLUS_API_KEY: key }, subscriptionPlan: "on" });
   f.write(f.user, { env: { PLUS_API_KEY: key } });
-  assert.equal(inspectSettings(f).plusSettings?.subscriptionPlan, "default");
-  f.write(f.plus, { subscriptionPlan: "invalid" });
-  assert.ok(inspectSettings(f).checks.some((check) => check.name === "Plus subscriptionPlan"));
-  const invalid = inspectSettings({ ...f, env: { DEEPCODE_PLUS_API_KEY: "bad-key" } });
-  assert.equal(invalid.settings, undefined);
-  assert.ok(invalid.checks.some((check) => check.status === "FAIL" && check.detail.includes("DEEPCODE_PLUS_API_KEY")));
+  const report = inspectSettings({ ...f, env: { DEEPCODE_PLUS_API_KEY: "bad-key" } });
+  const check = report.checks.find((item) => item.name === "DeepCode Plus");
+  assert.equal(check?.status, "WARN");
+  assert.match(check!.detail, /no longer uses/);
+  assert.ok(check!.detail.includes(f.plus) && check!.detail.includes(f.user));
+  assert.ok(report.settings, "a bad Plus key no longer breaks the configuration");
 });
 
 test("environment names without DEEPCODE prefix are not treated as configuration", (t) => {
@@ -150,8 +153,6 @@ test("COLMENA_ variables configure settings and win over DEEPCODE_ ones", (t) =>
   const report = inspectSettings({ ...f, env: both });
   const listed = report.checks.find((check) => check.name === "Environment settings");
   assert.equal(listed?.detail, "COLMENA_MODEL, DEEPCODE_API_KEY, DEEPCODE_MODEL");
-  const invalid = inspectSettings({ ...f, env: { COLMENA_PLUS_API_KEY: "bad-key" } });
-  assert.ok(invalid.checks.some((check) => check.status === "FAIL" && check.detail.includes("COLMENA_PLUS_API_KEY")));
   const empty = inspectSettings(f).checks.find((check) => check.name === "Environment settings");
   assert.equal(empty?.detail, "No COLMENA_* variables set.");
 });

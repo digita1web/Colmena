@@ -1,4 +1,5 @@
 import { execFileSync, execSync } from "child_process";
+import { libraryToolDefinitions } from "./common/tool-library";
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
@@ -92,8 +93,6 @@ export type PromptToolOptions = {
   multimodal?: MultimodalMode;
   webSearchEnabled?: boolean;
   nonInteractive?: boolean;
-  /** A DeepCode Plus key is configured, so tools backed by that service may be offered. */
-  plusServiceEnabled?: boolean;
   /** The Agent tool is offered: false inside a subagent, so subagents cannot start their own. */
   subagentsEnabled?: boolean;
   /** Custom agents the Agent tool can start by name (.colmena/agents). */
@@ -143,7 +142,6 @@ function readToolDocs(extensionRoot: string, options: PromptToolOptions = {}): s
         const content = entry.endsWith(".ejs")
           ? ejs.render(template, {
               supportsMultimodal: supportsMultimodal(options.model ?? "", options.multimodal),
-              plusServiceEnabled: options.plusServiceEnabled === true,
               subagentsEnabled: options.subagentsEnabled === true,
             })
           : template;
@@ -805,30 +803,11 @@ export function getTools(_options: PromptToolOptions = {}, externalTools: ToolDe
         },
       },
     });
-  } else if (_options.plusServiceEnabled) {
-    tools.push({
-      type: "function",
-      function: {
-        name: "UnderstandImage",
-        description: "Analyze or extract information from a local JPEG, PNG, or WebP image.",
-        parameters: {
-          type: "object",
-          properties: {
-            prompt: {
-              type: "string",
-              description: "A clear instruction describing what to analyze or extract from the image.",
-            },
-            image_path: {
-              type: "string",
-              description: "The absolute path of the JPEG, PNG, or WebP image to analyze.",
-            },
-          },
-          required: ["prompt", "image_path"],
-          additionalProperties: false,
-        },
-      },
-    });
   }
+
+  // The tool library (ToolSearch, CallTool) is always offered, so the list is the same with or
+  // without connectors and never changes when one connects (see common/tool-library.ts).
+  tools.push(...libraryToolDefinitions());
 
   for (const tool of externalTools) {
     tools.push(tool);

@@ -16,7 +16,6 @@ import {
   type ResolvedDeepcodingSettings,
   type SettingsTrace,
 } from "./settings";
-import { normalizePlusApiKey, type DeepcodePlusSettings } from "./common/plus-subscription";
 
 export type DiagnosticCheck = {
   status: "PASS" | "WARN" | "FAIL" | "SKIP";
@@ -132,8 +131,7 @@ export function inspectSettings(options: {
       name: t("settingsDoctor.defaultProject"),
       detail: t("settingsDoctor.replacedBySettings", { path: defaultProjectPath }),
     });
-  const plus = inspect(plusPath, t("settingsDoctor.plusSettings"));
-  for (const file of [user, project, plus]) {
+  for (const file of [user, project]) {
     if (!file?.value) continue;
     if (file.value.env !== undefined && !isObject(file.value.env))
       checks.push({
@@ -145,12 +143,11 @@ export function inspectSettings(options: {
       for (const [key, value] of Object.entries(file.value.env)) {
         if (typeof value !== "string")
           checks.push({
-            status: key === "PLUS_API_KEY" ? "FAIL" : "WARN",
+            status: "WARN",
             name: t("settingsDoctor.value"),
             detail: t("settingsDoctor.envString", { path: file.path, key }),
           });
       }
-    if (file === plus) continue;
     try {
       validateCompactRetention(file.value);
     } catch (error) {
@@ -273,7 +270,7 @@ export function inspectSettings(options: {
     name: t("settingsDoctor.environment"),
     detail: environmentNames.join(", ") || t("settingsDoctor.noEnv"),
   });
-  for (const key of ["API_KEY", "PLUS_API_KEY", "MODEL", "BASE_URL"]) {
+  for (const key of ["API_KEY", "MODEL", "BASE_URL"]) {
     if (processEnv[key] !== undefined)
       checks.push({
         status: "WARN",
@@ -311,13 +308,9 @@ export function inspectSettings(options: {
       checks.push({
         status: "FAIL",
         name: t("settingsDoctor.effective"),
-        detail: message.includes("PLUS_API_KEY")
-          ? t("settingsDoctor.invalidPlusKeyAt", {
-              sources: (trace.sources["env.PLUS_API_KEY"] ?? []).map(sourceName).join(", "),
-            })
-          : /retain|retention|context window|compaction/i.test(message)
-            ? message
-            : t("settingsDoctor.cannotResolve"),
+        detail: /retain|retention|context window|compaction/i.test(message)
+          ? message
+          : t("settingsDoctor.cannotResolve"),
       });
     }
   }
@@ -347,60 +340,21 @@ export function inspectSettings(options: {
         }
       ),
     });
-  let plusSettings: DeepcodePlusSettings | undefined;
-  const override = settings?.env.PLUS_API_KEY;
-  try {
-    const apiKey = normalizePlusApiKey(
-      override ?? (isObject(plus.value?.env) ? plus.value.env.PLUS_API_KEY : undefined),
-      plusPath
-    );
-    const plan = plus.value?.subscriptionPlan;
-    plusSettings = {
-      apiKey,
-      subscriptionPlan: override !== undefined ? "default" : plan === "on" || plan === "off" ? plan : "default",
-    };
-    if (plan !== undefined && !["default", "on", "off"].includes(String(plan)))
-      checks.push({
-        status: "WARN",
-        name: t("settingsDoctor.plusPlan"),
-        detail: t("settingsDoctor.plusPlanDetail", { path: plusPath }),
-      });
+  // DeepCode Plus (the original Deep Code's paid service) is no longer used since 0.9.7: say so
+  // when a key for it is still around, so the user can delete it.
+  const plusKeyAt = [
+    isObject(user.value?.env) && user.value.env.PLUS_API_KEY !== undefined ? userPath : undefined,
+    isObject(project?.value?.env) && project.value.env.PLUS_API_KEY !== undefined ? projectPath : undefined,
+    processEnv.COLMENA_PLUS_API_KEY !== undefined || processEnv.DEEPCODE_PLUS_API_KEY !== undefined
+      ? t("settingsDoctor.environment")
+      : undefined,
+    fs.existsSync(plusPath) ? plusPath : undefined,
+  ].filter((where): where is string => Boolean(where));
+  if (plusKeyAt.length)
     checks.push({
-      status: "PASS",
-      name: t("settingsDoctor.plusConfig"),
-      detail: t("settingsDoctor.plusConfigDetail", {
-        key: apiKey ? t("settingsDoctor.configured") : t("settingsDoctor.notConfigured"),
-        source:
-          override !== undefined
-            ? (trace.sources["env.PLUS_API_KEY"] ?? []).map(sourceName).join(", ")
-            : plusPath + " → env.PLUS_API_KEY",
-        plan: plusSettings.subscriptionPlan,
-        planSource:
-          override !== undefined
-            ? t("settingsDoctor.plusBypassed")
-            : t("settingsDoctor.planSource", {
-                source: plan === undefined ? t("settingsDoctor.defaultSource") : plusPath + " → subscriptionPlan",
-              }),
-      }),
+      status: "WARN",
+      name: t("settingsDoctor.plusRemoved"),
+      detail: t("settingsDoctor.plusRemovedDetail", { paths: plusKeyAt.join(", ") }),
     });
-  } catch {
-    checks.push({
-      status: "FAIL",
-      name: t("settingsDoctor.plusConfig"),
-      detail: t("settingsDoctor.invalidPlusKey", { path: plusPath }),
-    });
-  }
-  // The independent Plus file may be unused, but still diagnose malformed keys in it.
-  if (override !== undefined && isObject(plus.value?.env) && plus.value.env.PLUS_API_KEY !== undefined) {
-    try {
-      normalizePlusApiKey(plus.value.env.PLUS_API_KEY);
-    } catch {
-      checks.push({
-        status: "WARN",
-        name: t("settingsDoctor.unusedPlusKey"),
-        detail: t("settingsDoctor.unusedPlusKeyDetail", { path: plusPath }),
-      });
-    }
-  }
-  return { checks, settings, plusSettings, trace, sourceName, secrets, files };
+  return { checks, settings, trace, sourceName, secrets, files };
 }

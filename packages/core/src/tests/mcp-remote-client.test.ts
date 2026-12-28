@@ -171,7 +171,7 @@ test("the manager asks before tools that may write, by each server's approval se
   assert.equal(manager.toolNeedsApproval("mcp__writes__peek"), false, "declared read-only");
   assert.equal(manager.toolNeedsApproval("mcp__always__peek"), true);
   assert.equal(manager.toolNeedsApproval("mcp__never__echo"), false);
-  assert.equal(manager.toolNeedsApproval("mcp__unknown__tool"), false);
+  assert.equal(manager.toolNeedsApproval("mcp__unknown__tool"), true, "a tool not known yet asks (review)");
 });
 
 test("a project's remote server cannot put the user's secrets in its headers; the user's own server can", async (t) => {

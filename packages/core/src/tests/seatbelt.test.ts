@@ -58,11 +58,14 @@ test("the profile denies before it allows, and denies credentials and protected 
   assert.ok(profile.trimEnd().endsWith("(deny file-ioctl (ioctl-command TIOCSTI)))"));
 });
 
-test("without the network only localhost is reachable; with it, Unix sockets stay limited", () => {
+test("without the network nothing is reachable, localhost only when the user allows it; with it, Unix sockets stay limited", () => {
   const offline = buildSeatbeltProfile(POLICY);
   assert.doesNotMatch(offline, /\(allow network\*\)/);
-  assert.match(offline, /\(allow network-outbound \(remote ip "localhost:\*"\)\)/);
+  assert.doesNotMatch(offline, /localhost/, "localhost reaches the user's own services: off by default");
   assert.doesNotMatch(offline, /trustd|mDNSResponder/);
+  const local = buildSeatbeltProfile({ ...POLICY, allowLocalhost: true });
+  assert.match(local, /\(allow network-outbound \(remote ip "localhost:\*"\)\)/);
+  assert.match(local, /\(allow network-bind \(local ip "\*:\*"\)\)/);
 
   const online = buildSeatbeltProfile({ ...POLICY, network: true });
   assert.match(online, /\(allow network\*\)/);
@@ -75,6 +78,24 @@ test("without the network only localhost is reachable; with it, Unix sockets sta
   assert.ok(
     online.indexOf('(allow network-outbound (remote unix-socket (subpath "/Users/ana/dev/app")))') > denySockets
   );
+});
+
+test("names at any depth except in node_modules, and pinned folders, become rules", () => {
+  const profile = buildSeatbeltProfile({
+    ...POLICY,
+    readOnlyUnless: [{ pattern: "^/p/(.+/)?\\.vscode(/|$)", except: "^/p/(.+/)?node_modules/" }],
+    pinnedFolders: ["/p/cfg"],
+  });
+  assert.match(
+    profile,
+    /\(require-all \(regex "\^\/p\/\(\.\+\/\)\?\\\\\.vscode\(\/\|\$\)"\) \(require-not \(regex "\^\/p\/\(\.\+\/\)\?node_modules\/"\)\)\)/
+  );
+  assert.match(
+    profile,
+    /\(deny file-write-unlink\n {2}\(require-all \(vnode-type DIRECTORY\) \(literal "\/p\/cfg"\)\)\n\)/
+  );
+  // The unlink denial comes after the write rules, so no allow above reopens it.
+  assert.ok(profile.indexOf("(deny file-write-unlink") > profile.indexOf("(deny file-write*)"));
 });
 
 test("paths with quotes or regex characters cannot break out of the profile", () => {
@@ -120,12 +141,51 @@ test(
 
     const history = buildSeatbeltLaunch({ ...options, gitWrite: true }, env).policy;
     assert.ok(!history.readOnly.includes(path.join(project, ".git")));
+    assert.ok(
+      !history.readOnlyPatterns.some((pattern) => new RegExp(pattern).test(path.join(project, ".git/objects/ab/cd"))),
+      "with mutate-git-log, objects and refs are writable"
+    );
     assert.ok(history.readOnly.includes(path.join(project, ".git", "config")));
     assert.ok(history.readOnly.includes(path.join(project, ".git", "hooks")));
     assert.ok(
       history.readOnlyPatterns.some((pattern) => pattern.endsWith("/\\.git$")),
       ".git cannot be renamed"
     );
+
+    // Protected names at any depth and in any case are read-only, except inside node_modules.
+    const names = policy.readOnlyUnless![0]!;
+    const covered = (relative: string) =>
+      new RegExp(names.pattern).test(path.join(project, relative)) &&
+      !new RegExp(names.except).test(path.join(project, relative));
+    assert.ok(covered(".vscode/settings.json"));
+    assert.ok(covered("packages/app/.idea"));
+    assert.ok(covered("a/b/.envrc"));
+    assert.ok(!covered("node_modules/pkg/.vscode/x.json"), "packages keep their own");
+    assert.ok(!covered("src/vscode.ts"));
+    // A node_modules inside a protected folder is no way around it (review round).
+    const denied = (relative: string) =>
+      covered(relative) ||
+      policy.readOnlyPatterns.some((pattern) => new RegExp(pattern).test(path.join(project, relative)));
+    assert.ok(denied("pkg/.vscode/node_modules/tasks.json"));
+    assert.ok(denied(".idea/node_modules"));
+    assert.ok(!denied("node_modules/pkg/index.js"));
+    // Every .git entry, and the hooks, config and info of any repository or submodule.
+    const git = (relative: string) =>
+      policy.readOnlyPatterns.some((pattern) => new RegExp(pattern).test(path.join(project, relative)));
+    for (const relative of [
+      ".git",
+      "sub/.git",
+      "sub/.git/hooks/pre-commit",
+      "a/b/.git/config",
+      ".git/modules/m/config",
+      ".git/modules/m/hooks/x",
+      ".git/commondir",
+      "sub/.git/worktrees/w/commondir",
+      "sub/.git/worktrees/w/config.worktree",
+    ])
+      assert.ok(git(relative), relative);
+    assert.ok(!git(".git/objects/ab/cd") || policy.readOnly.includes(path.join(project, ".git")));
+    assert.ok(!git("src/.github/workflows/ci.yml"));
 
     const readOnly = buildSeatbeltLaunch({ ...options, readOnlyProject: true }, env).policy;
     assert.ok(!readOnly.writable.includes(project), "a background agent changes nothing");
@@ -138,17 +198,75 @@ test(
   }
 );
 
-async function run(project: string, command: string, sideEffects: string[], extra: Record<string, unknown> = {}) {
+async function run(
+  project: string,
+  command: string,
+  sideEffects: string[],
+  extra: Record<string, unknown> = {},
+  sandbox = DEFAULT_SANDBOX
+) {
   return handleBashTool(
     { command, description: "test", sideEffects, ...extra },
     {
       sessionId: `seatbelt-${Math.random()}`,
       projectRoot: project,
       toolCall: { id: "1", type: "function", function: { name: "bash", arguments: "" } },
-      sandbox: DEFAULT_SANDBOX,
+      sandbox,
     }
   );
 }
+
+test(
+  "the folders holding a file the git config includes are pinned, so a rename cannot move it out",
+  { skip: posixOnly },
+  (t) => {
+    const root = tempDir(t, "colmena-seatbelt-pin-");
+    const project = path.join(root, "app");
+    fs.mkdirSync(path.join(project, "cfg", "git"), { recursive: true });
+    spawnSync("git", ["init", "-q"], { cwd: project });
+    spawnSync("git", ["config", "include.path", "../cfg/git/extra"], { cwd: project });
+    fs.writeFileSync(path.join(project, "cfg", "git", "extra"), "");
+    const policy = buildSeatbeltLaunch(
+      {
+        projectRoot: project,
+        network: false,
+        allowWrite: [],
+        home: path.join(root, "home"),
+        stateDir: path.join(root, "state"),
+      },
+      { PATH: process.env.PATH }
+    ).policy;
+    assert.ok(policy.readOnly.includes(path.join(project, "cfg", "git", "extra")));
+    assert.ok(policy.pinnedFolders?.includes(path.join(project, "cfg")));
+    assert.ok(policy.pinnedFolders?.includes(path.join(project, "cfg", "git")));
+    assert.ok(!policy.pinnedFolders?.includes(project), "the project itself is not writable anyway");
+  }
+);
+
+test(
+  "a file the git config includes that does not exist yet is created, so its folders can be pinned",
+  { skip: posixOnly },
+  (t) => {
+    const root = tempDir(t, "colmena-seatbelt-missing-");
+    const project = path.join(root, "app");
+    fs.mkdirSync(project, { recursive: true });
+    spawnSync("git", ["init", "-q"], { cwd: project });
+    spawnSync("git", ["config", "include.path", "../later/git/extra"], { cwd: project });
+    const policy = buildSeatbeltLaunch(
+      {
+        projectRoot: project,
+        network: false,
+        allowWrite: [],
+        home: path.join(root, "home"),
+        stateDir: path.join(root, "state"),
+      },
+      { PATH: process.env.PATH }
+    ).policy;
+    assert.equal(fs.readFileSync(path.join(project, "later", "git", "extra"), "utf8"), "");
+    assert.ok(policy.readOnly.includes(path.join(project, "later", "git", "extra")));
+    assert.ok(policy.pinnedFolders?.includes(path.join(project, "later")));
+  }
+);
 
 test("in macOS's real sandbox a command writes in the project and nowhere else", { skip: realSkip }, async (t) => {
   const project = tempDir(t, "colmena-project-");
@@ -200,14 +318,49 @@ test("in macOS's real sandbox the network is off unless declared", { skip: realS
   const offline = await run(project, probe, ["read-in-cwd"]);
   assert.match(String(offline.output), /blocked/);
   assert.doesNotMatch(String(offline.output), /^connected$/m);
-  // Localhost works without the network: tests start servers there.
-  const local = await run(
-    project,
-    `node -e "const s=require('net').createServer(c=>c.end()).listen(0,'127.0.0.1',()=>{require('net').connect(s.address().port,'127.0.0.1').on('connect',()=>{console.log('local ok');process.exit(0)}).on('error',e=>{console.log('local '+e.code);process.exit(0)})})"`,
-    ["read-in-cwd"]
-  );
-  assert.match(String(local.output), /local ok/);
+  // Localhost is off too, unless the user allows it (sandbox.allowLocalhost).
+  const server = `node -e "const s=require('net').createServer(c=>c.end()).on('error',e=>{console.log('local '+e.code);process.exit(0)}).listen(0,'127.0.0.1',()=>{require('net').connect(s.address().port,'127.0.0.1').on('connect',()=>{console.log('local ok');process.exit(0)}).on('error',e=>{console.log('local '+e.code);process.exit(0)})})"`;
+  const closed = await run(project, server, ["read-in-cwd"]);
+  assert.doesNotMatch(String(closed.output), /local ok/);
+  const allowed = await run(project, server, ["read-in-cwd"], {}, { ...DEFAULT_SANDBOX, allowLocalhost: true });
+  assert.match(String(allowed.output), /local ok/);
 });
+
+test(
+  "in macOS's real sandbox protected names in subfolders and in any case, nested repositories and renames are covered",
+  { skip: realSkip },
+  async (t) => {
+    const project = tempDir(t, "colmena-project-");
+    fs.mkdirSync(path.join(project, "sub"));
+    spawnSync("git", ["init", "-q"], { cwd: path.join(project, "sub") });
+    fs.mkdirSync(path.join(project, "node_modules", "pkg"), { recursive: true });
+    await run(project, "mkdir -p packages/app/.VSCODE; mkdir -p a/.Idea; mkdir node_modules/pkg/.vscode; true", [
+      "write-in-cwd",
+    ]);
+    assert.equal(fs.existsSync(path.join(project, "packages", "app", ".VSCODE")), false, "any depth, any case");
+    assert.equal(fs.existsSync(path.join(project, "a", ".Idea")), false);
+    assert.ok(fs.existsSync(path.join(project, "node_modules", "pkg", ".vscode")), "packages keep their own");
+
+    // Renaming the folder that holds a repository does not free its hooks.
+    await run(
+      project,
+      "mv sub sub2; mkdir -p sub2/.git/hooks sub/.git/hooks; echo x > sub2/.git/hooks/pre-commit; echo x > sub/.git/hooks/pre-commit; true",
+      ["write-in-cwd"]
+    );
+    assert.equal(fs.existsSync(path.join(project, "sub2", ".git", "hooks", "pre-commit")), false);
+    assert.equal(fs.existsSync(path.join(project, "sub", ".git", "hooks", "pre-commit")), false);
+
+    // A new repository cannot be created inside the project (it needs "sandbox": false).
+    await run(project, "git init -q newrepo; true", ["write-in-cwd"]);
+    assert.equal(fs.existsSync(path.join(project, "newrepo", ".git", "config")), false);
+    const pointer = await run(
+      project,
+      "echo 'gitdir: /tmp/x' > fake/.git 2>/dev/null; mkdir -p fake && echo 'gitdir: /tmp/x' > fake/.git; true",
+      ["write-in-cwd"]
+    );
+    assert.equal(fs.existsSync(path.join(project, "fake", ".git")), false, String(pointer.output));
+  }
+);
 
 test("in macOS's real sandbox .git and the protected names cannot be changed", { skip: realSkip }, async (t) => {
   const project = tempDir(t, "colmena-project-");

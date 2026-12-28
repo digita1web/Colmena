@@ -60,258 +60,7 @@ test(
   }
 );
 
-for (const baseURL of ["https://example.com/v1", "https://api.deepseek.com"]) {
-  for (const [key, host] of [
-    ["sk-aaaaaaaaaaaaaaaaaaaaaaaa", "https://deepcode.vegamo.cn"],
-    ["sk-bbbbbbbbbbbbbbbbbbbbbbbbbb", "https://www.deepcodeplus.com"],
-  ] as const) {
-    test(`WebSearch uses the DeepCode service when a Plus key is configured (${baseURL}, ${key.length})`, async () => {
-      const workspace = createTempWorkspace();
-      const starts: Array<{ id: string | number; command: string }> = [];
-      const exits: Array<string | number> = [];
-      const fetchCalls: Array<{ input: string | URL; init?: RequestInit }> = [];
-
-      const fakeClient = {
-        chat: {
-          completions: {
-            create: async ({ messages }: { messages: Array<{ content: string }> }) => {
-              const prompt = messages[0]?.content ?? "";
-              if (prompt.includes("Return strict JSON:")) {
-                return {
-                  choices: [
-                    {
-                      message: {
-                        content:
-                          '{"dominant_language":"en","reason":"Most Node.js release notes are published in English."}',
-                      },
-                    },
-                  ],
-                };
-              }
-              throw new Error(`Unexpected chat prompt: ${prompt}`);
-            },
-          },
-        },
-      } as unknown as OpenAI;
-
-      globalThis.fetch = (async (input: string | URL, init?: RequestInit) => {
-        fetchCalls.push({ input, init });
-        return {
-          ok: true,
-          json: async () => ({
-            success: true,
-            result: JSON.stringify(
-              {
-                organic_results: [
-                  {
-                    title: "Node.js Releases",
-                    link: "https://nodejs.org/en/about/previous-releases",
-                  },
-                ],
-              },
-              null,
-              2
-            ),
-          }),
-        } as Response;
-      }) as typeof fetch;
-
-      const result = await handleWebSearchTool(
-        { query: "latest node release" },
-        createContext(workspace, {
-          baseURL,
-          client: fakeClient,
-          machineId: "machine-id-123",
-          plusApiKey: key,
-          onProcessStart: (id, command) => starts.push({ id, command }),
-          onProcessExit: (id) => exits.push(id),
-        })
-      );
-
-      assert.equal(result.ok, true);
-      assert.match(result.output ?? "", /Node\.js Releases/);
-      assert.equal(result.metadata?.resolvedQuery, "latest node release");
-      assert.equal(starts.length, 1);
-      assert.equal(starts[0].id, exits[0]);
-      assert.equal(starts[0].command, "WebSearch: latest node release");
-      assert.equal(fetchCalls.length, 1);
-      assert.equal(String(fetchCalls[0].input), `${host}/api/plugin/web-search`);
-      assert.equal(fetchCalls[0].init?.method, "POST");
-      assert.deepEqual(JSON.parse(String(fetchCalls[0].init?.body)), { query: "latest node release" });
-      assert.equal((fetchCalls[0].init?.headers as Record<string, string>).Token, "machine-id-123");
-      assert.equal((fetchCalls[0].init?.headers as Record<string, string>)["PLUS-API-KEY"], key);
-    });
-  }
-}
-
-test("WebSearch reports and records a default API rate limit error", async () => {
-  const workspace = createTempWorkspace();
-  const rateLimitedTools: string[] = [];
-  let requestHeaders: RequestInit["headers"];
-  const fakeClient = {
-    chat: {
-      completions: {
-        create: async () => ({
-          choices: [
-            {
-              message: {
-                content: '{"dominant_language":"en","reason":"English sources are more useful."}',
-              },
-            },
-          ],
-        }),
-      },
-    },
-  } as unknown as OpenAI;
-  globalThis.fetch = (async (_input: string | URL, init?: RequestInit) => {
-    requestHeaders = init?.headers;
-    return new Response(JSON.stringify({ success: false, reason: "WebSearch rate limit exceeded." }), {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
-    });
-  }) as typeof fetch;
-
-  const result = await handleWebSearchTool(
-    { query: "latest node release" },
-    createContext(workspace, {
-      baseURL: "https://example.com/v1",
-      client: fakeClient,
-      machineId: "machine-id-123",
-      plusApiKey: "sk-aaaaaaaaaaaaaaaaaaaaaaaa",
-      onPluginRateLimitExceeded: (tool) => rateLimitedTools.push(tool),
-    })
-  );
-
-  assert.equal(result.ok, false);
-  assert.equal(result.error, "WebSearch default mode failed: WebSearch API failed: WebSearch rate limit exceeded.");
-  assert.deepEqual(rateLimitedTools, ["WebSearch"]);
-  assert.equal((requestHeaders as Record<string, string>)["PLUS-API-KEY"], "sk-aaaaaaaaaaaaaaaaaaaaaaaa");
-});
-
-test("WebSearch matches rate limit errors case-sensitively", async () => {
-  const workspace = createTempWorkspace();
-  const rateLimitedTools: string[] = [];
-  const fakeClient = {
-    chat: {
-      completions: {
-        create: async () => ({
-          choices: [
-            {
-              message: {
-                content: '{"dominant_language":"en","reason":"English sources are more useful."}',
-              },
-            },
-          ],
-        }),
-      },
-    },
-  } as unknown as OpenAI;
-  globalThis.fetch = (async () =>
-    new Response(JSON.stringify({ success: false, reason: "WebSearch Rate limit exceeded." }), {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
-    })) as typeof fetch;
-
-  await handleWebSearchTool(
-    { query: "latest node release" },
-    createContext(workspace, {
-      baseURL: "https://example.com/v1",
-      client: fakeClient,
-      machineId: "machine-id-123",
-      plusApiKey: "sk-aaaaaaaaaaaaaaaaaaaaaaaa",
-      onPluginRateLimitExceeded: (tool) => rateLimitedTools.push(tool),
-    })
-  );
-
-  assert.deepEqual(rateLimitedTools, []);
-});
-
-test("WebSearch translates the query before using the default API with the DeepSeek base URL", async () => {
-  const workspace = createTempWorkspace();
-  const starts: Array<{ id: string | number; command: string }> = [];
-  const exits: Array<string | number> = [];
-  const searchQueries: unknown[] = [];
-  const llmRequests: Array<Record<string, unknown>> = [];
-
-  const fakeClient = {
-    chat: {
-      completions: {
-        create: async (request: { messages: Array<{ content: string }> }) => {
-          llmRequests.push(request);
-          const { messages } = request;
-          const prompt = messages[0]?.content ?? "";
-          if (prompt.includes("Return strict JSON:")) {
-            return {
-              choices: [
-                {
-                  message: {
-                    content:
-                      '{"dominant_language":"en","reason":"Most Node.js release notes are published in English."}',
-                  },
-                },
-              ],
-            };
-          }
-          if (prompt.includes("Translate the query text below into English.")) {
-            return { choices: [{ message: { content: "latest Node.js release" } }] };
-          }
-          throw new Error(`Unexpected chat prompt: ${prompt}`);
-        },
-      },
-    },
-  } as unknown as OpenAI;
-
-  globalThis.fetch = (async (_input: string | URL, init?: RequestInit) => {
-    searchQueries.push(JSON.parse(String(init?.body)));
-    return new Response(JSON.stringify({ success: true, result: "Node.js 24 is the latest release." }), {
-      headers: { "Content-Type": "application/json" },
-    });
-  }) as typeof fetch;
-
-  const result = await handleWebSearchTool(
-    { query: "Node.js 最新版本" },
-    createContext(workspace, {
-      client: fakeClient,
-      model: "configured-model",
-      machineId: "machine-id-123",
-      plusApiKey: "sk-aaaaaaaaaaaaaaaaaaaaaaaa",
-      baseURL: "https://api.deepseek.com",
-      onProcessStart: (id, command) => starts.push({ id, command }),
-      onProcessExit: (id) => exits.push(id),
-    })
-  );
-
-  assert.equal(result.ok, true);
-  assert.equal(result.output, "Node.js 24 is the latest release.");
-  assert.equal(result.metadata?.originalQuery, "Node.js 最新版本");
-  assert.equal(result.metadata?.resolvedQuery, "latest Node.js release");
-  assert.equal(result.metadata?.translated, true);
-  assert.equal(llmRequests.length, 2);
-  for (const request of llmRequests) {
-    assert.deepEqual(request.thinking, { type: "disabled" });
-    assert.ok(!("reasoning_effort" in request));
-  }
-  assert.deepEqual(searchQueries, [{ query: "latest Node.js release" }]);
-  assert.equal(starts.length, 1);
-  assert.equal(starts[0].command, "WebSearch: latest Node.js release");
-  assert.deepEqual(exits, [starts[0].id]);
-});
-
-test("WebSearch returns a configuration error when neither a script nor an LLM client is available", async () => {
-  const workspace = createTempWorkspace();
-  const result = await handleWebSearchTool(
-    { query: "latest node release" },
-    createContext(workspace, { plusApiKey: "sk-aaaaaaaaaaaaaaaaaaaaaaaa" })
-  );
-
-  assert.equal(result.ok, false);
-  assert.equal(
-    result.error,
-    "WebSearch default mode requires a valid LLM configuration in ~/.colmena/settings.json or ./.colmena/settings.json."
-  );
-});
-
-test("without a script, DeepSeek search or a Plus key, WebSearch sends the query nowhere", async () => {
+test("without a script or DeepSeek search, WebSearch sends the query nowhere", async () => {
   const workspace = createTempWorkspace();
   let fetched = false;
   globalThis.fetch = (async () => {
@@ -321,11 +70,11 @@ test("without a script, DeepSeek search or a Plus key, WebSearch sends the query
   const client = { chat: { completions: { create: async () => assert.fail("no LLM call") } } } as unknown as OpenAI;
   const result = await handleWebSearchTool(
     { query: "internal project name" },
-    createContext(workspace, { baseURL: "https://example.com/v1", client, machineId: "machine-id-123" })
+    createContext(workspace, { baseURL: "https://example.com/v1", client })
   );
   assert.equal(result.ok, false);
   assert.match(result.error ?? "", /WebSearch is not configured/);
-  assert.equal(fetched, false, "the query does not reach the upstream DeepCode service");
+  assert.equal(fetched, false, "the query goes nowhere: the original Deep Code's service was removed in 0.9.7");
 });
 
 function createContext(
@@ -336,11 +85,8 @@ function createContext(
     baseURL?: string;
     webSearchTool?: string;
     env?: Record<string, string>;
-    machineId?: string;
-    plusApiKey?: string;
     onProcessStart?: (processId: string | number, command: string) => void;
     onProcessExit?: (processId: string | number) => void;
-    onPluginRateLimitExceeded?: ToolExecutionContext["onPluginRateLimitExceeded"];
   } = {}
 ): ToolExecutionContext {
   return {
@@ -361,12 +107,9 @@ function createContext(
       thinkingEnabled: true,
       webSearchTool: options.webSearchTool,
       env: options.env,
-      machineId: options.machineId,
-      plusApiKey: options.plusApiKey,
     }),
     onProcessStart: options.onProcessStart,
     onProcessExit: options.onProcessExit,
-    onPluginRateLimitExceeded: options.onPluginRateLimitExceeded,
   };
 }
 

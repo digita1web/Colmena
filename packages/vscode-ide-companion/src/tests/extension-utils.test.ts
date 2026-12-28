@@ -2,20 +2,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   collectPromptImageUrls,
-  PLUS_PACKAGES_URL,
   VALID_PERMISSION_SCOPES,
   getNonce,
-  isAllowedExternalUrl,
   parsePermissionScopes,
   parseUserToolPermissions,
 } from "../utils.js";
-
-test("isAllowedExternalUrl accepts only the Plus packages URL", () => {
-  assert.equal(isAllowedExternalUrl(PLUS_PACKAGES_URL), true);
-  assert.equal(isAllowedExternalUrl("https://deepcode.vegamo.cn/plus/packages/other"), false);
-  assert.equal(isAllowedExternalUrl("https://example.com"), false);
-  assert.equal(isAllowedExternalUrl(undefined), false);
-});
 
 // --- VALID_PERMISSION_SCOPES ---
 

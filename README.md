@@ -88,15 +88,17 @@ Para compilar desde el código, ver [Desarrollo](#desarrollo).
 
 **Hooks y subagentes a tu medida.** Los hooks corren comandos tuyos en momentos fijos, por ejemplo formatear cada archivo que el agente edita o frenar un comando peligroso antes de que corra. Los subagentes personalizados son revisores o exploradores con tus propias instrucciones y su modelo, en `.colmena/agents/`. Los dos usan el formato de Claude Code. Desde la 0.9.6.
 
+**Corrige los fallos conocidos de DeepSeek.** Frena los bucles en que a veces cae en sesiones largas, rescata las llamadas a herramientas que escribe como texto y no reenvía las mal formadas, que romperían la conversación. Desde la 0.9.7.
+
 **Evidencia, no promesas.** Cada tarea deja un informe en Markdown y JSON con lo que se comprobó, lo que encontraron las revisiones y un veredicto, ordenado según la norma ISO/IEC 25010:2023. Es evidencia automática, no una certificación.
 
 **DeepSeek u otros modelos.** Está pensada para DeepSeek, pero con OpenRouter también trabaja con Claude, GPT, Gemini y muchos más, y cada subagente puede usar uno distinto. Conectarse es un botón: se abre el navegador, inicias sesión y la clave llega sola, sin copiarla. Desde la 0.9.5.
 
-**Gasta menos.** Recorta las salidas largas, deja de reenviar las viejas sin romper la caché de DeepSeek y compacta la conversación a tiempo. `/consumo` y `/contexto` muestran los tokens, la caché y el costo de la sesión.
+**Gasta menos.** Recorta las salidas largas, deja de reenviar las viejas sin romper la caché de DeepSeek y compacta la conversación a tiempo. `/consumo` y `/contexto` muestran los tokens, la caché y el costo de la sesión. Las herramientas de los conectores van en una biblioteca que el modelo consulta con `ToolSearch`, como en Codex: la lista de herramientas no cambia en toda la conversación, y así DeepSeek no vuelve a cobrarla entera cuando un conector se conecta (en una conversación larga, ese pedido costaba unas 30 veces más). Desde la 0.9.7.
 
 **En español, de principio a fin.** La interfaz, la ayuda, los mensajes y la documentación están en español, con inglés disponible (`COLMENA_LANGUAGE=en`).
 
-**Privada.** No envía reportes de uso. Tu código solo sale de tu equipo en las peticiones al modelo que configuras.
+**Privada.** No envía reportes de uso. Tu código solo sale de tu equipo en las peticiones al modelo que configuras. Desde la 0.9.7 tampoco usa el servicio de pago del Deep Code original, al que antes podían ir conversaciones, búsquedas e imágenes.
 
 Las mediciones que respaldan estas decisiones, con su costo, están en [`bench/results/`](bench/results/).
 

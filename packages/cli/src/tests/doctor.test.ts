@@ -7,7 +7,6 @@ import { createRequire } from "node:module";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { inspectSettings } from "colmena-core/settings-diagnostics";
-import { resolvePlusLlmHost } from "colmena-core/common/plus-subscription";
 import { inspectApi, formatDoctorReport, redactDoctorText } from "../doctor";
 import { inspectUpdates, checkWritable, executablePaths, runDoctorCommand, type CommandRunner } from "../doctor-system";
 
@@ -22,70 +21,29 @@ function fixture(t: TestContext) {
   return { home, projectRoot: path.join(home, "project"), env: {}, write };
 }
 
-test("API doctor checks both effective keys and resolves Plus fallback using runtime semantics", async (t) => {
+test("the API doctor checks only the configured API; a DeepCode Plus key left behind is never sent", async (t) => {
   const f = fixture(t);
   const key = "sk-" + "a".repeat(26);
   f.write(".deepcode/settings.json", {
     model: "deepseek-flash",
     env: { API_KEY: "regular-secret", BASE_URL: "https://api.example/v1" },
   });
-  f.write(".deepcode-plus/settings.json", { env: { PLUS_API_KEY: key } });
+  f.write(".deepcode-plus/settings.json", { env: { PLUS_API_KEY: key }, subscriptionPlan: "on" });
   const seen: Array<{ apiKey: string; baseURL: string }> = [];
   const checks = await inspectApi(inspectSettings(f), async (options) => {
     seen.push(options);
-    return options.apiKey === key
-      ? { outcome: "forbidden", httpStatus: 403, detail: "HTTP 403" }
-      : { outcome: "available", httpStatus: 200, modelListed: true, detail: "Accessible" };
+    return { outcome: "available", httpStatus: 200, modelListed: true, detail: "Accessible" };
   });
-  assert.equal(seen.length, 2);
-  assert.ok(seen.some((item) => item.baseURL === `${resolvePlusLlmHost(key)}/plugin/openai`));
-  assert.ok(
-    checks.some(
-      (check) => check.name === "Selected API" && check.detail.startsWith("Regular API") && check.status === "PASS"
-    )
+  assert.deepEqual(
+    seen.map((item) => [item.apiKey, item.baseURL]),
+    [["regular-secret", "https://api.example/v1"]]
   );
-  assert.ok(
-    checks.some(
-      (check) => check.name === "Plus API" && check.status === "WARN" && check.detail.includes("other Plus services")
-    )
+  assert.ok(checks.some((check) => check.name === "Selected API" && check.status === "PASS"));
+  assert.equal(
+    checks.some((check) => check.name.includes("Plus")),
+    false
   );
   assert.equal(checks.filter((check) => check.status === "FAIL").length, 0);
-});
-
-test("forced Plus rejection fails; off selects regular; unknown Plus access with a regular key falls back", async (t) => {
-  const f = fixture(t);
-  const key = "sk-" + "b".repeat(24);
-  f.write(".deepcode/settings.json", { env: { API_KEY: "regular" } });
-  for (const subscriptionPlan of ["on", "off", "default"]) {
-    f.write(".deepcode-plus/settings.json", { env: { PLUS_API_KEY: key }, subscriptionPlan });
-    const checks = await inspectApi(inspectSettings(f), async ({ apiKey }) =>
-      apiKey === key
-        ? {
-            outcome: subscriptionPlan === "on" ? "authentication" : "unavailable",
-            httpStatus: subscriptionPlan === "on" ? 401 : undefined,
-            detail: "Cannot verify",
-          }
-        : { outcome: "available", httpStatus: 200, modelListed: false, detail: "Accessible" }
-    );
-    assert.equal(
-      checks.some((check) => check.name === "Plus API" && check.status === "FAIL"),
-      subscriptionPlan === "on"
-    );
-    assert.ok(checks.some((check) => check.name === "Regular API model" && check.status === "WARN"));
-  }
-});
-
-test("HTTP 200 with malformed model data still matches Plus subscription routing", async (t) => {
-  const f = fixture(t);
-  f.write(".deepcode/settings.json", { env: { API_KEY: "regular" } });
-  f.write(".deepcode-plus/settings.json", { env: { PLUS_API_KEY: "sk-" + "c".repeat(26) } });
-  const checks = await inspectApi(inspectSettings(f), async () => ({
-    outcome: "unavailable",
-    httpStatus: 200,
-    detail: "Unexpected model list",
-  }));
-  assert.ok(checks.some((check) => check.name === "Selected API" && check.detail.startsWith("DeepCode Plus")));
-  assert.ok(checks.some((check) => check.name === "Plus API model" && check.status === "SKIP"));
 });
 
 test("missing required key and invalid base URL fail without sending a request", async (t) => {
@@ -244,26 +202,6 @@ test("Windows shell diagnosis uses bounded commands and reports missing Git Bash
     assert.equal(result.status, "FAIL");
     assert.match(result.detail, /Git Bash/);
   }
-});
-
-test("forced Plus without a Plus key identifies the missing Plus credential", async (t) => {
-  const f = fixture(t);
-  f.write(".deepcode/settings.json", { env: { API_KEY: "regular" } });
-  f.write(".deepcode-plus/settings.json", { subscriptionPlan: "on" });
-  const checks = await inspectApi(inspectSettings(f), async () => ({
-    outcome: "available",
-    modelListed: true,
-    detail: "Accessible",
-  }));
-  assert.ok(
-    checks.some(
-      (check) =>
-        check.name === "Selected API" &&
-        check.status === "FAIL" &&
-        check.detail.startsWith("DeepCode Plus") &&
-        check.detail.includes("PLUS_API_KEY not found")
-    )
-  );
 });
 
 test("the doctor lists MCP connectors with their key, sign-in and approval, without connecting", async () => {

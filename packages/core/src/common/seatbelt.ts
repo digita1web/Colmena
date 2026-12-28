@@ -12,11 +12,16 @@
  *   sandbox's own caches are allowed again, and credential folders are denied once more at the end.
  * - Writing is denied everywhere except the project, the sandbox's caches and private temporary
  *   folder, the user's own temporary folder under /var/folders and what the user allowed. Inside the
- *   project, .git, the protected names and *.code-workspace are denied again: creating .vscode or
- *   .claude fails right away instead of being removed after the command.
+ *   project, .git, the protected names and *.code-workspace are denied again, and so are the
+ *   protected names and the .git/hooks and .git/config of any repository at any depth (outside
+ *   node_modules): creating .vscode or .claude fails right away instead of being removed after the
+ *   command. Seatbelt matches these names whatever their case on APFS (checked on a Mac: a rule for
+ *   .vscode also stops .VSCODE). Folders holding a read-only path by its fixed location cannot be
+ *   renamed, since `mv sub other` would move `sub/...` out of its rule (Codex's seatbelt.rs).
  * - Other processes cannot be signalled or inspected, the keychain and most system services are out
  *   of reach, Unix sockets connect only inside the project and the sandbox's folders, and without
- *   "network" only localhost is reachable.
+ *   "network" nothing is reachable, localhost included unless the user sets sandbox.allowLocalhost
+ *   (sandbox-runtime's allowLocalBinding, off by default too).
  *
  * In Seatbelt the last rule that matches an operation decides, so the order below matters.
  */
@@ -35,8 +40,20 @@ export type SeatbeltPolicy = {
   readable: string[];
   /** ...and never these, whatever comes before. */
   neverVisible: string[];
+  /**
+   * Regular expressions that stay read-only unless the path also matches `except`: protected names
+   * at any depth of the project, except inside node_modules.
+   */
+  readOnlyUnless?: Array<{ pattern: string; except: string }>;
+  /**
+   * Folders that cannot be renamed or removed, because a read-only path above (by its fixed path)
+   * lies inside them: `mv sub other` would otherwise move `sub/.git` out of its rule.
+   */
+  pinnedFolders?: string[];
   /** Folders where Unix sockets may be created and connected to. */
   socketDirs: string[];
+  /** Without the network, whether localhost is reachable (off by default: it reaches the user's own services). */
+  allowLocalhost?: boolean;
 };
 
 /** A string literal for the profile. JSON's escaping is valid in Seatbelt's Scheme strings. */
@@ -120,8 +137,10 @@ export function buildSeatbeltProfile(policy: SeatbeltPolicy): string {
     lines.push('(deny network-outbound (remote unix-socket (path-regex #"^/")))');
     lines.push('(deny network-bind (local unix-socket (path-regex #"^/")))');
     lines.push(`(allow network-outbound (remote unix-socket (path-literal ${quote(RESOLVER_SOCKET)})))`);
-  } else {
-    // Tests start servers on localhost; nothing else is reachable.
+  } else if (policy.allowLocalhost) {
+    // The user allowed it (sandbox.allowLocalhost): tests may start and reach servers on localhost.
+    // bind and inbound take "*:*" because a dual-stack socket bound to 127.0.0.1 shows up as
+    // ::ffff:127.0.0.1, which Seatbelt's "localhost" does not match (as sandbox-runtime notes).
     lines.push('(allow network-bind (local ip "*:*"))');
     lines.push('(allow network-inbound (local ip "*:*"))');
     lines.push('(allow network-outbound (remote ip "localhost:*"))');
@@ -163,7 +182,20 @@ export function buildSeatbeltProfile(policy: SeatbeltPolicy): string {
     ...rule("deny", "file-write*", [
       ...subpaths(policy.readOnly),
       ...policy.readOnlyPatterns.map((pattern) => `(regex ${quote(pattern)})`),
+      ...(policy.readOnlyUnless ?? []).map(
+        ({ pattern, except }) => `(require-all (regex ${quote(pattern)}) (require-not (regex ${quote(except)})))`
+      ),
     ])
+  );
+  // A rename is an unlink of the old name: denied for these folders, nothing above can move them.
+  lines.push(
+    ...rule(
+      "deny",
+      "file-write-unlink",
+      [...new Set(policy.pinnedFolders ?? [])].map(
+        (dir) => `(require-all (vnode-type DIRECTORY) (literal ${quote(dir)}))`
+      )
+    )
   );
   // Typing into the user's terminal. Last, so nothing above allows it again.
   lines.push("(if (defined? 'TIOCSTI) (deny file-ioctl (ioctl-command TIOCSTI)))");

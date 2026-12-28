@@ -116,13 +116,11 @@ test("client factory uses the custom source for credentials, model and fresh rea
   t.mock.method(Models.prototype, "list", async () => ({ data: [] }));
   f.write(f.file, { model: "custom-model", env: { API_KEY: "custom-key", BASE_URL: "https://custom.invalid" } });
   const factory = createOpenAIClientFactory(f.project, f.file);
-  await factory.prepare!();
   const client = factory();
   assert.equal(client.model, "custom-model");
   assert.equal(client.apiKey, "custom-key");
   assert.equal(client.client?.baseURL, "https://custom.invalid");
   f.write(f.file, { model: "updated-model", env: { API_KEY: "updated-key" } });
-  await factory.prepare!();
   assert.equal(factory().model, "updated-model");
   assert.equal(factory().apiKey, "updated-key");
 });

@@ -203,6 +203,12 @@ Help me search for issues in the Colmena repository on GitHub
 
 The AI will automatically invoke the `mcp__github__search_issues` tool to complete the action.
 
+### The tool library
+
+Connector tools are not in the tool list Colmena sends the model with every request: they are in a library. A message in the conversation tells the model which connectors are connected; the model finds a tool with `ToolSearch` and runs it with `CallTool`. The list stays the same for the whole conversation, so DeepSeek does not bill the whole conversation again when a connector connects, disconnects or changes its tools: in a long conversation, that request cost about 30 times more. Codex does the same with an OpenAI API feature.
+
+Nothing changes for you: a tool used through the library asks for the same permissions, runs the same hooks and shows under its real name. `CallTool` only runs connector tools, never Colmena's own.
+
 ## Tool Naming Convention
 
 An MCP tool name consists of three parts: `mcp__<service_name>__<tool_name>`

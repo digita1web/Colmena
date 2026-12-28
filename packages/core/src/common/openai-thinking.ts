@@ -16,7 +16,7 @@ type ThinkingRequestOptions = {
 /**
  * Which request dialect a server speaks for reasoning.
  * - `deepseek`: DeepSeek's `thinking` + `reasoning_effort`. Also the default for unknown hosts, which
- *   are usually DeepSeek mirrors or proxies (Volcengine Ark, the Plus endpoint, a local gateway).
+ *   are usually DeepSeek mirrors or proxies (Volcengine Ark, a local gateway).
  * - `openrouter`: OpenRouter's `reasoning: { effort }`. It routes to Claude, GPT, Gemini, DeepSeek...
  * - `openai-effort`: OpenAI and Gemini's OpenAI-compatible endpoints: `reasoning_effort` low/high only.
  * - `none`: other well-known providers that reject DeepSeek's fields; nothing is sent.

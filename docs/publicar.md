@@ -6,11 +6,11 @@ Publicar es crear una versión ("release") en GitHub. El flujo `.github/workflow
 
 Las cuentas son estas, con estos nombres:
 
-| Dónde | Nombre | Qué guardar en GitHub |
-|---|---|---|
-| npm | usuario `digita1web` | nada: el flujo usa Trusted Publishing (ver abajo) |
+| Dónde                  | Nombre                 | Qué guardar en GitHub                              |
+| ---------------------- | ---------------------- | -------------------------------------------------- |
+| npm                    | usuario `digita1web`   | nada: el flujo usa Trusted Publishing (ver abajo)  |
 | Marketplace de VS Code | publisher `digita1web` | variable `MARKETPLACE_TRUSTED_PUBLISHING` = `true` |
-| Open VSX | namespace `digita1web` | variable `OPENVSX_TRUSTED_PUBLISHING` = `true` |
+| Open VSX               | namespace `digita1web` | variable `OPENVSX_TRUSTED_PUBLISHING` = `true`     |
 
 Las variables se crean en https://github.com/digita1web/Colmena/settings/variables/actions (pestaña **Variables**, no **Secrets**): no son secretas, solo le avisan al flujo que esa tienda ya está configurada. Si alguna vez hiciera falta un secreto, se guarda en la pestaña **Secrets** y nunca se pega en un chat ni en el código.
 
@@ -44,6 +44,19 @@ Estado: hecho. La 0.9.2 se subió a mano el 26 de diciembre de 2026; desde la 0.
 
 El flujo publica con `ovsx publish --trusted-publishing`.
 
+## Antes de implementar
+
+Ninguna función nueva se empieza escribiendo código. Primero se estudia cómo la resuelven los proyectos de código abierto que ya la tienen y que mucha gente usa, por ejemplo Claude Code, Codex, Gemini CLI, sandbox-runtime de Anthropic, Cline o Aider, según el tema. Es obligatorio. En la 0.9.6, el aislamiento de macOS salió con huecos que sandbox-runtime ya tenía resueltos: nombres en mayúsculas, carpetas peligrosas en subcarpetas y repositorios git anidados. Se encontraron recién después de publicar.
+
+La investigación se hace sobre el código de esos proyectos, no solo sobre su documentación, porque los casos difíciles suelen estar en el código y en sus comentarios. Se miran dos o tres proyectos y se anota:
+
+- qué protege o resuelve cada uno, y cómo;
+- los casos borde que cubren y por qué;
+- lo que admiten que no resuelven;
+- qué se toma de cada uno y con qué licencia; si se adapta código, se cita en `NOTICE`.
+
+Todo eso queda escrito en `docs/investigacion/<función>.md` antes de implementar. Después, el diseño de Colmena se compara contra cada caso borde de la lista, y cada uno queda resuelto, probado o anotado como límite en la documentación. El commit cita la investigación.
+
 ## Probar un arreglo antes de publicarlo
 
 Las correcciones pequeñas no necesitan una versión para probarse. Se compila la extensión desde el código y se instala en el VS Code propio:
@@ -71,7 +84,7 @@ Antes de publicar, todo tiene que describir lo que trae la versión. Es obligato
 
 1. Sube el número de versión en los cuatro `package.json` (el de la raíz, `packages/cli`, `packages/core` y `packages/vscode-ide-companion`), en el lockfile, en el README y en la página `site/index.html` (los enlaces de descarga y el JSON-LD), y escribe sus cambios en `CHANGELOG.md`.
 2. Haz commit y súbelo, y espera a que el CI quede en verde. Una subida normal solo prueba en Linux; antes de una versión, lanza el CI a mano desde https://github.com/digita1web/Colmena/actions/workflows/ci.yml (botón **Run workflow**, rama `main`), que prueba en Linux, Windows y macOS. El flujo de la versión vuelve a probar en Windows y macOS y no publica nada si alguno falla.
-3. En https://github.com/digita1web/Colmena/releases/new crea la versión: etiqueta `v0.9.6` (con la `v` y el mismo número de los `package.json`), título `Colmena 0.9.6` y, como descripción, la sección de esa versión del `CHANGELOG.md`. Elige **Publish release**.
+3. En https://github.com/digita1web/Colmena/releases/new crea la versión: etiqueta `v0.9.7` (con la `v` y el mismo número de los `package.json`), título `Colmena 0.9.7` y, como descripción, la sección de esa versión del `CHANGELOG.md`. Elige **Publish release**.
 4. Sigue el flujo en https://github.com/digita1web/Colmena/actions. Si la etiqueta no coincide con los `package.json`, se detiene antes de publicar nada.
 5. Cuando el flujo termine, entra a https://www.npmjs.com/package/@digita1web/colmena con la cuenta `digita1web`, busca la versión en espera ("staged") y apruébala con tu código de 2FA. Recién entonces se puede instalar. También se puede aprobar desde una terminal con sesión iniciada: `npm stage list @digita1web/colmena` y `npm stage approve <id>`.
 
@@ -92,7 +105,7 @@ npm run build
 node scripts/pack-cli.mjs
 ```
 
-El script arma el paquete en `packages/cli/dist` y falla si le falta algo que una instalación necesita. Con `cd packages/cli/dist && npm pack` se obtiene el `.tgz` exacto que se publicaría, que se puede instalar con `npm install -g ./digita1web-colmena-0.9.6.tgz`.
+El script arma el paquete en `packages/cli/dist` y falla si le falta algo que una instalación necesita. Con `cd packages/cli/dist && npm pack` se obtiene el `.tgz` exacto que se publicaría, que se puede instalar con `npm install -g ./digita1web-colmena-0.9.7.tgz`.
 
 ## La página web
 

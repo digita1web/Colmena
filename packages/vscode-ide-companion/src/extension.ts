@@ -15,8 +15,6 @@ import {
   type SkillInfo,
   type UserPromptContent,
   type UserToolPermission,
-  withPlusSubscription,
-  type OpenAIConnectionContext,
   resolveSettingsSources,
   type DeepcodingSettings,
   type ReasoningEffort,
@@ -42,7 +40,7 @@ import {
   listOpenRouterModels,
   type OpenRouterModel,
 } from "colmena-core";
-import { getNonce, isAllowedExternalUrl } from "./utils.js";
+import { getNonce } from "./utils.js";
 import { planToolTab } from "./tool-tabs.js";
 
 const PERMISSION_MODE_KEY = "colmena.permissionMode";
@@ -132,10 +130,7 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
             }
           ),
       }),
-      createOpenAIClient: withPlusSubscription(
-        () => this.resolveCurrentSettings(),
-        (connection) => this.createOpenAIClient(connection)
-      ),
+      createOpenAIClient: () => this.createOpenAIClient(),
       getResolvedSettings: () => this.resolveCurrentSettings(),
       renderMarkdown: (text) => this.md.render(text),
       onUserMessage: (message) => {
@@ -171,7 +166,6 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
           sessionId: entry.id,
           status: entry.status,
           planMode: entry.planMode === true,
-          pluginRateLimitedTool: entry.pluginRateLimitedTool ?? null,
           askPermissions: entry.askPermissions,
           processes: this.serializeProcesses(entry.processes),
           tokenTelemetry: this.buildTokenTelemetry(entry),
@@ -259,7 +253,6 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
           void webviewView.webview.postMessage(message);
         }
       },
-      undefined,
       {
         openExternal: (url) => Promise.resolve(vscode.env.openExternal(vscode.Uri.parse(url))),
         pickModel: (models, suggested) => pickOpenRouterModel(models, suggested),
@@ -310,13 +303,6 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
 
       if (msg?.type === "chooseModel") {
         await this.chooseModel();
-        return;
-      }
-
-      if (msg?.type === "openExternal") {
-        if (isAllowedExternalUrl(msg.url)) {
-          await vscode.env.openExternal(vscode.Uri.parse(msg.url));
-        }
         return;
       }
 
@@ -489,8 +475,6 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
           () => respond(false)
         );
       }
-      if (msg.type === "openExternal" && isAllowedExternalUrl(msg.url))
-        void vscode.env.openExternal(vscode.Uri.parse(msg.url));
     });
     return panel;
   }
@@ -548,7 +532,6 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
           type: "sessionStatus",
           sessionId: activeSessionId,
           status: activeSession.status,
-          pluginRateLimitedTool: activeSession.pluginRateLimitedTool ?? null,
           askPermissions: activeSession.askPermissions,
           processes: this.serializeProcesses(activeSession.processes),
           tokenTelemetry: this.buildTokenTelemetry(activeSession),
@@ -587,7 +570,6 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
         type: "sessionStatus",
         sessionId,
         status: session.status,
-        pluginRateLimitedTool: session.pluginRateLimitedTool ?? null,
         askPermissions: session.askPermissions,
         processes: this.serializeProcesses(session.processes),
         tokenTelemetry: this.buildTokenTelemetry(session),
@@ -596,7 +578,7 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
     this.showSessionsList();
   }
 
-  private createOpenAIClient(context: OpenAIConnectionContext): {
+  private createOpenAIClient(): {
     client: OpenAI | null;
     apiKey?: string;
     model: string;
@@ -608,13 +590,8 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
     webSearchTool?: string;
     deepseekSearchApiEnabled?: boolean;
     env?: Record<string, string>;
-    machineId?: string;
-    plusApiKey?: string;
-    usingPlus: boolean;
-    configurationError?: string;
   } {
     const settings = this.resolveCurrentSettings();
-    const { plusApiKey, connection } = context;
 
     const {
       model,
@@ -626,8 +603,7 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
       deepseekSearchApiEnabled,
       env,
     } = settings;
-    const { apiKey, baseURL } = connection;
-    const machineId = vscode.env.machineId;
+    const { apiKey, baseURL } = settings;
 
     if (!apiKey) {
       return {
@@ -642,10 +618,6 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
         webSearchTool,
         deepseekSearchApiEnabled,
         env,
-        machineId,
-        plusApiKey,
-        usingPlus: connection.usingPlus,
-        configurationError: connection.configurationError,
       };
     }
 
@@ -666,10 +638,6 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
       webSearchTool,
       deepseekSearchApiEnabled,
       env,
-      machineId,
-      plusApiKey,
-      usingPlus: connection.usingPlus,
-      configurationError: connection.configurationError,
     };
   }
 

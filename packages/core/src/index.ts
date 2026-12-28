@@ -13,13 +13,7 @@ export {
   type HeldProjectSetting,
   type ProjectTrust,
 } from "./project-trust";
-export {
-  resolveApiKeySetup,
-  submitApiKey,
-  verifyAndSavePlusKey,
-  type ApiKeySetup,
-  type PlusSetupDependencies,
-} from "./api-key-setup";
+export { resolveApiKeySetup, submitApiKey, type ApiKeySetup } from "./api-key-setup";
 export {
   resolveCurrentSettings,
   resolveSettings,
@@ -39,8 +33,6 @@ export {
   getUserSettingsPath,
   getProjectSettingsPath,
   getDefaultSettingsTarget,
-  readDeepcodePlusApiKey,
-  readDeepcodePlusSettings,
   getDefaultContextWindow,
   getDefaultAutoCompactWindow,
   DEFAULT_MODEL,
@@ -66,8 +58,6 @@ export type {
   PermissionSettingsEdit,
 } from "./permission-settings";
 export type {
-  DeepcodePlusSettings,
-  SubscriptionPlan,
   DeepcodingSettings,
   ExperimentalSettings,
   ResolvedExperimentalSettings,
@@ -148,7 +138,6 @@ export type {
   ProcessTimeoutControl,
   BackgroundProcessCompletion,
   ToolExecutionFollowUpMessage,
-  PluginRateLimitedTool,
   SharpLoader,
 } from "./common/tool-types";
 
@@ -159,7 +148,6 @@ export { handleReadImageTool } from "./tools/read-image-handler";
 export { handleWriteTool } from "./tools/write-handler";
 export { handleEditTool } from "./tools/edit-handler";
 export { handleUpdatePlanTool } from "./tools/update-plan-handler";
-export { handleUnderstandImageTool } from "./tools/understand-image-handler";
 export { handleWebSearchTool } from "./tools/web-search-handler";
 export { handleAskUserQuestionTool } from "./tools/ask-user-question-handler";
 
@@ -179,12 +167,7 @@ export {
 export type { McpServerStatus } from "./mcp/mcp-manager";
 
 // Common utilities
-export {
-  createOpenAIClient,
-  createOpenAIClientFactory,
-  resolveOpenAIConnection,
-  DEEPCODE_PLUS_BASE_URL,
-} from "./common/openai-client";
+export { createOpenAIClient, createOpenAIClientFactory } from "./common/openai-client";
 export { buildThinkingRequestOptions } from "./common/openai-thinking";
 export { readTextFileWithMetadata, writeTextFile, buildDiffPreview, ensureParentDirectory } from "./common/file-utils";
 export { normalizeFilePath, getSnippet, clearSessionState, recordFileState, getFileState } from "./common/state";
@@ -247,16 +230,6 @@ export type {
 // State types
 export type { FileState, FileSnippet, FileLineEnding } from "./common/state";
 export type { FileReadMetadata } from "./common/file-utils";
-
-export {
-  checkPlusSubscription,
-  getPlusApiKeyRegion,
-  withPlusSubscription,
-  normalizePlusApiKey,
-  resolveEffectivePlusSettings,
-  writeDeepcodePlusApiKey,
-} from "./common/plus-subscription";
-export type { PlusSubscriptionStatus, OpenAIConnection, OpenAIConnectionContext } from "./common/plus-subscription";
 
 export { getDiffDetails, getDiffFilePath, parseLegacyDiffPreview } from "./common/diff-preview";
 export type { DiffDetails, DiffLine } from "./common/diff-preview";

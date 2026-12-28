@@ -59,7 +59,7 @@ The following are all the top-level fields supported in `settings.json`, along w
 | `pricing` | object | Per-model prices (USD per 1M tokens) overriding the built-in DeepSeek prices |
 | `qualityGate` | object | Static and security review of the lines the agent changed, after each turn (see [quality_en.md](./quality_en.md)) |
 | `verificationGate` | object | Require the project's own checks to pass after the agent edits code; `checkOnEdit` type-checks each TypeScript file right after it is edited (see [quality_en.md](./quality_en.md)) |
-| `sandbox` | object | Sandbox for the agent's commands on Linux: `enabled` (default `true`), `allowWrite` and `allowRead` to add folders or files; user settings only (see [permission_en.md](./permission_en.md#command-sandbox)) |
+| `sandbox` | object | Sandbox for the agent's commands on Linux and macOS: `enabled` (default `true`), `allowWrite` and `allowRead` to add folders or files, and `allowLocalhost` (macOS, default `false`) to let commands without the network reach `localhost`; user settings only (see [permission_en.md](./permission_en.md#command-sandbox)) |
 | `qualityReport` | object | Save a quality report after each task that changed files (see [quality_en.md](./quality_en.md)) |
 | `subagents` | object | Read-only subagents to review, plan, debug or explore: `enabled`, `reviewModel`, `planModel`, `debugModel`, `exploreModel`, `autoReview` (`enabled`, `minFiles`, `minLines`) for the automatic review of large changes, `autoDebug` for a check that keeps failing, and `autoPlan` to ask for a plan before a large task (off by default). Custom subagents are not set here: they are files in `.colmena/agents/` (see [quality_en.md](./quality_en.md#custom-subagents)) |
 
@@ -187,7 +187,7 @@ Controls whether the current model is treated as a multimodal model that accepts
 | --------- | --------------------------------------------------------------------------- |
 | `default` | Inferred from the built-in known-model list (default)                       |
 | `on`      | Always treat the model as multimodal, images are sent inline as `image_url` |
-| `off`     | Always treat the model as non-multimodal, images are read on demand via UnderstandImage tool |
+| `off`     | Always treat the model as non-multimodal: it never receives images          |
 
 Use this to override the default detection when your model is not in the known-model list, or when its actual capability differs from the default.
 
@@ -247,7 +247,7 @@ The script receives a search query as an argument and outputs results in JSON fo
 
 Colmena supports the latest [DeepSeek official web search API](https://api-docs.deepseek.com/guides/search). Set `deepseekSearchApiEnabled: true` to enable it when the `BASE_URL` is `https://api.deepseek.com`. According to the official documentation as of October 30, 2026, web search is billed per request, rather than by tokens or the number of results returned, at $0.75 per 1,000 successful requests.
 
-`deepseekSearchApiEnabled` defaults to `true`. A script set in `webSearchTool` takes precedence. The upstream DeepCode search service, which receives the query, is used only when a DeepCode Plus key is configured; without one, and with DeepSeek search disabled or another API address, WebSearch reports that it is not configured.
+`deepseekSearchApiEnabled` defaults to `true`. A script set in `webSearchTool` takes precedence. With DeepSeek search disabled or another API address, and no script, WebSearch reports that it is not configured: the query is sent nowhere else.
 
 #### `enabledSkills` — Skill Enablement
 
@@ -302,7 +302,7 @@ Set to `true` to enable detailed debug logging (default `false`), useful for tro
 
 Colmena sends no usage reports. Deep Code, the project it comes from, sent one to its own service on every request, with a machine identifier that included the computer's host name; Colmena removed it. The setting is still accepted so older settings files stay valid, and it has no effect.
 
-Only two tools may contact the upstream DeepCode service, and only with a DeepCode Plus key configured: WebSearch, as a last resort after a `webSearchTool` script and DeepSeek search, and UnderstandImage, which analyzes images for models that cannot read them and is not offered without that key.
+Since 0.9.7 Colmena does not contact the original Deep Code's service for anything either (see [DeepCode Plus is no longer used](#deepcode-plus-is-no-longer-used)).
 
 ## Environment Variable Priority
 
@@ -378,29 +378,14 @@ History contains submitted user text only, excluding generated summaries, tool-i
 - The size is checked after every append. When it exceeds the limit, the oldest records are removed to retain about 80% of the limit. The newest record is always kept, even if that record alone exceeds the limit.
 - Project settings override user settings per field. Existing sessions are not automatically copied into global history; resuming a session makes its user input searchable.
 
-## Colmena PLUS subscription and LLM routing
+## DeepCode Plus is no longer used
 
-Configure PLUS separately in `~/.deepcode-plus/settings.json`:
-
-```json
-{
-  "subscriptionPlan": "default",
-  "env": { "PLUS_API_KEY": "sk-..." }
-}
-```
-
-`subscriptionPlan` accepts `default`, `on`, or `off`; missing or invalid values use `default`. The regular connection retains the user/project/environment precedence described above.
-
-- `default`: If you have a DeepCode Plus subscription, it's considered `on`; otherwise, it's considered `off`.
-- `on`: Use the PLUS key, without a subscription check. A missing PLUS key produces an explicit error without falling back.
-- `off`: Always use the regular connection without checking the subscription.
-
-You can also set `env.PLUS_API_KEY` in user-level or project-level `settings.json`. The built-in image and video generation skills still read only the separate Plus settings file. The CLI also supports `colmena --plus`, which prompts you to enter your DeepCode Plus API Key. After successful verification, the key is saved to `~/.deepcode-plus/settings.json`.
+DeepCode Plus was the original Deep Code's paid service, run by someone else. Up to 0.9.6, with a key for it, Colmena could send that service the conversation with the model, web searches and images, and checked the subscription before every answer. Since 0.9.7 it is never used: `colmena --plus`, the UnderstandImage tool and the image and video generation skills that depended on it are gone. If a `PLUS_API_KEY` or the `~/.deepcode-plus/settings.json` file is left over, Colmena ignores it, still treats it as a secret, and `colmena --doctor` tells you so you can delete it.
 
 ## Configuration diagnostics
 
 Run `colmena --doctor` to check configuration, API access, and the installation environment. Use `colmena --doctor -s ./settings.json` to diagnose a specific settings file.
 
-The report lists configuration paths, load status, effective values, and their sources, including DeepCode Plus settings. Keys and custom environment values are hidden. Diagnostics do not change settings or install updates.
+The report lists configuration paths, load status, effective values, and their sources. Keys and custom environment values are hidden. Diagnostics do not change settings or install updates.
 
 Results use `PASS`, `WARN`, `FAIL`, and `SKIP`. The exit code is 1 if any check fails, otherwise 0; warnings can still mean a check could not be completed. The command works without a TTY and cannot be combined with `--json` or conversation options.

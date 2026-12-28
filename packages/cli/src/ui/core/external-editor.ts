@@ -1,3 +1,4 @@
+import { childProcessEnv } from "colmena-core/common/child-env";
 import { spawn } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -22,6 +23,7 @@ export async function editInExternalEditor(
               cwd,
               stdio: "inherit",
               shell: false,
+              env: childProcessEnv(process.env),
             });
           child.once("error", reject);
           child.once("exit", (code, signal) => {

@@ -60,7 +60,7 @@ const AppContainer: React.FC<{
     try {
       return resolveApiKeySetup(settings, trace);
     } catch {
-      // Let App report an invalid existing Plus configuration as usual.
+      // Let App report an invalid existing configuration as usual.
       return null;
     }
   });

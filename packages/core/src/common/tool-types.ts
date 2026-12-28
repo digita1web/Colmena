@@ -22,10 +22,6 @@ export type OpenAIClientResult = {
   webSearchTool?: string;
   deepseekSearchApiEnabled?: boolean;
   env?: Record<string, string>;
-  machineId?: string;
-  plusApiKey?: string;
-  usingPlus?: boolean;
-  configurationError?: string;
 };
 
 export type ToolCall = {
@@ -36,8 +32,6 @@ export type ToolCall = {
     arguments: string;
   };
 };
-
-export type PluginRateLimitedTool = "UnderstandImage" | "WebSearch";
 
 export type SharpLoader = () => Promise<typeof sharp>;
 
@@ -55,7 +49,6 @@ export type ToolExecutionContext = {
   onBackgroundProcessComplete?: (completion: BackgroundProcessCompletion) => void;
   onBeforeFileMutation?: (filePath: string) => void;
   onAfterFileMutation?: (filePath: string) => void;
-  onPluginRateLimitExceeded?: (tool: PluginRateLimitedTool) => void;
   onLoadSkill?: (skillName: string) => Promise<ToolExecutionResult>;
   onRunSubagent?: (request: SubagentRequest) => Promise<ToolExecutionResult>;
   onStartBackgroundSubagent?: (request: SubagentRequest, done: () => void) => BackgroundSubagentStart;
@@ -74,7 +67,6 @@ export type ToolExecutionHooks = {
   onBackgroundProcessComplete?: (completion: BackgroundProcessCompletion) => void;
   onBeforeFileMutation?: (filePath: string) => void;
   onAfterFileMutation?: (filePath: string) => void;
-  onPluginRateLimitExceeded?: (tool: PluginRateLimitedTool) => void;
   onLoadSkill?: (skillName: string) => Promise<ToolExecutionResult>;
   onRunSubagent?: (request: SubagentRequest) => Promise<ToolExecutionResult>;
   onStartBackgroundSubagent?: (request: SubagentRequest, done: () => void) => BackgroundSubagentStart;

@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
 import vm from "node:vm";
-import { resolveCurrentSettings, verifyAndSavePlusKey, type PlusSetupDependencies } from "colmena-core";
+import { resolveCurrentSettings } from "colmena-core";
 import { ApiKeySetupController } from "../api-key-setup.js";
 
 test("standalone setup page preserves paste shortcuts and handles Escape without sending a chat message", () => {
@@ -65,7 +65,7 @@ test("standalone setup page preserves paste shortcuts and handles Escape without
   );
 });
 
-function setup(t: TestContext, checkSubscription?: PlusSetupDependencies["checkSubscription"]) {
+function setup(t: TestContext) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "deepcode-vscode-key-"));
   const project = path.join(home, "project");
   const user = path.join(home, ".colmena/settings.json");
@@ -85,11 +85,7 @@ function setup(t: TestContext, checkSubscription?: PlusSetupDependencies["checkS
   const sent: unknown[] = [];
   const controller = new ApiKeySetupController(
     (trace) => resolveCurrentSettings(project, undefined, trace),
-    (message) => sent.push(message),
-    (value, signal) =>
-      verifyAndSavePlusKey(value, signal, {
-        checkSubscription: checkSubscription ?? (async () => assert.fail("unexpected probe")),
-      })
+    (message) => sent.push(message)
   );
   const action = (action: string, key?: string) => controller.handle({ action, key });
   return { user, plus, project, sent, controller, action };
@@ -119,66 +115,16 @@ test("webview saves an ordinary key outside chat, preserving existing user setti
   assert.equal(resolveCurrentSettings(project).apiKey, "sk-regular");
 });
 
-for (const size of [24, 26]) {
-  test(`webview confirms Plus suffix length ${size} before verifying and writing`, async (t) => {
-    const calls: string[] = [];
-    const { controller, sent, action, user, plus } = setup(t, async (key) => {
-      calls.push(key);
-      return "full ability";
-    });
-    const value = "sk-" + "x".repeat(size);
-    controller.start();
-    await action("submit", " " + value + " ");
-    assert.match(JSON.stringify(sent.at(-1)), /enable a DeepCode Plus subscription API Key/);
-    await action("back");
-    await action("confirm");
-    assert.equal(calls.length, 0);
-    assert.equal(fs.existsSync(plus), false);
-    await action("submit", value);
-    await Promise.all([action("confirm"), action("confirm")]);
-    assert.deepEqual(calls, [value]);
-    assert.deepEqual(JSON.parse(fs.readFileSync(plus, "utf8")), { env: { PLUS_API_KEY: value } });
-    assert.equal(fs.existsSync(user), false);
-    assert.doesNotMatch(JSON.stringify(sent), /sk-xxx/);
-    assert.deepEqual(sent.slice(-2), [
-      { type: "apiKeySetup", step: "verifying" },
-      { type: "apiKeySetup", step: "done" },
-    ]);
-    const count = sent.length;
-    assert.equal(controller.start(), false);
-    assert.equal(sent.length, count);
-  });
-}
-
-test("webview cancellation, failure and disposal never save Plus keys or deliver stale results", async (t) => {
-  let release!: () => void;
-  let checks = 0;
-  const { controller, sent, action, user, plus } = setup(t, async () => {
-    if (++checks === 2) return "api only";
-    await new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    return "full ability";
-  });
-  const submit = () => action("submit", "sk-" + "y".repeat(24));
+test("a key that looks like a DeepCode Plus key is saved as the ordinary key: Plus is gone", async (t) => {
+  const { controller, sent, action, user, plus, project } = setup(t);
+  const value = "sk-" + "x".repeat(26);
   controller.start();
-  await submit();
-  const first = action("confirm");
-  await action("back");
-  release();
-  await first;
-  assert.deepEqual(sent.at(-1), { type: "apiKeySetup", step: "input" });
-  await submit();
-  await action("confirm");
-  assert.match(JSON.stringify(sent.at(-1)), /cannot use DeepCode Plus/);
-  await submit();
-  const last = action("confirm");
-  const count = sent.length;
-  controller.dispose();
-  release();
-  await last;
-  assert.equal(sent.length, count);
-  assert.equal(fs.existsSync(plus) || fs.existsSync(user), false);
+  await action("submit", value);
+  assert.deepEqual(sent.at(-1), { type: "apiKeySetup", step: "done" });
+  assert.equal(resolveCurrentSettings(project).apiKey, value);
+  assert.equal(fs.existsSync(plus), false);
+  assert.ok(fs.existsSync(user));
+  assert.doesNotMatch(JSON.stringify(sent), /DeepCode Plus|sk-xxx/);
 });
 
 test("skipping survives ready events and never writes a key", async (t) => {
@@ -210,7 +156,6 @@ function providerSetup(t: TestContext, options: { signInFails?: boolean; pick?: 
   const controller = new ApiKeySetupController(
     (trace) => resolveCurrentSettings(base.project, undefined, trace),
     (message) => base.sent.push(message),
-    undefined,
     {
       openExternal: async (url) => {
         opened.push(url);

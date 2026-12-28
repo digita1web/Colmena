@@ -206,6 +206,7 @@ function planLaunch(
       cwd,
       allowWrite: policy.readOnlyProject ? [] : policy.allowWrite,
       allowRead: policy.allowRead,
+      allowLocalhost: policy.allowLocalhost,
       envNames: Object.keys(env),
       env,
       pathValue: env.PATH ?? "",

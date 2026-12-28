@@ -35,15 +35,15 @@ npm workspaces monorepo under `packages/`:
 ## Architecture Overview
 
 - `@vegamo/deepcode-cli` (Ink TUI) drives the LLM loop via `SessionManager` (`@vegamo/deepcode-core`) over a 180s keep-alive `createOpenAIClientFactory()`.
-- Built-in tools (10): `bash`, `read`, `write`, `edit`, `skill`, `AskUserQuestion`, `UpdatePlan`, `WebSearch`, `ReadImage`, `UnderstandImage`. `read`/`write` return a `snippet_id`; `edit` requires it, and edit/write results include diff previews. `bash` bounds output; `run_in_background` detaches work; new files follow Git `eol`.
+- Built-in tools include `bash`, `read`, `write`, `edit`, `skill`, `AskUserQuestion`, `UpdatePlan`, `WebSearch`, `ReadImage`. `read`/`write` return a `snippet_id`; `edit` requires it, and edit/write results include diff previews. `bash` bounds output; `run_in_background` detaches work; new files follow Git `eol`.
 - 12 permission scopes with session-only grants; `/permissions` edits settings, and model dialogs choose user/project scope. `addWorkingDirs` extends the workspace; file history enables undo.
 - Default model `deepseek-flash`; `/model` offers `deepseek-v4-pro`, `deepseek-v4-flash`, `deepseek-v4-flash-vision-exp` with thinking effort `max`/`high`/`low`/off.
-- PLUS (`common/plus-subscription.ts`): `~/.deepcode-plus/settings.json` stores `subscriptionPlan` (`default`/`on`/`off`) and `env.PLUS_API_KEY` (`sk-` + 24/26 chars). 24-char keys use `deepcode.vegamo.cn`, 26-char use `www.deepcodeplus.com` (LLM `chat.deepcodeplus.com`); shared by web search, image understanding, and telemetry. Configure via `--plus`.
+- DeepCode Plus (the original Deep Code's paid service) was removed in 0.9.7: no `--plus`, no UnderstandImage, nothing is sent to deepcodeplus.com or deepcode.vegamo.cn. A leftover `PLUS_API_KEY` is ignored but still treated as a secret.
 - Sessions persist as JSONL with auto-generated titles mirrored in the terminal title. Compaction uses `autoCompactWindow`, `retainRatio` (default 0.16) or `retainTokens`; `/compact` runs it.
 - New CLI options: `--doctor`, `-s/--settings`, `--session-id`, `--json` (with `-x`); new commands: `/permissions`, `/compact`; Plan Mode gates writes behind `<proposed_plan>`.
 
 ## Agent-Specific Instructions
 
 - AGENTS.md loads from `./.deepcode/AGENTS.md`, `./AGENTS.md`, then `~/.deepcode/AGENTS.md` (first wins).
-- Skills load from `./.deepcode/skills`, `./.agents/skills`, or `~` equivalents via the `skill` tool. Bundled: `deepcode-self-refer`, `image-generator`, `video-generator` (+`references/`, `scripts/`), `skill-digester`, `skill-writer`.
+- Skills load from `./.deepcode/skills`, `./.agents/skills`, or `~` equivalents via the `skill` tool. Bundled: `colmena-self-refer` (+`references/`), `skill-digester`, `skill-writer` and the quality skills.
 - File references: `@path/to/file`.

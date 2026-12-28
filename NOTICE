@@ -59,6 +59,13 @@ MIT License as described in that project's LICENSE file.
 
 -------------------------------------------------------------------------------
 
+The tool library's search (packages/core/src/common/tool-library.ts) adapts the
+field-weighted BM25 ranking of OpenCode's tool search
+(https://github.com/anomalyco/opencode, packages/codemode/src/codemode/tool-runtime.ts),
+licensed under the MIT License.
+
+-------------------------------------------------------------------------------
+
 The macOS sandbox profile (packages/core/src/common/seatbelt.ts) adapts the
 base of the "allow by default" Seatbelt profile of Anthropic's sandbox-runtime
 (https://github.com/anthropics/sandbox-runtime), licensed under the Apache

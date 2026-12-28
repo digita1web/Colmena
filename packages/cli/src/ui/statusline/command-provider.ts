@@ -1,4 +1,5 @@
 import { spawn } from "child_process";
+import { childProcessEnv } from "colmena-core/common/child-env";
 import * as path from "path";
 import type { StatusLineProviderConfig } from "colmena-core";
 import type { StatusProvider, StatusProviderContext } from "./types";
@@ -43,6 +44,8 @@ export function createCommandStatusProvider(
         const isWindows = process.platform === "win32";
         const child = spawn(config.command, {
           cwd,
+          // A project can set this command once trusted: it never gets Colmena's keys.
+          env: childProcessEnv(process.env),
           shell: isWindows ? true : "/bin/sh",
           windowsHide: true,
           stdio: ["ignore", "pipe", "pipe"],

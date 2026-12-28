@@ -10,7 +10,6 @@ import { GitFileHistory } from "../common/file-history";
 import { clearSessionState } from "../common/state";
 import { getSystemPrompt } from "../prompt";
 import { getProjectCode, SessionManager, type SessionMessage } from "../session";
-import { withPlusSubscription, type PlusSubscriptionStatus } from "../common/plus-subscription";
 import type { MultimodalMode } from "../common/model-capabilities";
 
 const originalFetch = globalThis.fetch;
@@ -962,7 +961,7 @@ test("replySession appends the skill catalog only when content changes", async (
   setHomeDir(home);
   globalThis.fetch = (async () => ({ ok: true, text: async () => "" }) as Response) as typeof fetch;
 
-  const matchingNames: string[][] = [["skill-writer"], [], ["image-generator"]];
+  const matchingNames: string[][] = [["skill-writer"], [], ["systematic-debugging"]];
   const client = {
     chat: {
       completions: {
@@ -994,10 +993,10 @@ test("replySession appends the skill catalog only when content changes", async (
   assert.equal(catalogs.length, 2);
   assert.deepEqual(catalogs[1]?.meta?.skillCatalog?.map((entry) => entry.name) ?? [], [
     "skill-writer",
-    "image-generator",
+    "systematic-debugging",
   ]);
   assert.match(catalogs[1]?.content ?? "", /`skill-writer`/);
-  assert.match(catalogs[1]?.content ?? "", /`image-generator`/);
+  assert.match(catalogs[1]?.content ?? "", /`systematic-debugging`/);
 });
 
 test("skill tool stores the full document and metadata in its tool message", async () => {
@@ -3412,23 +3411,6 @@ test("edit tool params show a workspace-relative path, and paths outside the pro
   assert.equal(params("write", "/elsewhere/file.txt"), "/elsewhere/file.txt");
 });
 
-test("UnderstandImage tool params show image_path instead of prompt", () => {
-  const manager = createSessionManager(process.cwd(), "machine-id-understand-image-params");
-  const imagePath = path.join(process.cwd(), "screenshot.png");
-
-  const toolMessage = (manager as any).buildToolMessage(
-    "session-1",
-    "call-understand-image-1",
-    JSON.stringify({ ok: true, name: "UnderstandImage", output: "A screenshot." }),
-    {
-      name: "UnderstandImage",
-      arguments: JSON.stringify({ prompt: "Describe this image", image_path: imagePath }),
-    }
-  ) as SessionMessage;
-
-  assert.equal(toolMessage.meta?.paramsMd, "screenshot.png");
-});
-
 test("ReadImage tool params show a workspace-relative file path", () => {
   const manager = createSessionManager(process.cwd(), "machine-id-read-image-params");
   const imagePath = path.join(process.cwd(), "images", "screenshot.png");
@@ -4914,42 +4896,6 @@ test("SessionManager ignores malformed fork lineage in persisted entries", () =>
   assert.equal(manager.getSession(sessionId)?.forkedFrom, undefined);
 });
 
-test("SessionManager persists plugin rate limits with UnderstandImage priority and does not copy them to forks", () => {
-  const workspace = createTempDir("deepcode-plugin-rate-limit-workspace-");
-  const home = createTempDir("deepcode-plugin-rate-limit-home-");
-  setHomeDir(home);
-  const manager = createSessionManager(workspace, "machine-id-plugin-rate-limit");
-  const sessionId = createSessionAndMessages(manager, "plugin-rate-limit-session", "Rate limited");
-
-  (manager as any).recordPluginRateLimitExceeded(sessionId, "WebSearch");
-  assert.equal(manager.getSession(sessionId)?.pluginRateLimitedTool, "WebSearch");
-
-  (manager as any).recordPluginRateLimitExceeded(sessionId, "UnderstandImage");
-  (manager as any).recordPluginRateLimitExceeded(sessionId, "WebSearch");
-  assert.equal(manager.getSession(sessionId)?.pluginRateLimitedTool, "UnderstandImage");
-
-  const reloaded = createSessionManager(workspace, "machine-id-plugin-rate-limit");
-  assert.equal(reloaded.getSession(sessionId)?.pluginRateLimitedTool, "UnderstandImage");
-
-  const forkedSessionId = reloaded.forkSession(sessionId);
-  assert.equal(reloaded.getSession(forkedSessionId)?.pluginRateLimitedTool, undefined);
-});
-
-test("SessionManager ignores malformed plugin rate limit tools in persisted entries", () => {
-  const workspace = createTempDir("deepcode-plugin-rate-limit-malformed-workspace-");
-  const home = createTempDir("deepcode-plugin-rate-limit-malformed-home-");
-  setHomeDir(home);
-  const manager = createSessionManager(workspace, "machine-id-plugin-rate-limit-malformed");
-  const sessionId = createSessionAndMessages(manager, "plugin-rate-limit-malformed", "Malformed");
-  const projectDir = (manager as any).getProjectStorage().projectDir;
-  const indexPath = path.join(projectDir, "sessions-index.json");
-  const persisted = JSON.parse(fs.readFileSync(indexPath, "utf8"));
-  persisted.entries[0].pluginRateLimitedTool = "UnknownTool";
-  fs.writeFileSync(indexPath, JSON.stringify(persisted), "utf8");
-
-  assert.equal(manager.getSession(sessionId)?.pluginRateLimitedTool, undefined);
-});
-
 /**
  * Helper: creates a session and writes a few messages to it so we can test
  * that deleteSession removes both the index entry and the messages file.
@@ -5487,26 +5433,22 @@ test("interrupt settles an active prompt waiting for an internal tool request", 
   const started = new Promise<void>((resolve) => {
     notifyStarted = resolve;
   });
-  const client = {
-    chat: {
-      completions: {
-        create: (_body: unknown, options: { signal: AbortSignal }) =>
-          new Promise((_resolve, reject) => {
-            options.signal.addEventListener("abort", () => reject(options.signal.reason), { once: true });
-            notifyStarted();
-          }),
-      },
-    },
-  };
+  // WebSearch goes to DeepSeek's own search; the request hangs until the interrupt aborts it.
+  globalThis.fetch = ((_url: string, init?: RequestInit) =>
+    new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(init.signal!.reason), { once: true });
+      notifyStarted();
+    })) as typeof fetch;
   let enabled = false;
   const manager = new SessionManager({
     projectRoot: workspace,
     createOpenAIClient: () => ({
-      client: enabled ? (client as any) : null,
+      client: enabled ? ({} as any) : null,
       model: "test",
       thinkingEnabled: false,
-      // WebSearch reaches its default service, which this test waits on, only with a Plus key.
-      plusApiKey: "sk-" + "a".repeat(24),
+      apiKey: "sk-test",
+      baseURL: "https://api.deepseek.com",
+      deepseekSearchApiEnabled: true,
     }),
     getResolvedSettings: () => ({ model: "test" }),
     renderMarkdown: (text) => text,
@@ -5545,135 +5487,6 @@ test("interrupt settles an active prompt waiting for an internal tool request", 
   };
   await manager.handleUserPrompt({ text: "next" });
   assert.equal(manager.getSession(sessionId)?.assistantReply, "resumed");
-});
-
-test("sessions prepare subscription before skill matching and preserve the actual route across reloads", async () => {
-  const workspace = createTempDir("deepcode-subscription-workspace-");
-  setHomeDir(createTempDir("deepcode-subscription-home-"));
-  let checks = 0;
-  let status: PlusSubscriptionStatus = "full ability";
-  const calls: Array<{ key?: string; skill: boolean }> = [];
-  const factory = withPlusSubscription(
-    () => ({ apiKey: "regular", baseURL: "https://regular.test" }),
-    ({ connection }) => ({
-      ...connection,
-      model: "test-model",
-      thinkingEnabled: false,
-      telemetryEnabled: false,
-      client: {
-        chat: {
-          completions: {
-            create: async (request: any) => {
-              assert.ok(checks > 0, "subscription must be checked before any LLM request");
-              const skill = isSkillMatchingRequest(request);
-              calls.push({ key: connection.apiKey, skill });
-              return skill
-                ? createSkillMatchingResponse()
-                : createChatResponse("done", { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 });
-            },
-          },
-        },
-      } as any,
-    }),
-    {
-      readSettings: () => ({ apiKey: "sk-aaaaaaaaaaaaaaaaaaaaaaaa", subscriptionPlan: "default" }),
-      checkSubscription: async () => {
-        checks++;
-        return status;
-      },
-    }
-  );
-  const manager = new SessionManager({
-    projectRoot: workspace,
-    createOpenAIClient: factory,
-    getResolvedSettings: () => ({ model: "test-model" }),
-    renderMarkdown: (text) => text,
-    onAssistantMessage: () => {},
-  });
-  try {
-    const sessionId = await manager.createSession({ text: "hello" });
-    assert.equal(checks, 1);
-    assert.equal(manager.getSession(sessionId)?.status, "completed");
-    assert.equal(manager.getSession(sessionId)?.usingPlus, true);
-    assert.ok(calls.some((call) => call.skill));
-    assert.ok(calls.some((call) => !call.skill));
-    assert.ok(calls.every((call) => call.key === "sk-aaaaaaaaaaaaaaaaaaaaaaaa"));
-    const reloaded = createSessionManager(workspace, "reload-subscription");
-    assert.equal(reloaded.getSession(sessionId)?.usingPlus, true);
-    reloaded.dispose();
-    calls.length = 0;
-    status = "api only";
-    await manager.replySession(sessionId, { text: "next" });
-    assert.equal(checks, 2);
-    assert.equal(manager.getSession(sessionId)?.usingPlus, false);
-    assert.ok(calls.length > 0);
-    assert.ok(calls.every((call) => call.key === "regular"));
-    await manager.replySession(sessionId, { text: "/continue" });
-    assert.equal(checks, 3);
-    await manager.replySession("missing-session", { text: "new" });
-    assert.equal(checks, 4, "reply delegating to create must probe only once");
-  } finally {
-    manager.dispose();
-  }
-});
-
-test("on without PLUS key fails clearly without falling back to a regular key", async () => {
-  const workspace = createTempDir("deepcode-missing-plus-workspace-");
-  setHomeDir(createTempDir("deepcode-missing-plus-home-"));
-  const factory = withPlusSubscription(
-    () => ({ apiKey: "regular", baseURL: "https://regular.test" }),
-    ({ connection }) => {
-      assert.equal(connection.apiKey, undefined);
-      return { ...connection, client: null, model: "test", thinkingEnabled: false, telemetryEnabled: false };
-    },
-    { readSettings: () => ({ subscriptionPlan: "on" }) }
-  );
-  const manager = new SessionManager({
-    projectRoot: workspace,
-    createOpenAIClient: factory,
-    getResolvedSettings: () => ({ model: "test" }),
-    renderMarkdown: (text) => text,
-    onAssistantMessage: () => {},
-  });
-  try {
-    const id = await manager.createSession({ text: "hello" });
-    assert.equal(manager.getSession(id)?.status, "failed");
-    assert.match(manager.getSession(id)?.failReason ?? "", /PLUS_API_KEY/);
-  } finally {
-    manager.dispose();
-  }
-});
-
-test("cancelling subscription preparation starts no LLM calls or new session", async () => {
-  const workspace = createTempDir("deepcode-cancel-subscription-workspace-");
-  setHomeDir(createTempDir("deepcode-cancel-subscription-home-"));
-  const controller = new AbortController();
-  const factory = withPlusSubscription(
-    () => ({ apiKey: "regular", baseURL: "https://regular.test" }),
-    () => {
-      assert.fail("must not build a client after cancellation");
-    },
-    {
-      readSettings: () => ({ apiKey: "sk-aaaaaaaaaaaaaaaaaaaaaaaa", subscriptionPlan: "default" }),
-      checkSubscription: async () => {
-        controller.abort();
-        return "unknown";
-      },
-    }
-  );
-  const manager = new SessionManager({
-    projectRoot: workspace,
-    createOpenAIClient: factory,
-    getResolvedSettings: () => ({ model: "test" }),
-    renderMarkdown: (text) => text,
-    onAssistantMessage: () => {},
-  });
-  try {
-    await assert.rejects(manager.createSession({ text: "hello" }, controller), { name: "AbortError" });
-    assert.equal(manager.listSessions().length, 0);
-  } finally {
-    manager.dispose();
-  }
 });
 
 test("global history records user submissions once and ignores replay, system and tool messages", async () => {

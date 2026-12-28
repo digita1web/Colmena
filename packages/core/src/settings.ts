@@ -17,12 +17,12 @@ import {
   type VerificationGateConfig,
 } from "./common/verification-gate";
 import { resolveSandbox, type ResolvedSandbox, type SandboxConfig } from "./common/sandbox";
-import { normalizePlusApiKey } from "./common/plus-subscription";
 
 export type DeepcodingEnv = Record<string, string | undefined> & {
   MODEL?: string;
   BASE_URL?: string;
   API_KEY?: string;
+  /** DeepCode Plus's key, no longer used since 0.9.7; still treated as a secret if left in settings. */
   PLUS_API_KEY?: string;
   TEMPERATURE?: string;
   THINKING_ENABLED?: string;
@@ -905,28 +905,6 @@ export function resolveSettingsSources(
     ...projectEnv,
     ...systemEnv,
   };
-  // Select before normalizing so invalid configured values cannot silently fall back.
-  // A project's own key is never used (see project-trust.ts): only the user's or the environment's.
-  const plusSource =
-    systemEnv.PLUS_API_KEY !== undefined
-      ? "environment"
-      : options.explicitProjectFile && projectSettings?.env?.PLUS_API_KEY !== undefined
-        ? "project"
-        : "user";
-  const plusKey =
-    plusSource === "environment"
-      ? systemEnv.PLUS_API_KEY
-      : plusSource === "project"
-        ? projectSettings?.env?.PLUS_API_KEY
-        : userSettings?.env?.PLUS_API_KEY;
-  if (plusKey !== undefined) {
-    if (trace)
-      trace.sources["env.PLUS_API_KEY"] = [
-        `${plusSource === "environment" ? "environment" : `${plusSource}.env`}.PLUS_API_KEY`,
-      ];
-    env.PLUS_API_KEY = normalizePlusApiKey(plusKey, "settings env.PLUS_API_KEY")!;
-  }
-
   const model = choose(
     "model",
     [
@@ -1352,14 +1330,6 @@ export const DEFAULT_BASE_URL = "https://api.deepseek.com";
 // ---------------------------------------------------------------------------
 // Settings file I/O
 // ---------------------------------------------------------------------------
-
-export {
-  getDeepcodePlusSettingsPath,
-  readDeepcodePlusSettings,
-  readDeepcodePlusApiKey,
-  type SubscriptionPlan,
-  type DeepcodePlusSettings,
-} from "./common/plus-subscription";
 
 export function getUserSettingsPath(): string {
   return path.join(getUserConfigDir(), "settings.json");
