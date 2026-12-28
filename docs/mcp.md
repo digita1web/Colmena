@@ -265,7 +265,7 @@ En la conversación basta con pedir lo que quieres:
 Busca los issues abiertos del repositorio de Colmena en GitHub
 ```
 
-El agente usa solo la herramienta que corresponde, en este caso `mcp__github__search_issues`.
+El agente busca en la biblioteca de herramientas la que corresponde, en este caso `mcp__github__search_issues`, y la usa.
 
 ### La biblioteca de herramientas
 

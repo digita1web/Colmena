@@ -1,65 +1,85 @@
-# Colmena MCP Configuration Guide
+# MCP in Colmena
 
-Colmena supports MCP (Model Context Protocol), enabling AI assistants to connect with external tools and services such as GitHub, browsers, databases, and more.
+Colmena supports MCP (Model Context Protocol), the standard that connects an agent with outside tools and services: GitHub, browsers, databases and more.
 
-## Overview
+## What you can do
 
-Once MCP is configured, Colmena can:
+With MCP set up, Colmena can:
 
-- Operate on GitHub repositories (view issues, create PRs, search code, etc.)
-- Control browsers (screenshots, clicks, form filling, etc.)
-- Access the file system
-- Connect to databases and APIs
-- ...and any external service compatible with the MCP protocol
+- Work with GitHub repositories: look at issues, open pull requests, search code.
+- Drive a browser: take screenshots, click, fill in forms.
+- Read and write on the file system.
+- Connect to databases and APIs.
+- Use any other service that speaks the MCP protocol.
 
-MCP tools are named in Colmena using the format `mcp__<service_name>__<tool_name>`, for example `mcp__github__search_code`.
+Inside Colmena, an MCP tool is named `mcp__<service>__<tool>`, for example `mcp__github__search_code`.
 
 ## The quick way: `/conectores`
 
-Type `/conectores` in Colmena for a list of official connectors grouped by topic, and add one with Enter: GitHub (token in `GITHUB_TOKEN`), GitLab, Supabase, Cloudflare Docs, Cloudflare Workers, Cloudflare Observability, Vercel, Sentry, Linear, Notion, Stripe (restricted key in `STRIPE_SECRET_KEY`), Context7, DeepWiki, Hugging Face and Playwright. Each address was checked against the [official MCP Registry](https://registry.modelcontextprotocol.io) and the company's own server. A connector is saved to your personal settings (`~/.colmena/settings.json`, never the project's) and connected; one that needs a sign-in opens the browser. GitHub and Stripe do not let a program register itself to sign in, so they take a token, which never goes into the file. "Search the official MCP Registry" finds any other remote server there; those results are marked unverified, since anyone can publish to the registry.
+Type `/conectores` inside Colmena to see a list of official connectors, grouped by topic, and add them with Enter. Each address was checked against the [official MCP registry](https://registry.modelcontextprotocol.io) and against each company's server.
 
-## Configuring MCP Servers
+| Connector | What for | How it signs in |
+| --------- | -------- | --------------- |
+| GitHub | Repos, issues, pull requests and Actions | Personal token in `GITHUB_TOKEN` |
+| GitLab | Repos and merge requests | You sign in in the browser |
+| Supabase | Database, migrations and logs | You sign in in the browser |
+| Cloudflare Docs | Cloudflare documentation | No account |
+| Cloudflare Workers | Workers, KV, R2 and D1 | You sign in in the browser |
+| Cloudflare Observability | Logs and metrics of your Workers | You sign in in the browser |
+| Vercel | Deployments and logs | You sign in in the browser |
+| Sentry | Production errors | You sign in in the browser |
+| Linear | Tasks and issues | You sign in in the browser |
+| Notion | Pages and databases | You sign in in the browser |
+| Stripe | Payments | Restricted key in `STRIPE_SECRET_KEY` |
+| Context7 | Up-to-date library documentation | No account |
+| DeepWiki | Questions about public repos | No account |
+| Hugging Face | Models and datasets | No account |
+| Playwright | Drive a browser (local) | No account |
 
-Edit `~/.colmena/settings.json` and add the `mcpServers` field:
+When you pick one, Colmena adds it to your user settings (`~/.colmena/settings.json`, never to the project's, which can end up in a repository) and connects it. If it needs a sign-in, the browser opens. GitHub and Stripe do not let a program register itself to sign in, so they ask for a token: Colmena tells you where to create it and which variable to put it in, and the token is never written to the file.
+
+The last option, "Search the official MCP registry", finds any other remote server in the registry. Those results are marked as unverified: the registry is public and anyone can publish to it, so only add servers from companies you trust.
+
+## Setting up an MCP server
+
+Add the `mcpServers` field to `~/.colmena/settings.json`:
 
 ```json
 {
   "env": {
-    "MODEL": "deepseek-v4-pro",
+    "MODEL": "deepseek-flash",
     "BASE_URL": "https://api.deepseek.com",
     "API_KEY": "sk-..."
   },
-  "thinkingEnabled": true,
-  "reasoningEffort": "max",
   "mcpServers": {
-    "<service_name>": {
-      "command": "<executable>",
+    "<service>": {
+      "command": "<program>",
       "args": ["<arg1>", "<arg2>"],
       "env": {
-        "<env_var>": "<value>"
+        "<variable>": "<value>"
       }
     }
   }
 }
 ```
 
-### Configuration Fields
+### Fields
 
-| Field     | Type     | Required | Description                                                                                                                                                        |
-| --------- | -------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `command` | string   | For local servers | Path or command of the MCP server executable (e.g., `npx`, `node`, `python`). When the command is `npx`, Colmena automatically prepends `-y` to the arguments. |
-| `args`    | string[] | No       | List of arguments to pass to the command                                                                                                                           |
-| `env`     | object   | No       | Environment variables (e.g., API keys) to pass to the MCP server process                                                                                           |
-| `url`     | string   | For remote servers | Address of a remote MCP server (Streamable HTTP), e.g. `https://mcp.example.com/mcp` |
-| `headers` | object   | No       | Headers for a remote server, such as `Authorization`. Values may use `${VARIABLE}` |
+| Field | Type | Required | What it is |
+| ----- | ---- | -------- | ---------- |
+| `command` | string | For local servers | The MCP server program, for example `npx`, `node` or `python`. With `npx`, Colmena adds `-y` to the arguments |
+| `args` | list of strings | No | The program's arguments |
+| `env` | object | No | Environment variables for the server, such as its API keys |
+| `url` | string | For remote servers | The address of a remote MCP server (Streamable HTTP), for example `https://mcp.example.com/mcp` |
+| `headers` | object | No | Headers for a remote server, such as `Authorization`. Values can use `${VARIABLE}` |
 
-Each server has either `command` (local) or `url` (remote). When the project and user settings name the same server, the project entry decides its kind.
+Each server has `command` (local) or `url` (remote). If the project and user settings name the same server, the project's decides which kind it is.
 
 Servers defined in a project's `.colmena/settings.json` do not start until you trust the project; see [trusted projects](permission_en.md#trusted-projects).
 
-## Remote Servers
+## Remote servers
 
-Many services run their MCP server on the internet: nothing to install, only the address. Colmena connects over Streamable HTTP, the standard's remote transport.
+Many services offer their MCP server on the internet: there is nothing to install, just put in its address. Colmena connects over Streamable HTTP, the standard's remote transport.
 
 ```json
 {
@@ -69,7 +89,7 @@ Many services run their MCP server on the internet: nothing to install, only the
 }
 ```
 
-A key goes in `headers`. To keep it out of `settings.json`, write `${VARIABLE}` and set the key in an environment variable:
+If the service needs a key, it goes in `headers`. To keep it out of `settings.json`, use `${VARIABLE}` and put the key in an environment variable:
 
 ```json
 {
@@ -82,23 +102,69 @@ A key goes in `headers`. To keep it out of `settings.json`, write `${VARIABLE}` 
 }
 ```
 
-Safety rules: the address must be `https://` (`http://` only for `localhost` and `127.0.0.1`); credentials inside the address are refused; a missing header variable stops the connection with its name instead of sending an empty header; only same-origin redirects are followed; connections honor `HTTPS_PROXY`.
+```bash
+export MY_SERVICE_TOKEN=...
+colmena
+```
 
-### Browser sign-in
+Safety rules:
 
-Some services ask you to sign in with your account (OAuth) instead of a fixed key. For those, the address alone is enough, with no `headers`. At startup the server shows in `/mcp` as "Needs sign-in"; Colmena never opens a browser on its own. Pick the server in `/mcp` and press Enter on "Sign in": the browser opens the service's page, and once you allow access the server is ready. If no browser opens (over SSH, say), `/mcp` shows the address to open by hand.
+- The address must be `https://`. `http://` is only accepted for `localhost` and `127.0.0.1`, to test a server on your computer.
+- Credentials are not accepted inside the address (`https://user:password@...`); they go in `headers`.
+- If a variable used in `headers` is missing, Colmena does not connect and tells you which one, instead of sending the header empty.
+- Colmena only follows redirects to the same server, so the headers do not travel to another site.
+- Connections go through `HTTPS_PROXY` if you set it.
 
-The official MCP library handles discovery, client registration, PKCE and token refresh. The browser returns to `http://127.0.0.1:33418/callback` (another port if that one is busy); Colmena accepts only the response to the sign-in it started (it checks `state`) and never shows the service's error text. The token goes to the system keyring when `secret-tool` is available (Linux with libsecret), otherwise to a file in `~/.colmena/mcp-auth/` readable only by your user (0600), and later sessions reuse it. A key in `headers` takes precedence over signing in. In `colmena -x` there is no browser, so such a server stays disconnected until you sign in from `/mcp`. The VS Code extension uses the same sign-in: do it once from the terminal. To sign out, pick the server in `/mcp` and press Enter on "Sign out"; "Remove from my settings" disconnects it and takes it out of `~/.colmena/settings.json`.
+### Signing in with the browser
 
-### When a connector asks first
+Some services do not use a fixed key: they ask you to sign in with your account (OAuth). For those the address is enough, without `headers`:
 
-MCP tools may declare that they only read (`readOnlyHint`). By default Colmena runs those without asking and asks before any other, since it could create, change or delete something in your account; this holds even when your permissions allow everything. Set it per server with `approval`: `"writes"` (default), `"always"` (every call) or `"never"` (only for servers you trust). `mcp` in `permissions.allow` lets every server through, and in `permissions.deny` blocks them all. In `colmena -x` nobody can answer, so a call that needs permission is refused; use `"approval": "never"` for a trusted server there. `colmena --doctor` shows, per server, where its key comes from, whether a sign-in is saved and when it asks.
+```json
+{
+  "mcpServers": {
+    "my-service": { "url": "https://mcp.example.com/mcp" }
+  }
+}
+```
 
-## Common MCP Examples
+When you open Colmena, the server shows up in `/mcp` as "Sign-in required". Colmena never opens the browser on its own: go to `/mcp`, pick the server and press Enter on "Sign in". The browser opens on the service's page; once you authorize access, go back to the terminal and the server is ready. If the browser does not open (for example over SSH), `/mcp` shows the address so you can open it yourself.
 
-### GitHub MCP
+How it works inside:
 
-Allows Colmena to directly operate on GitHub repositories (search code, manage issues/PRs, read/write files, etc.):
+- Colmena uses the official MCP library, which handles discovering the authorization server, registering Colmena as a client, the PKCE exchange and renewing the token when it expires.
+- The browser returns to a local address (`http://127.0.0.1:33418/callback`, or another port if that one is taken). Colmena only accepts the response to the sign-in it asked for (it checks the `state` parameter) and never shows the error text the service sends.
+- The token is stored in the system keyring when `secret-tool` is available (Linux with libsecret). Otherwise it goes to `~/.colmena/mcp-auth/`, in a file only your user can read (permissions 0600). Later sessions reuse it without opening the browser.
+- If the server has a key in `headers`, that key is used and there is no sign-in.
+- In `colmena -x` mode there is no browser: a server that needs a sign-in stays disconnected until you sign in from `/mcp`.
+- The VS Code extension uses the same sign-in: do it once from the terminal with `colmena` and `/mcp`.
+
+To sign out of a server, go to `/mcp`, pick the server and press Enter on "Sign out": Colmena deletes the token and the server goes back to "Sign-in required". On the same screen, "Remove from my settings" disconnects it and takes it out of `~/.colmena/settings.json`.
+
+### When a connector asks
+
+MCP server tools can declare that they only read (`readOnlyHint`). By default, Colmena uses read-only tools without asking and asks you before any other, because it could create, change or delete something in your account. That holds even if your permissions are set to "allow everything", and it is tuned per server with `approval`:
+
+| `approval` | What it does |
+| ---------- | ------------ |
+| `"writes"` (default) | Asks before tools that do not declare themselves read-only |
+| `"always"` | Asks before every call |
+| `"never"` | Never asks; use it only with servers you trust |
+
+```json
+{
+  "mcpServers": {
+    "deepwiki": { "url": "https://mcp.deepwiki.com/mcp", "approval": "never" }
+  }
+}
+```
+
+If you put `mcp` in `permissions.allow`, no server asks; if you put it in `permissions.deny`, all of them are blocked. In `colmena -x` mode there is nobody to ask, so a tool that needs permission is refused: for a trusted server in that mode, use `"approval": "never"`. `colmena --doctor` shows, for each server, where its key comes from, whether it has a saved session and when it asks.
+
+## Examples
+
+### GitHub
+
+To have Colmena work directly with your repositories (search code, handle issues and pull requests, read and write files):
 
 ```json
 {
@@ -114,11 +180,11 @@ Allows Colmena to directly operate on GitHub repositories (search code, manage i
 }
 ```
 
-> Generate a GitHub Personal Access Token at [GitHub Settings > Developer settings > Personal access tokens](https://github.com/settings/tokens).
+> Create the token in [GitHub, Settings, Developer settings, Personal access tokens](https://github.com/settings/tokens). Give it only the permissions you need.
 
-### Browser Control (Playwright)
+### Browser (Playwright)
 
-Lets Colmena control a browser for screenshots, page interactions, etc.:
+To have Colmena drive a browser, take screenshots and interact with pages:
 
 ```json
 {
@@ -131,22 +197,22 @@ Lets Colmena control a browser for screenshots, page interactions, etc.:
 }
 ```
 
-### File System
+### File system
 
-Enables Colmena to read and write files within a specified directory:
+To have Colmena read and write inside a folder you choose:
 
 ```json
 {
   "mcpServers": {
     "filesystem": {
       "command": "npx",
-      "args": ["-y", "@modelcontextprotocol/server-filesystem", "/path/to/allowed/dir"]
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "/path/to/the/allowed/folder"]
     }
   }
 }
 ```
 
-### Custom Python MCP
+### Your own server in Python
 
 ```json
 {
@@ -162,19 +228,17 @@ Enables Colmena to read and write files within a specified directory:
 }
 ```
 
-## Full Configuration Example
+## Full example
 
-Below is a complete `~/.colmena/settings.json` with both GitHub and Playwright MCP servers configured:
+A `~/.colmena/settings.json` with the GitHub and Playwright servers:
 
 ```json
 {
   "env": {
-    "MODEL": "deepseek-v4-pro",
+    "MODEL": "deepseek-flash",
     "BASE_URL": "https://api.deepseek.com",
     "API_KEY": "sk-xxxxxxxxxxxx"
   },
-  "thinkingEnabled": true,
-  "reasoningEffort": "max",
   "mcpServers": {
     "github": {
       "command": "npx",
@@ -193,61 +257,61 @@ Below is a complete `~/.colmena/settings.json` with both GitHub and Playwright M
 
 ## Using MCP
 
-After configuration, start `colmena` and type `/mcp` in the chat to view the status of all configured MCP servers and the list of tools each server provides.
+Once it is set up, open `colmena` and type `/mcp` to see each server's state and the tools it offers.
 
-Simply use the MCP tool name in your conversation to invoke it, for example:
+In the conversation, just ask for what you want:
 
 ```
-Help me search for issues in the Colmena repository on GitHub
+Find the open issues in the Colmena repository on GitHub
 ```
 
-The AI will automatically invoke the `mcp__github__search_issues` tool to complete the action.
+The agent looks up the right tool in the tool library, in this case `mcp__github__search_issues`, and uses it.
 
 ### The tool library
 
-Connector tools are not in the tool list Colmena sends the model with every request: they are in a library. A message in the conversation tells the model which connectors are connected; the model finds a tool with `ToolSearch` and runs it with `CallTool`. The list stays the same for the whole conversation, so DeepSeek does not bill the whole conversation again when a connector connects, disconnects or changes its tools: in a long conversation, that request cost about 30 times more. Codex does the same with an OpenAI API feature.
+Connector tools are not in the tool list Colmena sends the model with each request; they are in a library. A notice inside the conversation tells the model which connectors are connected; the model finds the tool with `ToolSearch` and runs it with `CallTool`. That way the list stays the same for the whole conversation, and DeepSeek does not bill the whole conversation again when a connector connects, disconnects or changes its tools: in a long conversation, that request used to cost about 30 times more. Codex does the same with an OpenAI API feature.
 
-Nothing changes for you: a tool used through the library asks for the same permissions, runs the same hooks and shows under its real name. `CallTool` only runs connector tools, never Colmena's own.
+Nothing changes for you: a tool used through the library asks for the same permissions (see [When a connector asks](#when-a-connector-asks)), runs the same hooks and shows up under its real name. `CallTool` can only reach connector tools, never Colmena's own.
 
-## Tool Naming Convention
+## Tool names
 
-An MCP tool name consists of three parts: `mcp__<service_name>__<tool_name>`
+An MCP tool name has three parts: `mcp__<service>__<tool>`.
 
-| Service    | Tool Name               | Full Invocation Name                        |
-| ---------- | ----------------------- | ------------------------------------------- |
-| github     | search_code             | `mcp__github__search_code`                  |
-| github     | create_pull_request     | `mcp__github__create_pull_request`          |
-| playwright | browser_navigate        | `mcp__playwright__browser_navigate`         |
-| playwright | browser_take_screenshot | `mcp__playwright__browser_take_screenshot`  |
+| Service | Tool | Full name |
+| ------- | ---- | --------- |
+| github | search_code | `mcp__github__search_code` |
+| github | create_pull_request | `mcp__github__create_pull_request` |
+| playwright | browser_navigate | `mcp__playwright__browser_navigate` |
+| playwright | browser_take_screenshot | `mcp__playwright__browser_take_screenshot` |
 
-You can view the list of tools provided by each server using `/mcp`.
+`/mcp` lists each server's tools.
 
 ## Troubleshooting
 
-### Startup Failure
+### The server does not start
 
-If an MCP server fails to start, check:
+Check:
 
-1. Whether `command` is installed (e.g., `npx` requires Node.js)
-2. Whether environment variables in `env` are correct (e.g., `GITHUB_PERSONAL_ACCESS_TOKEN`)
-3. Whether the terminal running `colmena` has network access
+1. That the program in `command` is installed (`npx` needs Node.js).
+2. That the variables in `env` are right, for example `GITHUB_PERSONAL_ACCESS_TOKEN`.
+3. That the terminal where `colmena` runs has internet access.
 
-### Tools Not Showing Up
+### The tools do not show up
 
-1. Verify that the `mcpServers` field in `settings.json` is correctly formatted
-2. After starting colmena, use `/mcp` to check server status
-3. If the server status shows an error, debug based on the error message
+1. Check that the `mcpServers` field in `settings.json` is written correctly.
+2. Open colmena and look at the server's state with `/mcp`.
+3. If the server shows an error, go by that message.
 
-### Windows Users
+### On Windows
 
-On Windows, Colmena automatically adds shell support for `.cmd` commands. If your MCP command is a batch script, ensure the filename ends with `.cmd`.
+On Windows, Colmena runs `.cmd` commands through the shell. If your MCP server is a batch script, the file must end in `.cmd`.
 
-## Writing Your Own MCP Server
+## Writing your own MCP server
 
-MCP servers follow the [Model Context Protocol](https://modelcontextprotocol.io/) specification and communicate using JSON‑RPC 2.0. You can write an MCP server in any language as long as it implements the following methods:
+An MCP server follows the [Model Context Protocol](https://modelcontextprotocol.io/) specification and talks JSON-RPC 2.0. It can be written in any language, as long as it answers these methods:
 
-1. `initialize`: Handshake and protocol negotiation
-2. `tools/list`: Return the list of available tools
-3. `tools/call`: Execute a tool call
+1. `initialize`: the handshake and protocol negotiation.
+2. `tools/list`: the list of tools.
+3. `tools/call`: run a tool.
 
-For more information, see the [official MCP documentation](https://modelcontextprotocol.io/).
+More in the [official MCP documentation](https://modelcontextprotocol.io/).

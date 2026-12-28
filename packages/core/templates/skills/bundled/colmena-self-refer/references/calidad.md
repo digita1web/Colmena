@@ -93,7 +93,7 @@ Colmena también puede empezar una tarea grande con un plan, aunque viene apagad
 }
 ```
 
-Todavía faltan subagentes que puedan editar y que trabajen en paralelo.
+Todavía no hay subagentes que puedan editar; están planeados para la 0.9.8 (ver la [hoja de ruta](hoja-de-ruta.md)).
 
 ## Subagentes personalizados
 
