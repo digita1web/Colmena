@@ -1,0 +1,16 @@
+name: probe-seatbelt
+on:
+  push:
+    branches: [probe-seatbelt]
+permissions:
+  contents: read
+jobs:
+  probe:
+    strategy:
+      matrix:
+        os: [macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/probe-seatbelt.sh
