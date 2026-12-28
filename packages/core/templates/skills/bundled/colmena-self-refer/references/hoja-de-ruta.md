@@ -50,7 +50,6 @@ La 0.9.7 trae la biblioteca de herramientas, el freno de bucles y otras defensas
 
 ## Después
 
-- Plan Colmena Plus, un servicio propio de Colmena. El nombre Plus quedó libre en la 0.9.7, al retirar el del Deep Code original.
 - Un proveedor distinto por subagente, con su propia dirección y clave (por ejemplo DeepSeek directo para el trabajo principal y Anthropic directo para revisar). Con OpenRouter hoy no hace falta, porque una sola clave llega a todos.
 - Búsqueda web y subida de imágenes por archivos con otros modelos: hoy son solo de DeepSeek.
 - Hacking ético con fines educativos: laboratorios locales y una lista de objetivos autorizados (ver `docs/investigacion/hacking-etico.md`).
