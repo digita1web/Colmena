@@ -69,50 +69,76 @@ function fixture(t: TestContext) {
     type: "function",
     function: { name, description: "A connector tool.", parameters: { type: "object", properties: {} } },
   });
-  return { manager, internal, toolNames, notices, connectorTool };
+  // Colmena's own tools can still change mid-session (here: AskUserQuestion goes away, as when a
+  // session turns non-interactive; in real use, a new custom agent changes the Agent tool).
+  const original = internal.getPromptToolOptions.bind(internal);
+  const changeOwnTools = () => {
+    internal.getPromptToolOptions = () => ({ ...original(), nonInteractive: true });
+  };
+  return { manager, internal, toolNames, notices, connectorTool, changeOwnTools };
 }
 
 const long = "Contexto del proyecto. ".repeat(4000); // well over 8000 tokens
+const ASK = "AskUserQuestion";
 
-test("in a long conversation a connector's new tools wait, so the conversation is not billed again", async (t) => {
+test("a connector connecting mid-session never changes the tool list: its tools go to the library", async (t) => {
   const f = fixture(t);
   const id = await f.manager.createSession({ text: long });
   f.internal.mcpToolDefinitions = [f.connectorTool("mcp__github__create_issue")];
   await f.manager.replySession(id, { text: "second turn" });
+  assert.deepEqual(f.toolNames[1], f.toolNames[0]);
+  assert.ok(!f.toolNames[1]!.some((name) => name.startsWith("mcp__")));
+  assert.equal(
+    f.notices.some((text) => /Tools: Colmena's tool list|Herramientas: la lista de herramientas/.test(text)),
+    false,
+    "nothing waits"
+  );
+});
+
+test("in a long conversation a change to Colmena's own tools waits, so the conversation is not billed again", async (t) => {
+  const f = fixture(t);
+  const id = await f.manager.createSession({ text: long });
+  f.changeOwnTools();
+  await f.manager.replySession(id, { text: "second turn" });
   assert.deepEqual(f.toolNames[1], f.toolNames[0], "the tool list stays the same");
   assert.ok(
-    f.notices.some((text) => /Tools: a connector|Herramientas: un conector/.test(text)),
+    f.notices.some((text) => /Tools: Colmena's tool list|Herramientas: la lista de herramientas/.test(text)),
     "the user is told once"
   );
   await f.manager.replySession(id, { text: "third turn" });
   assert.deepEqual(f.toolNames[2], f.toolNames[0]);
-  assert.equal(f.notices.filter((text) => /Tools: a connector|Herramientas: un conector/.test(text)).length, 1);
+  assert.equal(
+    f.notices.filter((text) => /Tools: Colmena's tool list|Herramientas: la lista de herramientas/.test(text)).length,
+    1
+  );
 });
 
-test("a connector change the user makes, or a compaction, lets the new tools in", async (t) => {
+test("a change the user makes, or a compaction, lets the new list in", async (t) => {
   const f = fixture(t);
   const id = await f.manager.createSession({ text: long });
-  f.internal.mcpToolDefinitions = [f.connectorTool("mcp__github__create_issue")];
+  f.changeOwnTools();
   f.internal.allowToolRefreshEverywhere();
-  await f.manager.replySession(id, { text: "after connecting it myself" });
-  assert.ok(f.toolNames[1]!.includes("mcp__github__create_issue"));
+  await f.manager.replySession(id, { text: "after a change I made" });
+  assert.ok(!f.toolNames[1]!.includes(ASK));
 
-  f.internal.mcpToolDefinitions = [f.connectorTool("mcp__github__create_issue"), f.connectorTool("mcp__slack__post")];
-  await f.manager.replySession(id, { text: "held" });
-  assert.ok(!f.toolNames[2]!.includes("mcp__slack__post"));
-  f.internal.toolRefreshAllowed.add(id); // what a finished compaction does
-  await f.manager.replySession(id, { text: "after compaction" });
-  assert.ok(f.toolNames[3]!.includes("mcp__slack__post"));
+  const g = fixture(t);
+  const other = await g.manager.createSession({ text: long });
+  g.changeOwnTools();
+  await g.manager.replySession(other, { text: "held" });
+  assert.ok(g.toolNames[1]!.includes(ASK));
+  g.internal.toolRefreshAllowed.add(other); // what a finished compaction does
+  await g.manager.replySession(other, { text: "after compaction" });
+  assert.ok(!g.toolNames[2]!.includes(ASK));
 });
 
-test("in a short conversation the new tools apply at once: re-caching it costs almost nothing", async (t) => {
+test("in a short conversation the new list applies at once: re-caching it costs almost nothing", async (t) => {
   const f = fixture(t);
   const id = await f.manager.createSession({ text: "hola" });
-  f.internal.mcpToolDefinitions = [f.connectorTool("mcp__github__create_issue")];
+  f.changeOwnTools();
   await f.manager.replySession(id, { text: "second" });
-  assert.ok(f.toolNames[1]!.includes("mcp__github__create_issue"));
+  assert.ok(!f.toolNames[1]!.includes(ASK));
   assert.equal(
-    f.notices.some((text) => /Tools: a connector|Herramientas: un conector/.test(text)),
+    f.notices.some((text) => /Tools: Colmena's tool list|Herramientas: la lista de herramientas/.test(text)),
     false
   );
 });
@@ -120,10 +146,9 @@ test("in a short conversation the new tools apply at once: re-caching it costs a
 test("each session keeps its own list", async (t) => {
   const f = fixture(t);
   const first = await f.manager.createSession({ text: long });
-  f.internal.mcpToolDefinitions = [f.connectorTool("mcp__github__create_issue")];
-  const second = await f.manager.createSession({ text: "new session" });
-  assert.ok(f.toolNames.at(-1)!.includes("mcp__github__create_issue"), "a new session starts with the current tools");
+  f.changeOwnTools();
+  await f.manager.createSession({ text: "new session" });
+  assert.ok(!f.toolNames.at(-1)!.includes(ASK), "a new session starts with the current tools");
   await f.manager.replySession(first, { text: "back to the first" });
-  assert.ok(!f.toolNames.at(-1)!.includes("mcp__github__create_issue"), "the long one keeps its list");
-  assert.notEqual(first, second);
+  assert.ok(f.toolNames.at(-1)!.includes(ASK), "the long one keeps its list");
 });

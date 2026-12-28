@@ -1,4 +1,5 @@
 import { execFileSync, execSync } from "child_process";
+import { libraryToolDefinitions } from "./common/tool-library";
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
@@ -803,6 +804,10 @@ export function getTools(_options: PromptToolOptions = {}, externalTools: ToolDe
       },
     });
   }
+
+  // The tool library (ToolSearch, CallTool) is always offered, so the list is the same with or
+  // without connectors and never changes when one connects (see common/tool-library.ts).
+  tools.push(...libraryToolDefinitions());
 
   for (const tool of externalTools) {
     tools.push(tool);

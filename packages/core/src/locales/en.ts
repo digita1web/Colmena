@@ -1103,7 +1103,7 @@ export const en = {
   },
   tools: {
     deferred:
-      "Tools: a connector or custom agent changed its tools during this conversation. The change applies after the conversation is compacted (/compact), in a new session, or when you change a connector yourself, so the whole conversation is not billed again.",
+      "Tools: Colmena's tool list changed during this conversation (for example, a new custom agent). The change applies after the conversation is compacted (/compact) or in a new session, so the whole conversation is not billed again.",
   },
   loop: {
     malformed:

@@ -1,6 +1,7 @@
 import { getProjectTrust, trustProject } from "./project-trust";
 import { LoopDetector, loopFeedback } from "./common/loop-detection";
 import { parseDsmlToolCalls } from "./common/dsml-tool-calls";
+import { describeLibrary, expandLibraryCall } from "./common/tool-library";
 import { replayableToolCalls } from "./common/openai-message-converter";
 import { readRegularFile } from "./common/safe-read";
 import {
@@ -522,6 +523,8 @@ export type MessageMeta = {
   isQualityFeedback?: boolean;
   /** Project checks the model must still pass; not a turn typed by the user. */
   isVerificationFeedback?: boolean;
+  /** The hidden message telling the model which connectors are in the tool library. */
+  isToolLibraryNotice?: boolean;
   /** An automatic independent review handed to the model; not a turn typed by the user. */
   isReviewFeedback?: boolean;
   isPlanFeedback?: boolean;
@@ -711,8 +714,7 @@ export class SessionManager {
   private mcpToolDefinitions: ToolDefinition[] = [];
   /**
    * The tool list each session last sent. DeepSeek places the tools between the system prompt and
-   * the conversation, so any change to the list (a connector finishing its connection, changing its
-   * tools or reconnecting, a new custom agent) makes it bill the whole conversation again: measured
+   * the conversation, so any change to the list makes it bill the whole conversation again: measured
    * at about 30 times the cost of that request in a long session (docs/investigacion/trabajos-grandes.md).
    * The list is kept as it was and changes only when re-caching is cheap or wanted: see toolsFor.
    */
@@ -720,6 +722,39 @@ export class SessionManager {
   /** Sessions whose next request may take the new tool list: after compaction, or a connector change the user made. */
   private readonly toolRefreshAllowed = new Set<string>();
   private readonly toolChangeNoticeShown = new Set<string>();
+  /** What each session was last told about the tool library (the connectors and their tools). */
+  private readonly announcedLibraries = new Map<string, string>();
+
+  /**
+   * Tells the model which connectors are in the tool library, as a hidden message at the end of the
+   * conversation, the first time there are any and whenever the set changes. The start of the
+   * request (system prompt and tool list) stays the same, so DeepSeek's cache is kept.
+   */
+  private announceToolLibrary(sessionId: string): void {
+    const current = describeLibrary(this.mcpToolDefinitions);
+    const previous = this.announcedLibraries.get(sessionId);
+    if (previous === current || (previous === undefined && !current)) {
+      this.announcedLibraries.set(sessionId, current);
+      return;
+    }
+    this.announcedLibraries.set(sessionId, current);
+    const now = new Date().toISOString();
+    this.appendSessionMessage(sessionId, {
+      id: crypto.randomUUID(),
+      sessionId,
+      role: "user",
+      content: current
+        ? `[colmena] Tool library: these connectors are connected. Find a tool with ToolSearch and run it with CallTool.\n${current}`
+        : "[colmena] Tool library: no connector is connected now; ToolSearch will find nothing.",
+      contentParams: null,
+      messageParams: null,
+      compacted: false,
+      visible: false,
+      createTime: now,
+      updateTime: now,
+      meta: { isToolLibraryNotice: true },
+    });
+  }
   private readonly messageConverter: OpenAIMessageConverter;
   private readonly deepSeekFiles = new DeepSeekFileStore();
 
@@ -773,7 +808,8 @@ export class SessionManager {
    * waits for one of those moments, and the user is told once.
    */
   private toolsFor(sessionId: string | undefined, messages?: ChatCompletionMessageParam[]): ToolDefinition[] {
-    const current = getTools(this.getPromptToolOptions(), this.mcpToolDefinitions);
+    // Connector tools are not in the list: the model finds them with ToolSearch (common/tool-library.ts).
+    const current = getTools(this.getPromptToolOptions(), []);
     if (!sessionId) return current;
     const key = JSON.stringify(current);
     const held = this.sessionToolLists.get(sessionId);
@@ -2380,7 +2416,8 @@ ${agentInstructions}
     const plan = computeToolCallPermissions({
       sessionId,
       projectRoot: this.projectRoot,
-      toolCalls,
+      // A CallTool call is judged as the connector tool it runs.
+      toolCalls: toolCalls.map(expandLibraryCall),
       settings: this.getResolvedSettings().permissions,
       forceAskScopes: this.getForceAskScopes(sessionId),
       mcpToolNeedsApproval: (name) => this.mcpManager.toolNeedsApproval(name),
@@ -2602,6 +2639,7 @@ ${agentInstructions}
         if (this.getQueuePausedReason(sessionId)) return;
         this.flushDeferredSystemMessages(sessionId);
         await this.debugStuckCheck(sessionId);
+        this.announceToolLibrary(sessionId);
         this.throwIfAborted(sessionController.signal);
         const consumed = await this.consumeQueuedMessages(sessionId, sessionController.signal);
         // A queued prompt can be edited or removed while preparation is awaiting I/O.
@@ -4712,7 +4750,7 @@ ${agentInstructions}
         estimateRequestTokens(this.messageConverter.buildMessages([message], thinkingEnabled, model, multimodal)),
       estimateToolContent,
       prunedContent: buildPrunedToolContent,
-      toolDefinitionTokens: estimateRequestTokens([], getTools(this.getPromptToolOptions(), this.mcpToolDefinitions)),
+      toolDefinitionTokens: estimateRequestTokens([], getTools(this.getPromptToolOptions(), [])),
       compactionThreshold: this.getCompactionBudget(model).threshold,
       contextWindow: settings.contextWindow ?? getDefaultContextWindow(model),
       lastPromptTokens: this.getSessionUsageReport(sessionId).lastPromptTokens,
@@ -5358,6 +5396,9 @@ ${agentInstructions}
       messagePermissions?: MessageToolPermission[];
     } = {}
   ): Promise<{ waitingForUser: boolean }> {
+    // A CallTool call runs as the connector tool it names, with the same id: hooks, the interface
+    // and execution see the real tool, rewritten the same way as for the permission check.
+    toolCalls = toolCalls.map(expandLibraryCall);
     const loadedSkillNames = new Set<string>();
     const textBeforeEdit = new Map<string, string | null>();
     const hooks: ToolExecutionHooks = {

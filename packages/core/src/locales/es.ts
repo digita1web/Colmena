@@ -1110,7 +1110,7 @@ export const es: Messages = {
   },
   tools: {
     deferred:
-      "Herramientas: un conector o un agente personalizado cambió sus herramientas durante esta conversación. El cambio se aplica después de resumir la conversación (/compact), en una sesión nueva o cuando tú cambies un conector, para no volver a cobrar toda la conversación.",
+      "Herramientas: la lista de herramientas de Colmena cambió durante esta conversación (por ejemplo, un agente personalizado nuevo). El cambio se aplica después de resumir la conversación (/compact) o en una sesión nueva, para no volver a cobrar toda la conversación.",
   },
   loop: {
     malformed:
