@@ -771,7 +771,9 @@ test(
       encoding: "utf8",
     });
     if (Number(kernel.stdout.trim()) < 6) return; // No Landlock scoping on this kernel: documented limit.
-    assert.doesNotMatch(String(result.output), /connected/);
+    // Only a line of its own: a traceback quotes the source line, which contains the word.
+    assert.doesNotMatch(String(result.output), /^connected$/m);
+    assert.match(String(result.output), /blocked/);
   }
 );
 
@@ -789,7 +791,9 @@ test("a ctypes.py planted in the project cannot switch the Landlock scoping off 
   if (Number(kernel.stdout.trim()) < 6) return;
   const probe = `python3 -I -c "import socket;s=socket.socket(socket.AF_UNIX);s.connect('\\\\0colmena-rr1-${process.pid}');print('connected')"`;
   const result = await run(project, `${probe} 2>&1 || echo blocked`, ["network"]);
-  assert.doesNotMatch(String(result.output), /connected/);
+  // Only a line of its own: a traceback quotes the source line, which contains the word.
+  assert.doesNotMatch(String(result.output), /^connected$/m);
+  assert.match(String(result.output), /blocked/);
 });
 
 test(
