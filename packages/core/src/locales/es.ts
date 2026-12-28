@@ -1147,6 +1147,11 @@ export const es: Messages = {
     cExit: "Sale",
     kQuit: "Sale",
   },
+  loop: {
+    warned: "Bucle: el agente repitió los mismos pasos sin avanzar. Colmena le pidió que cambie de enfoque.",
+    stopped:
+      "Bucle: el agente siguió repitiéndose después del aviso, así que Colmena detuvo esta tarea. Dile qué hacer ahora, o pide lo mismo de otra forma.",
+  },
   sandbox: {
     createdWarning:
       "Aislamiento: un comando del agente creó {{paths}} dentro del proyecto. Colmena apartó lo que haría que git o tu editor ejecutaran programas desde ahí y lo guardó en la carpeta del aislamiento; igual conviene revisarlo antes de usar git en esa carpeta.",

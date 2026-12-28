@@ -1140,6 +1140,11 @@ export const en = {
     cExit: "Quit",
     kQuit: "Quit",
   },
+  loop: {
+    warned: "Loop: the agent repeated the same steps without progress. Colmena asked it to change its approach.",
+    stopped:
+      "Loop: the agent kept repeating itself after being warned, so Colmena stopped this task. Tell it what to do next, or rephrase the request.",
+  },
   sandbox: {
     createdWarning:
       "Sandbox: an agent command created {{paths}} inside the project. Colmena moved aside what would make git or your editor run programs from there and kept it in the sandbox folder; still, check it before using git in that folder.",

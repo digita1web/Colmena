@@ -1,4 +1,5 @@
 import { getProjectTrust, trustProject } from "./project-trust";
+import { LoopDetector, loopFeedback } from "./common/loop-detection";
 import { readRegularFile } from "./common/safe-read";
 import {
   getProjectConfigDir,
@@ -2485,6 +2486,8 @@ ${agentInstructions}
       let qualityFollowUp = false;
       // Times a Stop hook sent the agent back to work this turn.
       let stopHookBlocks = 0;
+      // Each user message starts the loop count over (see common/loop-detection.ts).
+      this.loopDetectors.set(sessionId, { detector: new LoopDetector(), warned: false });
 
       for (let iteration = 0; iteration < maxIterations; iteration++) {
         if (this.isInterrupted(sessionId)) {
@@ -2645,6 +2648,17 @@ ${agentInstructions}
         }
 
         if (waitingForUser) {
+          return;
+        }
+
+        // After the tool results are in, so the conversation stays valid: warn the first time,
+        // stop the second, as Gemini CLI does.
+        if (toolCalls && this.checkForLoop(sessionId, content, toolCalls) === "stop") {
+          this.updateSessionEntry(sessionId, (entry) => ({
+            ...entry,
+            status: "completed",
+            updateTime: new Date().toISOString(),
+          }));
           return;
         }
 
@@ -5380,6 +5394,32 @@ ${agentInstructions}
     if (!effects.includes("network") && !effects.includes("unknown")) return;
     this.networkNoticeShown = true;
     this.showQualityNotice(sessionId, t("sandbox.networkUnscoped"), true);
+  }
+
+  private readonly loopDetectors = new Map<string, { detector: LoopDetector; warned: boolean }>();
+
+  /**
+   * Feeds this answer's text and tool calls to the session's loop detector. The first loop warns the
+   * model (a hidden message) and the user; a second one in the same turn stops the turn.
+   */
+  private checkForLoop(sessionId: string, content: string, toolCalls: unknown[]): "warned" | "stop" | null {
+    const state = this.loopDetectors.get(sessionId);
+    if (!state) return null;
+    let detection = content ? state.detector.addContent(content) : null;
+    for (const call of toolCalls) {
+      const parsed = parseToolCallForPermissions(call);
+      if (!parsed) continue;
+      detection = state.detector.addToolCall(parsed.function.name, parsed.function.arguments) ?? detection;
+    }
+    if (!detection) return null;
+    if (state.warned) {
+      this.showQualityNotice(sessionId, t("loop.stopped"), true);
+      return "stop";
+    }
+    state.warned = true;
+    this.appendVerificationFeedback(sessionId, loopFeedback(detection));
+    this.showQualityNotice(sessionId, t("loop.warned"), true);
+    return "warned";
   }
 
   private sandboxNoticeShown = false;
