@@ -1,6 +1,6 @@
 # Cambios
 
-## 0.9.7 (30 de diciembre de 2026)
+## 0.9.7 (28 de diciembre de 2026)
 
 Esta versión trae ahorro, privacidad y menos errores de DeepSeek. Colmena deja de pagar de más cuando cambian las herramientas en medio de una conversación, ya no le manda nada al servicio de pago del Deep Code original, frena los bucles en que a veces cae DeepSeek y cierra los huecos que quedaban en el aislamiento de macOS. Cada función nueva se construyó después de estudiar el código de proyectos de referencia; esas investigaciones están en `docs/investigacion/`.
 
