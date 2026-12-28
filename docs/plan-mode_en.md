@@ -1,132 +1,130 @@
 # Plan Mode
 
-Plan Mode is a built-in collaboration mode in Colmena. When Plan Mode is active, the AI assistant works with you to create a detailed implementation plan, but does not perform any code-modifying actions. Plan first and implement later, giving every step of a complex task a clear rationale.
+Plan mode is a way of working with Colmena in which the agent builds a detailed plan with you without touching the code. You plan first and implement afterwards, so every step of a complex task has a clear reason.
 
-## Why Plan Mode
+## What it is for
 
-Asking the AI to "just do it" works well for simple tasks, but with complex cross-file refactors, feature development, or architectural changes, common pitfalls include:
+Asking the agent to "just do it" works well for simple tasks. In a refactor across several files, a new feature or an architecture change, these things tend to happen:
 
-- The AI starts editing without a full picture, leading to wrong directions
-- No shared understanding before acting, causing expensive back-and-forth corrections
-- Implementation and planning mixed together, making it hard to trace decisions
+- The agent starts editing without the full picture and takes a wrong path.
+- There was no agreement before starting, and correcting course later is expensive.
+- Planning and implementation get mixed up, and it is hard to tell why each decision was made.
 
-Plan Mode separates "thinking" from "doing." First, explore, ask questions, and reach agreement during the planning phase. Then, once the plan is decision-complete, move on to implementation.
+Plan mode separates thinking from doing. First you explore, ask and agree; once the plan leaves no open decisions, you move on to implementing.
 
-## Enabling Plan Mode
+## How to turn it on
 
-You can enter Plan Mode in two ways:
+| Way | What to do |
+| --- | ---------- |
+| Shortcut | `Shift+Tab` in the text box toggles between plan mode and normal mode |
+| Command | Type `/plan`, or open the menu with `/` and pick `/plan` |
+| VS Code | On the mode button, next to `/`, pick **Plan**; `Shift+Tab` in the text box cycles through Ask, Auto and Plan |
 
-| Method | Action |
-| ------ | ------ |
-| Keyboard shortcut | Press `Shift+Tab` in the input box to toggle between Plan Mode and Default Mode |
-| VS Code | In the mode button next to `/`, choose **Plan**; `Shift+Tab` in the text box cycles through Ask, Auto and Plan |
-| Slash command | Type `/plan`, or type `/` to open the command menu and select `/plan` |
+With plan mode on, a yellow `💡 Plan mode` indicator appears in the top-right corner of the text box.
 
-Once active, a yellow `💡 Plan mode` indicator appears in the top-right corner of the input area.
+To leave, press `Shift+Tab` again, or choose "switch to Default mode" after reviewing a plan.
 
-To leave Plan Mode, toggle again with `Shift+Tab`, or select "switch to Default mode" after reviewing a proposed plan.
+## How the agent works in plan mode
 
-## Behavior in Plan Mode
+### Three stages
 
-### Three Planning Phases
+1. Getting to know the project. It reads files, searches the code and checks the settings to understand how everything fits. Whatever it can find out on its own, it finds out before asking you.
+2. Understanding what you want. It asks about the goal and your preferences: what counts as success, how far the change goes, what constraints there are and what trades off against what.
+3. Agreeing on how. With the goal clear, it discusses the implementation: the API design, how data flows, edge cases, how it will be tested, until no decision is left pending.
 
-In Plan Mode, the AI follows a three-phase collaboration workflow:
+At each stage it asks you with the `AskUserQuestion` tool, with concrete options to choose from.
 
-1. **Ground in the environment (Phase 1)**: Understand the current project state by reading files, searching code, and checking configuration. Resolve unknowns through exploration before asking questions.
-2. **Intent chat (Phase 2)**: Ask about goals and preferences to clarify success criteria, scope boundaries, constraints, and key tradeoffs.
-3. **Implementation chat (Phase 3)**: Once intent is stable, discuss the concrete implementation approach: API design, data flow, edge cases, testing strategy, and so on, until the spec is "decision complete."
+### The rule: change nothing
 
-In each phase, the AI interacts with you through the `AskUserQuestion` tool, offering concrete options to choose from.
+In plan mode the agent plans and does not touch the code. It can:
 
-### Strict Rules: No Mutations
+- Read and search files, settings, types and documentation.
+- Analyze the code without running it.
+- Run dry-run commands that do not change files in the repository.
+- Run tests or builds that write to caches or generated folders (such as `target/` or `.cache/`) without touching files in the repository.
 
-Plan Mode's core rule: plan only, don't touch code. The following actions are allowed:
+It cannot:
 
-- Reading and searching files, configs, type definitions, and docs
-- Static analysis and code exploration
-- Running dry-run commands that don't modify repo-tracked files
-- Running tests or builds that may write to caches or build artifacts (e.g. `target/`, `.cache/`) without altering tracked files
+- Edit or write files.
+- Run formatters or linters that rewrite files.
+- Apply patches, migrations or code generators.
+- Run commands meant to carry out the plan rather than refine it.
 
-The following actions are not allowed:
+### Permissions
 
-- Editing or writing files
-- Running formatters or linters that rewrite files
-- Applying patches, migrations, or code generation
-- Side-effectful commands whose purpose is to execute the plan rather than refine it
+Even if your `settings.json` allows writing, deleting or something similar without asking, in plan mode those actions always ask. These scopes ask for confirmation the first time they are used in plan mode:
 
-### Permission Restrictions
+| Scope | What it covers |
+| ----- | -------------- |
+| `write-in-cwd` | Creating or overwriting files inside the project |
+| `write-out-cwd` | Creating or overwriting files outside the project |
+| `delete-in-cwd` | Deleting files inside the project |
+| `delete-out-cwd` | Deleting files outside the project |
+| `mutate-git-log` | Changing Git history |
 
-Even if your `settings.json` is configured to auto-allow write, delete, or similar operations, Plan Mode forcibly escalates these to "ask." Specifically, the following permission scopes require confirmation the first time they are used in Plan Mode:
+So even with broad permissions, plan mode does not change your code without your confirmation.
 
-| Permission scope | Description |
-| ---------------- | ----------- |
-| `write-in-cwd` | Create or overwrite files within the workspace |
-| `write-out-cwd` | Create or overwrite files outside the workspace |
-| `delete-in-cwd` | Delete files within the workspace |
-| `delete-out-cwd` | Delete files outside the workspace |
-| `mutate-git-log` | Modify Git history |
+## The proposed plan
 
-This ensures that Plan Mode won't modify your code before you confirm, even with permissive settings.
-
-## The Proposed Plan
-
-When the AI considers the plan decision-complete (an implementer needs to make no further decisions), it outputs a `<proposed_plan>` block in the response:
+When the agent considers the plan complete, meaning whoever implements it will not have to decide anything else, it delivers it inside a `<proposed_plan>` block:
 
 ```xml
 <proposed_plan>
-Plan content (in Markdown)
+The plan, in Markdown
 </proposed_plan>
 ```
 
-A plan typically includes:
+A plan usually has:
 
-- **Title**: The plan name
-- **Summary**: A brief overview
-- **Key Changes / Implementation Changes**: Critical changes described at the behavior level (not a file-by-file inventory)
-- **Test Plan**: Test cases and scenarios
-- **Assumptions**: Assumptions made and defaults chosen
+- Title: the plan's name.
+- Summary: a quick overview.
+- Main changes: what changes, described by behavior and not file by file.
+- Test plan: the cases and scenarios to test.
+- Assumptions: what was taken for granted and the defaults chosen.
 
-After the plan is output, Colmena automatically shows a choice dialog, with no extra input needed:
+As soon as the plan is out, Colmena shows these options, with nothing for you to type:
 
-| Option | Effect |
-| ------ | ------ |
-| **1. implement this plan** | Leave Plan Mode and automatically send an implementation prompt so the AI starts coding |
-| **2. clear context and implement** | Preserve the current session, create a new session carrying only the approved plan, and start implementing in Default mode |
-| **3. stay in Plan mode** | Stay in Plan Mode to continue refining the plan |
-| **4. switch to Default mode** | Leave Plan Mode and return to Default mode without starting implementation |
+| Option | What happens |
+| ------ | ------------ |
+| **1. implement this plan** | Leaves plan mode and asks the agent to start coding |
+| **2. clear context and implement** | Saves the current session, opens a new one that carries only the approved plan and starts implementing in normal mode |
+| **3. stay in Plan mode** | Stays in plan mode to keep refining |
+| **4. switch to Default mode** | Leaves plan mode without starting to implement |
 
-You can press `1-4` to select directly, or use `↑/↓` to move the cursor and `Enter` to confirm. Pressing `Esc` is equivalent to choosing "stay in Plan mode." After clearing context, the original Plan session remains available through `/resume`. The new session does not inherit its conversation messages.
+Choose with `1` to `4`, or move with `↑` and `↓` and confirm with `Enter`. `Esc` is the same as "stay in Plan mode". If you cleared the context, the plan's session is still available with `/resume`; the new one does not inherit its conversation.
 
-## Plan Mode vs. UpdatePlan Tool
+## Plan mode, the UpdatePlan tool and the plan subagent
 
-Plan Mode is a **collaborative conversation mode** whose final artifact is the complete plan inside a `<proposed_plan>` block.
+Plan mode is a conversation with you whose result is the complete plan in the `<proposed_plan>` block.
 
-`UpdatePlan` is Colmena's **progress checklist tool** that shows step-by-step progress during execution. It does not enter or exit Plan Mode and is not the final planning artifact.
+`UpdatePlan` is the progress list the agent uses while it works to show which step it is on. It does not enter or leave plan mode and it is not the final plan.
 
-The two can work together: during implementation, the AI may use `UpdatePlan` to track progress on complex tasks, but the plan itself is already settled in Plan Mode.
+The plan subagent is something else: outside plan mode, before a large or unclear task, the agent can ask a read-only subagent running `deepseek-v4-pro` for a plan. That subagent reads the code and returns the steps, how to check each one and the edge cases a rushed implementation would miss. It does not ask you anything; to decide together with the agent, use plan mode. More in [quality_en.md](quality_en.md).
 
-## Common Use Cases
+The three work together: during implementation, the agent can use `UpdatePlan` to track the progress of a plan already agreed on in plan mode.
 
-### 1. New Feature Development
+## Examples
+
+### A new feature
 
 ```
 Add pagination and search to the user list.
 ```
 
-In Plan Mode, the AI first understands the existing code structure, routes, and data models, then discusses pagination style (cursor vs. offset), search scope, API changes, etc., before producing a complete plan.
+In plan mode, the agent first understands the code structure, the routes and the data models. Then it discusses the kind of pagination (cursor or offset), the scope of the search and the API changes, and only then delivers the complete plan.
 
-### 2. Code Refactoring
+### A refactor
 
 ```
-Split the tangled business logic in UserService into separate services.
+Split the tangled business logic in UserService into independent services.
 ```
 
-The AI analyzes `UserService` dependencies and call sites, then proposes a split plan with migration steps and compatibility considerations.
+The agent looks at what `UserService` depends on and who calls it, and proposes how to split it, with the migration steps and what to watch out for so nothing breaks.
 
-### 3. Architecture Review
+### An architecture review
 
 ```
 Analyze the current authentication flow and suggest security improvements.
 ```
 
-The AI walks through auth-related code, identifies potential risks, and delivers concrete improvement steps as a plan.
+The agent goes through the authentication code, finds the risks and delivers concrete steps to improve it, as a plan.

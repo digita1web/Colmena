@@ -1,13 +1,11 @@
 # Quickstart
 
-Colmena is an AI coding agent for DeepSeek models. It works in the terminal and in VS Code, reads your project, edits files and runs commands, and does not call a change done until the project's tests, lint and type checks pass. Skills and MCP servers extend it.
+Colmena is a coding agent for DeepSeek's models. It works in the terminal and in VS Code, reads your project, edits files and runs commands, and does not call a change done until the project's tests, lint and type checks pass. You can extend it with skills and MCP servers.
 
-## Prerequisites
+## What you need
 
-Before you start, make sure you have:
-
-- Node.js `22` or later
-- A DeepSeek API key
+- Node.js 22 or newer.
+- A DeepSeek API key, created at https://platform.deepseek.com/api_keys.
 
 ## Install
 
@@ -17,7 +15,7 @@ Install it from npm:
 npm install -g @digita1web/colmena
 ```
 
-To build it from source instead:
+If you prefer to build it from source:
 
 ```bash
 git clone https://github.com/digita1web/Colmena.git
@@ -25,17 +23,17 @@ cd Colmena && npm ci && npm run generate && npm run build
 cd packages/cli && npm link
 ```
 
-Check that it is installed:
+To check that it is installed:
 
 ```bash
 colmena --version
 ```
 
-The VS Code extension is on the [Marketplace](https://marketplace.visualstudio.com/items?itemName=digita1web.colmena): in VS Code open Extensions and search for "Colmena". In Cursor, VSCodium and other compatible editors, install it from [Open VSX](https://open-vsx.org/extension/digita1web/colmena). It uses the same configuration as the command.
+The VS Code extension is on the [Marketplace](https://marketplace.visualstudio.com/items?itemName=digita1web.colmena): in VS Code open Extensions and search for "Colmena". In Cursor, VSCodium and other compatible editors, install it from [Open VSX](https://open-vsx.org/extension/digita1web/colmena). It uses the same settings as the command.
 
-## Configure DeepSeek
+## Set up DeepSeek
 
-Create `~/.colmena/settings.json` with your key:
+Create the file `~/.colmena/settings.json` with your key:
 
 ```json
 {
@@ -49,176 +47,161 @@ Create `~/.colmena/settings.json` with your key:
 }
 ```
 
-Replace `sk-...` with your key. `deepseek-flash` is fast and cheap, and fine for everyday work. Colmena switches to `deepseek-v4-pro` on its own where a mistake costs more: to review large changes, to plan a large task and to find the cause of a test that keeps failing. To use pro for everything, set `"MODEL": "deepseek-v4-pro"`.
+Replace `sk-...` with your key. `deepseek-flash` is fast and cheap, and good for everyday work. Colmena uses `deepseek-v4-pro` on its own at the moments when a mistake costs more: to review large changes, to plan a large task and to find the cause of a test that keeps failing. If you want pro for everything, set `"MODEL": "deepseek-v4-pro"`.
 
-Common fields:
+The main fields:
 
-| Field | Description |
-| ----- | ----------- |
+| Field | What it is |
+| ----- | ---------- |
 | `env.MODEL` | The main model, for example `deepseek-flash` or `deepseek-v4-pro` |
-| `env.BASE_URL` | The API endpoint, default `https://api.deepseek.com` |
+| `env.BASE_URL` | The API address, by default `https://api.deepseek.com` |
 | `env.API_KEY` | Your DeepSeek key |
 | `thinkingEnabled` | Whether the model thinks before answering |
 | `reasoningEffort` | How much it thinks: `"low"`, `"high"` or `"max"` |
 
-A project can have its own `.colmena/settings.json` to change the model, permissions or MCP servers for that project only. For all configuration options, see [configuration_en.md](configuration_en.md).
+Want to use Claude, GPT or Gemini? Colmena also works with [OpenRouter](https://openrouter.ai), which gives you many models with a single key. In VS Code, choose OpenRouter on the key screen (or with the "Colmena: Configurar proveedor y modelo" command) and press "Connect with OpenRouter": the browser opens, you sign in and the key arrives on its own. In the terminal, type `colmena --openrouter`. Details in [configuration_en.md](configuration_en.md#other-models-claude-gpt-and-gemini-through-openrouter).
 
-Want Claude, GPT or Gemini? Colmena also works with [OpenRouter](https://openrouter.ai), which reaches many models with one key. In VS Code, choose OpenRouter on the API key page (or run "Colmena: Configure provider and model") and click "Connect with OpenRouter": your browser opens, you sign in and the key arrives by itself. In the terminal, run `colmena --openrouter`. Details are in [configuration_en.md](configuration_en.md#other-models-claude-gpt-and-gemini-through-openrouter).
+A project can have its own `.colmena/settings.json` to change the model, the permissions or the MCP servers for that project only. Every option is in [configuration_en.md](configuration_en.md).
 
 ## Start
 
-Open your project directory:
+Go to your project folder and type:
 
 ```bash
 cd path/to/your/project
 colmena
 ```
 
-Colmena starts an interactive terminal UI in the current directory. Type a task and press `Enter`.
+Colmena opens its interface in the terminal. Type what you need and press `Enter`.
 
-To start with an initial prompt:
+To start with a request already written:
 
 ```bash
 colmena -p "Summarize this project"
 ```
 
-## Try These First
+## First requests
 
-Start with a read-only task:
+Start with something that only reads the project:
 
 ```text
 Summarize this repository and explain how to run it.
 ```
 
 ```text
-Find the main entry points and explain the request flow.
+Find the entry points and explain how a request travels through the code.
 ```
 
 Then try a coding task:
 
 ```text
-Add a unit test for the login validation logic.
+Add a test for the login validation.
 ```
 
 ```text
-Run the test suite and fix the failing tests.
+Run the tests and fix the ones that fail.
 ```
 
-You can also ask for a plan first:
+You can also ask for a plan before it touches anything:
 
 ```text
-Before editing files, propose a plan for adding pagination to the user list.
+Before editing files, propose a plan to add pagination to the user list.
 ```
 
-## Basic Controls
+## Basic controls
 
 | Action | Key |
 | ------ | --- |
-| Send message | `Enter` |
-| Insert a newline | `Shift+Enter` or `Ctrl+J` |
-| Interrupt the current response | `Esc` |
-| Paste an image | `Ctrl+V` (macOS / Linux) or `Alt+V` (Windows) |
-| Quit | Press `Ctrl+D` twice, or use `/exit` |
+| Send | `Enter` |
+| New line | `Shift+Enter` or `Ctrl+J` |
+| Interrupt the answer | `Esc` |
+| Paste an image | `Ctrl+V` (macOS and Linux) or `Alt+V` (Windows) |
+| Quit | `Ctrl+D` twice, or `/exit` |
 
-## Slash Commands
+## Commands
 
-Type `/` in the input box to open the command menu.
+Type `/` in the text box to open the command menu. The interface is in Spanish by default; set `"language": "en"` in your settings for English.
 
-| Command | Action |
-| ------- | ------ |
-| `/new` | Start a new conversation |
-| `/resume` | Choose a previous conversation to continue |
-| `/fork` | Fork the current conversation |
-| `/continue` | Continue the current conversation or resume the latest one |
-| `/plan` | Turn plan mode on or off: the agent plans without editing |
-| `/compact` | Summarize the conversation to free up context |
-| `/consumo` | Tokens, cache and cost of the session |
-| `/contexto` | What takes up the model's context |
-| `/ajustes` | Settings in a menu |
-| `/copy` | Copy the last assistant response's text to the clipboard |
-| `/model` | Switch model, thinking mode, and reasoning effort |
-| `/permissions` | Configure tool permissions interactively |
-| `/init` | Create an `AGENTS.md` instruction file for the current project |
-| `/skills` | Show available Agent Skills |
-| `/mcp` | Show MCP servers and their tools, and sign in |
-| `/conectores` | Add official connectors: GitHub, Supabase, Cloudflare and more |
-| `/undo` | Restore code and/or conversation to an earlier point |
-| `/raw` | Change the display mode |
-| `/exit` | Quit Colmena |
+| Command | What it does |
+| ------- | ------------ |
+| `/new` | Starts a new conversation |
+| `/resume` | Picks an earlier conversation to continue |
+| `/fork` | Copies the current conversation to try another path |
+| `/continue` | Continues the current or the last conversation |
+| `/plan` | Turns plan mode on or off; in plan mode the agent plans without editing |
+| `/compact` | Summarizes the conversation to free up context |
+| `/consumo` | Shows the session's tokens, cache and cost |
+| `/contexto` | Shows what takes up the model's context |
+| `/ajustes` | Opens the settings in a menu |
+| `/model` | Changes the model, thinking mode and effort |
+| `/permissions` | Sets the tools' permissions |
+| `/init` | Creates an `AGENTS.md` file with the project's instructions |
+| `/skills` | Shows the available skills |
+| `/mcp` | Shows the MCP servers and their tools, and lets you sign in |
+| `/conectores` | Adds official connectors: GitHub, Supabase, Cloudflare and more |
+| `/copy` | Copies the last answer to the clipboard |
+| `/undo` | Takes the code, the conversation or both back to an earlier point |
+| `/raw` | Changes the display mode |
+| `/exit` | Quits Colmena |
 
-## Add Project Instructions
+## Project instructions
 
-Run this inside a project:
+Inside a project, type:
 
 ```text
 /init
 ```
 
-Colmena helps create `AGENTS.md`. Use it to record project conventions, such as:
+Colmena helps you create `AGENTS.md`, where the project's rules go, for example:
 
-- How to install dependencies and run tests
-- Code style and contribution expectations
-- Important directory notes
-- Checks to run before or after editing code
+- How to install dependencies and run the tests.
+- The code style and what is expected of a change.
+- Notes about important folders.
+- The checks to run before or after editing.
 
-Colmena automatically uses these instructions when working in the project.
+Colmena uses those instructions every time it works on the project. More in [agents-md_en.md](agents-md_en.md).
 
-## Use Skills
+## Skills
 
-Agent Skills are reusable workflows, such as code review, release checks, documentation generation, or framework-specific development steps.
-
-List available skills:
+Skills are reusable workflows: reviewing code, preparing a release, writing documentation or following a framework's steps. To see them:
 
 ```text
 /skills
 ```
 
-You can also type `/` and choose a skill from the menu.
+They also show up in the `/` menu. How to write your own: [agent-skills_en.md](agent-skills_en.md).
 
-For more details, see [agent-skills_en.md](agent-skills_en.md).
+## External tools
 
-## Connect External Tools
+With MCP, Colmena connects to GitHub, browsers, databases or other services. Once it is set up, `/mcp` shows the connected servers and their tools. The steps are in [mcp_en.md](mcp_en.md).
 
-Use MCP to connect Colmena to GitHub, browsers, databases, or other services. `/conectores` adds verified official connectors with Enter.
+## Permissions and safety
 
-After configuring MCP, run:
+Colmena can read files, edit code and run commands. You decide what it does without asking, what needs your confirmation and what it may not do.
 
-```text
-/mcp
-```
+By default it works without asking for each step, so it can read, write and run commands in one go. If you prefer more care, set strict permissions and it will ask before the riskier things; in VS Code, Ask mode does that from the panel. Details in [permission_en.md](permission_en.md).
 
-This shows connected MCP servers and available tools.
-
-For setup instructions, see [mcp_en.md](mcp_en.md).
-
-## Permissions and Safety
-
-Colmena may read files, edit code, or run commands. You can configure which actions are allowed automatically, which require confirmation, and which are denied.
-
-By default it works without asking for each step, so it can read, write and run commands in one go. For more caution, set strict permissions and it asks before the riskier actions; in VS Code, the Ask mode does that from the panel. For details, see [permission_en.md](permission_en.md).
-
-Whatever the permissions, Colmena checks every change before handing it over: tests, lint, type checks, keys written in the code, unsafe commands and vulnerable dependencies. See [quality_en.md](quality_en.md).
+Whatever the permissions, Colmena checks every change before handing it over: tests, lint, types, keys written in the code, unsafe commands and vulnerable dependencies. That is explained in [quality_en.md](quality_en.md).
 
 ## Hooks
 
-A hook is a command of yours that Colmena runs on its own before or after the agent uses a tool, when you write to it or when it is about to finish: format every file it edits, stop a dangerous command, or ask it to run the tests before closing. They go in `hooks` in your `settings.json`, in Claude Code's format. A project's hooks wait for your trust. Examples in [hooks_en.md](hooks_en.md).
+A hook is a command of yours that Colmena runs on its own before or after the agent uses a tool, when you write to it or when it is about to finish: formatting each file it edits, stopping a dangerous command or asking it to run the tests before closing. They go in `hooks` in your `settings.json`, in the same format as Claude Code. Those of a stranger's project wait for your trust. Examples in [hooks_en.md](hooks_en.md).
 
-## Custom Subagents
+## Custom subagents
 
-Besides Colmena's own subagents you can write yours: a Markdown file in `.colmena/agents/` (or `~/.colmena/agents/`) with a name, a description, its instructions and, optionally, its model. The agent uses one when its description fits the task. They are always read-only. Details in [quality_en.md](quality_en.md#custom-subagents).
+Besides the subagents Colmena ships, you can write your own: a Markdown file in `.colmena/agents/` (or `~/.colmena/agents/`) with a name, a description, its instructions and, if you want, its model. The agent uses them when the description fits the task. They always work read-only. Details in [quality_en.md](quality_en.md#custom-subagents).
 
-## Task Completion Notifications
+## Notifications when it finishes
 
-Colmena can run a notification script when a task finishes, such as sending a Slack or Telegram message or a system notification.
+Colmena can run a script when a task finishes, for example to send you a message on Slack or Telegram or a system notification. Examples in [notify_en.md](notify_en.md).
 
-For examples, see [notify_en.md](notify_en.md).
+## Next steps
 
-## Next Steps
-
-- Read the full configuration guide: [configuration_en.md](configuration_en.md)
-- Configure permissions: [permission_en.md](permission_en.md)
-- Write Agent Skills: [agent-skills_en.md](agent-skills_en.md)
-- Configure MCP tools: [mcp_en.md](mcp_en.md)
-- Configure task completion notifications: [notify_en.md](notify_en.md)
+- The full configuration: [configuration_en.md](configuration_en.md)
+- Permissions: [permission_en.md](permission_en.md)
+- How Colmena checks its work: [quality_en.md](quality_en.md)
+- Writing skills: [agent-skills_en.md](agent-skills_en.md)
+- Connecting MCP tools: [mcp_en.md](mcp_en.md)
+- Notifications when it finishes: [notify_en.md](notify_en.md)
 - Hooks: [hooks_en.md](hooks_en.md)
 - Custom subagents: [quality_en.md](quality_en.md#custom-subagents)
