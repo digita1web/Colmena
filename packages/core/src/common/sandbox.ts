@@ -32,12 +32,18 @@ export type SandboxConfig = {
   allowWrite?: string[];
   /** Extra files or folders in the home folder commands may read, such as ~/.npmrc. User settings only. */
   allowRead?: string[];
+  /**
+   * macOS: commands without the network may still use localhost (tests that start a server). Off by
+   * default, since localhost also reaches the user's own services. User settings only.
+   */
+  allowLocalhost?: boolean;
 };
 
 export type ResolvedSandbox = {
   enabled: boolean;
   allowWrite: string[];
   allowRead?: string[];
+  allowLocalhost?: boolean;
   /** The project itself is read-only too: a background subagent must not change anything. */
   readOnlyProject?: boolean;
 };
@@ -57,6 +63,7 @@ function pick(config: unknown): SandboxConfig {
     enabled: typeof record.enabled === "boolean" ? record.enabled : undefined,
     allowWrite: paths(record.allowWrite),
     allowRead: paths(record.allowRead),
+    allowLocalhost: typeof record.allowLocalhost === "boolean" ? record.allowLocalhost : undefined,
   };
 }
 
@@ -71,7 +78,13 @@ export function resolveSandbox(userConfig: unknown, projectConfig: unknown): Res
   const user = pick(userConfig);
   const project = pick(projectConfig);
   const enabled = (user.enabled ?? DEFAULT_SANDBOX.enabled) || project.enabled === true;
-  return { enabled, allowWrite: absolutePaths(user.allowWrite), allowRead: absolutePaths(user.allowRead) };
+  return {
+    enabled,
+    allowWrite: absolutePaths(user.allowWrite),
+    allowRead: absolutePaths(user.allowRead),
+    // A project cannot open it: only the user's own settings count.
+    ...(user.allowLocalhost === true ? { allowLocalhost: true } : {}),
+  };
 }
 
 /**
@@ -142,6 +155,10 @@ function detectSeatbelt(): SandboxSupport {
         writable: [os.tmpdir()],
         readOnly: [path.join(os.tmpdir(), ".colmena-probe")],
         readOnlyPatterns: [`^${regexPath(os.tmpdir())}/[^/]+\\.code-workspace$`],
+        readOnlyUnless: [
+          { pattern: `^${regexPath(os.tmpdir())}/(.+/)?(\\.vscode|\\.idea)(/|$)`, except: "/node_modules/" },
+        ],
+        pinnedFolders: [path.join(os.tmpdir(), ".colmena-probe-pinned")],
         hidden: [os.homedir()],
         readable: [path.join(os.homedir(), ".nvm")],
         neverVisible: [path.join(os.homedir(), ".ssh")],
@@ -530,6 +547,8 @@ export type SandboxCommand = {
   cwd?: string;
   allowWrite: readonly string[];
   allowRead?: readonly string[];
+  /** macOS: localhost stays reachable without the network (sandbox.allowLocalhost). */
+  allowLocalhost?: boolean;
   /** Names of the variables the command would get; those that look like secrets are removed. */
   envNames?: Iterable<string>;
   /** Their values, to catch passwords inside URLs. */
@@ -816,6 +835,15 @@ export function buildSeatbeltLaunch(
     writable,
     readOnly,
     readOnlyPatterns: [`^${regexPath(project)}/[^/]+\\.code-workspace$`, ...git.patterns],
+    // The protected names at any depth, outside node_modules (packages ship a .vscode or .idea of their own).
+    readOnlyUnless: [
+      {
+        pattern: `^${regexPath(project)}/(.+/)?(${PROTECTED_PROJECT_PATHS.map(regexPath).join("|")})(/|$)`,
+        except: `^${regexPath(project)}/(.+/)?node_modules/`,
+      },
+    ],
+    pinnedFolders: git.pinned,
+    allowLocalhost: options.allowLocalhost === true,
     hidden: [home, "/private/tmp", "/private/var/tmp"],
     readable: [...readable].filter((target) => !neverVisible(home, target)),
     neverVisible: HOME_NEVER_VISIBLE.map((relative) => path.join(home, relative)),
@@ -839,10 +867,22 @@ export function buildSeatbeltLaunch(
  * it cannot be renamed and replaced. Every other .git in the tree, the files its config includes and
  * the hooks folder it names are read-only too.
  */
-function seatbeltGitReadOnly(project: string, gitWrite: boolean): { paths: string[]; patterns: string[] } {
+function seatbeltGitReadOnly(
+  project: string,
+  gitWrite: boolean
+): { paths: string[]; patterns: string[]; pinned: string[] } {
   const gitPath = path.join(project, ".git");
   const targets: string[] = [];
-  const patterns: string[] = [];
+  // Any .git entry in the tree (a folder, or a file pointing elsewhere) cannot be created, renamed
+  // or replaced, nor the hooks, config and info of any repository or submodule, at any depth: a
+  // repository a command creates could otherwise make the user's git run programs. This also means
+  // `git init` and `git clone` inside the project need "sandbox": false, as in sandbox-runtime.
+  const patterns: string[] = [
+    `^${regexPath(project)}/(.+/)?\\.git(/(modules/.+/)?(hooks|config|config\\.worktree|info)(/|$)|$)`,
+  ];
+  // Files the config includes and the hooks folder it names are read-only by their fixed path, so
+  // the folders holding them cannot be renamed (which would move them out of the rule).
+  const pinned: string[] = [];
   const stats = exists(gitPath);
   if (!stats || stats.isFile() || !gitWrite) {
     targets.push(gitPath);
@@ -856,9 +896,13 @@ function seatbeltGitReadOnly(project: string, gitWrite: boolean): { paths: strin
   }
   const { includes, hooks } = gitConfigTargets(project);
   for (const target of [...includes, ...hooks]) {
-    if (isInside(project, resolvePathFully(target))) targets.push(resolvePathFully(target));
+    const real = resolvePathFully(target);
+    if (!isInside(project, real)) continue;
+    targets.push(real);
+    for (let dir = path.dirname(real); dir !== project && isInside(project, dir); dir = path.dirname(dir))
+      pinned.push(dir);
   }
-  return { paths: targets, patterns };
+  return { paths: targets, patterns, pinned };
 }
 
 /** Folders a walk of the project never enters: dependencies git ignores, and git's own folders. */
@@ -874,11 +918,23 @@ const WALK_MAX_ENTRIES = 400_000;
 export const SANDBOX_WALK_INCOMPLETE = "(colmena: not every folder could be checked)";
 
 /** Every .git (folder or file) in the project, by a bounded walk that follows no symlink. */
-function gitEntries(project: string): { paths: Set<string>; complete: boolean } {
+/**
+ * Protected names looked for in subfolders too, whatever their case: a subfolder can be opened as a
+ * project of its own (a package of a monorepo), and on a disk that ignores case `.VSCODE` is `.vscode`.
+ */
+const NESTED_PROTECTED_NAMES = new Set(PROTECTED_PROJECT_PATHS.map((name) => name.toLowerCase()));
+
+/**
+ * Every .git (folder or file) in the project, by a bounded walk that follows no symlink, and the
+ * protected names below the project's top folder (`names`). Inside node_modules only .git counts:
+ * packages often ship a .vscode or .idea of their own, and nothing opens them as a project.
+ */
+function gitEntries(project: string): { paths: Set<string>; names: Set<string>; complete: boolean } {
   const paths = new Set<string>();
+  const names = new Set<string>();
   let visited = 0;
   let complete = true;
-  const walk = (dir: string, depth: number) => {
+  const walk = (dir: string, depth: number, inDependencies: boolean) => {
     if (depth > WALK_MAX_DEPTH || visited > WALK_MAX_ENTRIES) {
       complete = false;
       return;
@@ -892,13 +948,16 @@ function gitEntries(project: string): { paths: Set<string>; complete: boolean } 
     for (const entry of entries) {
       visited += 1;
       // "/" on every system: these paths go into notes and warnings, and compare across snapshots.
-      if (entry.name === ".git")
-        paths.add(path.relative(project, path.join(dir, entry.name)).split(path.sep).join("/"));
-      if (entry.isDirectory() && !WALK_SKIP.has(entry.name)) walk(path.join(dir, entry.name), depth + 1);
+      const relative = () => path.relative(project, path.join(dir, entry.name)).split(path.sep).join("/");
+      if (entry.name === ".git") paths.add(relative());
+      else if (depth > 0 && !inDependencies && NESTED_PROTECTED_NAMES.has(entry.name.toLowerCase()))
+        names.add(relative());
+      if (entry.isDirectory() && !WALK_SKIP.has(entry.name))
+        walk(path.join(dir, entry.name), depth + 1, inDependencies || entry.name === "node_modules");
     }
   };
-  walk(project, 0);
-  return { paths, complete };
+  walk(project, 0, false);
+  return { paths, names, complete };
 }
 
 /**
@@ -1090,7 +1149,7 @@ export function snapshotProject(projectRoot: string): ProjectSnapshot {
   const repositories = gitEntries(project);
   return {
     takenAt: Date.now(),
-    existing: protectedNamesPresent(project),
+    existing: new Set([...protectedNamesPresent(project), ...repositories.names]),
     gitInode: exists(path.join(project, ".git"))?.ino ?? null,
     repositories: repositories.paths,
     complete: repositories.complete,
@@ -1373,8 +1432,20 @@ export function inspectAfterCommand(projectRoot: string, before: ProjectSnapshot
   const removed: string[] = [];
   const batch = `${new Date().toISOString().replace(/[:.]/g, "-")}-${crypto.randomBytes(4).toString("hex")}`;
   const quarantineDir = path.join(projectStateDir(project), "quarantine", batch);
+  let after: { paths: Set<string>; names: Set<string>; complete: boolean };
   try {
-    for (const relative of protectedNamesPresent(project)) {
+    after = gitEntries(project);
+  } catch {
+    after = { paths: new Set(), names: new Set(), complete: false };
+  }
+  try {
+    // Shallowest first: a name inside a folder that is moved aside goes with it.
+    const present = [...new Set([...protectedNamesPresent(project), ...after.names])].sort(
+      (a, b) => a.split("/").length - b.split("/").length
+    );
+    for (const relative of present) {
+      // Inside a folder already moved aside in this pass: gone with it.
+      if (removed.some((moved) => relative.startsWith(`${moved}/`))) continue;
       if (before.existing.has(relative) || writtenByFileTool(path.join(project, relative), before.takenAt)) continue;
       if (quarantine(project, relative, batch)) removed.push(relative);
       else warnings.push(relative);
@@ -1386,12 +1457,6 @@ export function inspectAfterCommand(projectRoot: string, before: ProjectSnapshot
     notes.push(
       `[colmena] Removed ${removed.join(", ")} from the project (kept in ${quarantineDir}; renamed in place as .colmena-quarantined-* when that folder is on another disk): sandboxed commands may not create these, because git, editors or other tools would run programs from them outside the sandbox. If the user asked for one, create it with the write tool, which asks the user first.`
     );
-  }
-  let after: { paths: Set<string>; complete: boolean };
-  try {
-    after = gitEntries(project);
-  } catch {
-    after = { paths: new Set(), complete: false };
   }
   if (!before.complete || !after.complete) {
     // A repository created past the limits would go unnoticed: say so instead of implying all is well.
@@ -1434,12 +1499,21 @@ export function inspectAfterCommand(projectRoot: string, before: ProjectSnapshot
 
 /** Added to a failed sandboxed command's output. Written for the model, so it stays in English. */
 export function sandboxFailureHint(network: boolean): string {
+  const support = detectSandboxSupport();
+  const seatbelt = support.available && support.kind === "seatbelt";
   return [
     "[colmena] This command ran in the sandbox: it can write only inside the project, a private /tmp and package caches of its own; ",
     "the home folder shows only toolchains and shell and git settings, read-only, so keys and tokens are not there",
     network ? "." : ', and the network is off because sideEffects did not include "network".',
     ' If it failed for one of these reasons, run it again with "network" in sideEffects (or "mutate-git-log" to change Git history), or, only if it truly needs files',
     ' outside the sandbox (for example git push with SSH keys), with "sandbox": false, which asks the user first.',
+    ...(seatbelt
+      ? [
+          " On macOS the sandbox also keeps .git entries, hooks and config of any repository read-only, so git init and git clone inside the project need",
+          ' "sandbox": false; and without "network" localhost is off too: if tests fail because they cannot reach a local server, tell the user that',
+          ' setting "sandbox": { "allowLocalhost": true } in their user settings allows it.',
+        ]
+      : []),
   ].join("");
 }
 
