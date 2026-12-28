@@ -59,3 +59,28 @@ Juntar las tres, con DeepSeek y en español:
 2. Leer la receta de búsqueda de herramientas con embeddings de Anthropic y cómo lo hace OpenCode con DeepSeek, si lo hace.
 3. Leer cómo hace Code Mode el aislamiento del programa (el paquete `agents/codemode` de Cloudflare) y compararlo con el aislamiento de Colmena.
 4. Medir en el banco, con tareas grandes nuevas, cuánto mejora cada parte y cuánto cuesta. Gasta saldo de DeepSeek: estimar el costo antes.
+
+## Medición: qué le pasa a la caché de DeepSeek al cambiar la lista de herramientas (28 de diciembre de 2026)
+
+Dos guiones contra la API de DeepSeek (`deepseek-flash`, sin modo de pensamiento), con las herramientas reales de Colmena (`getTools`) y documentación del proyecto como contenido. Costo total: 0,029 dólares.
+
+**Prompt de sistema largo y conversación corta** (26 000 tokens, casi todo en el prompt de sistema):
+
+| Pedido | Caché aprovechada |
+| --- | --- |
+| Misma lista de herramientas, un turno más | 99,5 % |
+| Herramienta nueva agregada al final de la lista | 99,1 % |
+| Herramienta nueva enviada como mensaje al final | 99,2 % |
+| Herramienta nueva agregada al principio de la lista | 90,9 % |
+
+**Prompt de sistema corto y conversación larga** (21 600 tokens, casi todo en la conversación):
+
+| Pedido | Caché aprovechada | Costo del pedido |
+| --- | --- | --- |
+| Misma lista de herramientas, un turno más | 99,0 % | 0,0002 |
+| Herramienta nueva agregada al final de la lista | 9,5 % | 0,0059 |
+| Herramienta nueva agregada al principio de la lista | 0 % | 0,0065 |
+
+**Conclusión.** DeepSeek pone la lista de herramientas después del prompt de sistema y antes de la conversación. Cambiar la lista conserva el prompt de sistema en caché, pero obliga a cobrar de nuevo toda la conversación: en una sesión larga, ese pedido cuesta unas 30 veces más.
+
+Esto confirma lo que encontró la investigación del código (`trabajos-grandes-codigo.md`): hoy, cuando un conector MCP se conecta, se desconecta o cambia sus herramientas en medio de una sesión (`initMcpServers`, `addMcpServers` y siguientes en `session.ts`), se pierde la caché de toda la conversación. La biblioteca de herramientas tiene que mantener la lista fija durante toda la sesión y entregar las herramientas encontradas como mensajes al final, que en la primera prueba conservaron el 99,2 %.
