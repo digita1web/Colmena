@@ -26,7 +26,9 @@ DeepCode Plus era el servicio de pago del Deep Code original, de otra persona. C
 
 En macOS, las carpetas que ejecutan código, como `.vscode`, `.idea`, `.claude` o `.envrc`, quedan protegidas también en subcarpetas y con cualquier combinación de mayúsculas, salvo dentro de `node_modules`. Los hooks y la configuración de cualquier repositorio git del proyecto quedan protegidos, también al renombrar la carpeta que los contiene. Como consecuencia, `git init` y `git clone` dentro del proyecto necesitan salir del aislamiento, y eso te pregunta. Sin internet, un comando ya no alcanza los servicios de tu equipo (`localhost`); si tus pruebas levantan un servidor local, se abre con `"sandbox": { "allowLocalhost": true }` en tu configuración personal.
 
-En Linux, la limpieza que corre después de cada comando ahora también aparta las carpetas que ejecutan código creadas en subcarpetas.
+En Linux, la limpieza que corre después de cada comando ahora también aparta las carpetas que ejecutan código creadas en subcarpetas, y las que ya existían en subcarpetas quedan de solo lectura. En macOS esa limpieza ahora también aparta lo que un comando haya creado (antes solo avisaba), y deja sin efecto los hooks y la configuración peligrosa de un repositorio nuevo.
+
+Una revisión adversarial antes de publicar cerró además estos huecos: el archivo `commondir` de git, que podía apuntar git a otra configuración; una carpeta `node_modules` dentro de una carpeta protegida, que en macOS servía para esquivar la protección; y un proyecto grande, donde la revisión podía tomar una carpeta tuya por una nueva.
 
 ## 0.9.6 (27 de diciembre de 2026)
 
