@@ -162,6 +162,13 @@ test(
     assert.ok(covered("a/b/.envrc"));
     assert.ok(!covered("node_modules/pkg/.vscode/x.json"), "packages keep their own");
     assert.ok(!covered("src/vscode.ts"));
+    // A node_modules inside a protected folder is no way around it (review round).
+    const denied = (relative: string) =>
+      covered(relative) ||
+      policy.readOnlyPatterns.some((pattern) => new RegExp(pattern).test(path.join(project, relative)));
+    assert.ok(denied("pkg/.vscode/node_modules/tasks.json"));
+    assert.ok(denied(".idea/node_modules"));
+    assert.ok(!denied("node_modules/pkg/index.js"));
     // Every .git entry, and the hooks, config and info of any repository or submodule.
     const git = (relative: string) =>
       policy.readOnlyPatterns.some((pattern) => new RegExp(pattern).test(path.join(project, relative)));
@@ -172,6 +179,9 @@ test(
       "a/b/.git/config",
       ".git/modules/m/config",
       ".git/modules/m/hooks/x",
+      ".git/commondir",
+      "sub/.git/worktrees/w/commondir",
+      "sub/.git/worktrees/w/config.worktree",
     ])
       assert.ok(git(relative), relative);
     assert.ok(!git(".git/objects/ab/cd") || policy.readOnly.includes(path.join(project, ".git")));
@@ -230,6 +240,31 @@ test(
     assert.ok(policy.pinnedFolders?.includes(path.join(project, "cfg")));
     assert.ok(policy.pinnedFolders?.includes(path.join(project, "cfg", "git")));
     assert.ok(!policy.pinnedFolders?.includes(project), "the project itself is not writable anyway");
+  }
+);
+
+test(
+  "a file the git config includes that does not exist yet is created, so its folders can be pinned",
+  { skip: posixOnly },
+  (t) => {
+    const root = tempDir(t, "colmena-seatbelt-missing-");
+    const project = path.join(root, "app");
+    fs.mkdirSync(project, { recursive: true });
+    spawnSync("git", ["init", "-q"], { cwd: project });
+    spawnSync("git", ["config", "include.path", "../later/git/extra"], { cwd: project });
+    const policy = buildSeatbeltLaunch(
+      {
+        projectRoot: project,
+        network: false,
+        allowWrite: [],
+        home: path.join(root, "home"),
+        stateDir: path.join(root, "state"),
+      },
+      { PATH: process.env.PATH }
+    ).policy;
+    assert.equal(fs.readFileSync(path.join(project, "later", "git", "extra"), "utf8"), "");
+    assert.ok(policy.readOnly.includes(path.join(project, "later", "git", "extra")));
+    assert.ok(policy.pinnedFolders?.includes(path.join(project, "later")));
   }
 );
 
