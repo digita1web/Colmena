@@ -129,6 +129,8 @@ test(
 
     const readOnly = buildSeatbeltLaunch({ ...options, readOnlyProject: true }, env).policy;
     assert.ok(!readOnly.writable.includes(project), "a background agent changes nothing");
+    // Denied outright, even inside a folder writable for other reasons (/var/folders, allowWrite).
+    assert.ok(readOnly.readOnly.includes(project));
 
     const wholeHome = buildSeatbeltLaunch({ ...options, projectRoot: home }, env).policy;
     assert.ok(!wholeHome.writable.includes(home), "with the home folder as the project, it stays read-only");

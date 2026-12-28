@@ -807,6 +807,9 @@ export function buildSeatbeltLaunch(
 
   const git = seatbeltGitReadOnly(project, options.gitWrite === true && !options.readOnlyProject);
   const readOnly = [...PROTECTED_PROJECT_PATHS.map((relative) => path.join(project, relative)), ...git.paths];
+  // A read-only project is denied outright: it may sit inside a folder that is writable for other
+  // reasons (the user's temporary folder under /var/folders, a folder in allowWrite).
+  if (options.readOnlyProject && !projectCoversHome) readOnly.push(project);
 
   const policy: SeatbeltPolicy = {
     network: options.network,
