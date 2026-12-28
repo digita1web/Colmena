@@ -331,15 +331,22 @@ export class OpenAIMessageConverter {
  * since the history keeps it. Arguments that are not JSON go back as "{}": the call's result says
  * what happened.
  */
+/** A tool call with an id, a function type (or none) and a function name: the shape the API takes back. */
+export function isWellFormedToolCall(call: unknown): call is Record<string, unknown> {
+  if (!call || typeof call !== "object" || Array.isArray(call)) return false;
+  const record = call as { id?: unknown; type?: unknown; function?: { name?: unknown } };
+  if (typeof record.id !== "string" || !record.id) return false;
+  if (record.type !== undefined && record.type !== "function") return false;
+  const name = record.function?.name;
+  return typeof name === "string" && name.trim() !== "";
+}
+
 export function replayableToolCalls(toolCalls: readonly unknown[]): Array<Record<string, unknown>> {
   const result: Array<Record<string, unknown>> = [];
   for (const call of toolCalls) {
-    if (!call || typeof call !== "object" || Array.isArray(call)) continue;
-    const record = call as { id?: unknown; type?: unknown; function?: { name?: unknown; arguments?: unknown } };
-    if (typeof record.id !== "string" || !record.id) continue;
-    if (record.type !== undefined && record.type !== "function") continue;
-    const name = record.function?.name;
-    if (typeof name !== "string" || !name.trim()) continue;
+    if (!isWellFormedToolCall(call)) continue;
+    const record = call as { id: string; type?: unknown; function: { name: string; arguments?: unknown } };
+    const name = record.function.name;
     const rawArguments = record.function?.arguments;
     let args = typeof rawArguments === "string" ? rawArguments : "{}";
     try {

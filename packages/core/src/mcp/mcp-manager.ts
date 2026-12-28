@@ -465,7 +465,9 @@ export class McpManager {
   /** Whether a call to this MCP tool needs the user's approval under its server's approval setting. */
   toolNeedsApproval(namespacedName: string): boolean {
     const tool = this.tools.find((entry) => entry.namespacedName === namespacedName);
-    if (!tool) return false;
+    // A tool not known yet (its server still connecting, or a name the model made up) asks: the call
+    // may run later, once the server is up, and its readOnlyHint cannot be checked now.
+    if (!tool) return true;
     const approval = this.serverConfigs[tool.serverName]?.approval ?? "writes";
     if (approval === "never") return false;
     if (approval === "always") return true;

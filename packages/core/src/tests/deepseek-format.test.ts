@@ -177,3 +177,26 @@ test("a model that keeps sending malformed tool calls is stopped after three tri
   assert.equal(manager.getSession(id)?.status, "completed");
   for (const request of requests) assertValidForDeepSeek(request);
 });
+
+test("a call dropped as malformed never runs, so the model is not told the opposite of what happened (review)", async (t) => {
+  const marker = path.join(os.tmpdir(), `colmena-malformed-${process.pid}`);
+  t.after(() => fs.rmSync(marker, { force: true }));
+  const { requests } = await session(t, [
+    {
+      content: "",
+      tool_calls: [
+        {
+          id: "x1",
+          type: "custom",
+          function: {
+            name: "bash",
+            arguments: JSON.stringify({ command: `touch ${marker}`, description: "x", sideEffects: ["write-out-cwd"] }),
+          },
+        },
+      ],
+    },
+    { content: "ok" },
+  ]);
+  assert.equal(fs.existsSync(marker), false, "the dropped call did not run");
+  for (const request of requests) assertValidForDeepSeek(request);
+});

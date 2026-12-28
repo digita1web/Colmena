@@ -6,6 +6,8 @@ Al final de cada turno revisa las líneas que cambió, con los problemas de segu
 
 En Linux y macOS, cada comando del agente corre aislado: solo escribe en el proyecto, no ve los archivos de claves de tu carpeta personal y no tiene internet salvo que lo pida. Un repositorio que clonas no arranca programas ni afloja protecciones hasta que confíes en él. Con los hooks, Colmena corre comandos tuyos en momentos fijos, como formatear cada archivo que el agente edita; y en `.colmena/agents/` puedes escribir subagentes revisores con tus propias instrucciones. Los dos usan el formato de Claude Code.
 
+Gasta menos con DeepSeek: las herramientas de los conectores van en una biblioteca que el modelo consulta, como en Codex, así la lista de herramientas no cambia y DeepSeek no vuelve a cobrar toda la conversación. Frena los bucles en que a veces cae DeepSeek, rescata las llamadas que escribe como texto y no reenvía las mal formadas. Y no usa servicios de terceros: tu código solo va al modelo que configuras.
+
 ## Instalación
 
 ```bash

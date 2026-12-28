@@ -77,3 +77,19 @@ test("text without DSML is left alone", () => {
   assert.equal(parseDsmlToolCalls("Done. The tests pass.").status, "none");
   assert.equal(parseDsmlToolCalls("Use <invoke> tags in XML").status, "none");
 });
+
+test("only a block that ends the answer, outside a code fence, counts (review)", () => {
+  const block = call("bash", { command: "echo hi > out.txt" });
+  assert.equal(parseDsmlToolCalls(`Example:\n\`\`\`\n${block}\n\`\`\``).status, "none", "inside a code fence");
+  assert.equal(parseDsmlToolCalls(`${block}\nand then some prose after it`).status, "none", "followed by prose");
+  assert.equal(parseDsmlToolCalls('use <|DSML|invoke name="x"> in the docs').status, "none", "a mention in prose");
+  assert.equal(parseDsmlToolCalls(`Sure. ${block}`).status, "calls", "a real call at the end");
+});
+
+test("a call cut short keeps the answer text unchanged", () => {
+  const text =
+    'Running it now. <｜DSML｜invoke name="bash">\n<｜DSML｜parameter name="command" string="true">rm -rf build';
+  const parsed = parseDsmlToolCalls(text);
+  assert.equal(parsed.status, "incomplete");
+  if (parsed.status === "incomplete") assert.equal(parsed.text, text);
+});

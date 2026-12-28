@@ -1,5 +1,33 @@
 # Cambios
 
+## 0.9.7 (30 de diciembre de 2026)
+
+Esta versión trae ahorro, privacidad y menos errores de DeepSeek. Colmena deja de pagar de más cuando cambian las herramientas en medio de una conversación, ya no le manda nada al servicio de pago del Deep Code original, frena los bucles en que a veces cae DeepSeek y cierra los huecos que quedaban en el aislamiento de macOS. Cada función nueva se construyó después de estudiar el código de proyectos de referencia; esas investigaciones están en `docs/investigacion/`.
+
+### Biblioteca de herramientas, como en Codex
+
+DeepSeek pone la lista de herramientas antes de la conversación. Medimos que, en una conversación larga, cambiar esa lista hace que DeepSeek vuelva a cobrar toda la conversación: ese pedido sale unas 30 veces más caro. Pasaba, por ejemplo, cada vez que un conector terminaba de conectarse o cambiaba sus herramientas.
+
+Ahora las herramientas de los conectores están en una biblioteca. El modelo las busca con `ToolSearch` y las usa con `CallTool`, y la lista de herramientas queda igual durante toda la conversación, haya o no conectores. Codex hace lo mismo con una función que solo tiene la API de OpenAI; Colmena lo hace por su cuenta para que funcione con DeepSeek. Una herramienta usada por la biblioteca pasa por los mismos permisos y hooks que antes, y por `CallTool` no se pueden usar las herramientas propias de Colmena. Lo comprobamos con DeepSeek real: buscó, llamó con el nombre y los datos correctos y respondió.
+
+Si cambian las herramientas propias de Colmena en medio de una conversación larga, por ejemplo con un agente personalizado nuevo, el cambio espera a que resumas la conversación o abras otra, y Colmena te avisa una vez.
+
+### Privacidad: DeepCode Plus ya no se usa
+
+DeepCode Plus era el servicio de pago del Deep Code original, de otra persona. Con una clave suya, Colmena podía mandarle la conversación con el modelo, las búsquedas web con el identificador de máquina de VS Code y las imágenes, y le consultaba la suscripción antes de cada respuesta. Las skills de imágenes y video que traía Colmena lo llamaban incluso sin clave. Todo eso se quitó: el enrutamiento por Plus, la herramienta UnderstandImage, la búsqueda web por ese servicio, `colmena --plus`, esas dos skills y los enlaces a sus paquetes pagos. La búsqueda web sigue con la de DeepSeek o con un script propio. Si te quedó una clave de Plus, Colmena la ignora, la sigue tratando como secreta y `colmena --doctor` te avisa para que la borres.
+
+### Menos errores de DeepSeek
+
+- **Freno de bucles.** En sesiones largas, DeepSeek a veces repite la misma herramienta sin avanzar; en otro proyecto repitió `git status` 50 veces seguidas. Colmena detecta la repetición como lo hace Gemini CLI: la primera vez le pide al modelo que cambie de enfoque, y la segunda detiene la tarea y te avisa.
+- **Llamadas escritas como texto.** Si DeepSeek escribe una llamada a herramienta como texto en vez de hacerla, Colmena la reconoce y la ejecuta con los permisos de siempre. Si viene a medias, no ejecuta nada y le pide que la repita.
+- **Llamadas mal formadas.** Una llamada sin nombre o sin identificador quedaba en el historial y hacía que DeepSeek rechazara todos los pedidos siguientes, así que la conversación se rompía. Ahora no se reenvía, el modelo se entera de que se ignoró y, si insiste tres veces, la tarea se detiene.
+
+### Aislamiento más sólido
+
+En macOS, las carpetas que ejecutan código, como `.vscode`, `.idea`, `.claude` o `.envrc`, quedan protegidas también en subcarpetas y con cualquier combinación de mayúsculas, salvo dentro de `node_modules`. Los hooks y la configuración de cualquier repositorio git del proyecto quedan protegidos, también al renombrar la carpeta que los contiene. Como consecuencia, `git init` y `git clone` dentro del proyecto necesitan salir del aislamiento, y eso te pregunta. Sin internet, un comando ya no alcanza los servicios de tu equipo (`localhost`); si tus pruebas levantan un servidor local, se abre con `"sandbox": { "allowLocalhost": true }` en tu configuración personal.
+
+En Linux, la limpieza que corre después de cada comando ahora también aparta las carpetas que ejecutan código creadas en subcarpetas.
+
 ## 0.9.6 (27 de diciembre de 2026)
 
 Esta versión trae sobre todo seguridad. Una auditoría externa de la 0.9.5 y nuestras propias revisiones encontraron lugares donde un repositorio ajeno o un agente engañado podían saltarse las protecciones, y todos quedaron corregidos. El más grave venía del Deep Code original y estaba en todas las versiones anteriores: abrir Colmena en un repositorio preparado y escribir cualquier mensaje bastaba para que ese repositorio ejecutara programas en tu equipo. Además llegan los hooks, los subagentes personalizados y el aislamiento de comandos en macOS. Conviene actualizar.

@@ -130,3 +130,27 @@ test("ToolSearch and CallTool are plain function definitions with a fixed text",
   );
   assert.equal(JSON.stringify(libraryToolDefinitions()), JSON.stringify(definitions), "the same text every time");
 });
+
+test("CallTool arguments sent as a JSON string are read; anything else is not run with no arguments (review)", () => {
+  const make = (args: unknown) => ({
+    id: "c",
+    type: "function",
+    function: {
+      name: CALL_TOOL_NAME,
+      arguments: JSON.stringify({ name: "mcp__github__create_issue", arguments: args }),
+    },
+  });
+  assert.equal(
+    (expandLibraryCall(make(JSON.stringify({ repo: "a/b" }))) as any).function.arguments,
+    JSON.stringify({ repo: "a/b" })
+  );
+  for (const bad of ["{not json", "[1,2]", 7, ["a"]]) {
+    const call = make(bad);
+    assert.deepEqual(expandLibraryCall(call), call, JSON.stringify(bad));
+  }
+});
+
+test("very long connector descriptions are cut in search results", () => {
+  const long = [tool("mcp__x__y", "d".repeat(5000))];
+  assert.ok(searchTools(long, "y").results[0]!.description.length <= 1003);
+});

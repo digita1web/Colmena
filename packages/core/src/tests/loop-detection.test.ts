@@ -65,3 +65,10 @@ test("varied prose, lists and code do not count as text loops", () => {
   for (let i = 0; i < 40; i += 1)
     assert.equal(list.addContent(`- Updated the import in packages/module-${i}/index.ts\n`), null);
 });
+
+test("separator lines and runs of one character are not text loops (review)", () => {
+  const detector = new LoopDetector();
+  assert.equal(detector.addContent("=".repeat(200)), null);
+  assert.equal(detector.addContent("─".repeat(200)), null);
+  assert.equal(detector.addContent("0x00, ".repeat(60)), null);
+});

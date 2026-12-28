@@ -124,6 +124,9 @@ export class LoopDetector {
       const at = this.scannedUpTo;
       const chunk = this.content.slice(at, at + CONTENT_CHUNK_SIZE);
       this.scannedUpTo += 1;
+      // A separator line, a run of one character or data made of a few symbols (====, ────,
+      // 0x00, 0x00...) repeats by nature: only text with more variety counts.
+      if (/^[\s\p{P}\p{S}]*$/u.test(chunk) || new Set(chunk.replace(/\s/g, "")).size <= 4) continue;
       const hash = crypto.createHash("sha256").update(chunk).digest("hex");
       // Compare the text too: a hash collision must not stop a turn.
       const positions = (this.chunkPositions.get(hash) ?? []).filter(

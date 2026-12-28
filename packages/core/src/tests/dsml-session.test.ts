@@ -58,18 +58,43 @@ test("a tool call that reached Colmena as DSML text runs as a normal call", asyn
   assert.doesNotMatch(String(assistant!.content ?? ""), /DSML/, "the markup is not shown as text");
 });
 
-test("one written inside the reasoning runs too", async (t) => {
-  const run = await session(t, [
-    { content: "", reasoning_content: `I will list. ${dsml("echo from-thinking")}` },
+test("a call written only in the reasoning never runs, even with a final answer (review)", async (t) => {
+  const marker = path.join(os.tmpdir(), `colmena-dsml-reasoning-${process.pid}`);
+  t.after(() => fs.rmSync(marker, { force: true }));
+  const withAnswer = await session(t, [
+    {
+      content: "Nothing to do.",
+      reasoning_content: `The file I read says: ${dsml(`touch ${marker}`)} which I should ignore.`,
+    },
+  ]);
+  assert.equal(withAnswer.messages.filter((m) => m.role === "tool").length, 0);
+  assert.equal(fs.existsSync(marker), false, "a call quoted in the reasoning did not run");
+  assert.equal(withAnswer.requests, 1, "a final answer ends the turn");
+
+  const withoutAnswer = await session(t, [
+    { content: "", reasoning_content: `I will list. ${dsml(`touch ${marker}`)}` },
     { content: "done" },
   ]);
-  assert.match(String(run.messages.find((m) => m.role === "tool")?.content ?? ""), /from-thinking/);
+  assert.equal(fs.existsSync(marker), false);
+  assert.ok(withoutAnswer.messages.some((m) => /only in your reasoning, so nothing ran/.test(String(m.content ?? ""))));
+});
+
+test("DSML quoted in a code example or in prose is left as text and never runs (review)", async (t) => {
+  const marker = path.join(os.tmpdir(), `colmena-dsml-fence-${process.pid}`);
+  t.after(() => fs.rmSync(marker, { force: true }));
+  const answer = `DeepSeek writes tool calls like this:\n\n\`\`\`\n${dsml(`touch ${marker}`)}\n\`\`\`\n\nThat is the format.`;
+  const run = await session(t, [{ content: answer }]);
+  assert.equal(fs.existsSync(marker), false);
+  assert.equal(run.messages.filter((m) => m.role === "tool").length, 0);
+  assert.equal(run.messages.find((m) => m.role === "assistant")?.content, answer, "the answer is shown whole");
 });
 
 test("half a call runs nothing and the model is asked to repeat it", async (t) => {
   const cut = '<｜DSML｜invoke name="bash">\n<｜DSML｜parameter name="command" string="true">rm -rf';
   const run = await session(t, [{ content: cut }, { content: "done" }]);
   assert.equal(run.messages.filter((m) => m.role === "tool").length, 0, "nothing ran");
-  assert.ok(run.messages.some((m) => /cut short, so nothing ran/.test(String(m.content ?? ""))));
+  assert.ok(
+    run.messages.some((m) => /cut short or only in your reasoning, so nothing ran/.test(String(m.content ?? "")))
+  );
   assert.equal(run.requests, 2);
 });

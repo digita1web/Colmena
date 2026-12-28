@@ -44,6 +44,14 @@ Neither runs anything from the project or uses the network. Colmena ships its ow
 { "verificationGate": { "checkOnEdit": false } }
 ```
 
+## When DeepSeek gets it wrong
+
+DeepSeek V4 has known failures in long sessions, reported in other agents (see `docs/investigacion/deepseek-agente.md`). Colmena handles them for you:
+
+- **Loops.** It sometimes repeats the same tool without making progress, or the same text. Colmena detects it as Gemini CLI does: the same call, or a cycle of up to five calls, repeated five times, or the same text many times in a row. The first time it asks the model to change its approach; the second time it stops the task and tells you.
+- **Calls written as text.** It sometimes writes a tool call in its internal format (DSML) instead of making it. Colmena reads it back and runs it with the usual permissions, sandbox and hooks. An incomplete one runs nothing, and the model is asked to make it again.
+- **Malformed calls.** A call without a name or id is not sent back to DeepSeek, which would reject every later request. The model hears it was ignored, and if it keeps doing it three times in a task, the task stops.
+
 ## Independent reviewer and a model for each task (`subagents`)
 
 The agent can start a subagent, a fresh session with a clean context. Having not seen the conversation, it does not carry over the reasoning that convinced the first agent everything was fine. In `review` mode it reads `git diff` and the code involved, runs the project's checks and answers with a verdict (APPROVE or CHANGES REQUESTED) and one finding per line, on `deepseek-v4-pro` with DeepSeek. In `plan` mode it reads the code a task touches and answers, before anything is written, with the steps, how to verify each one and the edge cases a hurried implementation would miss; the agent asks for one before a large task or one whose approach is not obvious. In `debug` mode it runs the failing check, follows the error back to the line that causes it and proposes the smallest fix. Reviewing, planning and debugging are where a mistake costs the most, so on DeepSeek all three run on `deepseek-v4-pro` while the rest of the work stays on the main model, which can be `deepseek-flash`. In `explore` mode it searches and reads code to answer a question, on the main model. To keep reviews cheaper, the reviewer gets the `git diff` of the changed files up front, with new files in full, up to about 20,000 characters; a larger change is reviewed from the files. Each subagent may make at most 40 model requests. We measured it on December 24 (`bench/results/2026-12-24-t13/ANALISIS.md`): when the request spells out the edge cases, DeepSeek gets them right alone and a review only adds cost; when it leaves out something a person would expect, the agent sometimes slips, and a reviewer on flash once approved that bug. Hence the reviewer runs on `deepseek-v4-pro` and the automatic review is limited to large changes.

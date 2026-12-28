@@ -66,7 +66,8 @@ test("a model repeating the same tool call is warned once, then the turn stops",
     name: "bash",
     args: { command: "git status --short", description: "status", sideEffects: ["read-in-cwd"] },
   }));
-  assert.ok(run.requests <= 7, `stopped after ${run.requests} requests, not 40`);
+  // Warned at the 5th identical call, stopped after another full repetition (10th), not at 40.
+  assert.ok(run.requests <= 11, `stopped after ${run.requests} requests, not 40`);
   const feedback = run.messages.filter((m) => /Possible loop/.test(String(m.content ?? "")));
   assert.equal(feedback.length, 1, "the model is warned once");
   assert.ok(run.notices.some((text) => /Loop: the agent repeated|Bucle: el agente repitió/.test(text)));
@@ -87,4 +88,18 @@ test("different calls each time are work, not a loop", async (t) => {
   }));
   assert.equal(run.requests, 41, "the model went on until it answered");
   assert.equal(run.messages.filter((m) => /Possible loop/.test(String(m.content ?? ""))).length, 0);
+});
+
+test("a few more polls after the warning, or separator lines in the answers, do not stop the task (review)", async (t) => {
+  // Seven identical polls of a build (warned at the 5th), then the model moves on.
+  const run = await looping(t, (i) =>
+    i <= 7
+      ? { name: "bash", args: { command: "gh run view 123", description: "poll", sideEffects: ["read-in-cwd"] } }
+      : { name: "bash", args: { command: `echo step ${i}`, description: "step", sideEffects: ["read-in-cwd"] } }
+  );
+  assert.equal(run.requests, 41, "the work went on until the model answered");
+  assert.equal(
+    run.notices.some((text) => /stopped this task|detuvo esta tarea/.test(text)),
+    false
+  );
 });

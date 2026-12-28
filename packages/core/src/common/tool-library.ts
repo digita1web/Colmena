@@ -63,10 +63,15 @@ export function splitConnectorToolName(name: string): { server: string; tool: st
 
 export type LibraryEntry = { name: string; description: string; parameters: unknown };
 
+/** Descriptions come from the connector: kept to a sensible length in what the model reads. */
+const MAX_DESCRIPTION_CHARS = 1000;
+
 function entryOf(definition: ToolDefinition): LibraryEntry {
+  const description = definition.function.description ?? "";
   return {
     name: definition.function.name,
-    description: definition.function.description ?? "",
+    description:
+      description.length > MAX_DESCRIPTION_CHARS ? `${description.slice(0, MAX_DESCRIPTION_CHARS)}...` : description,
     parameters: definition.function.parameters ?? { type: "object", properties: {} },
   };
 }
@@ -249,6 +254,16 @@ export function expandLibraryCall(call: unknown): unknown {
   }
   const { name, arguments: args } = (parsed ?? {}) as { name?: unknown; arguments?: unknown };
   if (typeof name !== "string" || !/^mcp__[^\s]+__[^\s]+$/.test(name)) return call;
-  const argumentObject = args && typeof args === "object" && !Array.isArray(args) ? args : {};
+  // DeepSeek sometimes sends the arguments as a JSON string: read it. Anything that is not an object
+  // leaves the call as CallTool, whose handler reports the error, rather than running with no arguments.
+  let argumentObject: unknown = args ?? {};
+  if (typeof argumentObject === "string") {
+    try {
+      argumentObject = JSON.parse(argumentObject);
+    } catch {
+      return call;
+    }
+  }
+  if (!argumentObject || typeof argumentObject !== "object" || Array.isArray(argumentObject)) return call;
   return { ...record, function: { ...record.function, name, arguments: JSON.stringify(argumentObject) } };
 }
