@@ -22,6 +22,8 @@ import { buildShellInitCommand } from "../common/shell-utils";
 
 /** The sandbox and the file-tool guard exist only on Linux; symlink tricks need POSIX links. */
 const posixOnly = process.platform === "win32" ? "symlinks and the sandbox are Linux and macOS only" : false;
+/** What runs after a sandboxed command works through /proc/self/fd, and the sandbox exists only on Linux. */
+const linuxOnly = process.platform === "linux" ? false : "the sandbox and its cleanup after a command are Linux only";
 
 function tempDir(t: TestContext, prefix: string): string {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
@@ -196,7 +198,7 @@ test("variables that look like secrets are removed, the rest stay", () => {
 
 test(
   "after a command, protected names it created are removed and new repositories only reported",
-  { skip: posixOnly },
+  { skip: linuxOnly },
   (t) => {
     const project = tempDir(t, "colmena-project-");
     fs.mkdirSync(path.join(project, ".vscode"));

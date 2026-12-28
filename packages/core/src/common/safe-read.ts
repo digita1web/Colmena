@@ -15,10 +15,12 @@ function inside(root: string, target: string): boolean {
   return relative === "" || (!/^\.\.(?:[\\/]|$)/.test(relative) && !path.isAbsolute(relative));
 }
 
+// realpathSync.native, as TypeScript's own sys.realpath: on Windows it expands short names such as
+// RUNNER~1, so a path TypeScript resolved and the roots compare in the same form.
 function realRoots(roots: readonly string[]): string[] {
   return roots.map((root) => {
     try {
-      return fs.realpathSync(path.resolve(root));
+      return fs.realpathSync.native(path.resolve(root));
     } catch {
       return path.resolve(root);
     }
@@ -30,7 +32,7 @@ export function readFileInside(file: string, roots: readonly string[], maxBytes 
   const allowed = realRoots(roots);
   let before: string;
   try {
-    before = fs.realpathSync(file);
+    before = fs.realpathSync.native(file);
   } catch {
     return undefined;
   }

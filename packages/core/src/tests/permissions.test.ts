@@ -947,8 +947,9 @@ test("with any deny rule, a command with unknown effects asks instead of running
 });
 
 test("a file whose name starts with two dots is still inside the project (audit B6)", () => {
-  assert.equal(classifyFilePermissionScope("/p", "/p/..foo", "write"), "write-in-cwd");
-  assert.equal(classifyFilePermissionScope("/p", "/p/..", "write"), "write-out-cwd");
+  // "/proj", not "/p": on Windows a one-letter folder like /p is Git Bash's name for drive P:.
+  assert.equal(classifyFilePermissionScope("/proj", "/proj/..foo", "write"), "write-in-cwd");
+  assert.equal(classifyFilePermissionScope("/proj", "/proj/..", "write"), "write-out-cwd");
   assert.equal(classifyFilePermissionScope("/p", "/other/x", "write"), "write-out-cwd");
 });
 

@@ -49,7 +49,7 @@ function readRegular(_ts: typeof TS, fileName: string): string | undefined {
 /** A path followed through symlinks, or as given when it does not exist. */
 function realOrSelf(target: string): string {
   try {
-    return fs.realpathSync(path.resolve(target));
+    return fs.realpathSync.native(path.resolve(target));
   } catch {
     return path.resolve(target);
   }
