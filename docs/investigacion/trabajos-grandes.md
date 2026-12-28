@@ -84,3 +84,13 @@ Dos guiones contra la API de DeepSeek (`deepseek-flash`, sin modo de pensamiento
 **Conclusión.** DeepSeek pone la lista de herramientas después del prompt de sistema y antes de la conversación. Cambiar la lista conserva el prompt de sistema en caché, pero obliga a cobrar de nuevo toda la conversación: en una sesión larga, ese pedido cuesta unas 30 veces más.
 
 Esto confirma lo que encontró la investigación del código (`trabajos-grandes-codigo.md`): hoy, cuando un conector MCP se conecta, se desconecta o cambia sus herramientas en medio de una sesión (`initMcpServers`, `addMcpServers` y siguientes en `session.ts`), se pierde la caché de toda la conversación. La biblioteca de herramientas tiene que mantener la lista fija durante toda la sesión y entregar las herramientas encontradas como mensajes al final, que en la primera prueba conservaron el 99,2 %.
+
+## Prueba en vivo de la biblioteca de herramientas (28 de diciembre de 2026)
+
+Con la API real de DeepSeek (`deepseek-flash`), el prompt y las herramientas reales de Colmena, y una biblioteca de cuatro herramientas de conectores (GitHub, Slack, Supabase) cuya respuesta era simulada. El pedido fue abrir un issue en un repositorio de ejemplo. El modelo:
+
+1. buscó con `ToolSearch` "create issue in github repository";
+2. llamó `CallTool` con el nombre exacto `mcp__github__create_issue` y los argumentos correctos (`repo` y `title`, sin inventar `body`);
+3. respondió en español que el issue estaba creado.
+
+Costo: 0,0014 dólares. La corrió el dueño en su terminal, porque el clasificador de seguridad no dejó correrla a Claude.
