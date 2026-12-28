@@ -1,6 +1,7 @@
 import { getProjectTrust, trustProject } from "./project-trust";
 import { LoopDetector, loopFeedback } from "./common/loop-detection";
 import { parseDsmlToolCalls } from "./common/dsml-tool-calls";
+import { replayableToolCalls } from "./common/openai-message-converter";
 import { readRegularFile } from "./common/safe-read";
 import {
   getProjectConfigDir,
@@ -2483,6 +2484,8 @@ ${agentInstructions}
       let stopHookBlocks = 0;
       // A tool call written as text and cut short is asked for again once per user message.
       let dsmlRetried = false;
+      // Answers this turn that carried tool calls without a name or id (see replayableToolCalls).
+      let malformedAnswers = 0;
       // Each user message starts the loop count over (see common/loop-detection.ts).
       this.loopDetectors.set(sessionId, { detector: new LoopDetector(), warned: false });
 
@@ -2675,6 +2678,25 @@ ${agentInstructions}
           );
           qualityFollowUp = true;
           continue;
+        }
+
+        // Tool calls without a name or id never ran and are not sent back to the API: say so, so the
+        // model makes them again properly; a model that keeps doing it is stopped.
+        if (Array.isArray(toolCalls) && replayableToolCalls(toolCalls).length < toolCalls.length) {
+          malformedAnswers += 1;
+          if (malformedAnswers >= 3) {
+            this.showQualityNotice(sessionId, t("loop.malformed"), true);
+            this.updateSessionEntry(sessionId, (entry) => ({
+              ...entry,
+              status: "completed",
+              updateTime: new Date().toISOString(),
+            }));
+            return;
+          }
+          this.appendVerificationFeedback(
+            sessionId,
+            "[colmena] One or more tool calls in your last message were malformed (missing the tool name or call id, or not an object), so they were ignored and did not run. Make them again as normal tool calls if they are still needed."
+          );
         }
 
         // After the tool results are in, so the conversation stays valid: warn the first time,

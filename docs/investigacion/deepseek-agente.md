@@ -70,7 +70,11 @@ Zoo Code reporta cinco defectos. Lo que vale para Colmena:
 - **Orden de los resultados en paralelo.** La API exige un mensaje `tool` por cada llamada, justo después de la respuesta del modelo. Colmena ejecuta las llamadas una por una y en orden, así que el orden está bien. Pero las llamadas que no se pueden leer se descartan antes de ejecutar (`parseToolCallForPermissions` en `session.ts`). Hay que comprobar que igual reciban un resultado de error; si no, la API respondería con un error 400.
 - **Respuestas con solo herramientas tomadas por vacías** (llm-manager #134). Cuando el modelo solo llama herramientas, el texto viene vacío o nulo. Hay que comprobar que Colmena no lo trate como una respuesta vacía.
 
-**Plan.** Pruebas para estos tres puntos de Colmena, y arreglar lo que falle.
+**Resultado (0.9.7).** Pruebas en `tests/deepseek-format.test.ts`, contra un cliente falso que registra el pedido real:
+
+- **Llamadas mal formadas: había un fallo real.** Colmena reenviaba las llamadas sin nombre o sin id, y las que no eran un objeto, y DeepSeek rechaza un pedido así con un error 400. Como quedaban en el historial, la conversación se rompía de ahí en adelante. Ahora el convertidor solo reenvía llamadas con id y nombre, y con argumentos JSON (`replayableToolCalls` en `openai-message-converter.ts`). El modelo recibe un aviso de que se ignoraron, y a la tercera vez en un mismo turno la tarea se detiene.
+- **Respuestas con solo herramientas:** funcionaban bien; quedó una prueba que lo garantiza.
+- **`reasoning_content`:** funcionaba bien. En modo de pensamiento cada mensaje del asistente lo lleva, vacío si no hubo razonamiento; quedó una prueba con 12 turnos.
 
 ## 4. Caché y contexto largo (para la 0.9.8)
 

@@ -1102,6 +1102,8 @@ export const en = {
     kQuit: "Quit",
   },
   loop: {
+    malformed:
+      "The agent kept sending tool calls Colmena could not read, so this task was stopped. Try again, or switch models with /model.",
     warned: "Loop: the agent repeated the same steps without progress. Colmena asked it to change its approach.",
     stopped:
       "Loop: the agent kept repeating itself after being warned, so Colmena stopped this task. Tell it what to do next, or rephrase the request.",

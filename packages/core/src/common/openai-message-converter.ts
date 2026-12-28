@@ -119,7 +119,10 @@ export class OpenAIMessageConverter {
       | null
       | undefined;
     if (messageParams?.tool_calls) {
-      (base as { tool_calls?: unknown[] }).tool_calls = messageParams.tool_calls;
+      // Only calls the API accepts back: a malformed one in the history would make every later
+      // request fail with a 400 (see replayableToolCalls).
+      const toolCalls = replayableToolCalls(messageParams.tool_calls);
+      if (toolCalls.length > 0) (base as { tool_calls?: unknown[] }).tool_calls = toolCalls;
     }
     if (messageParams?.tool_call_id) {
       (base as { tool_call_id?: string }).tool_call_id = messageParams.tool_call_id;
@@ -244,7 +247,7 @@ export class OpenAIMessageConverter {
       return [];
     }
     const messageParams = message.messageParams as { tool_calls?: unknown[] } | null;
-    return Array.isArray(messageParams?.tool_calls) ? messageParams.tool_calls : [];
+    return Array.isArray(messageParams?.tool_calls) ? replayableToolCalls(messageParams.tool_calls) : [];
   }
 
   private getToolCallId(toolCall: unknown): string | null {
@@ -318,4 +321,33 @@ export class OpenAIMessageConverter {
       2
     );
   }
+}
+
+/**
+ * The tool calls of a stored assistant message that can be sent back to the API: an object with an
+ * id and a function name. A model sometimes returns a call without a name or id, or arguments that
+ * are not JSON (Zoo Code #547 reports this for DeepSeek). Such a call never ran (the permission
+ * parser skips it), and sent back it makes DeepSeek reject the request, and every request after it,
+ * since the history keeps it. Arguments that are not JSON go back as "{}": the call's result says
+ * what happened.
+ */
+export function replayableToolCalls(toolCalls: readonly unknown[]): Array<Record<string, unknown>> {
+  const result: Array<Record<string, unknown>> = [];
+  for (const call of toolCalls) {
+    if (!call || typeof call !== "object" || Array.isArray(call)) continue;
+    const record = call as { id?: unknown; type?: unknown; function?: { name?: unknown; arguments?: unknown } };
+    if (typeof record.id !== "string" || !record.id) continue;
+    if (record.type !== undefined && record.type !== "function") continue;
+    const name = record.function?.name;
+    if (typeof name !== "string" || !name.trim()) continue;
+    const rawArguments = record.function?.arguments;
+    let args = typeof rawArguments === "string" ? rawArguments : "{}";
+    try {
+      JSON.parse(args);
+    } catch {
+      args = "{}";
+    }
+    result.push({ ...record, type: "function", function: { ...record.function, name, arguments: args } });
+  }
+  return result;
 }

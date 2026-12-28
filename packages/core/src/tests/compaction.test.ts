@@ -207,7 +207,10 @@ test("historical interrupted calls can compact, but unfinished trailing tool bat
 });
 
 test("compaction follows the converter's preferred result when a real result replaces an interrupted placeholder", () => {
-  const call = { ...message("call", "assistant"), messageParams: { tool_calls: [{ id: "a" }] } };
+  const call = {
+    ...message("call", "assistant"),
+    messageParams: { tool_calls: [{ id: "a", type: "function", function: { name: "bash", arguments: "{}" } }] },
+  };
   const placeholder = {
     ...message("placeholder", "tool", JSON.stringify({ metadata: { interrupted: true } })),
     messageParams: { tool_call_id: "a" },

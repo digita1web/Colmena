@@ -1109,6 +1109,8 @@ export const es: Messages = {
     kQuit: "Sale",
   },
   loop: {
+    malformed:
+      "El agente siguió mandando llamadas a herramientas que Colmena no pudo leer, así que se detuvo esta tarea. Inténtalo de nuevo o cambia de modelo con /model.",
     warned: "Bucle: el agente repitió los mismos pasos sin avanzar. Colmena le pidió que cambie de enfoque.",
     stopped:
       "Bucle: el agente siguió repitiéndose después del aviso, así que Colmena detuvo esta tarea. Dile qué hacer ahora, o pide lo mismo de otra forma.",
