@@ -1,49 +1,49 @@
-# Colmena Architecture: A Harness Built Around the DeepSeek Model
+# Colmena's Architecture: an Environment Built Around DeepSeek
 
-The quality of a Coding Agent is not determined by the model alone. It is determined by the system formed by the model (LLM) and its execution framework (harness).
+A coding agent is only as good as the whole: the model plus the environment that puts it to work, with its tools, its context and its rules. A better model helps, and so does a better environment.
 
-Colmena's ultimate goal is this: on intelligent coding tasks, Colmena should achieve better results than the "Claude Code + DeepSeek" combination, while costing less. The path to that goal is not to imagine that one generic framework can make every model perform at its best. Instead, it is to continuously adapt the framework to the latest DeepSeek models, so that the tool shapes, context layout, safety rules, and recovery paths seen by the model all match how it actually behaves.
+What I want from Colmena is for DeepSeek to code better inside Colmena than inside Claude Code, and for less money. A generic environment will not get there. It has to be tuned to DeepSeek's models as they come out: the shape of the tools, the order of the context, the safety rules and the way the agent recovers from a mistake all have to fit how the model really behaves.
 
-## Why This Goal Is Feasible
+## Why it can work
 
-Armin Ronacher's article ["Better Models: Worse Tools"](https://lucumr.pocoo.org/2026/7/4/better-models-worse-tools/) points out an important fact: tool schemas are not "neutral." Models do not treat tool schemas as pure abstract contracts to follow. They approach them with usage habits formed during training and reinforcement learning. If a vendor primarily trains a model against one mainstream framework, the model may become very good at that framework's tool ecosystem, yet unexpectedly unreliable when facing tools with a different shape. A more capable model may form stronger habits, and stronger habits can make it more resistant to unfamiliar tools.
+Armin Ronacher explains it in ["Better Models: Worse Tools"](https://lucumr.pocoo.org/2026/7/4/better-models-worse-tools/): a model uses tools with the habits it formed in training. If it was trained mostly with one environment, it gets very good with that environment's tools and less reliable with others. The more capable the model, the stronger those habits.
 
-This observation is the core basis for Colmena's design. Claude Code is a closed-source framework optimized for Anthropic models, and it has no reason to treat DeepSeek as a first-class target. Colmena makes a different choice: it becomes part of the DeepSeek ecosystem. It should be tuned specifically for DeepSeek, not merely be "compatible" with it.
+Claude Code is built for Anthropic's models, and it makes sense that DeepSeek is not its priority. Colmena goes the other way: it adapts to DeepSeek instead of merely being compatible with it.
 
-## Core Design 1: Repairing Tool Calls Through Snippets
+## Edits based on snippets
 
-Traditional editing tools often require the model to provide a file path plus large `old_string` and `new_string` payloads. That looks straightforward, but in real-world scenarios it has many typical failure modes: the model may edit a stale view of a file, match the wrong repeated block, accidentally include line numbers, lose indentation, over-replace text, or generate JSON with incorrect escaping. The result is either a failed tool call or, worse, a plausible-looking but actually incorrect file change.
+The usual way to edit asks the model for a path and two blocks of text, the old and the new. It fails more than it seems: the model edits an old version of the file, picks the wrong block because it repeats, copies line numbers, loses the indentation or breaks the JSON. Sometimes the call fails; sometimes the change looks right and is not.
 
-Colmena's solution is the snippet system. In addition to returning file contents, the `read` tool maintains session-local file state for text files and returns a `snippet_id` in metadata. The `edit` tool then requires this `snippet_id` as a mandatory parameter. A snippet carries the file path, line range, preview, version, and scope type.
+In Colmena, the `read` tool stores the file's state in the session and returns a `snippet_id`, and `edit` requires it. So a file is read before it is edited, the snippet has to belong to the current session, and the file must not have changed since it was read. A replacement only counts if it touches the snippet, and when there is more than one match Colmena returns the candidates instead of guessing.
 
-This reshapes the editing contract: a file must be read before it can be edited; the snippet must exist in the current session; the file must not have changed since it was read; replacement is searched in the full file and only matches intersecting the snippet are eligible, including matches extending beyond its boundaries; non-unique matches return candidate snippets instead of guessing; and bulk replacement can require declaring the expected number of occurrences.
+Validation is strict, but common text slips are tolerated when the intent is clear, so the agent keeps moving.
 
-This is a repair strategy that understands model behavior rather than indulging it. It does not require the model to stay perfect under pressure. Instead, it makes the correct operation easier to express while giving the framework enough local information to detect ambiguity. It remains strict at the interface validation layer, but is tolerant of common, recoverable text mistakes made by coding agents, allowing the agent to keep moving forward when the intent is clear.
+There are few built-in tools on purpose: `bash`, `read`, `write`, `edit`, `Agent`, `AskUserQuestion`, `UpdatePlan`, `WebSearch`, `ReadImage` and `LookupLibrary`. Connector tools are not in that list: the model finds them in a library with `ToolSearch` and runs them with `CallTool`. With fewer tools the model hesitates less, and permissions can be analyzed.
 
-The built-in tools are intentionally small and focused: `bash`, `read`, `write`, `edit`, `AskUserQuestion`, `UpdatePlan`, and `WebSearch`, while external MCP tools are mounted dynamically. This is a deliberate design decision. It reduces schema uncertainty, makes permission analysis feasible, and gives the model a predictable and repeatable action language.
+## A context built for the cache
 
-## Core Design 2: Cache-Aware Context Management
+DeepSeek charges much less for the part of a request that repeats the start of the previous one. It is not guaranteed, but it rewards stable beginnings, and Colmena is built around that without you doing anything.
 
-The second core design is using context caching to control cost. DeepSeek's context cache is enabled by default. When a later request fully reuses a cached prefix unit, it can hit the cache, and the response reports the number of cache-hit and cache-miss tokens. This is a best-effort system, but it does reward stable repeated prefixes.
+What does not change (the system instructions, the tool documentation, the project instructions) goes before what does. The tool list stays the same for the whole conversation: I measured that changing it makes DeepSeek bill the whole conversation again, about 30 times the cost in a long session. That is why the tool library exists. For the same reason Colmena does not switch models mid-conversation: subagents that use `deepseek-v4-pro` work in a separate session.
 
-Colmena's session architecture is designed around this property, without requiring users to cooperate manually. Stable content such as the system prompt, tool documentation, runtime context, and project instructions is placed before volatile user content. Session messages are persisted as JSONL and can be replayed consistently. Tool-call and tool-result pairings are repaired during conversion, including interrupted tool calls, so the conversation sent back to the model always remains structurally valid.
+Messages are saved as JSONL, and tool calls are paired with their results before every request, even when one was interrupted, so the model always gets a well-formed conversation.
 
-## Core Design 3: Context Engineering Centered on Agent Skills
+## Knowledge on demand with skills
 
-A coding agent should not stuff all knowledge into its context. Doing so pollutes the context, raises cost, and weakens instruction priority. At the same time, many tasks do require reusable knowledge: code review workflows, domain conventions, framework-specific patterns, and so on. Agent Skills are the mechanism for loading this knowledge on demand, exactly when it is needed.
+Putting everything in the context clutters it, makes it expensive and weakens the instructions. But many tasks need knowledge that comes up again and again: how to review code, the rules of a domain, the patterns of a framework. Skills bring it in only when it is needed.
 
-Automatic matching also uses the model itself: the system sends candidate skill names and descriptions to the model, and the model returns the skills that should match. Already-loaded skills are not loaded again, and skills can declare that they should not participate in implicit invocation. This design keeps the base framework lean while allowing rich task-specific behavior, and it also makes skills portable across tools.
+To pick them, Colmena sends the model the names and descriptions of the candidates and the model says which ones fit. A loaded skill is not loaded twice, and a skill can ask to be used only when you call it. Skills follow the open Agent Skills format, so they work in other tools too.
 
-The deeper architectural meaning is that skills are not plugins in the traditional sense. They are structured context. They let the framework decide when to introduce instructions, examples, templates, scripts, and reference files into the conversation. For models with strong but imperfect generalization, this is exactly the right abstraction: keep the default environment clean, and inject precise prior knowledge only at the moment when it is truly helpful.
+## Permissions by what each action does
 
-## Core Design 4: A Permission System Based on Side-Effect Classification
+Coding has real effects: files change, commands run, requests go out to the internet. An agent that does everything without asking is not safe, and one that asks about everything is unbearable. Colmena classifies each action by its effects.
 
-Intelligent coding inevitably involves real side effects: reading and writing files, running shell commands, accessing the network, and calling external tools. A framework that only provides a "fully automatic mode" is unsafe, while prompting for everything is too slow. Colmena's innovation is to introduce a scope policy based on side-effect classification.
+Permissions are concrete scopes: reading, writing and deleting inside or outside the project, reading and changing Git history, network access, connectors. The model declares the effects of each `bash` command, and file tools are classified by path. Low-risk work moves fast and high-risk work stops to ask. On Linux and macOS every command also runs isolated from the rest of the machine. Details in [permission_en.md](permission_en.md).
 
-The permission system defines concrete scopes, such as reading, writing, and deleting inside or outside the working directory; querying and mutating Git history; network access; MCP; and so on. The `bash` tool requires the model to declare the side effects of the current operation, while file tools are classified directly based on their paths.
+## Nothing is done until it is checked
 
-This is not merely a safety feature. It is itself part of agent quality. Permissions give the model a predictable operating boundary: low-risk work can proceed quickly, while high-risk actions stop for confirmation. It also makes command behavior auditable: a command is not just text waiting to be executed, but a combination of text, declared side effects, and a policy decision.
+A model can write code that looks fine and does not work, and still say it is finished. Colmena does not take its word for it. At the end of each turn it checks the changed lines for security and quality problems, requires the project's tests, lint and type checks to pass after the last change, asks for a test when code changed without one, sends large changes to a reviewer that did not see the conversation and, when a test keeps failing, asks a stronger model for the cause. Each task leaves a report of what was checked. All of it is in [quality_en.md](quality_en.md).
 
-## Benchmark
+## Measurements
 
-Colmena's advantage does not come from a single clever trick. It comes from the compounding effect of a series of decisions. The [deepcode-qrcode-benchmark](https://github.com/qorzj/deepcode-qrcode-benchmark) project shows that on a real and challenging Python requirement, the combination of Colmena + DeepSeek + `/plan` mode can consistently outperform the combination of Claude Code + DeepSeek.
+The advantage does not come from one trick but from many small decisions. The Deep Code team, the project Colmena grew out of, published [deepcode-qrcode-benchmark](https://github.com/qorzj/deepcode-qrcode-benchmark): on a real, hard Python problem, Deep Code with DeepSeek and `/plan` mode beat Claude Code with DeepSeek again and again. Colmena's own measurements are in the repository's `bench/results/` folder, and the cache measurements in `docs/investigacion/trabajos-grandes.md`.

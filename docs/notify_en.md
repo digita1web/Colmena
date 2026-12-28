@@ -1,85 +1,78 @@
-# Colmena Task Status Notifications
+# Task Status Notifications
 
-When a session completes, fails, waits for user input, or waits for permission approval, Colmena can automatically execute a notification script to send the session status to your chosen channel (Slack, system notifications, etc.).
+When a session finishes, fails, waits for you to type something or waits for your permission, Colmena can run a script that tells you through the channel you choose: Slack, Telegram, Discord, a system notification or the terminal itself.
 
-## How It Works
+## How it works
 
-Configure the `notify` field in `settings.json` with the full path to an executable script. Each time a session enters one of these states, Colmena executes that script and injects context as environment variables. After the session resumes, another notification is sent when it pauses or ends again.
+Set the `notify` field in `settings.json` to the full path of an executable script. Each time a session reaches one of those states, Colmena runs the script and passes it the details as environment variables. If the session goes on, it notifies you again when it stops or finishes.
 
-## Injected Environment Variables
+## Variables the script receives
 
-| Variable | Description |
-|----------|-------------|
-| `DURATION` | Elapsed time from the start of the current execution until it pauses or ends, in whole seconds; resets when execution resumes |
-| `STATUS` | Actual session status: `completed`, `failed`, `waiting_for_user` (waiting for user input), or `ask_permission` (waiting for permission approval) |
-| `FAIL_REASON` | Failure reason (only set on failure) |
-| `BODY` | The text content of the last AI assistant reply |
-| `TITLE` | Session title (matches the resume list title) |
-| `SESSION_ID` | ID of the session that triggered the notification |
+| Variable | What it holds |
+|----------|---------------|
+| `DURATION` | Seconds from the start of this run until it stopped or finished; it goes back to zero when the session continues |
+| `STATUS` | The state: `completed`, `failed`, `waiting_for_user` (waiting for you to type) or `ask_permission` (waiting for your permission) |
+| `FAIL_REASON` | Why it failed (only when it failed) |
+| `BODY` | The text of the agent's last reply |
+| `TITLE` | The session title (the same as in the session list) |
+| `SESSION_ID` | The session identifier |
 
 ## Configuration
 
-Edit `~/.colmena/settings.json` and add the `notify` field:
+Add the `notify` field to `~/.colmena/settings.json`:
 
 ```json
 {
   "env": {
-    "MODEL": "deepseek-v4-pro",
+    "MODEL": "deepseek-flash",
     "BASE_URL": "https://api.deepseek.com",
     "API_KEY": "sk-..."
   },
-  "thinkingEnabled": true,
-  "reasoningEffort": "max",
   "notify": "/path/to/your-notify-script.sh"
 }
 ```
 
-You can also configure custom environment variables for the notify script in `env`, such as a Slack Webhook URL:
+You can also put variables for the script in `env`, such as a webhook address. The script gets them in its environment:
 
 ```json
 {
   "env": {
-    "MODEL": "deepseek-v4-pro",
-    "BASE_URL": "https://api.deepseek.com",
-    "API_KEY": "sk-...",
     "SLACK_WEBHOOK_URL": "https://hooks.slack.com/services/*****/****/**********"
   },
   "notify": "/Users/you/.colmena/notify-slack.sh"
 }
 ```
 
-These `env` variables are injected into the script's execution environment.
+## Slack
 
-## Slack Notification
+### 1. Get the webhook address
 
-### 1. Get a Slack Webhook URL
+1. Create a [Slack app](https://api.slack.com/apps).
+2. On the app's page go to **Incoming Webhooks**, then **Add New Webhook to Workspace**. Slack gives you the address.
 
-1. Create a [Slack App](https://api.slack.com/apps)
-2. In the App page, go to **Incoming Webhooks** → **Add New Webhook to Workspace** to generate a Webhook URL
-
-### 2. Create the Notification Script
+### 2. Write the script
 
 Create `~/.colmena/notify-slack.sh`:
 
 ```bash
 #!/usr/bin/env bash
 SLACK_WEBHOOK_URL="${SLACK_WEBHOOK_URL:-}"
-CURRENT_DIR=$(pwd)
+FOLDER=$(pwd)
 BRANCH=$(git branch --show-current 2>/dev/null)
 curl -X POST "$SLACK_WEBHOOK_URL" \
   -H "Content-type: application/json" \
   --data "{
-      \"text\": \"Colmena task status: ${STATUS}\n · cwd: $CURRENT_DIR\n · Branch: $BRANCH\n · Duration: $DURATION s\"
+      \"text\": \"Colmena: task ${STATUS}\n · folder: $FOLDER\n · branch: $BRANCH\n · duration: $DURATION s\"
   }"
 ```
 
-Make the script executable:
+Make it executable:
 
 ```bash
 chmod +x ~/.colmena/notify-slack.sh
 ```
 
-### 3. Configure settings.json
+### 3. Configure `settings.json`
 
 ```json
 {
@@ -90,57 +83,66 @@ chmod +x ~/.colmena/notify-slack.sh
 }
 ```
 
-> A Python version is also supported; you can pass and reference any custom environment variables via `env`.
+## Telegram
 
-## Feishu / WeCom Webhook Notification
+1. Talk to [@BotFather](https://t.me/BotFather) on Telegram, create a bot with `/newbot` and keep the token it gives you.
+2. Send any message to your bot and open `https://api.telegram.org/bot<TOKEN>/getUpdates` in the browser. The number in `"chat":{"id":...}` is your `chat_id`.
 
-Use `node` to build JSON (auto-escapes special characters) and `curl` to send. Pass `WEBHOOK_URL` via `env`:
+Create `~/.colmena/notify-telegram.sh`:
 
 ```bash
-#!/bin/bash
-WEBHOOK_URL="${WEBHOOK_URL:-}"
-
-STATUS="${STATUS:-completed}"
-TITLE="${TITLE:-Untitled}"
-DURATION="${DURATION:-0}"
-BODY="${BODY:-(no output)}"
-
-PAYLOAD=$(node -e "
-process.stdout.write(JSON.stringify({
-  msg_type: 'interactive',
-  card: {
-    header: { title: { tag: 'plain_text', content: 'Colmena: ' + process.env.TITLE + ' ' + process.env.STATUS + ' [' + process.env.DURATION + 's]' } },
-    elements: [{ tag: 'markdown', content: (process.env.BODY || '').slice(0, 2000) || '(no output)' }]
-  }
-}))
-")
-
-curl -s -X POST "$WEBHOOK_URL" \
-  -H "Content-Type: application/json" \
-  -d "$PAYLOAD"
+#!/usr/bin/env bash
+TEXT="Colmena: ${TITLE:-untitled} ended as ${STATUS:-completed} (${DURATION:-0} s)"
+curl -s "https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage" \
+  --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+  --data-urlencode "text=${TEXT}" > /dev/null
 ```
 
 ```json
 {
   "env": {
-    "WEBHOOK_URL": "https://open.feishu.cn/open-apis/bot/v2/hook/xxxxxxxxxx"
+    "TELEGRAM_TOKEN": "123456:ABC...",
+    "TELEGRAM_CHAT_ID": "123456789"
   },
-  "notify": "/Users/you/.colmena/notify-feishu.sh"
+  "notify": "/Users/you/.colmena/notify-telegram.sh"
 }
 ```
 
-Replace `WEBHOOK_URL` with your Feishu bot webhook URL. This pattern also works for other webhook-based notifications (Slack, WeCom, etc.); just adjust the JSON payload format.
+## Discord and other webhooks
 
-## Terminal Notification (iTerm2 / Windows Terminal)
+`node` builds the JSON (it escapes only the special characters) and `curl` sends it. The webhook address goes in `env`:
 
-On iTerm2 or Windows Terminal, you can use the OSC 9 escape sequence for native terminal notifications with zero dependencies.
+```bash
+#!/bin/bash
+PAYLOAD=$(node -e "
+process.stdout.write(JSON.stringify({
+  content: 'Colmena: ' + (process.env.TITLE || 'untitled') + ' ' + process.env.STATUS + ' [' + process.env.DURATION + ' s]\n' + (process.env.BODY || '').slice(0, 1500)
+}))
+")
+curl -s -X POST "$WEBHOOK_URL" -H "Content-Type: application/json" -d "$PAYLOAD"
+```
+
+```json
+{
+  "env": {
+    "WEBHOOK_URL": "https://discord.com/api/webhooks/xxxxxxxx/yyyyyyyy"
+  },
+  "notify": "/Users/you/.colmena/notify-discord.sh"
+}
+```
+
+A Discord webhook is created in the channel settings, under **Integrations** and then **Webhooks**. The same idea works for any service with webhooks; only the shape of the JSON changes.
+
+## In the terminal (iTerm2 or Windows Terminal)
+
+iTerm2 and Windows Terminal show a native notification with the OSC 9 sequence, with nothing to install.
 
 Create `~/.colmena/notify.sh`:
 
 ```bash
 #!/bin/bash
-# iTerm2 / Windows Terminal OSC 9 notification
-printf '\x1b]9;Colmena: task %s (%ss)\x07' "${STATUS:-completed}" "${DURATION}"
+# OSC 9 notification for iTerm2 and Windows Terminal
+printf '\x1b]9;Colmena: task %s (%s s)\x07' "${STATUS:-completed}" "${DURATION}"
 ```
 
 ```json
@@ -149,20 +151,19 @@ printf '\x1b]9;Colmena: task %s (%ss)\x07' "${STATUS:-completed}" "${DURATION}"
 }
 ```
 
-Windows users on Git Bash can use the same script; alternatively, create a `.bat` script:
+On Windows with Git Bash the same script works. You can also use a `.bat`:
 
 ```batch
 @echo off
-REM Windows Terminal OSC 9 notification
-echo \x1b]9;Colmena: task %STATUS% (%DURATION%s)\x07
+REM OSC 9 notification for Windows Terminal
+echo \x1b]9;Colmena: task %STATUS% (%DURATION% s)\x07
 ```
 
-## macOS System Notification
+## System notification on macOS
 
 ```bash
 #!/bin/bash
-# macOS system notification
-osascript -e "display notification \"Task ${STATUS:-completed}, took ${DURATION}s\" with title \"Colmena\""
+osascript -e "display notification \"Task ${STATUS:-completed}, took ${DURATION} s\" with title \"Colmena\""
 ```
 
 ```json
@@ -171,20 +172,19 @@ osascript -e "display notification \"Task ${STATUS:-completed}, took ${DURATION}
 }
 ```
 
-## Linux System Notification
+## System notification on Linux
 
-Requires `libnotify-bin`:
+It needs `libnotify-bin`:
 
 ```bash
-sudo apt install libnotify-bin   # Debian/Ubuntu
+sudo apt install libnotify-bin   # Debian and Ubuntu
 ```
 
 Create `~/.colmena/notify.sh`:
 
 ```bash
 #!/bin/bash
-# Linux notify-send notification
-notify-send "Colmena" "Task ${STATUS:-completed}, took ${DURATION}s"
+notify-send "Colmena" "Task ${STATUS:-completed}, took ${DURATION} s"
 ```
 
 ```json
@@ -193,12 +193,11 @@ notify-send "Colmena" "Task ${STATUS:-completed}, took ${DURATION}s"
 }
 ```
 
-## Windows msg Popup Notification
+## Pop-up on Windows
 
 ```batch
 @echo off
-REM Windows msg popup notification
-msg %USERNAME% "Colmena: task %STATUS% (%DURATION%s)"
+msg %USERNAME% "Colmena: task %STATUS% (%DURATION% s)"
 ```
 
 ```json
@@ -207,6 +206,6 @@ msg %USERNAME% "Colmena: task %STATUS% (%DURATION%s)"
 }
 ```
 
-## Custom Notification Scripts
+## Your own scripts
 
-You can write your own notification scripts in any language (Python, Node.js, Ruby, etc.) using the injected environment variables and any additional variables passed via `env`.
+The script can be in any language (Python, Node.js, Ruby), using the variables above and any you add in `env`.
