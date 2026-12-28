@@ -231,7 +231,7 @@ El script recibe estas variables de entorno:
 }
 ```
 
-> Hay ejemplos completos (Slack, Feishu, la terminal, las notificaciones del sistema) en [notify.md](notify.md).
+> Hay ejemplos completos (Slack, Telegram, Discord, la terminal y las notificaciones del sistema) en [notify.md](notify.md).
 
 #### `webSearchTool`: búsqueda web propia
 
@@ -288,9 +288,12 @@ La configuración de los servidores MCP (Model Context Protocol). La clave es el
 
 | Campo | Tipo | Obligatorio | Qué es |
 | ----- | ---- | ----------- | ------ |
-| `command` | texto | Sí | El programa o comando, por ejemplo `npx`, `node` o `python` |
+| `command` | texto | Para servidores locales | El programa o comando, por ejemplo `npx`, `node` o `python` |
 | `args` | lista de textos | No | Los argumentos del comando |
 | `env` | objeto | No | Variables de entorno para el proceso del servidor |
+| `url` | texto | Para servidores remotos | La dirección de un servidor remoto, por ejemplo `https://mcp.example.com/mcp` |
+| `headers` | objeto | No | Encabezados para un servidor remoto; los valores pueden usar `${VARIABLE}` |
+| `approval` | texto | No | Cuándo pregunta: `"writes"` (por defecto), `"always"` o `"never"` |
 
 > Cuando `command` es `npx`, Colmena agrega `-y` a los argumentos.
 
