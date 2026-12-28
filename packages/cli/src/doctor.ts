@@ -1,4 +1,5 @@
 import { t } from "colmena-core";
+import { childProcessEnv } from "colmena-core/common/child-env";
 import type { spawnSync } from "child_process";
 import { spawnCheckerSync } from "colmena-core/common/quality-gate-runner";
 import { hasProxyEnv } from "colmena-core/common/network-dispatcher";
@@ -213,7 +214,7 @@ export function inspectQualityGate(
     encoding: "utf8",
     shell: false,
     timeout: 15_000,
-    env: { ...process.env, AISLOP_NO_TELEMETRY: "1", DO_NOT_TRACK: "1", NO_COLOR: "1" },
+    env: { ...childProcessEnv(process.env), AISLOP_NO_TELEMETRY: "1", DO_NOT_TRACK: "1", NO_COLOR: "1" },
   });
   if ((result.error as NodeJS.ErrnoException | undefined)?.code === "ENOENT") {
     return [

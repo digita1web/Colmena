@@ -45,5 +45,5 @@ npm workspaces monorepo under `packages/`:
 ## Agent-Specific Instructions
 
 - AGENTS.md loads from `./.deepcode/AGENTS.md`, `./AGENTS.md`, then `~/.deepcode/AGENTS.md` (first wins).
-- Skills load from `./.deepcode/skills`, `./.agents/skills`, or `~` equivalents via the `skill` tool. Bundled: `deepcode-self-refer`, `image-generator`, `video-generator` (+`references/`, `scripts/`), `skill-digester`, `skill-writer`.
+- Skills load from `./.deepcode/skills`, `./.agents/skills`, or `~` equivalents via the `skill` tool. Bundled: `colmena-self-refer` (+`references/`), `skill-digester`, `skill-writer` and the quality skills.
 - File references: `@path/to/file`.

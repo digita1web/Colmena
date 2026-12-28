@@ -1,3 +1,4 @@
+import { childProcessEnv } from "colmena-core/common/child-env";
 import { PUBLISHED_PACKAGE_NAME } from "./published-package";
 import { getUserConfigDir } from "colmena-core/common/paths";
 import { spawn, type ChildProcess, type SpawnOptions } from "child_process";
@@ -251,6 +252,8 @@ const OFFICIAL_NPM_REGISTRY = "https://registry.npmjs.org/";
  * absolute path so an npm.cmd planted in the project cannot run instead (see resolveExecutable).
  */
 function spawnNpm(args: string[], options: SpawnOptions): ChildProcess {
+  // npm and its install scripts never get Colmena's own keys.
+  options = { ...options, env: childProcessEnv(options.env ?? process.env) };
   const cwd = os.homedir();
   const npm = resolveExecutable("npm", process.cwd());
   if (process.platform === "win32") {

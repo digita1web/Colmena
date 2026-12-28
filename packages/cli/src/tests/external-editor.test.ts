@@ -14,7 +14,10 @@ function mockVim(t: TestContext, action: (file: string, child: EventEmitter) => 
     // On Windows Colmena passes the absolute path it resolved (a vim.exe in the project must not run).
     assert.match(command, /(^|[\\/])vim(\.exe)?$/i);
     assert.equal(args.length, 1);
-    assert.deepEqual(options, { cwd: process.cwd(), stdio: "inherit", shell: false });
+    const { env, ...rest } = options as { env?: NodeJS.ProcessEnv };
+    assert.deepEqual(rest, { cwd: process.cwd(), stdio: "inherit", shell: false });
+    // The editor gets the user's environment without Colmena's own keys (privacy review).
+    assert.ok(env && !("COLMENA_API_KEY" in env) && !("DEEPCODE_API_KEY" in env));
     const child = new EventEmitter();
     files.push(args[0]);
     queueMicrotask(() => {

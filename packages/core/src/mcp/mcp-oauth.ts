@@ -4,6 +4,7 @@
  * app: where the data is kept, the local callback that receives the code, the `state` check and the
  * browser. Colmena never opens a browser unless the user asked to sign in.
  */
+import { childProcessEnv } from "../common/child-env";
 import { spawn } from "child_process";
 import { randomBytes, timingSafeEqual } from "crypto";
 import { createServer, type Server } from "http";
@@ -255,7 +256,12 @@ export function openInBrowser(url: URL): void {
         ? ["rundll32", ["url.dll,FileProtocolHandler", target]]
         : ["xdg-open", [target]];
   try {
-    const child = spawn(resolveExecutable(command), args, { detached: true, stdio: "ignore", windowsHide: true });
+    const child = spawn(resolveExecutable(command), args, {
+      detached: true,
+      stdio: "ignore",
+      windowsHide: true,
+      env: childProcessEnv(process.env),
+    });
     child.on("error", () => {});
     child.unref();
   } catch {

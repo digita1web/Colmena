@@ -26,7 +26,7 @@ export function describeNetworkError(error: unknown): string {
   return t("settingsDoctor.cannotConnect");
 }
 
-/** Isolated from the normal client's warmup, cache, and machine-id creation. */
+/** Isolated from the normal client's warmup and cache. */
 export async function probeModels(options: {
   apiKey: string;
   baseURL: string;

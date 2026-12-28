@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -17,6 +18,9 @@ console.log("=========================================");
 console.log("  Deep Code CLI — Build");
 console.log("=========================================");
 
+// tsc never removes output whose source is gone: a stale file (an old module that called a removed
+// service, say) would otherwise stay in packages/core/dist.
+rmSync(join(root, "packages", "core", "dist"), { recursive: true, force: true });
 run("npm", ["run", "build", "--workspace=colmena-core"], "1/3");
 run("node", ["scripts/rewrite-esm-imports.js"], "2/3");
 run("npm", ["run", "bundle"], "3/3");
