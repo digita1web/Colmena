@@ -34,7 +34,7 @@ La primera vez que detecta un bucle, Gemini le manda al modelo un aviso: que se 
 - **Llamadas repetidas.** Ciclos de 1 a 5 llamadas repetidos 5 veces. En la huella entran el nombre y los argumentos con las claves ordenadas, para que el orden de los campos no esconda una repetición.
 - **Texto repetido.** Con las mismas excepciones de Gemini para código, tablas, listas y títulos.
 
-La reacción es la de Gemini en dos pasos: primero un aviso al modelo, y si vuelve a pasar, cortar la tarea y avisar al usuario. A eso se suma un tope de rondas por tarea, configurable, con un valor razonable en vez de 80 000. Al llegar al tope, Colmena pide una última respuesta sin herramientas. La revisión por un modelo queda para después: cuesta llamadas y hay que medirla en el banco.
+La reacción es la de Gemini en dos pasos: primero un aviso al modelo, y si vuelve a pasar, cortar la tarea y avisar al usuario. (Hecho en la 0.9.7: `common/loop-detection.ts` y `checkForLoop` en `session.ts`.) Sobre el tope de rondas por tarea: Gemini CLI usa 100 turnos (`MAX_TURNS` en `client.ts`). Colmena tiene 80 000, y al llegar ya pregunta al usuario si quiere seguir. No se cambió en la 0.9.7. Una tarea larga de verdad puede pasar de 100 pedidos, y el banco, cuyo ejercicio más largo hizo 42, no sirve para elegir un número. Con el detector conectado, el tope es solo un respaldo. Queda pendiente decidirlo con datos de sesiones reales. La revisión por un modelo queda para después: cuesta llamadas y hay que medirla en el banco.
 
 ## 2. Llamadas escritas como texto
 
