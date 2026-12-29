@@ -30,6 +30,7 @@ export async function handleAgentTool(
       // A custom agent explores and answers like the explore subagent, with its own instructions.
       mode: (input.mode ?? "explore") as (typeof SUBAGENT_MODES)[number],
       ...(input.agent ? { agent: input.agent } : {}),
+      toolCallId: toolContext.toolCall.id,
     };
     let foregroundNote = "";
     if (input.run_in_background && toolContext.onStartBackgroundSubagent) {
@@ -42,7 +43,11 @@ export async function handleAgentTool(
         return {
           ok: true,
           name: "Agent",
-          output: `Started background agent ${started.id} (${input.agent ?? input.mode}: ${input.description}). Keep working on other parts of the task; its answer will arrive as a message, and Colmena waits for it before your turn ends. It cannot change any file, not even in the project.`,
+          output: `Started background agent ${started.id} (${input.agent ?? input.mode}: ${input.description}). Keep working on other parts of the task; its answer will arrive as a message, and Colmena waits for it before your turn ends. ${
+            started.edits
+              ? "It edits a copy of the project of its own; when it finishes, Colmena merges its changes into the project, or tells you which files clashed. Do not edit the files you gave it meanwhile."
+              : "It cannot change any file, not even in the project."
+          }`,
           metadata: {
             background: true,
             agentId: started.id,

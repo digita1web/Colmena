@@ -88,6 +88,10 @@ Para compilar desde el código, ver [Desarrollo](#desarrollo).
 
 **Hooks y subagentes a tu medida.** Los hooks corren comandos tuyos en momentos fijos, por ejemplo formatear cada archivo que el agente edita o frenar un comando peligroso antes de que corra. Los subagentes personalizados son revisores o exploradores con tus propias instrucciones y su modelo, en `.colmena/agents/`. Los dos usan el formato de Claude Code. Desde la 0.9.6.
 
+**Subagentes que editan, en paralelo.** Para un trabajo que se reparte en partes independientes, el agente le da cada parte a un subagente que la hace él mismo, con tus permisos, el aislamiento y las mismas revisiones de calidad. En segundo plano, cada uno trabaja en su propia copia del proyecto y Colmena junta los cambios al final; si dos tocaron las mismas líneas, no aplica nada y te avisa. Cuando un subagente necesita permiso, la pregunta te llega con su nombre. Desde la 0.9.8.
+
+**Ajustes en VS Code sin editar archivos.** El engranaje del panel abre una página con el modelo, los permisos, la calidad, el aislamiento, los conectores y más. Cada ajuste dice cuál es el valor recomendado y qué activa, y las opciones que bajan la protección muestran una advertencia. Desde la 0.9.8.
+
 **Corrige los fallos conocidos de DeepSeek.** Frena los bucles en que a veces cae en sesiones largas, rescata las llamadas a herramientas que escribe como texto y no reenvía las mal formadas, que romperían la conversación. Desde la 0.9.7.
 
 **Un informe de cada tarea.** Cada tarea deja un informe en Markdown y JSON con lo que se comprobó, lo que encontraron las revisiones y un veredicto, ordenado según la norma ISO/IEC 25010:2023. Sirve como evidencia, pero no es una certificación.

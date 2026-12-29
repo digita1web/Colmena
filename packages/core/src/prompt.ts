@@ -705,9 +705,9 @@ export function getTools(_options: PromptToolOptions = {}, externalTools: ToolDe
             },
             mode: {
               type: "string",
-              enum: ["review", "plan", "debug", "explore"],
+              enum: ["review", "plan", "debug", "explore", "work"],
               description:
-                "review: independent code review of the current change. plan: an implementation plan before a large or unclear task. debug: the root cause of a failure you could not fix. explore: search and read the code to answer a question.",
+                "review: independent code review of the current change. plan: an implementation plan before a large or unclear task. debug: the root cause of a failure you could not fix. explore: search and read the code to answer a question. work: a bounded code change the subagent makes itself, on its own set of files; the only mode that edits.",
             },
             ...(customAgents.length > 0
               ? {

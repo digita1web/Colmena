@@ -396,7 +396,7 @@ body {
   background-color: var(--vscode-terminal-ansiRed);
 }
 
-/* 连接线：只在有 connect-to-prev class 时显示向上的连接线 */
+/* Connector line: drawn upwards only with the connect-to-prev class */
 .bubble-dot.connect-to-prev::before {
   content: "";
   position: absolute;
@@ -708,7 +708,7 @@ body {
   background: var(--vscode-editor-background);
 }
 
-/* assistant 角色的展开内容无边框 */
+/* An assistant's expanded content has no border */
 .bubble.assistant .bubble-collapsible-content {
   border: none;
   background: transparent;
@@ -719,7 +719,7 @@ body {
   display: none;
 }
 
-/* 普通assistant气泡布局 */
+/* Ordinary assistant bubble layout */
 .bubble.assistant:has(.bubble-normal-content) {
   display: flex;
   align-items: flex-start;
@@ -735,7 +735,7 @@ body {
   min-width: 0;
 }
 
-/* 复制按钮 */
+/* Copy button */
 .bubble-copy-btn {
   display: none;
   position: absolute;
@@ -1206,7 +1206,7 @@ body {
   background: transparent !important;
 }
 
-/* 旋转环用 ::after 实现，不影响 ::before 连线 */
+/* The spinning ring is ::after, so it does not affect the ::before line */
 .bubble-dot.spinner-dot::after {
   content: "";
   position: absolute;
@@ -1223,7 +1223,7 @@ body {
   z-index: 1;
 }
 
-/* Thinking bubble: 标题和内容同行显示 */
+/* Thinking bubble: title and content on one line */
 .bubble[data-thinking-live="true"] .thinking-status {
   color: var(--vscode-descriptionForeground);
   font-weight: normal;

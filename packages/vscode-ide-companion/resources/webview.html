@@ -192,7 +192,7 @@
         <div class="session-dropdown" id="sessionDropdown"></div>
       </div>
 
-      <!-- 聊天视图 -->
+      <!-- Chat view -->
       <div class="chat-container" id="chatContainer">
         <div class="messages" id="messages" tabindex="0"></div>
         <div class="composer">
@@ -497,11 +497,11 @@
       let sessionSearchInput = null;
       let sessionDropdownList = null;
       let lastMessageRole = null;
-      let currentThinkingBubble = null; // 记录当前展开的思考气泡
-      let availableSkills = []; // 可用的技能列表
-      let selectedSkills = []; // 已选择的技能
-      let currentRunningProcesses = null; // 当前正在运行的进程: Record<string, { startTime: string; command: string }> | null
-      let loadingUpdateTimer = null; // 定时更新loading文本的计时器
+      let currentThinkingBubble = null; // The thinking bubble that is open now
+      let availableSkills = []; // Available skills
+      let selectedSkills = []; // Selected skills
+      let currentRunningProcesses = null; // Processes running now: Record<string, { startTime: string; command: string }> | null
+      let loadingUpdateTimer = null; // Timer that refreshes the loading text
       let currentLlmStreamProgress = null;
       let currentTokenTelemetry = null;
       let currentAskPermissions = [];
@@ -1207,7 +1207,7 @@
         closeSlashMenu(true);
         if (skillsPopup) {
           skillsPopup.classList.add("show");
-          // 渲染技能列表
+          // Draw the skill list
           renderSkillsList();
         }
       }
@@ -1234,7 +1234,7 @@
           if (isSelected) {
             item.classList.add("selected");
           }
-          item.title = skill.path; // 鼠标悬停显示完整路径
+          item.title = skill.path; // The full path on hover
           item.innerHTML = `
             <span class="skills-popup-item-name" title="${escapeHtml(skill.name)}">${escapeHtml(skill.name)}</span>
             <span class="skills-popup-item-path" title="${escapeHtml(skill.path)}">${escapeHtml(skill.path)}</span>
@@ -1266,7 +1266,7 @@
 
       function renderSkillsTags() {
         if (!skillsTags) return;
-        // 使用 inner 容器包裹 tags，实现省略号效果
+        // Wrap the tags in an inner container for the ellipsis
         let inner = skillsTags.querySelector(".skills-tags-inner");
         if (!inner) {
           inner = document.createElement("div");
@@ -1300,7 +1300,7 @@
         }
       }
 
-      // 点击技能按钮
+      // Click on the skills button
       skillsButton?.addEventListener("click", (e) => {
         e.stopPropagation();
         if (skillsPopup && skillsPopup.classList.contains("show")) {
@@ -1310,7 +1310,7 @@
         }
       });
 
-      // 点击其他地方关闭技能弹窗
+      // A click elsewhere closes the skills popup
       document.addEventListener("click", (event) => {
         if (skillsPopup && skillsButton && !skillsPopup.contains(event.target) && !skillsButton.contains(event.target)) {
           hideSkillsPopup();
@@ -1515,7 +1515,7 @@
         const bubble = document.createElement("div");
         bubble.className = "bubble " + role;
 
-        // 标记思考气泡
+        // Mark thinking bubbles
         if (role === "assistant" && meta && meta.asThinking === true) {
           bubble.dataset.thinking = "true";
         }
@@ -1525,12 +1525,12 @@
             bubble.classList.add("answers");
             bubble.innerHTML = content;
           } else {
-            // 普通用户气泡
+            // Ordinary user bubble
             bubble.textContent = content;
           }
         } else if (role === "assistant") {
           if (meta && meta.asThinking === true) {
-            // 思考气泡（可折叠）
+            // Thinking bubble (collapsible)
             const header = document.createElement("div");
             header.className = "bubble-collapsible-header";
             const dotClass = shouldConnectToPrev ? "bubble-dot connect-to-prev" : "bubble-dot";
@@ -1558,7 +1558,7 @@
               } else {
                 toggleBtn.classList.add("expanded");
               }
-              // 折叠/展开后重新计算所有连接线
+              // Recompute every connector line after collapsing or expanding
               requestAnimationFrame(() => {
                 updateAllConnectionLines();
               });
@@ -1567,7 +1567,7 @@
             bubble.appendChild(header);
             bubble.appendChild(contentDiv);
           } else {
-            // 普通assistant气泡（带圆点但不折叠）
+            // Ordinary assistant bubble (with a dot, not collapsible)
             const dot = document.createElement("span");
             dot.className = shouldConnectToPrev ? "bubble-dot connect-to-prev" : "bubble-dot";
 
@@ -1575,7 +1575,7 @@
             contentDiv.className = "bubble-normal-content";
             contentDiv.innerHTML = content;
 
-            // 添加复制按钮
+            // Add the copy button
             const copyBtn = document.createElement("button");
             copyBtn.className = "bubble-copy-btn";
             copyBtn.title = T("webview.copy");
@@ -1594,7 +1594,7 @@
                 type: "copyText",
                 text: textContent
               });
-              // 显示复制成功状态
+              // Show that the copy worked
               copyBtn.classList.add("copied");
               copyBtn.title = T("webview.copied");
               copyBtn.innerHTML = `
@@ -1618,12 +1618,12 @@
             bubble.appendChild(copyBtn);
           }
         } else if (role === "system" || (role === "tool" && meta?.skill)) {
-          // skill 气泡（可折叠）
+          // Skill bubble (collapsible)
           const header = document.createElement("div");
           header.className = "bubble-collapsible-header";
           const dotClass = shouldConnectToPrev ? "bubble-dot connect-to-prev" : "bubble-dot";
 
-          // 从 meta.skill 中获取技能信息
+          // The skill's details, from meta.skill
           const skillName = meta?.skill?.name || "Unknown Skill";
           const skillDescription = meta?.skill?.description || "";
 
@@ -1659,13 +1659,13 @@
           bubble.appendChild(header);
           bubble.appendChild(contentDiv);
         } else if (role === "tool") {
-          // 工具气泡（可折叠）
+          // Tool bubble (collapsible)
           let toolData = { ok: false, name: "unknown", output: "" };
           try {
-            // content是JSON字符串，包含ok、name、output等字段
+            // content is a JSON string with ok, name, output and other fields
             toolData = JSON.parse(content || "{}");
           } catch (e) {
-            // 忽略解析错误
+            // Ignore parse errors
           }
 
           const isOk = toolData.ok === true;
@@ -1711,7 +1711,7 @@
             renderAskUserQuestionContent(toolData, contentDiv);
           } else {
             const rendered = renderStructuredToolResult(toolData, contentDiv);
-            // 优先显示resultMd，其次是output，最后是完整content
+            // Show resultMd first, then output, then the whole content
             let displayContent = resultMd;
             if (!displayContent && toolData.output) {
               displayContent = typeof toolData.output === 'string'
@@ -1746,7 +1746,7 @@
             } else {
               toggleBtn.classList.add("expanded");
             }
-            // 折叠/展开后重新计算所有连接线
+            // Recompute every connector line after collapsing or expanding
             requestAnimationFrame(() => {
               updateAllConnectionLines();
             });
@@ -1772,7 +1772,7 @@
         if (follow) scrollMessages(messages.scrollHeight);
         lastMessageRole = role;
 
-        // 如果需要连接线，动态计算并设置连接线高度
+        // When a connector line is needed, compute and set its height
         if (shouldConnectToPrev && role !== "user") {
           requestAnimationFrame(() => {
             updateConnectionLine(bubble);
@@ -1786,24 +1786,24 @@
       }
 
       function updateConnectionLine(currentBubble) {
-        // 找到当前气泡的圆点
+        // This bubble's dot
         const currentDot = currentBubble.querySelector('.bubble-dot.connect-to-prev');
         if (!currentDot) return;
 
-        // 找到上一个气泡
+        // The previous bubble
         const prevBubble = currentBubble.previousElementSibling;
         if (!prevBubble) return;
 
-        // 找到上一个气泡的圆点
+        // The previous bubble's dot
         const prevDot = prevBubble.querySelector('.bubble-dot');
         if (!prevDot) return;
 
-        // 计算两个圆点之间的距离
+        // Distance between the two dots
         const currentRect = currentDot.getBoundingClientRect();
         const prevRect = prevDot.getBoundingClientRect();
         const distance = currentRect.top - prevRect.bottom;
 
-        // 设置连接线高度（加上圆点的半径补偿）
+        // Set the line's height (plus the dot's radius)
         if (distance > 0) {
           currentDot.style.setProperty('--line-height', `${distance}px`);
         }
@@ -2473,12 +2473,12 @@
         }
 
         element.addEventListener('mouseenter', () => {
-          // 清除旧的延迟任务
+          // Clear the pending delayed task
           if (showTimer) {
             clearTimeout(showTimer);
           }
 
-          // 延迟 500ms 后显示 tooltip
+          // Show the tooltip after 500 ms
           showTimer = setTimeout(() => {
             if (tooltip) {
               tooltip.remove();
@@ -2488,12 +2488,12 @@
             tooltip.textContent = tooltipText;
             document.body.appendChild(tooltip);
 
-            // 下一帧时更新位置，确保元素已渲染
+            // Update the position on the next frame, once the element is drawn
             requestAnimationFrame(() => {
               updateTooltipPosition();
             });
 
-            // 监听窗口大小变化和滚动
+            // Follow window resizing and scrolling
             const handleUpdate = () => updateTooltipPosition();
             window.addEventListener('resize', handleUpdate);
             window.addEventListener('scroll', handleUpdate, true);
@@ -2513,7 +2513,7 @@
         });
 
         element.addEventListener('mouseleave', () => {
-          // 鼠标离开时清除延迟任务和 tooltip
+          // When the pointer leaves, clear the delayed task and the tooltip
           if (showTimer) {
             clearTimeout(showTimer);
             showTimer = null;
@@ -2537,7 +2537,7 @@
         return `${seconds}s`;
       }
 
-      let currentThinkingBubbleElement = null; // 当前 thinking 气泡 DOM 元素
+      let currentThinkingBubbleElement = null; // The current thinking bubble's DOM element
       let currentLlmRetry = null;
 
       function getThinkingContentText() {
@@ -2628,7 +2628,7 @@
         thinkingResizeObserver.observe(bubble);
         updateThinkingBubbleContent();
 
-        // 连接线
+        // Connector line
         if (shouldConnectToPrev) {
           requestAnimationFrame(() => {
             updateConnectionLine(bubble);
@@ -2649,14 +2649,14 @@
           currentLlmRetry = null;
         }
 
-        // 清除旧的计时器
+        // Clear the previous timer
         if (loadingUpdateTimer !== null) {
           clearInterval(loadingUpdateTimer);
           loadingUpdateTimer = null;
         }
 
         if (isLoading) {
-          // 创建 thinking bubble，连到上一条非 user 消息
+          // Create the thinking bubble, connected to the last non-user message
           const shouldConnect = lastMessageRole !== null && lastMessageRole !== "user";
           createThinkingBubble(shouldConnect);
           loadingUpdateTimer = setInterval(updateThinkingBubbleContent, 1000);
@@ -2664,7 +2664,7 @@
           removeThinkingBubble();
         }
 
-        // 切换图标
+        // Switch the icon
         if (isLoading) {
           sendIcon.style.display = "none";
           stopIcon.style.display = "block";
@@ -2688,7 +2688,7 @@
           sendIcon.classList.toggle("empty", !hasContent);
           sendButton.disabled = false;
         } else {
-          sendButton.disabled = false; // 允许点击中断
+          sendButton.disabled = false; // Clicking interrupts
         }
       }
 
@@ -2749,17 +2749,17 @@
         currentThinkingBubble = null;
         messages.appendChild(buildHistoryFragment(history));
 
-        // 更新 lastMessageRole 为最后一条消息的role
+        // lastMessageRole becomes the last message's role
         if (history.length > 0) {
           lastMessageRole = history[history.length - 1].role;
         }
 
-        // 批量更新所有连接线的高度
+        // Update every connector line's height at once
         requestAnimationFrame(() => {
           updateAllConnectionLines();
         });
 
-        // 找最后一条 asThinking 为 true 的消息并展开
+        // Find the last message with asThinking and expand it
         const thinkingBubbles = messages.querySelectorAll('.bubble.assistant[data-thinking="true"]');
         if (thinkingBubbles.length > 0) {
           const lastThinkingBubble = thinkingBubbles[thinkingBubbles.length - 1];
@@ -2776,7 +2776,7 @@
         allSessions = sessions || [];
         sessionDropdown.innerHTML = "";
 
-        // 创建搜索框
+        // Create the search box
         const searchBox = document.createElement("div");
         searchBox.className = "session-search-box";
         const searchInput = document.createElement("input");
@@ -2786,24 +2786,24 @@
         searchBox.appendChild(searchInput);
         sessionDropdown.appendChild(searchBox);
 
-        // 创建列表容器
+        // Create the list container
         const listContainer = document.createElement("div");
         listContainer.className = "session-dropdown-list";
         sessionDropdown.appendChild(listContainer);
 
-        // 保存引用
+        // Keep the references
         sessionSearchInput = searchInput;
         sessionDropdownList = listContainer;
 
-        // 渲染所有会话
+        // Draw every session
         renderFilteredSessions("");
 
-        // 添加搜索事件
+        // Search as the user types
         searchInput.addEventListener("input", (e) => {
           renderFilteredSessions(e.target.value);
         });
 
-        // 阻止搜索框点击事件冒泡
+        // Keep clicks on the search box from bubbling up
         searchInput.addEventListener("click", (e) => {
           e.stopPropagation();
         });
@@ -2817,7 +2817,7 @@
         yesterday.setDate(yesterday.getDate() - 1);
         const sessionDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
 
-        // 计算天数差异
+        // Difference in days
         const diffTime = today.getTime() - sessionDate.getTime();
         const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
 
@@ -2826,11 +2826,11 @@
         } else if (diffDays === 1) {
           return "Yesterday";
         } else if (diffDays >= 2 && diffDays <= 7) {
-          // 显示具体的星期几
+          // Show the day of the week
           const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
           return weekdays[sessionDate.getDay()];
         } else {
-          return null; // 超过7天，不显示
+          return null; // Older than 7 days: not shown
         }
       }
 
@@ -2840,13 +2840,13 @@
         sessionDropdownList.innerHTML = "";
         const query = searchQuery.toLowerCase().trim();
 
-        // 过滤会话
+        // Filter the sessions
         const filteredSessions = allSessions.filter((session) => {
           const summary = (session.summary || T("sessionList.untitled")).toLowerCase();
           return summary.includes(query);
         });
 
-        // 获取今天的开始时间
+        // The start of today
         const now = new Date();
         const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
         const yesterday = new Date(today);
@@ -2854,7 +2854,7 @@
         const lastWeek = new Date(today);
         lastWeek.setDate(lastWeek.getDate() - 7);
 
-        // 按时间分组
+        // Group by time
         const groups = {
           today: [],
           yesterday: [],
@@ -2862,7 +2862,7 @@
           earlier: []
         };
 
-        // 筛选并分组会话
+        // Filter and group the sessions
         filteredSessions.forEach((session) => {
           const sessionDate = new Date(session.updateTime);
           const sessionDay = new Date(sessionDate.getFullYear(), sessionDate.getMonth(), sessionDate.getDate());
@@ -2878,7 +2878,7 @@
           }
         });
 
-        // 如果没有会话
+        // When there are no sessions
         const totalCount = groups.today.length + groups.yesterday.length + groups.pastWeek.length + groups.earlier.length;
         if (totalCount === 0) {
           const emptyDiv = document.createElement("div");
@@ -2888,7 +2888,7 @@
           return;
         }
 
-        // 创建分组渲染函数
+        // Function that draws a group
         const renderGroup = (title, sessions) => {
           if (sessions.length === 0) return null;
 
@@ -2952,7 +2952,7 @@
           return groupDiv;
         };
 
-        // 按顺序渲染分组
+        // Draw the groups in order
         const todayGroup = renderGroup(T("webview.groupToday"), groups.today);
         const yesterdayGroup = renderGroup(T("webview.groupYesterday"), groups.yesterday);
         const pastWeekGroup = renderGroup(T("webview.groupPastWeek"), groups.pastWeek);
@@ -2970,15 +2970,15 @@
         const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
         const sessionDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
 
-        // 计算天数差异
+        // Difference in days
         const diffTime = today.getTime() - sessionDate.getTime();
         const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
 
         if (diffDays === 0) {
-          // 今天，显示时间
+          // Today: show the time
           return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         } else {
-          // 其他天，显示月/日
+          // Other days: show month/day
           const month = date.getMonth() + 1;
           const day = date.getDate();
           return `${month}/${day}`;
@@ -2993,18 +2993,18 @@
         const isOpen = sessionDropdown.classList.toggle("show");
         sessionSelector.classList.toggle("open", isOpen);
 
-        // 打开时清空搜索框并聚焦
+        // On open, clear the search box and focus it
         if (isOpen && sessionSearchInput) {
           sessionSearchInput.value = "";
           renderFilteredSessions("");
-          // 延迟聚焦，确保下拉框已完全显示
+          // Focus a moment later, once the dropdown is shown
           setTimeout(() => {
             sessionSearchInput.focus();
           }, 100);
         }
       }
 
-      // 点击其他地方关闭下拉框
+      // A click elsewhere closes the dropdown
       document.addEventListener("click", (event) => {
         if (!sessionSelector.contains(event.target) && !sessionDropdown.contains(event.target)) {
           sessionDropdown.classList.remove("show");
@@ -3012,7 +3012,7 @@
         }
       });
 
-      // 按 Escape 关闭下拉框或中断当前请求
+      // Escape closes the dropdown or interrupts the current request
       document.addEventListener("keydown", (event) => {
         if (event.key !== "Escape") {
           return;
@@ -3104,16 +3104,16 @@
 
       function sendPrompt(fromKeyboard = false) {
         if (undoRequest) return;
-        // 如果正在处理，则中断（不检查输入框内容）
+        // While processing, interrupt (whatever the text box holds)
         if (isProcessing() && fromKeyboard !== true) {
           vscode.postMessage({ type: "interrupt" });
-          // 立即更新本地状态为 interrupted
+          // Mark the local state as interrupted right away
           currentSessionStatus = "interrupted";
           setLoading(false, currentSessionStatus);
           return;
         }
 
-        // 检查输入内容
+        // Check the input
         const text = promptInput.value.trim();
         const imageUrls = getAttachedImageUrls();
         if ((!text && imageUrls.length === 0) || sendButton.disabled) {
@@ -3142,7 +3142,7 @@
           return;
         }
 
-        // 发送消息，不立即显示（等待后端返回渲染后的 HTML）
+        // Send the message without showing it yet (the extension returns the rendered HTML)
         promptInput.value = "";
         saveComposerState();
         autoResizePrompt();
@@ -3157,7 +3157,7 @@
         }
         pendingPermissionReply = null;
         renderPermissionPrompt();
-        // 清空已选择的技能
+        // Clear the selected skills
         selectedSkills = [];
         attachmentManager?.clear();
         renderSkillsTags();
@@ -3278,14 +3278,14 @@
 
         if (event.key === "Enter") {
           if (event.isComposing) {
-            // 输入法组合中（如中文输入法选字），不处理回车
+            // While an input method is composing, Enter is not handled
             return;
           }
           if (event.shiftKey) {
-            // Shift+回车：允许换行（默认行为）
+            // Shift+Enter: a new line (the default)
             return;
           } else {
-            // 回车：发送消息
+            // Enter: send the message
             event.preventDefault();
             sendPrompt(true);
           }
@@ -3479,7 +3479,7 @@
           hideSkillsPopup();
         }
         if (message.type === "initializeEmpty") {
-          // 初始化空聊天
+          // Start an empty chat
           clearMessages();
           if (sessionSelectorTitleText) {
             sessionSelectorTitleText.textContent = T("webview.newConversation");
@@ -3499,14 +3499,14 @@
           historyCursor = -1;
           draftBeforeHistory = null;
           pendingUserPrompt = null;
-          // 如果消息中包含sessions，更新下拉框
+          // When the message carries sessions, update the dropdown
           if (message.sessions && Array.isArray(message.sessions)) {
             updateSessionDropdown(message.sessions);
           } else if (allSessions.length > 0) {
             updateSessionDropdown(allSessions);
           }
         } else if (message.type === "loadSession") {
-          // 加载已有对话
+          // Load an existing conversation
           currentSessionId = message.sessionId;
           currentSessionStatus = message.status || null;
           currentAskPermissions = normalizeAskPermissions(message.askPermissions);
@@ -3525,7 +3525,7 @@
             sessionSelectorTitleText.textContent = message.summary;
           }
 
-          // 加载历史消息
+          // Load the history
           if (message.messages && Array.isArray(message.messages)) {
             // Rebuild user input history from session messages
             inputHistory = historyPrompts(message.messages);
@@ -3541,19 +3541,19 @@
             reloadQueueDraft = null;
             applyComposerDraft(draft);
           }
-          // 设置会话状态
+          // Set the session's status
           const isCurrentlyProcessing = isBusyStatus(currentSessionStatus);
           setLoading(isCurrentlyProcessing, currentSessionStatus);
           renderPermissionPrompt();
 
-          // 如果消息中包含sessions，更新下拉框
+          // When the message carries sessions, update the dropdown
           if (message.sessions && Array.isArray(message.sessions)) {
             updateSessionDropdown(message.sessions);
           } else if (allSessions.length > 0) {
             updateSessionDropdown(allSessions);
           }
         } else if (message.type === "showSessionsList") {
-          // 更新对话列表下拉框
+          // Update the session dropdown
           updateSessionDropdown(message.sessions || []);
         } else if (message.type === "sessionStatus") {
           if (message.sessionId && currentSessionId && message.sessionId !== currentSessionId) {
@@ -3629,16 +3629,16 @@
             }
           }
         } else if (message.type === "assistant") {
-          // 接收助手回复
+          // The assistant's reply
           const shouldConnect = lastMessageRole !== null && lastMessageRole !== "user";
           addBubble(message.html || message.content || "", "assistant", message.meta, shouldConnect, message.content || "");
         } else if (message.type === "loading") {
           if (!message.value) planImplementationRunning = false;
-          // 加载状态
+          // Loading state
           const newStatus = message.value ? "processing" : ("status" in message ? message.status : currentSessionStatus);
           setLoading(commandBusy || Boolean(message.value), newStatus);
         } else if(message.type === "appendMessage") {
-          // 新增消息
+          // New message
           addMessageBubble(message.message, message.shouldConnect);
 
           // Record appended user message into history (when backend sends user messages via appendMessage)
@@ -3658,15 +3658,15 @@
             }
           }
 
-          // 如果是普通 assistant 消息（不是思考），说明本轮回复已完成，标记为 completed
+          // An ordinary assistant message (not thinking) means the reply is done: mark it completed
           if (message.message.role === "assistant" && message.message.meta?.asThinking !== true) {
             currentSessionStatus = "completed";
             setLoading(commandBusy, currentSessionStatus);
           }
 
-          // 如果是新的 asThinking 为 true 的消息，展开最新的思考气泡
+          // A new thinking message expands the newest thinking bubble
           if (message.message.role === "assistant" && message.message.meta?.asThinking === true) {
-            // 找最后一条 thinking 气泡
+            // The last thinking bubble
             const thinkingBubbles = messages.querySelectorAll('.bubble.assistant[data-thinking="true"]');
             if (thinkingBubbles.length > 0) {
               const lastThinkingBubble = thinkingBubbles[thinkingBubbles.length - 1];
@@ -3679,7 +3679,7 @@
             }
           }
         } else if (message.type === "skillsList") {
-          // 接收可用技能列表
+          // The available skills
           availableSkills = message.skills || [];
           updateSkillsButtonTooltip();
           refreshSlashMenu();
@@ -3689,7 +3689,7 @@
         }
       });
 
-      // 监听窗口大小变化，重新计算连接线
+      // On resize, recompute the connector lines
       let resizeTimeout;
       window.addEventListener('resize', () => {
         clearTimeout(resizeTimeout);

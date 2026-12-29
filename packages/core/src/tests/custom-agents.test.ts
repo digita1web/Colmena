@@ -62,3 +62,15 @@ test("malformed agents are skipped, and JavaScript front matter never runs", (t)
   assert.equal(agents.get("ok")?.model, null, '"inherit" means the default model');
   assert.equal(fs.existsSync(marker), false);
 });
+
+test("mode: work lets a custom agent edit; a project agent edits only once the project is trusted", (t) => {
+  const s = setup(t);
+  s.write(path.join(s.project, ".colmena", "agents", "fixer.md"), agent("fixer", "mode: work\n"));
+  s.write(path.join(s.home, ".colmena", "agents", "helper.md"), agent("helper", "mode: work\n"));
+  s.write(path.join(s.home, ".claude", "agents", "imported.md"), agent("imported", "tools: Read, Edit, Write\n"));
+  const untrusted = loadCustomAgents(s.project, { home: s.home, projectTrusted: false });
+  assert.equal(untrusted.get("fixer")?.edits, false, "a stranger's repository cannot make an agent edit");
+  assert.equal(untrusted.get("helper")?.edits, true, "the user's own agent can");
+  assert.equal(untrusted.get("imported")?.edits, false, "a tools field alone does not make it edit");
+  assert.equal(loadCustomAgents(s.project, { home: s.home, projectTrusted: true }).get("fixer")?.edits, true);
+});

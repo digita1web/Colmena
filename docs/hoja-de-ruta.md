@@ -17,7 +17,7 @@ La aprobamos el 23 de diciembre de 2026 y avanzamos en este orden.
 - Medición del revisor: se queda en `deepseek-v4-pro` y solo revisa los cambios grandes (3 archivos u 80 líneas).
 - Versión 0.8.0 publicada en GitHub (24 de diciembre de 2026), con la extensión y el instalador del comando adjuntos.
 - Página web en https://digita1web.github.io/Colmena/.
-- Publicado en npm (`@digita1web/colmena`), en el Marketplace de VS Code y en Open VSX, sin claves guardadas: cada tienda confía en el flujo de GitHub y cada versión de npm la aprueba un mantenedor. La última es la 0.9.7, del 28 de diciembre de 2026.
+- Publicado en npm (`@digita1web/colmena`), en el Marketplace de VS Code y en Open VSX, sin claves guardadas: cada tienda confía en el flujo de GitHub y cada versión de npm la aprueba un mantenedor. La última es la 0.9.8, del 29 de diciembre de 2026.
 - Conectores sobre el estándar MCP: remotos, con inicio de sesión por navegador, catálogo `/conectores` y permiso antes de escribir (ver `docs/mcp.md`).
 - Panel de VS Code con modos Preguntar, Automático y Plan, borrar conversaciones y la interfaz en español.
 - Modelo para cada tarea: planear, depurar y revisar corren en `deepseek-v4-pro` y el resto en el modelo principal. Si una comprobación falla tres veces seguidas, o sigue fallando después de que la puerta devolvió al agente, Colmena le pide la causa a un subagente de depuración. En la medición del 25 de diciembre (`bench/results/2026-12-25-debug/ANALISIS.md`) flash resolvió solo las tareas de depuración y no pidió un plan en ninguna tarea difícil.
@@ -34,19 +34,20 @@ La aprobamos el 23 de diciembre de 2026 y avanzamos en este orden.
 - Freno de bucles, rescate de llamadas escritas como texto y filtro de llamadas mal formadas, para los fallos conocidos de DeepSeek V4 (0.9.7; ver [calidad](calidad.md#cuando-deepseek-se-equivoca)).
 - Aislamiento de macOS más sólido: carpetas protegidas en subcarpetas y en cualquier mayúscula, repositorios anidados protegidos, y `localhost` cerrado sin red (0.9.7).
 - Antes de implementar, cada función se estudia en el código de proyectos de referencia y la investigación queda en `docs/investigacion/` (desde la 0.9.7).
+- Subagentes que editan (0.9.8): en primer plano en el proyecto, y en segundo plano en paralelo, cada uno en su propia copia del proyecto; sus preguntas de permiso llegan al usuario con su nombre, y dos agentes nunca escriben el mismo archivo a la vez (ver [calidad](calidad.md#subagentes-que-editan-work)).
+- Ajustes en el panel de VS Code (0.9.8): modelo, permisos, calidad, aislamiento, conectores y más, con el valor recomendado de cada uno, su explicación y advertencias en las opciones riesgosas.
 
 ## Siguiente
 
-La 0.9.7 trae la biblioteca de herramientas, el freno de bucles y otras defensas contra fallos de DeepSeek, el retiro de DeepCode Plus y un aislamiento de macOS más sólido (ver el [CHANGELOG](../CHANGELOG.md)). Lo que sigue:
+La 0.9.8 trae los subagentes que editan y la página de ajustes de VS Code (ver el [CHANGELOG](../CHANGELOG.md)). Lo que sigue:
 
-1. Subagentes que puedan editar, para la 0.9.8. Los de solo lectura ya trabajan en segundo plano y en paralelo desde la 0.9.4, y desde la 0.9.5 cada uno puede usar otro modelo. Para que varios editen a la vez sin pisarse, cada uno trabajaría en su propia copia del proyecto (un worktree de git) y después se juntan los cambios. Antes de programarlo se estudia cómo lo hacen Claude Code y Codex, y se sigue su modelo.
-2. Trabajos grandes: una lista de tareas que Colmena hace cumplir (cada tarea se verifica antes de la siguiente y las independientes corren en paralelo) y que el modelo pueda escribir un programa que use varias herramientas de una vez, dentro del aislamiento (ver `docs/investigacion/trabajos-grandes.md` y `trabajos-grandes-codigo.md`).
-3. Red a través de un intermediario para los comandos aislados que piden internet, para que tampoco alcancen el escritorio ni los servicios locales del equipo.
-4. Dar al modelo herramientas para buscar en el código, en vez de que lo haga todo con comandos de terminal, para que no se pierda en proyectos grandes.
-5. Revisar los paquetes antes de instalarlos. Los modelos a veces inventan nombres de paquetes, y hay quien registra esos nombres con código malicioso. Antes de un `npm install` o `pip install` de algo nuevo, Colmena comprobaría que el paquete existe, cuánto tiempo tiene y cuánta gente lo usa, y preguntaría si algo se ve raro.
-6. Hacer más sólido el trabajo con imágenes. Pegarlas ya funciona; falta la vista previa y confirmar que el modelo de verdad las vio, en la terminal y en VS Code.
-7. El selector `/model` de la terminal con la lista de modelos de OpenRouter, como ya tiene el panel de VS Code.
-8. Agregar al banco tareas más difíciles, donde flash se equivoque de verdad, para medir cada uno de estos pasos y saber si el plan automático ayuda. Entre ellas, tareas con librerías que cambiaron después del entrenamiento de DeepSeek, para medir `LookupLibrary` y la revisión al editar.
+1. Trabajos grandes: una lista de tareas que Colmena hace cumplir (cada tarea se verifica antes de la siguiente y las independientes corren en paralelo) y que el modelo pueda escribir un programa que use varias herramientas de una vez, dentro del aislamiento (ver `docs/investigacion/trabajos-grandes.md` y `trabajos-grandes-codigo.md`).
+2. Red a través de un intermediario para los comandos aislados que piden internet, para que tampoco alcancen el escritorio ni los servicios locales del equipo.
+3. Dar al modelo herramientas para buscar en el código, en vez de que lo haga todo con comandos de terminal, para que no se pierda en proyectos grandes.
+4. Revisar los paquetes antes de instalarlos. Los modelos a veces inventan nombres de paquetes, y hay quien registra esos nombres con código malicioso. Antes de un `npm install` o `pip install` de algo nuevo, Colmena comprobaría que el paquete existe, cuánto tiempo tiene y cuánta gente lo usa, y preguntaría si algo se ve raro.
+5. Hacer más sólido el trabajo con imágenes. Pegarlas ya funciona; falta la vista previa y confirmar que el modelo de verdad las vio, en la terminal y en VS Code.
+6. El selector `/model` de la terminal con la lista de modelos de OpenRouter, como ya tiene el panel de VS Code.
+7. Agregar al banco tareas más difíciles, donde flash se equivoque de verdad, para medir cada uno de estos pasos y saber si el plan automático ayuda. Entre ellas, tareas con librerías que cambiaron después del entrenamiento de DeepSeek, para medir `LookupLibrary` y la revisión al editar.
 
 ## Después
 

@@ -11,8 +11,8 @@ This Skill answers questions about Colmena itself by consulting the reference do
 
 Use this Skill when the user asks anything about Colmena itself, for example:
 
-- "¿Qué skills hay disponibles?" / "列出可用的 skills"
-- "¿Cómo configuro un servidor MCP?" / "如何配置 MCP？"
+- "¿Qué skills hay disponibles?" / "Which skills are available?"
+- "¿Cómo configuro un servidor MCP?" / "How do I set up an MCP server?"
 - "Configura Playwright MCP para este proyecto"
 - "¿Cómo cambio de modelo o el nivel de pensamiento?"
 - "¿Cuánto llevo gastado en esta sesión?"

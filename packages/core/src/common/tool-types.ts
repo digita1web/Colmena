@@ -74,19 +74,26 @@ export type ToolExecutionHooks = {
   shouldStop?: () => boolean;
 };
 
-/** What the Agent tool asks for: a read-only subagent with a clean context. */
+/** What the Agent tool asks for: a subagent with a clean context, read-only except in "work" mode. */
 export type SubagentRequest = {
   description: string;
   prompt: string;
-  mode: "review" | "explore" | "plan" | "debug";
+  mode: "review" | "explore" | "plan" | "debug" | "work";
   /** A custom agent by name (.colmena/agents): its own prompt and model, read-only like the others. */
   agent?: string;
   /** Runs while the agent keeps working; the answer arrives as a message. */
   background?: boolean;
+  /**
+   * The Agent tool call that started it. A "work" subagent that needs the user's permission pauses,
+   * and the same call resumes it once the user answers (SessionManager.runSubagent).
+   */
+  toolCallId?: string;
 };
 
 /** Result of asking for a background subagent: its id, or why it cannot run in the background. */
-export type BackgroundSubagentStart = { ok: true; id: string } | { ok: false; reason: string };
+export type BackgroundSubagentStart =
+  /** `edits`: a "work" subagent in a worktree of its own, merged back when it finishes. */
+  { ok: true; id: string; edits?: boolean } | { ok: false; reason: string };
 
 export type BackgroundProcessCompletion = {
   taskId: string;

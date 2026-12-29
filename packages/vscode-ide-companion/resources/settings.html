@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="{{t:apiKeySetup.htmlLang}}">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src {{cspSource}}; style-src {{cspSource}}; script-src 'nonce-{{nonce}}'; form-action 'none';"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{{t:settingsPage.title}}</title>
+    <link rel="stylesheet" href="{{settingsCssUri}}" />
+  </head>
+  <body>
+    <main class="settings-page">
+      <div class="settings-top">
+        <img src="{{iconUri}}" width="22" height="22" alt="" />
+        <h1>{{t:settingsPage.title}}</h1>
+        <button type="button" class="action" id="back">{{t:settingsPage.back}}</button>
+      </div>
+      <input
+        type="search"
+        class="settings-search"
+        id="search"
+        placeholder="{{t:settingsPage.search}}"
+        aria-label="{{t:settingsPage.search}}"
+      />
+      <div class="settings-status" id="status" role="status" aria-live="polite"></div>
+      <div class="settings-body">
+        <nav class="settings-nav" id="nav" aria-label="{{t:settingsPage.title}}"></nav>
+        <div class="settings-content" id="content"></div>
+      </div>
+    </main>
+    <script nonce="{{nonce}}">
+      const vscode = acquireVsCodeApi();
+      const I18N = {{i18nJson}};
+      const SECTIONS = ["model", "permissions", "quality", "sandbox", "connectors", "general", "about"];
+      const saved = vscode.getState() || {};
+      let section = SECTIONS.includes(saved.section) ? saved.section : "model";
+      let query = "";
+      let state = null;
+      let pending = false;
+
+      function T(key, params) {
+        const value = key.split(".").reduce((node, part) => (node && typeof node === "object" ? node[part] : undefined), I18N);
+        let text = typeof value === "string" ? value : key;
+        for (const [name, replacement] of Object.entries(params || {})) text = text.split("{{" + name + "}}").join(String(replacement));
+        return text;
+      }
+      const S = (key, params) => T("settingsPage." + key, params);
+      function send(action, extra) {
+        pending = true;
+        vscode.postMessage(Object.assign({ type: "settings", action }, extra || {}));
+      }
+      function el(tag, props, children) {
+        const node = document.createElement(tag);
+        for (const [key, value] of Object.entries(props || {})) {
+          if (key === "text") node.textContent = value;
+          else if (key === "class") node.className = value;
+          else if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
+          else if (value !== undefined && value !== null && value !== false) node.setAttribute(key, value === true ? "" : value);
+        }
+        for (const child of children || []) if (child) node.appendChild(child);
+        return node;
+      }
+      function select(options, current, onChange, label, recommended) {
+        const node = el("select", { "aria-label": label, onchange: (event) => onChange(event.target.value) });
+        for (const [value, text] of options) {
+          const option = el("option", { value, text: value === recommended ? text + S("recommendedSuffix") : text });
+          if (value === current) option.selected = true;
+          node.appendChild(option);
+        }
+        return node;
+      }
+      function status(text, error) {
+        const node = document.getElementById("status");
+        node.textContent = text || "";
+        node.className = "settings-status" + (error ? " error" : "");
+        if (text && !error) setTimeout(() => node.textContent === text && (node.textContent = ""), 2500);
+      }
+
+      /**
+       * One setting: its title (with the longer explanation on hover, as JetBrains' info icon), help,
+       * control, whether it has the recommended value (as Roo Code and Cline mark it), a warning when
+       * the chosen value lowers a protection, and where its value comes from.
+       */
+      function row(title, help, control, options) {
+        const opts = options || {};
+        const label = el("label", { class: "title", text: title, title: opts.tip || undefined });
+        if (opts.tip) label.appendChild(el("span", { class: "info", text: "ⓘ", title: opts.tip, tabindex: "0", role: "note", "aria-label": S("info") + ": " + opts.tip }));
+        const children = [label];
+        if (help) children.push(el("div", { class: "help", text: help }));
+        const controls = [control];
+        if (opts.onReset) controls.push(el("button", { type: "button", class: "link", text: S("reset"), onclick: opts.onReset }));
+        children.push(el("div", { class: "control" }, controls));
+        if (opts.recommendedLabel !== undefined) {
+          if (opts.isRecommended) children.push(el("div", { class: "recommend" }, [el("span", { class: "badge-ok", text: S("recommended") })]));
+          else
+            children.push(
+              el("div", { class: "recommend" }, [
+                el("span", { text: S("recommendedValue", { value: opts.recommendedLabel }) }),
+                opts.onUseRecommended
+                  ? el("button", { type: "button", class: "link", text: S("useRecommended"), onclick: opts.onUseRecommended })
+                  : null,
+              ])
+            );
+        }
+        if (opts.risk) children.push(el("div", { class: "risk", text: "⚠ " + opts.risk }));
+        if (opts.source === "project") children.push(el("div", { class: "project-note", text: S("fromProject") }));
+        const node = el("div", { class: "settings-row" }, children);
+        node.dataset.search = [title, help || "", opts.tip || "", opts.keywords || ""].join(" ").toLowerCase();
+        return node;
+      }
+      /** The longer explanation of a setting, when there is one. */
+      function tip(key) {
+        const full = "settingsPage." + key;
+        return T(full) === full ? "" : T(full);
+      }
+
+      function field(id) {
+        const item = state.fields.find((candidate) => candidate.id === id);
+        if (!item) return null;
+        const title = S("field_" + id);
+        const helpKey = "settingsPage.help_" + id;
+        const help = T(helpKey) === helpKey ? "" : T(helpKey);
+        const set = (value) => send("set", { id, value });
+        let control;
+        if (item.kind === "boolean") {
+          control = el("input", { type: "checkbox", "aria-label": title, onchange: (event) => set(event.target.checked) });
+          control.checked = item.value === true;
+        } else if (item.kind === "select") {
+          const labels = { language: "lang_", history: "history_" };
+          control = select(item.options.map((value) => [value, S((labels[id] || "") + value)]), item.value, set, title, item.recommended);
+        } else if (item.kind === "integer" || item.kind === "decimal") {
+          control = el("input", {
+            type: "number",
+            "aria-label": title,
+            min: item.min,
+            max: item.max,
+            step: item.kind === "decimal" ? "0.1" : "1",
+            onchange: (event) => set(event.target.value === "" ? null : event.target.value),
+          });
+          control.value = item.value === null || item.value === undefined ? "" : String(item.value);
+        } else if (item.kind === "lines") {
+          control = el("textarea", { "aria-label": title, onchange: (event) => set(event.target.value) });
+          control.value = Array.isArray(item.value) ? item.value.join("\n") : "";
+        } else {
+          control = el("input", { type: "text", "aria-label": title, onchange: (event) => set(event.target.value) });
+          control.value = typeof item.value === "string" ? item.value : "";
+        }
+        const hasRecommendation = item.recommended !== undefined && item.recommended !== null;
+        const recommendedLabel = !hasRecommendation
+          ? undefined
+          : item.kind === "boolean"
+            ? S(item.recommended ? "on" : "off")
+            : item.kind === "select"
+              ? S(({ language: "lang_", history: "history_" }[id] || "") + item.recommended)
+              : String(item.recommended);
+        const same = JSON.stringify(item.value) === JSON.stringify(item.recommended);
+        return row(title, help, control, {
+          source: item.source,
+          onReset: item.source === "user" && !hasRecommendation ? () => set(null) : undefined,
+          keywords: id,
+          tip: tip("tip_" + id),
+          recommendedLabel,
+          isRecommended: same,
+          // The recommended value is Colmena's default: removing the user's own value brings it back.
+          onUseRecommended: item.source === "user" ? () => set(null) : undefined,
+          risk: Array.isArray(item.risky) && item.risky.some((value) => JSON.stringify(value) === JSON.stringify(item.value)) ? S("risk_" + id) : "",
+        });
+      }
+
+      function modelSection() {
+        const model = state.model;
+        const rows = [
+          row(
+            S("provider"),
+            "",
+            el("div", { class: "control" }, [
+              el("span", { text: model.openRouter ? S("providerOpenRouter") : S("providerDeepseek") }),
+              el("button", { type: "button", class: "action", text: S("providerButton"), onclick: () => send("provider") }),
+            ]),
+            { keywords: "api key clave deepseek openrouter" }
+          ),
+        ];
+        const choose = el("button", { type: "button", class: "action", text: S("chooseModel"), onclick: () => send("chooseModel") });
+        const modelControl = model.openRouter
+          ? el("div", { class: "control" }, [el("span", { text: model.model }), choose])
+          : el("div", { class: "control" }, [
+              select(
+                [...new Set([model.model, ...model.deepseekModels])].map((name) => [name, name]),
+                model.model,
+                (value) => send("model", { model: value }),
+                S("model")
+              ),
+            ]);
+        rows.push(row(S("model"), S("modelHelp"), modelControl, { keywords: "model modelo", tip: tip("tip_model") }));
+        const effort = model.thinkingEnabled ? model.reasoningEffort : "off";
+        const recommendedEffort = state.recommended.thinking;
+        const effortLabels = { off: S("thinkingOff"), low: S("effort_low"), high: S("effort_high"), max: S("effort_max") };
+        rows.push(
+          row(
+            S("thinking"),
+            "",
+            select(
+              [
+                ["off", S("thinkingOff")],
+                ["low", S("effort_low")],
+                ["high", S("effort_high")],
+                ["max", S("effort_max")],
+              ],
+              effort,
+              (value) =>
+                send("model", value === "off" ? { thinkingEnabled: false } : { thinkingEnabled: true, reasoningEffort: value }),
+              S("thinking"),
+              recommendedEffort
+            ),
+            {
+              keywords: "thinking reasoning effort razonamiento",
+              tip: tip("tip_thinking"),
+              recommendedLabel: recommendedEffort ? effortLabels[recommendedEffort] : undefined,
+              isRecommended: effort === recommendedEffort,
+              onUseRecommended: recommendedEffort ? () => send("model", { thinkingEnabled: true, reasoningEffort: recommendedEffort }) : undefined,
+            }
+          )
+        );
+        const summary = el("input", {
+          type: "checkbox",
+          "aria-label": S("reasoningSummary"),
+          onchange: (event) => send("reasoningSummary", { value: event.target.checked ? "on" : "off" }),
+        });
+        summary.checked = model.reasoningSummary === "on";
+        rows.push(
+          row(S("reasoningSummary"), S("reasoningSummaryHelp"), summary, {
+            tip: tip("tip_reasoningSummary"),
+            recommendedLabel: S("off"),
+            isRecommended: model.reasoningSummary !== "on",
+            onUseRecommended: () => send("reasoningSummary", { value: "off" }),
+          })
+        );
+        rows.push(el("h3", { text: S("subagentModels") }), el("div", { class: "settings-note", text: S("subagentModelsHelp") }));
+        for (const id of ["reviewModel", "planModel", "debugModel", "exploreModel", "temperature"]) rows.push(field(id));
+        return rows;
+      }
+
+      function permissionsSection() {
+        const permissions = state.permissions;
+        const rows = [
+          el("div", { class: "settings-note", text: S("permissionsHelp") }),
+          row(
+            S("defaultMode"),
+            "",
+            select(
+              [
+                ["allowAll", S("allowAll")],
+                ["askAll", S("askAll")],
+              ],
+              permissions.defaultMode,
+              (value) => send("permissionMode", { value }),
+              S("defaultMode"),
+              state.recommended.defaultMode
+            ),
+            {
+              keywords: "allowAll askAll",
+              tip: tip("tip_defaultMode"),
+              recommendedLabel: S(state.recommended.defaultMode),
+              isRecommended: permissions.defaultMode === state.recommended.defaultMode,
+              onUseRecommended: () => send("permissionMode", { value: state.recommended.defaultMode }),
+            }
+          ),
+        ];
+        for (const [scope, selection] of Object.entries(permissions.scopes)) {
+          rows.push(
+            row(
+              S("scope_" + scope),
+              S("scopehelp_" + scope),
+              select(
+                ["default", "allow", "ask", "deny"].map((value) => [value, S("sel_" + value)]),
+                selection,
+                (value) => send("permissionScope", { scope, value }),
+                S("scope_" + scope),
+                state.recommended.scope
+              ),
+              {
+                keywords: scope,
+                tip: tip("scopehelp_" + scope),
+                recommendedLabel: selection === state.recommended.scope ? undefined : S("sel_" + state.recommended.scope),
+                isRecommended: false,
+                onUseRecommended: () => send("permissionScope", { scope, value: state.recommended.scope }),
+                risk: selection === "allow" && state.riskyScopes.includes(scope) ? S("risk_scope_" + scope) : "",
+              }
+            )
+          );
+        }
+        return rows;
+      }
+
+      function fieldsOf(name) {
+        return state.fields.filter((item) => item.section === name).map((item) => field(item.id));
+      }
+
+      function connectorsSection() {
+        const data = state.connectors;
+        const rows = [el("h3", { text: S("connectorsConfigured") })];
+        if (data.configured.length === 0) rows.push(el("div", { class: "settings-note", text: S("connectorsNone") }));
+        for (const server of data.configured) {
+          const controls = [];
+          if (server.fromUser) {
+            controls.push(
+              select(
+                ["writes", "always", "never"].map((value) => [value, S("approval_" + value)]),
+                server.approval,
+                (value) => send("connectorApproval", { name: server.name, value }),
+                S("approval"),
+                state.recommended.approval
+              )
+            );
+            controls[controls.length - 1].title = tip("tip_approval");
+          }
+          controls.push(el("button", { type: "button", class: "action", text: S("signIn"), onclick: () => send("reconnectConnector", { name: server.name }) }));
+          if (server.canSignOut)
+            controls.push(el("button", { type: "button", class: "action", text: S("signOut"), onclick: () => send("signOutConnector", { name: server.name }) }));
+          if (server.fromUser)
+            controls.push(el("button", { type: "button", class: "action", text: S("remove"), onclick: () => send("removeConnector", { name: server.name }) }));
+          const node = el("div", { class: "connector" }, [
+            el("div", { class: "name", text: server.name }),
+            el("div", {
+              class: "meta",
+              text: [S("status_" + server.status), server.status === "ready" ? S("tools", { count: server.tools }) : "", server.error || ""]
+                .filter(Boolean)
+                .join(" · "),
+            }),
+            server.fromUser ? null : el("div", { class: "meta", text: S("fromProjectConnector") }),
+            el("div", { class: "control" }, controls),
+            server.approval === "never" ? el("div", { class: "risk", text: "⚠ " + S("risk_approval_never") }) : null,
+          ]);
+          node.dataset.search = (server.name + " connector conector mcp").toLowerCase();
+          rows.push(node);
+        }
+        rows.push(el("h3", { text: S("connectorsAdd") }));
+        for (const connector of data.catalog) {
+          const node = el("div", { class: "connector" }, [
+            el("div", { class: "name", text: connector.name }),
+            el("div", { class: "meta", text: S("auth_" + connector.auth) }),
+            el("div", { class: "control" }, [
+              connector.added
+                ? el("span", { class: "meta", text: S("added") })
+                : el("button", { type: "button", class: "action primary", text: S("add"), onclick: () => send("addConnector", { id: connector.id }) }),
+            ]),
+          ]);
+          node.dataset.search = (connector.name + " " + connector.category + " connector conector mcp").toLowerCase();
+          rows.push(node);
+        }
+        return rows;
+      }
+
+      function generalSection() {
+        const context = state.context;
+        const presets = [65536, 100000, 131072, 160000, 200000].filter((value) => value < context.contextWindow);
+        const compaction = select(
+          [["", S("compactionDefault", { tokens: context.autoCompactWindow.toLocaleString() })], ...presets.map((value) => [String(value), value.toLocaleString()])],
+          "",
+          (value) => send("compaction", { value: value === "" ? null : Number(value) }),
+          S("compaction"),
+          state.recommended.compaction
+        );
+        return [
+          field("language"),
+          row(S("compaction"), "", compaction, { keywords: "compact context contexto", tip: tip("tip_compaction") }),
+          ...["toolOutputPruning", "deepseekSearch", "webSearchTool", "notify", "history", "debugLog"].map(field),
+        ];
+      }
+
+      function aboutSection() {
+        const file = (title, filePath, which) =>
+          row(
+            title,
+            "",
+            el("div", { class: "control" }, [
+              el("code", { text: filePath }),
+              el("button", { type: "button", class: "action", text: S("openFile"), onclick: () => send("openFile", { which }) }),
+            ]),
+            { keywords: "settings.json" }
+          );
+        return [
+          row(S("version"), "", el("span", { text: state.version })),
+          el("div", { class: "settings-note", text: S("aboutHelp") }),
+          file(S("userFile"), state.paths.user, "user"),
+          file(S("projectFile"), state.paths.project, "project"),
+        ];
+      }
+
+      const builders = {
+        model: modelSection,
+        permissions: permissionsSection,
+        quality: () => fieldsOf("quality"),
+        sandbox: () => fieldsOf("sandbox"),
+        connectors: connectorsSection,
+        general: generalSection,
+        about: aboutSection,
+      };
+
+      function render() {
+        if (!state) return;
+        const nav = document.getElementById("nav");
+        nav.replaceChildren(
+          ...SECTIONS.map((name) =>
+            el("button", {
+              type: "button",
+              text: S("section_" + name),
+              "aria-current": !query && name === section ? "true" : "false",
+              onclick: () => {
+                section = name;
+                query = "";
+                document.getElementById("search").value = "";
+                vscode.setState({ section });
+                render();
+              },
+            })
+          )
+        );
+        const content = document.getElementById("content");
+        const shown = query ? SECTIONS : [section];
+        const blocks = [];
+        for (const name of shown) {
+          const rows = builders[name]().filter(Boolean);
+          const visible = query
+            ? rows.filter((node) => node.dataset && node.dataset.search && node.dataset.search.includes(query))
+            : rows;
+          if (visible.length === 0) continue;
+          blocks.push(el("h2", { text: S("section_" + name) }), ...visible);
+        }
+        if (query && blocks.length === 0) blocks.push(el("div", { class: "settings-note", text: S("noResults") }));
+        if (!query && section === "model") blocks.unshift(el("div", { class: "settings-note", text: S("savedWhere", { path: state.paths.user }) }));
+        content.replaceChildren(...blocks);
+      }
+
+      document.getElementById("back").addEventListener("click", () => send("back"));
+      document.getElementById("search").addEventListener("input", (event) => {
+        query = event.target.value.trim().toLowerCase();
+        render();
+      });
+      window.addEventListener("message", (event) => {
+        const message = event.data;
+        if (!message || message.type !== "settingsState") return;
+        state = message.state;
+        render();
+        if (message.notice) status(message.notice.text, message.notice.error);
+        else if (pending) status(S("saved"));
+        pending = false;
+      });
+      vscode.postMessage({ type: "settings", action: "load" });
+    </script>
+  </body>
+</html>

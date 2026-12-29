@@ -1,5 +1,7 @@
 # Colmena Configuration
 
+In VS Code, most of this page can also be changed from the panel's settings (the gear): each change is saved right away to your user settings, each setting says what its recommended value is and what it turns on, and options that lower a protection show a warning.
+
 ## Order of priority
 
 Settings apply in this order; each layer overrides the ones before it:
@@ -61,7 +63,7 @@ These are all the top-level fields, followed by the ones that go inside `env`:
 | `verificationGate` | object | Requires the project's checks to pass after the agent edits code, and with `checkOnEdit` checks the types of each TypeScript file right after it is edited (see [quality_en.md](./quality_en.md)) |
 | `sandbox` | object | Sandbox for the agent's commands on Linux and macOS: `enabled` (default `true`), `allowWrite` and `allowRead` to add folders or files, and `allowLocalhost` (macOS, default `false`) to let commands without the network reach `localhost`; user settings only (see [permission_en.md](./permission_en.md#command-sandbox)) |
 | `qualityReport` | object | Saves a quality report when each task that changed files ends (see [quality_en.md](./quality_en.md)) |
-| `subagents` | object | Read-only subagents to review, plan, debug or explore: `enabled`, `reviewModel`, `planModel`, `debugModel`, `exploreModel`, `autoReview` (`enabled`, `minFiles`, `minLines`) to review large changes on their own, `autoDebug` for a check that keeps failing and `autoPlan` to ask for a plan before a large task (off by default). Custom subagents do not go here: they are files in `.colmena/agents/` (see [quality_en.md](./quality_en.md#custom-subagents)) |
+| `subagents` | object | Subagents to review, plan, debug or explore, read-only, and to edit (`work`, since 0.9.8): `enabled`, `reviewModel`, `planModel`, `debugModel`, `exploreModel`, `autoReview` (`enabled`, `minFiles`, `minLines`) to review large changes on their own, `autoDebug` for a check that keeps failing and `autoPlan` to ask for a plan before a large task (off by default). Custom subagents do not go here: they are files in `.colmena/agents/` (see [quality_en.md](./quality_en.md#custom-subagents)) |
 
 #### `env` fields
 
@@ -129,7 +131,7 @@ With thinking mode on, it controls how much the model reasons:
 
 Colmena is built for DeepSeek, but it speaks the OpenAI format, so it can work with other models. The simplest way is [OpenRouter](https://openrouter.ai): with a single key you reach Claude, GPT, Gemini, DeepSeek and many more, and each subagent can use a different model.
 
-The easy way to connect needs no key copying. In VS Code, the key screen lets you choose OpenRouter; with "Connect with OpenRouter" the browser opens, you sign in, authorize Colmena and the key arrives on its own. Then you pick the model from a searchable list. To change later, click the gear on the panel's bar or use the "Colmena: Configurar proveedor y modelo" command (Ctrl+Shift+P), and the panel's model picker shows OpenRouter's models. In the terminal, `colmena --openrouter` does the same and sets `anthropic/claude-sonnet-4.5`; `colmena --openrouter openai/gpt-5` picks another one. On OpenRouter's page you can give that key a spending limit and delete it whenever you want. The connection uses PKCE and a verification code, as OpenRouter recommends, and the key is saved only in your user settings, never in a project's.
+The easy way to connect needs no key copying. In VS Code, the key screen lets you choose OpenRouter; with "Connect with OpenRouter" the browser opens, you sign in, authorize Colmena and the key arrives on its own. Then you pick the model from a searchable list. To change later, open the settings with the gear on the panel's bar and click "Change provider or key", or use the "Colmena: Configurar proveedor y modelo" command (Ctrl+Shift+P), and the panel's model picker shows OpenRouter's models. In the terminal, `colmena --openrouter` does the same and sets `anthropic/claude-sonnet-4.5`; `colmena --openrouter openai/gpt-5` picks another one. On OpenRouter's page you can give that key a spending limit and delete it whenever you want. The connection uses PKCE and a verification code, as OpenRouter recommends, and the key is saved only in your user settings, never in a project's.
 
 You can also create the key yourself on OpenRouter and put it in your user settings:
 

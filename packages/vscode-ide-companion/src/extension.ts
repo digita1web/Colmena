@@ -41,6 +41,7 @@ import {
   type OpenRouterModel,
 } from "colmena-core";
 import { getNonce } from "./utils.js";
+import { SettingsPageController } from "./settings-page.js";
 import { planToolTab } from "./tool-tabs.js";
 
 const PERMISSION_MODE_KEY = "colmena.permissionMode";
@@ -281,6 +282,11 @@ export class ColmenaViewProvider implements vscode.WebviewViewProvider {
         return;
       }
 
+      if (msg?.type === "settings") {
+        await this.settingsPage().handle(msg);
+        return;
+      }
+
       if (msg?.type === "openTrajectory") {
         this.trajectory.open();
         return;
@@ -348,10 +354,10 @@ export class ColmenaViewProvider implements vscode.WebviewViewProvider {
   }
 
   private async createNewSession(): Promise<void> {
-    // 清除当前活动会话
+    // Clear the active session
     this.sessionManager.setActiveSessionId(null);
 
-    // 获取所有会话列表
+    // Get every session
     const sessions = this.sessionManager.listSessions();
     const sessionsList = sessions.map((s) => ({
       id: s.id,
@@ -507,7 +513,7 @@ export class ColmenaViewProvider implements vscode.WebviewViewProvider {
       normalizedImages.length === 0 &&
       ((options.permissions?.length ?? 0) > 0 || (options.alwaysAllows?.length ?? 0) > 0);
 
-    // 先显示用户消息（原始文本，不做 HTML 格式化）
+    // Show the user's message first (raw text, no HTML formatting)
     if (displayPrompt && !isPermissionContinue) {
       webview.postMessage({ type: "userMessage", content: displayPrompt });
     }
@@ -538,7 +544,7 @@ export class ColmenaViewProvider implements vscode.WebviewViewProvider {
         });
       }
 
-      // 发送更新后的会话列表（可能创建了新会话）
+      // Send the updated session list (a new session may have been created)
       const sessions = this.sessionManager.listSessions();
       const sessionsList = sessions.map((s) => ({
         id: s.id,
@@ -680,6 +686,45 @@ export class ColmenaViewProvider implements vscode.WebviewViewProvider {
 
   /** The composer's model chip: pick the model, then the thinking mode, and save them like /model does. */
   /** "Colmena: Configure provider and model": the provider page, even when a key is already set. */
+  private settingsController?: SettingsPageController;
+
+  /** The settings page's controller, bound to the panel it draws in. */
+  private settingsPage(): SettingsPageController {
+    this.settingsController ??= new SettingsPageController({
+      projectRoot: () => this.getWorkspaceRoot(),
+      resolveSettings: () => this.resolveCurrentSettings(),
+      post: (message) => void this.webviewView?.webview.postMessage(message),
+      openFile: (filePath) => this.openFileInEditor(filePath, 1),
+      openProvider: () => void this.configureProvider(),
+      chooseModel: () => this.chooseModel(),
+      backToChat: () => {
+        if (this.webviewView) this.webviewView.webview.html = this.getWebviewHtml(this.webviewView.webview);
+      },
+      reload: () => {
+        if (this.webviewView)
+          this.webviewView.webview.html = this.getWebviewHtml(this.webviewView.webview, "settings.html");
+      },
+      mcp: {
+        status: () => this.sessionManager.getMcpStatus(),
+        reconnect: (name) =>
+          this.sessionManager.reconnectMcpServer(name, this.resolveCurrentSettings().mcpServers?.[name]),
+        signOut: (name) => this.sessionManager.signOutMcpServer(name),
+        remove: (name) => this.sessionManager.removeMcpServer(name),
+      },
+      version: String(this.context.extension.packageJSON.version ?? ""),
+    });
+    return this.settingsController;
+  }
+
+  /** The gear: the settings page, in the panel. */
+  async openSettings(): Promise<void> {
+    await vscode.commands.executeCommand("workbench.view.extension.colmena");
+    await vscode.commands.executeCommand("colmena.chatView.focus");
+    const view = this.webviewView;
+    if (!view) return;
+    view.webview.html = this.getWebviewHtml(view.webview, "settings.html");
+  }
+
   async configureProvider(): Promise<void> {
     await vscode.commands.executeCommand("workbench.view.extension.colmena");
     await vscode.commands.executeCommand("colmena.chatView.focus");
@@ -921,17 +966,17 @@ export class ColmenaViewProvider implements vscode.WebviewViewProvider {
 
   private getWebviewHtml(
     webview: vscode.Webview,
-    page: "webview.html" | "api-key-setup.html" = "webview.html"
+    page: "webview.html" | "api-key-setup.html" | "settings.html" = "webview.html"
   ): string {
     const nonce = getNonce();
     const csp = webview.cspSource;
     this.resolveCurrentSettings(); // applies the configured interface language
 
-    // 读取 HTML 模板文件
+    // Read the HTML template
     const htmlPath = vscode.Uri.joinPath(this.context.extensionUri, "resources", page);
     let html = fs.readFileSync(htmlPath.fsPath, "utf8");
 
-    // 获取 CSS 文件 URI
+    // The stylesheet's URI
     const cssPath = vscode.Uri.joinPath(this.context.extensionUri, "resources", "webview.css");
     const cssUri = webview.asWebviewUri(cssPath);
     const attachmentsJsPath = vscode.Uri.joinPath(this.context.extensionUri, "resources", "prompt-attachments.js");
@@ -942,14 +987,18 @@ export class ColmenaViewProvider implements vscode.WebviewViewProvider {
 
     const composerJsUri = webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, "out", "composer.js"));
 
-    // 获取 Logo 文件 URI
+    // The logo's URI
     const iconPath = vscode.Uri.joinPath(this.context.extensionUri, "resources", "colmena_icon.png");
     const iconUri = webview.asWebviewUri(iconPath);
 
-    // 替换占位符
+    // Fill in the placeholders
     html = html.replace(/\{\{nonce\}\}/g, nonce);
     html = html.replace(/\{\{cspSource\}\}/g, csp);
     html = html.replace(/\{\{cssUri\}\}/g, cssUri.toString());
+    html = html.replace(
+      /\{\{settingsCssUri\}\}/g,
+      webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, "resources", "settings.css")).toString()
+    );
     html = html.replace(/\{\{attachmentsJsUri\}\}/g, attachmentsJsUri.toString());
     html = html.replace(/\{\{thinkingPreviewJsUri\}\}/g, thinkingPreviewJsUri.toString());
     html = html.replace(/\{\{composerJsUri\}\}/g, composerJsUri.toString());
@@ -1054,7 +1103,8 @@ export function activate(context: vscode.ExtensionContext): void {
       await vscode.commands.executeCommand("workbench.view.extension.colmena");
       await vscode.commands.executeCommand("colmena.chatView.focus");
     }),
-    vscode.commands.registerCommand("colmena.configureProvider", () => provider.configureProvider())
+    vscode.commands.registerCommand("colmena.configureProvider", () => provider.configureProvider()),
+    vscode.commands.registerCommand("colmena.openSettings", () => provider.openSettings())
   );
 }
 

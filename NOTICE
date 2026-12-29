@@ -64,6 +64,26 @@ field-weighted BM25 ranking of OpenCode's tool search
 (https://github.com/anomalyco/opencode, packages/codemode/src/codemode/tool-runtime.ts),
 licensed under the MIT License.
 
+The lock per file of the write and edit tools (packages/core/src/common/file-lock.ts)
+adapts OpenCode's KeyedMutex (packages/core/src/effect/keyed-mutex.ts), licensed
+under the MIT License.
+
+-------------------------------------------------------------------------------
+
+The instructions for subagents that edit ("work" mode, in
+packages/core/src/common/subagent.ts and packages/core/templates/tools/agent.md.ejs)
+adapt the guidance for delegated coding work of OpenAI's Codex
+(https://github.com/openai/codex, codex-rs/core/src/tools/handlers/multi_agents_spec.rs),
+licensed under the Apache License, Version 2.0.
+
+-------------------------------------------------------------------------------
+
+The worktrees of subagents that edit in the background
+(packages/core/src/common/subagent-worktree.ts) adapt the worktree service of
+Google's Gemini CLI (https://github.com/google-gemini/gemini-cli,
+packages/core/src/services/worktreeService.ts), licensed under the Apache
+License, Version 2.0.
+
 -------------------------------------------------------------------------------
 
 The macOS sandbox profile (packages/core/src/common/seatbelt.ts) adapts the

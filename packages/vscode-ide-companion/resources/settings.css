@@ -1,0 +1,203 @@
+/* The settings page the gear opens. Colors come from the VS Code theme. */
+.settings-page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  color: var(--vscode-foreground);
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+}
+.settings-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--vscode-panel-border, transparent);
+}
+.settings-top h1 {
+  font-size: 1.1em;
+  margin: 0;
+  flex: 1;
+}
+.settings-search {
+  margin: 8px 12px 0;
+}
+.settings-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.settings-nav {
+  display: flex;
+  flex-direction: column;
+  min-width: 120px;
+  padding: 8px 0;
+  border-right: 1px solid var(--vscode-panel-border, transparent);
+  overflow-y: auto;
+}
+.settings-nav button {
+  background: none;
+  border: none;
+  color: var(--vscode-foreground);
+  text-align: left;
+  padding: 6px 12px;
+  cursor: pointer;
+  font: inherit;
+}
+.settings-nav button[aria-current="true"] {
+  background: var(--vscode-list-activeSelectionBackground);
+  color: var(--vscode-list-activeSelectionForeground);
+}
+.settings-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 16px 24px;
+}
+.settings-content h2 {
+  font-size: 1.05em;
+  margin: 16px 0 4px;
+}
+.settings-content h3 {
+  font-size: 1em;
+  margin: 14px 0 2px;
+}
+.settings-note {
+  color: var(--vscode-descriptionForeground);
+  margin: 2px 0 8px;
+}
+.settings-row {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--vscode-panel-border, transparent);
+}
+.settings-row label.title {
+  display: block;
+  font-weight: 600;
+}
+.settings-row .help {
+  color: var(--vscode-descriptionForeground);
+  margin: 2px 0 4px;
+}
+.settings-row .control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.settings-row .project-note {
+  color: var(--vscode-editorWarning-foreground);
+  margin-top: 4px;
+}
+.settings-page input[type="text"],
+.settings-page input[type="search"],
+.settings-page input[type="number"],
+.settings-page select,
+.settings-page textarea {
+  background: var(--vscode-input-background);
+  color: var(--vscode-input-foreground);
+  border: 1px solid var(--vscode-input-border, var(--vscode-panel-border, transparent));
+  padding: 3px 6px;
+  font: inherit;
+  max-width: 100%;
+}
+.settings-page input[type="text"],
+.settings-page input[type="search"],
+.settings-page textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+.settings-page textarea {
+  min-height: 3.5em;
+}
+.settings-page button.action {
+  background: var(--vscode-button-secondaryBackground);
+  color: var(--vscode-button-secondaryForeground);
+  border: none;
+  padding: 4px 10px;
+  cursor: pointer;
+  font: inherit;
+}
+.settings-page button.primary {
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+}
+.settings-page button.link {
+  background: none;
+  border: none;
+  color: var(--vscode-textLink-foreground);
+  cursor: pointer;
+  padding: 0;
+  font: inherit;
+}
+.settings-status {
+  min-height: 1.4em;
+  padding: 0 12px;
+  color: var(--vscode-descriptionForeground);
+}
+.settings-status.error {
+  color: var(--vscode-errorForeground);
+}
+.connector {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--vscode-panel-border, transparent);
+}
+.connector .name {
+  font-weight: 600;
+}
+.connector .meta {
+  color: var(--vscode-descriptionForeground);
+}
+.connector .control {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+.settings-row .recommend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  color: var(--vscode-descriptionForeground);
+}
+.badge-ok {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 8px;
+  font-size: 0.85em;
+  color: var(--vscode-testing-iconPassed, #3fb950);
+  border: 1px solid var(--vscode-testing-iconPassed, #3fb950);
+}
+.settings-row .risk,
+.connector .risk {
+  margin-top: 4px;
+  color: var(--vscode-editorWarning-foreground, #cca700);
+}
+.info {
+  display: inline-block;
+  margin-left: 6px;
+  width: 1.2em;
+  text-align: center;
+  border-radius: 50%;
+  cursor: help;
+  color: var(--vscode-descriptionForeground);
+  font-weight: normal;
+}
+.info:focus {
+  outline: 1px solid var(--vscode-focusBorder);
+}
+[hidden] {
+  display: none !important;
+}
+@media (max-width: 420px) {
+  .settings-body {
+    flex-direction: column;
+  }
+  .settings-nav {
+    flex-direction: row;
+    overflow-x: auto;
+    border-right: none;
+    border-bottom: 1px solid var(--vscode-panel-border, transparent);
+    min-width: 0;
+    padding: 0;
+  }
+}

@@ -157,3 +157,11 @@ Pendiente para las fases siguientes:
 - macOS: el guion usa bubblewrap. El CI de macOS lo probará con Seatbelt cuando esté dentro de Colmena.
 - El enlace de `node_modules` aparece en `git status` del worktree, porque `node_modules/` en `.gitignore` solo cubre carpetas. Se excluye al calcular los cambios.
 - `git merge-file` no ve los permisos de los archivos (un `chmod +x`) ni los enlaces simbólicos. Un cambio así cuenta como conflicto hasta tratarlo aparte.
+
+## Resultados de las fases 1 a 4 (28 de diciembre de 2026)
+
+- Fase 1: el modo `work` en primer plano. Lo que necesitaba permiso se rechazaba con un mensaje claro hasta la fase 3.
+- Fase 2: el candado por archivo (`common/file-lock.ts`). La prueba reproduce el cambio que se perdía cuando `edit` esperaba al modelo para corregir un texto, y falla si se quita el candado.
+- Fase 3: el puente de permisos. Hay dos lugares en `runSessionIterations` que ejecutan herramientas (las pendientes y las de una respuesta nueva del modelo); los dos tienen que dejar la llamada `Agent` pendiente cuando el subagente pide permiso. La prueba con un subagente real lo encontró.
+- Fase 4: el worktree en segundo plano (`common/subagent-worktree.ts`). Las ideas de la fase 0 funcionaron dentro de Colmena: `git stash create` con índice temporal, `--detach` fuera del proyecto y `git merge-file` por archivo. Se sumaron dos protecciones que la fase 0 no tenía. Los comandos de git que corren fuera del aislamiento llevan los hooks y fsmonitor apagados y sin transporte, y un repositorio con filtros configurados (`filter.*`, como Git LFS) no recibe worktree, porque git ejecuta los filtros al leer y escribir archivos. Al aplicar los cambios, un archivo cuya carpeta en el proyecto es un enlace que sale del repositorio cuenta como conflicto y no se escribe.
+- Con el aislamiento real de Linux, el subagente escribe en su worktree, `npm test` y `git status` funcionan dentro, y no puede escribir en el repositorio. Límite conocido: si el proyecto está dentro de `/tmp`, el aislamiento monta su `/tmp` privado encima del repositorio y el subagente no lo ve; en ese caso git y las pruebas fallan dentro del worktree.

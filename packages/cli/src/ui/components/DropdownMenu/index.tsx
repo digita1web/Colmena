@@ -79,12 +79,12 @@ const DropdownMenu = React.memo(function DropdownMenu({
   const visibleStart = calculateVisibleStart(activeIndex, items?.length, maxVisible);
   const visibleItems = items?.slice(visibleStart, visibleStart + maxVisible);
 
-  // 计算标签列最佳宽度：包含所有可能的前缀和后缀
+  // Best width for the label column, counting every possible prefix and suffix
   const labelColumnWidth = useMemo(() => {
     if (visibleItems.length === 0) {
       return 0;
     }
-    // 计算每个 item 实际需要的最大宽度
+    // The widest any item really needs
     const maxContentWidth = Math.max(
       ...visibleItems.map((item) => {
         let width = 2; // prefix "> " or "  "
@@ -98,7 +98,7 @@ const DropdownMenu = React.memo(function DropdownMenu({
         return width;
       })
     );
-    const maxAllowed = Math.max(10, (width - 2) >> 1); // 容器50%宽度（减去gap），至少保留10列
+    const maxAllowed = Math.max(10, (width - 2) >> 1); // Half the container (minus the gap), at least 10 columns
     return Math.min(maxContentWidth, maxAllowed);
   }, [visibleItems, width]);
 

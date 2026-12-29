@@ -1,5 +1,7 @@
 # Configuración de Colmena
 
+En VS Code, casi todo lo de esta página se cambia también desde los ajustes del panel (el engranaje): cada cambio se guarda al instante en tu configuración personal, cada ajuste dice cuál es el valor recomendado y qué activa, y las opciones que bajan la protección muestran una advertencia.
+
 ## Orden de prioridad
 
 La configuración se aplica en este orden; cada capa reemplaza a las anteriores:
@@ -61,7 +63,7 @@ Estos son todos los campos de primer nivel, seguidos de los que van dentro de `e
 | `verificationGate` | objeto | Exige que pasen las comprobaciones del proyecto después de que el agente edita código, y con `checkOnEdit` revisa los tipos de cada archivo TypeScript justo después de editarlo (ver [calidad.md](./calidad.md)) |
 | `sandbox` | objeto | Aislamiento de los comandos del agente en Linux y macOS: `enabled` (por defecto `true`), `allowWrite` y `allowRead` para sumar carpetas o archivos, y `allowLocalhost` (macOS, por defecto `false`) para que los comandos sin red alcancen `localhost`; solo desde tu configuración personal (ver [permission.md](./permission.md#aislamiento-de-comandos)) |
 | `qualityReport` | objeto | Guarda un informe de calidad al terminar cada tarea que cambió archivos (ver [calidad.md](./calidad.md)) |
-| `subagents` | objeto | Subagentes de solo lectura para revisar, planear, depurar o explorar: `enabled`, `reviewModel`, `planModel`, `debugModel`, `exploreModel`, `autoReview` (`enabled`, `minFiles`, `minLines`) para revisar solos los cambios grandes, `autoDebug` para una comprobación que sigue fallando y `autoPlan` para pedir un plan antes de una tarea grande (apagado por defecto). Los subagentes personalizados no van aquí: son archivos en `.colmena/agents/` (ver [calidad.md](./calidad.md#subagentes-personalizados)) |
+| `subagents` | objeto | Subagentes para revisar, planear, depurar o explorar, de solo lectura, y para editar (`work`, desde la 0.9.8): `enabled`, `reviewModel`, `planModel`, `debugModel`, `exploreModel`, `autoReview` (`enabled`, `minFiles`, `minLines`) para revisar solos los cambios grandes, `autoDebug` para una comprobación que sigue fallando y `autoPlan` para pedir un plan antes de una tarea grande (apagado por defecto). Los subagentes personalizados no van aquí: son archivos en `.colmena/agents/` (ver [calidad.md](./calidad.md#subagentes-personalizados)) |
 
 #### Campos de `env`
 
@@ -129,7 +131,7 @@ Con el modo de pensamiento encendido, controla cuánto razona el modelo:
 
 Colmena está pensada para DeepSeek, pero habla el formato de OpenAI, así que puede trabajar con otros modelos. La forma más simple es [OpenRouter](https://openrouter.ai): con una sola clave llegas a Claude, GPT, Gemini, DeepSeek y muchos más, y cada subagente puede usar un modelo distinto.
 
-La manera fácil de conectarse no necesita copiar ninguna clave. En VS Code, la pantalla de la clave deja elegir OpenRouter; con "Conectar con OpenRouter" se abre el navegador, inicias sesión, autorizas a Colmena y la clave llega sola. Después eliges el modelo en una lista con buscador. Para cambiar más adelante, toca el engranaje de la barra del panel o usa el comando "Colmena: Configurar proveedor y modelo" (Ctrl+Shift+P), y el selector de modelo del panel muestra los modelos de OpenRouter. En la terminal, `colmena --openrouter` hace lo mismo y deja `anthropic/claude-sonnet-4.5`; `colmena --openrouter openai/gpt-5` elige otro. En la página de OpenRouter puedes ponerle a esa clave un límite de gasto y borrarla cuando quieras. La conexión usa PKCE y un código de verificación, como recomienda OpenRouter, y la clave se guarda solo en tu configuración personal, nunca en la de un proyecto.
+La manera fácil de conectarse no necesita copiar ninguna clave. En VS Code, la pantalla de la clave deja elegir OpenRouter; con "Conectar con OpenRouter" se abre el navegador, inicias sesión, autorizas a Colmena y la clave llega sola. Después eliges el modelo en una lista con buscador. Para cambiar más adelante, abre los ajustes con el engranaje de la barra del panel y toca "Cambiar proveedor o clave", o usa el comando "Colmena: Configurar proveedor y modelo" (Ctrl+Shift+P), y el selector de modelo del panel muestra los modelos de OpenRouter. En la terminal, `colmena --openrouter` hace lo mismo y deja `anthropic/claude-sonnet-4.5`; `colmena --openrouter openai/gpt-5` elige otro. En la página de OpenRouter puedes ponerle a esa clave un límite de gasto y borrarla cuando quieras. La conexión usa PKCE y un código de verificación, como recomienda OpenRouter, y la clave se guarda solo en tu configuración personal, nunca en la de un proyecto.
 
 También puedes crear la clave tú mismo en OpenRouter y ponerla en tu configuración personal:
 

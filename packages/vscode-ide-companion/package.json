@@ -1,6 +1,6 @@
 {
   "name": "colmena",
-  "version": "0.9.7",
+  "version": "0.9.8",
   "publisher": "digita1web",
   "displayName": "Colmena",
   "description": "%colmena.description%",
@@ -44,7 +44,9 @@
     "sandbox",
     "hooks",
     "spanish",
-    "espanol"
+    "espanol",
+    "subagents",
+    "parallel agents"
   ],
   "icon": "resources/colmena_icon.png",
   "activationEvents": [],
@@ -71,6 +73,12 @@
       {
         "command": "colmena.configureProvider",
         "title": "%colmena.configureProvider%",
+        "category": "Colmena",
+        "icon": "$(key)"
+      },
+      {
+        "command": "colmena.openSettings",
+        "title": "%colmena.openSettings%",
         "category": "Colmena",
         "icon": "$(gear)"
       }
@@ -103,7 +111,7 @@
       ],
       "view/title": [
         {
-          "command": "colmena.configureProvider",
+          "command": "colmena.openSettings",
           "when": "view == colmena.chatView",
           "group": "navigation@10"
         }

@@ -280,3 +280,26 @@ export function connectorIdFromRegistryName(registryName: string): string {
     .slice(0, 64);
   return id || "mcp";
 }
+
+/**
+ * When a server in the user's settings asks before its tools run (see McpServerConfig.approval).
+ * Returns false when the server is not in the user's settings.
+ */
+export function setUserMcpServerApproval(
+  id: string,
+  approval: "writes" | "always" | "never",
+  settingsPath: string = getUserSettingsPath()
+): boolean {
+  if (!["writes", "always", "never"].includes(approval)) throw new Error(`Invalid approval: ${approval}`);
+  const settings = readEditableSettings(settingsPath);
+  const server = settings.mcpServers?.[id];
+  if (!server) return false;
+  const next = { ...server };
+  // "writes" is the default: left out of the file.
+  if (approval === "writes") delete next.approval;
+  else next.approval = approval;
+  settings.mcpServers = { ...settings.mcpServers, [id]: next };
+  const mode = fs.statSync(settingsPath).mode & 0o777;
+  fs.writeFileSync(settingsPath, `${JSON.stringify(settings, null, 2)}\n`, { encoding: "utf8", mode });
+  return true;
+}
