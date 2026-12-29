@@ -228,7 +228,9 @@ function usageFor(name) {
       }
     }
     // Only the benchmark's own project folders are removed.
-    if (ours(entry) && name.startsWith("bench-")) fs.rmSync(projectDir, { recursive: true, force: true });
+    // --keep leaves the session files, to look at what happened in a run.
+    if (ours(entry) && name.startsWith("bench-") && args.keep === undefined)
+      fs.rmSync(projectDir, { recursive: true, force: true });
   }
   const cost = Object.values(costByModel).reduce((sum, value) => sum + value, 0);
   return { usage: totals, cost, costByModel, report, reportJson, agentCalls };

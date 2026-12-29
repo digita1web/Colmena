@@ -105,7 +105,7 @@ Dos agentes nunca escriben el mismo archivo a la vez: cada edición toma un cand
 
 Los límites son los mismos que para los demás subagentes: un solo nivel (un subagente no lanza otros) y hasta cuatro en segundo plano. Si Colmena se cierra mientras un subagente trabaja en segundo plano, su copia queda en `~/.cache/colmena-sandbox`; el aviso dice cómo borrarla con `git worktree remove`.
 
-Cuándo conviene: en la medición del 29 de diciembre (`bench/results/2026-12-29-work/`), las tareas de tres archivos chicos salieron bien con y sin subagentes, y con subagentes costaron más, porque cada uno arranca leyendo el proyecto. Sirven para trabajos más grandes, donde cada parte lleva varios pasos, y cuando de verdad cada parte toca sus propios archivos.
+Cuándo conviene: en la medición del 29 de diciembre (`bench/results/2026-12-29-work/ANALISIS.md`), dos tareas de tres archivos chicos salieron perfectas con y sin subagentes, pero sin ellos tardaron menos y costaron menos de la mitad (0,085 contra 0,154 dólares, y 0,109 contra 0,182). Cada subagente arranca leyendo el proyecto, y el código que escriben entre todos suele ser más largo, así que el cambio cuenta como grande y se activa la revisión automática con el modelo fuerte. Sirven para trabajos más grandes, donde cada parte lleva varios pasos, y cuando de verdad cada parte toca sus propios archivos.
 
 ## Subagentes personalizados
 

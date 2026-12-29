@@ -17,6 +17,7 @@ When to use `work` (adapted from Codex's rules for delegating):
 - Do the step your next action depends on yourself; delegate a side task that does not block you.
 - Give each subagent a concrete, self-contained task with its own set of files, so no two edit the same file. Say which files it may change and which checks to run, and ask it to list the files it changed.
 - Do not redo what a subagent did; review its changes and integrate them.
+- Do not wait for background subagents with `sleep` or by checking `git status` again and again: their answers arrive as messages, and Colmena waits for them before your turn ends. Work on something else, or end your turn.
 
 Background agents: set `run_in_background: true` to start a subagent and keep working while it runs, as when you start a review of the part that is finished and go on with the rest, or several explorations at once. Each one returns right away with an id; its answer arrives later as a message, and Colmena waits for all of them before your turn ends, so do not end your turn just to wait. A background agent cannot change any file, not even in the project, so it cannot run checks that write files there; use the foreground for those. A `work` subagent in the background is the exception: it edits its own copy of the project, so give each one files that you and the others will not touch until it finishes. Up to 4 run at once, and they need the user's command sandbox: without it the agent runs in the foreground and the result says so.
 

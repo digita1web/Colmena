@@ -105,7 +105,7 @@ Two agents never write the same file at once: each edit takes a lock on the file
 
 The limits are the same as for the other subagents: one level (a subagent does not start others) and up to four in the background. If Colmena closes while a subagent works in the background, its copy stays in `~/.cache/colmena-sandbox`; the notice says how to remove it with `git worktree remove`.
 
-When it helps: in the December 29 measurement (`bench/results/2026-12-29-work/`), tasks of three small files went well with and without subagents, and with subagents they cost more, because each one starts by reading the project. They pay off on larger jobs, where each part takes several steps, and when each part really touches its own files.
+When it helps: in the December 29 measurement (`bench/results/2026-12-29-work/ANALISIS.md`), two tasks of three small files came out perfect with and without subagents, but without them they took less time and cost less than half (USD 0.085 against 0.154, and 0.109 against 0.182). Each subagent starts by reading the project, and the code they write together tends to be longer, so the change counts as large and the automatic review on the stronger model kicks in. They pay off on larger jobs, where each part takes several steps, and when each part really touches its own files.
 
 ## Custom subagents
 
