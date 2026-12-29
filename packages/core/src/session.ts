@@ -967,7 +967,7 @@ export class SessionManager {
       dispose: () => void;
     }
   >();
-  /** In a "work" subagent: tool calls that would need the user's permission, refused instead of asked. */
+  /** In a subagent: tool calls that would need the user's permission, refused instead of asked. */
   private readonly refusedForPermission = new Map<string, string[]>();
   private readonly maxIterations?: number;
   private qualityCheckerUnavailable = false;
@@ -2487,8 +2487,9 @@ ${agentInstructions}
       sandboxActive: this.sandboxPolicy() !== undefined && detectSandboxSupport().available,
     });
     const answeredIds = new Set(replies.map((reply) => reply.toolCallId));
-    if (this.subagentCanEdit && !this.bridgePermissions) {
-      // Nobody can answer a subagent's question: what needs permission is refused when it runs.
+    if (this.isSubagent && !this.bridgePermissions) {
+      // Nobody can answer a subagent's question: what needs permission is refused when it runs, and
+      // the subagent goes on (a reviewer keeps reading). Stopping to ask would end it with nothing.
       for (const request of plan.askPermissions) this.refusedForPermission.set(request.toolCallId, request.scopes);
       return { ...plan, askPermissions: [] };
     }
@@ -4330,7 +4331,7 @@ ${agentInstructions}
     );
   }
 
-  /** In a "work" subagent, the answer for a tool call that would have needed the user's permission. */
+  /** In a subagent, the answer for a tool call that would have needed the user's permission. */
   private refuseForPermission(toolCall: PermissionToolCall) {
     const scopes = this.refusedForPermission.get(toolCall.id);
     if (!scopes) return null;

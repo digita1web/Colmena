@@ -1,7 +1,8 @@
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
-import * as os from "node:os";
+import os from "node:os";
+import { syncBuiltinESMExports } from "node:module";
 import * as path from "node:path";
 import { SETTING_FIELDS, readSettingValues, validateSettingValue, writeUserSetting } from "../settings-editor";
 import { resolveSettingsSources } from "../settings";
@@ -57,9 +58,13 @@ test("each value says where it comes from: the project's file, the user's, or th
     fs.rmSync(home, { recursive: true, force: true });
     fs.rmSync(project, { recursive: true, force: true });
   });
-  const previousHome = process.env.HOME;
-  process.env.HOME = home;
-  t.after(() => (previousHome === undefined ? delete process.env.HOME : (process.env.HOME = previousHome)));
+  // The home folder as Colmena reads it on every system (os.homedir uses USERPROFILE on Windows).
+  t.mock.method(os, "homedir", () => home);
+  syncBuiltinESMExports();
+  t.after(() => {
+    t.mock.restoreAll();
+    syncBuiltinESMExports();
+  });
   fs.mkdirSync(path.join(home, ".colmena"), { recursive: true });
   fs.writeFileSync(path.join(home, ".colmena", "settings.json"), JSON.stringify({ qualityGate: { enabled: false } }));
   fs.mkdirSync(path.join(project, ".colmena"), { recursive: true });

@@ -14,6 +14,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { tasks } from "./tasks.mjs";
+import { workTasks, WORK_HINT } from "./tasks-work.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const args = Object.fromEntries(
@@ -30,7 +31,9 @@ const args = Object.fromEntries(
 const reps = Number(args.reps ?? 3);
 const work = path.resolve(args.work ?? path.join(os.tmpdir(), "colmena-bench"));
 const out = path.resolve(args.out ?? path.join(here, "results", "latest"));
-const selected = args.tasks ? tasks.filter((task) => args.tasks.split(",").includes(task.id)) : tasks;
+// --set work: the tasks for subagents that edit (tasks-work.mjs).
+const pool = args.set === "work" ? workTasks : tasks;
+const selected = args.tasks ? pool.filter((task) => args.tasks.split(",").includes(task.id)) : pool;
 const arms = (args.arms ?? "on,off").split(",");
 const timeoutMs = Number(args.timeout ?? 600_000);
 // USD per 1M tokens at peak time (the higher price), as in Colmena's pricing. Each model is priced
@@ -50,11 +53,32 @@ const ARM_SETTINGS = {
   nodebug: { subagents: { autoDebug: false } },
   noplan: { subagents: { autoPlan: false } },
   plan: { subagents: { autoPlan: true } },
+  // Subagents that edit: "work" is asked to delegate each file (WORK_HINT); "solo" has no subagents.
+  work: {},
+  solo: { subagents: { enabled: false } },
 };
+
+// --deepseek: the user's DeepSeek key, from ~/.deepcode/settings.json, only in each run's environment.
+// COLMENA_* variables win over the user's settings, so another provider configured there stays out;
+// the real home folder stays, so the sandbox keeps hiding its keys as it always does.
+// --bin: the CLI to run (the branch's own build) instead of the installed colmena.
+const deepseekKey = args.deepseek !== undefined
+  ? JSON.parse(fs.readFileSync(path.join(os.homedir(), ".deepcode", "settings.json"), "utf8")).env?.API_KEY
+  : undefined;
+if (args.deepseek !== undefined && !deepseekKey) throw new Error("No API_KEY in ~/.deepcode/settings.json");
+const benchHome = os.homedir();
+const minBalance = args["min-balance"] !== undefined ? Number(args["min-balance"]) : null;
+async function balance() {
+  const response = await fetch("https://api.deepseek.com/user/balance", {
+    headers: { Authorization: `Bearer ${deepseekKey}` },
+  });
+  const data = await response.json();
+  return Number(data.balance_infos?.find((info) => info.currency === "USD")?.total_balance ?? NaN);
+}
 
 // Subagent calls the agent made through the Agent tool, by mode, read from its session files.
 function agentCallsIn(projectDir) {
-  const calls = { review: 0, plan: 0, debug: 0, explore: 0 };
+  const calls = { review: 0, plan: 0, debug: 0, explore: 0, work: 0 };
   for (const file of fs.readdirSync(projectDir).filter((name) => name.endsWith(".jsonl"))) {
     const text = fs.readFileSync(path.join(projectDir, file), "utf8");
     for (const match of text.matchAll(/"name":"Agent","arguments":"((?:[^"\\]|\\.)*)"/g)) {
@@ -150,13 +174,16 @@ function tap(output) {
 }
 
 function usageFor(name) {
-  const projects = path.join(os.homedir(), ".colmena", "projects");
-  const dirs = fs.existsSync(projects) ? fs.readdirSync(projects).filter((entry) => entry.startsWith(`${name}-`)) : [];
+  const projects = path.join(benchHome, ".colmena", "projects");
+  // A project's folder is named after its path ("-home-me-work-bench-T1-on-1"), or, for a long path,
+  // after its folder and a hash ("bench-T1-on-1-ab12cd").
+  const ours = (entry) => entry.startsWith(`${name}-`) || entry.endsWith(`-${name}`);
+  const dirs = fs.existsSync(projects) ? fs.readdirSync(projects).filter(ours) : [];
   const totals = { prompt: 0, cacheHit: 0, cacheMiss: 0, output: 0, requests: 0 };
   const costByModel = {};
   let report = null;
   let reportJson = null;
-  const agentCalls = { review: 0, plan: 0, debug: 0, explore: 0 };
+  const agentCalls = { review: 0, plan: 0, debug: 0, explore: 0, work: 0 };
   for (const entry of dirs) {
     const projectDir = path.join(projects, entry);
     const indexPath = path.join(projectDir, "sessions-index.json");
@@ -193,7 +220,7 @@ function usageFor(name) {
       }
     }
     // Only the benchmark's own project folders are removed.
-    if (entry.startsWith("bench-")) fs.rmSync(projectDir, { recursive: true, force: true });
+    if (ours(entry) && name.startsWith("bench-")) fs.rmSync(projectDir, { recursive: true, force: true });
   }
   const cost = Object.values(costByModel).reduce((sum, value) => sum + value, 0);
   return { usage: totals, cost, costByModel, report, reportJson, agentCalls };
@@ -287,14 +314,35 @@ for (let rep = 1; rep <= reps; rep += 1)
 console.log(`${plan.length} runs, ${done.size} already done. Work: ${work}. Results: ${out}`);
 for (const [position, { task, arm, rep, name }] of plan.entries()) {
   if (done.has(name)) continue;
+  if (deepseekKey && minBalance !== null) {
+    const left = await balance();
+    if (!(left >= minBalance)) {
+      console.log(`Stopped: the DeepSeek balance is ${left} USD, under ${minBalance}.`);
+      break;
+    }
+  }
   const dir = setup(task, arm, name);
   const started = Date.now();
-  const result = run("colmena", ["-x", "-p", task.prompt], {
+  const prompt = arm === "work" ? task.prompt + WORK_HINT : task.prompt;
+  const [command, ...prefix] = args.bin ? [process.execPath, path.resolve(args.bin)] : ["colmena"];
+  const result = run(command, [...prefix, "-x", "-p", prompt], {
     cwd: dir,
     timeout: timeoutMs,
     killSignal: "SIGTERM",
-    // The usage ping to the upstream DeepCode service carries the machine's host name: off here.
-    env: { ...process.env, COLMENA_LANGUAGE: "es", COLMENA_TELEMETRY_ENABLED: "false" },
+    env: {
+      ...process.env,
+      COLMENA_LANGUAGE: "es",
+      COLMENA_TELEMETRY_ENABLED: "false",
+      ...(deepseekKey
+        ? {
+            COLMENA_API_KEY: deepseekKey,
+            COLMENA_BASE_URL: "https://api.deepseek.com",
+            COLMENA_MODEL: "deepseek-flash",
+            COLMENA_THINKING_ENABLED: "true",
+            COLMENA_REASONING_EFFORT: "max",
+          }
+        : {}),
+    },
   });
   const seconds = Math.round((Date.now() - started) / 1000);
   const record = measure(task, arm, rep, name, dir, result, seconds);

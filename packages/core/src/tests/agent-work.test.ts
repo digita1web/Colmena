@@ -123,3 +123,36 @@ test("a work subagent's file edits reach the parent session's bookkeeping, befor
   assert.equal(fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n"), "export {};\n");
   assert.deepEqual(seen, ["before added.ts", "after added.ts"]);
 });
+
+test("a read-only subagent whose permissions ask gets a refusal and finishes, instead of stopping to wait", async (t) => {
+  const s = await subagent(t, { canEdit: false, defaultMode: "askAll" });
+  let call = 0;
+  s.internal.requestSessionCompletion = async () => {
+    call += 1;
+    const message =
+      call === 1
+        ? {
+            content: "",
+            tool_calls: [
+              {
+                id: "call-1",
+                type: "function",
+                function: {
+                  name: "bash",
+                  arguments: JSON.stringify({
+                    command: "git log -1",
+                    description: "history",
+                    sideEffects: ["query-git-log"],
+                  }),
+                },
+              },
+            ],
+          }
+        : { content: "APPROVE. Could not read the history: it needs the user's permission." };
+    return { choices: [{ message }] };
+  };
+  await s.manager.activateSession(s.id);
+  assert.equal(s.manager.getSession(s.id)?.status, "completed", "a reviewer keeps going and answers");
+  const tool = s.manager.listSessionMessages(s.id).find((message: SessionMessage) => message.role === "tool");
+  assert.match(tool?.content ?? "", /needs the user's permission/);
+});
