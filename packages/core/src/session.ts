@@ -80,8 +80,15 @@ import {
   SANDBOX_WALK_INCOMPLETE,
   abstractSocketsScoped,
   detectSandboxSupport,
+  subagentWorktreesDir,
   type ResolvedSandbox,
 } from "./common/sandbox";
+import {
+  createSubagentWorktree,
+  planWorktreeMerge,
+  removeSubagentWorktree,
+  type SubagentWorktree,
+} from "./common/subagent-worktree";
 import { McpManager } from "./mcp/mcp-manager";
 import { removeConnectorFromUserSettings } from "./mcp/connector-catalog";
 import {
@@ -4383,11 +4390,6 @@ ${agentInstructions}
     done: () => void
   ): { ok: true; id: string } | { ok: false; reason: string } {
     if (this.isSubagent) return { ok: false, reason: "a subagent cannot start subagents" };
-    if (subagentEdits(request.mode) || (request.agent && this.customAgents().get(request.agent)?.edits)) {
-      // Each one will get a worktree of its own (docs/investigacion/subagentes-que-editan.md); until
-      // then a worker edits the project itself, so it runs while the agent waits.
-      return { ok: false, reason: "a subagent that edits runs in the foreground for now" };
-    }
     if (!this.sandboxPolicy() || !detectSandboxSupport().available) {
       return {
         ok: false,
@@ -4399,17 +4401,36 @@ ${agentInstructions}
     if (running.size >= MAX_BACKGROUND_AGENTS) {
       return { ok: false, reason: `${MAX_BACKGROUND_AGENTS} background agents are already running` };
     }
+    // A subagent that edits gets a worktree of its own, so it never touches the files the agent is
+    // editing; its changes are merged back when it finishes (common/subagent-worktree.ts).
+    const edits =
+      subagentEdits(request.mode) || Boolean(request.agent && this.customAgents().get(request.agent)?.edits);
+    let worktree: SubagentWorktree | undefined;
+    if (edits) {
+      const created = createSubagentWorktree(this.projectRoot, this.worktreesDir());
+      if (!created.ok) {
+        return {
+          ok: false,
+          reason: `a subagent that edits needs its own copy of the project to run in the background, and ${created.reason}`,
+        };
+      }
+      worktree = created.worktree;
+    }
     const id = `agent-${crypto.randomUUID().slice(0, 8)}`;
     const stopped = this.backgroundAgentSignal(sessionId);
     const label = `${request.mode}: ${request.description}`;
-    const finished = this.runSubagent(sessionId, { ...request, background: true })
+    const finished = this.runSubagent(sessionId, { ...request, background: true }, worktree)
       .then(
-        (result) =>
-          result.ok
-            ? `Background agent ${id} (${label}) finished. Its answer:\n\n${result.output ?? ""}`
-            : `Background agent ${id} (${label}) failed: ${result.error ?? "no answer"}`,
-        (error: unknown) =>
-          `Background agent ${id} (${label}) stopped: ${error instanceof Error ? error.message : String(error)}`
+        (result) => {
+          const merged = worktree ? this.mergeWorkerChanges(sessionId, worktree, stopped.aborted) : "";
+          return result.ok
+            ? `Background agent ${id} (${label}) finished.${merged} Its answer:\n\n${result.output ?? ""}`
+            : `Background agent ${id} (${label}) failed: ${result.error ?? "no answer"}.${merged}`;
+        },
+        (error: unknown) => {
+          const merged = worktree ? this.mergeWorkerChanges(sessionId, worktree, true) : "";
+          return `Background agent ${id} (${label}) stopped: ${error instanceof Error ? error.message : String(error)}.${merged}`;
+        }
       )
       .then((content) => {
         // Written for the model; the user sees the agent's progress in the activity list instead.
@@ -4423,7 +4444,56 @@ ${agentInstructions}
       });
     running.set(id, finished);
     this.backgroundAgents.set(sessionId, running);
-    return { ok: true, id };
+    return { ok: true, id, ...(edits ? { edits: true } : {}) };
+  }
+
+  /**
+   * Brings a background worker's changes into the project, file by file, as edits of this session's
+   * agent: its checks, its quality report and /undo see them. Nothing is written when one file cannot
+   * merge cleanly; then the worktree stays for the user. Runs without awaiting, so no tool of the agent
+   * runs in between. A stopped worker's changes are not applied. Returns a note for the model.
+   */
+  private mergeWorkerChanges(sessionId: string, worktree: SubagentWorktree, stopped: boolean): string {
+    try {
+      const plan = planWorktreeMerge(worktree);
+      if (stopped || !plan.ok) {
+        if (plan.ok && plan.writes.length === 0) {
+          removeSubagentWorktree(worktree);
+          return "";
+        }
+        this.showQualityNotice(
+          sessionId,
+          plan.ok
+            ? t("subagent.worktreeKept", { path: worktree.worktree })
+            : t("subagent.mergeConflict", { files: listFiles(plan.conflicts), path: worktree.worktree }),
+          true
+        );
+        return plan.ok
+          ? ` It was stopped, so its changes were not applied; they stay in ${worktree.worktree}.`
+          : ` Its changes could not be merged without conflicts (${plan.conflicts.join(", ")}), so none were applied: the same lines changed in the project meanwhile. They stay in ${worktree.worktree}; tell the user, and redo the change yourself if it is still needed.`;
+      }
+      for (const { file, content } of plan.writes) {
+        const target = path.join(worktree.repoRoot, file);
+        this.captureContentBeforeEdit(sessionId, target);
+        this.recordVerificationEdit(sessionId, target);
+        this.recordEvidenceEdit(sessionId, target);
+        this.prepareFileMutationCheckpoint(sessionId, target);
+        if (content === null) fs.rmSync(target, { force: true });
+        else {
+          fs.mkdirSync(path.dirname(target), { recursive: true });
+          fs.writeFileSync(target, content);
+        }
+        this.recordFileMutationCheckpoint(sessionId, target);
+      }
+      removeSubagentWorktree(worktree);
+      if (plan.writes.length === 0) return " It changed no files.";
+      const files = plan.writes.map((write) => write.file);
+      this.showQualityNotice(sessionId, t("subagent.merged", { files: listFiles(files) }));
+      return ` Its changes were merged into the project and count as yours: ${files.join(", ")}. Review them with git diff; the project's checks must pass after them. Paths it mentions under ${worktree.worktree} are the same files in the project.`;
+    } catch (error) {
+      this.showQualityNotice(sessionId, t("subagent.worktreeKept", { path: worktree.worktree }), true);
+      return ` Its changes could not be applied (${error instanceof Error ? error.message : String(error)}); they stay in ${worktree.worktree}.`;
+    }
   }
 
   /** Before a turn ends, waits for the background agents still running so the agent gets their answers. */
@@ -4438,7 +4508,11 @@ ${agentInstructions}
     return true;
   }
 
-  private async runSubagent(sessionId: string, request: SubagentRequest): Promise<ToolExecutionResult> {
+  private async runSubagent(
+    sessionId: string,
+    request: SubagentRequest,
+    worktree?: SubagentWorktree
+  ): Promise<ToolExecutionResult> {
     // The same Agent call again, after the user answered a "work" subagent's permission request.
     const paused = request.toolCallId ? this.pausedWorkers.get(request.toolCallId) : undefined;
     if (paused && request.toolCallId) {
@@ -4493,7 +4567,8 @@ ${agentInstructions}
       }
     };
     const child = this.createSubagentManager({
-      projectRoot: this.projectRoot,
+      // A background worker edits its own worktree; the merge brings its changes back.
+      projectRoot: worktree?.projectPath ?? this.projectRoot,
       createOpenAIClient: childClient,
       getResolvedSettings: () => {
         const current = this.getResolvedSettings();
@@ -4507,9 +4582,19 @@ ${agentInstructions}
           qualityGate: { ...(current.qualityGate ?? DEFAULT_QUALITY_GATE), enabled: false },
           verificationGate: { ...(current.verificationGate ?? DEFAULT_VERIFICATION_GATE), enabled: false },
           qualityReport: { ...(current.qualityReport ?? DEFAULT_QUALITY_REPORT), enabled: false },
-          ...(request.background && current.sandbox
-            ? { sandbox: { ...current.sandbox, enabled: true, readOnlyProject: true } }
-            : {}),
+          ...(worktree && current.sandbox
+            ? {
+                // Its own worktree is its project, writable; the repository is readable, for git and
+                // the node_modules the worktree links to.
+                sandbox: {
+                  ...current.sandbox,
+                  enabled: true,
+                  allowRead: [...(current.sandbox.allowRead ?? []), worktree.repoRoot],
+                },
+              }
+            : request.background && current.sandbox
+              ? { sandbox: { ...current.sandbox, enabled: true, readOnlyProject: true } }
+              : {}),
         };
       },
       renderMarkdown: (text) => text,
@@ -4522,22 +4607,24 @@ ${agentInstructions}
       isSubagent: true,
       maxIterations: SUBAGENT_MAX_ITERATIONS,
       ...(guard ? { guardCommand } : {}),
-      ...(edits
-        ? {
-            subagentCanEdit: true,
-            bridgePermissions: bridge,
-            onSubagentEdit: {
-              beforeFileMutation: (filePath: string) => {
-                this.captureContentBeforeEdit(sessionId, filePath);
-                this.recordVerificationEdit(sessionId, filePath);
-                this.recordEvidenceEdit(sessionId, filePath);
-                this.prepareFileMutationCheckpoint(sessionId, filePath);
+      ...(edits && worktree
+        ? { subagentCanEdit: true }
+        : edits
+          ? {
+              subagentCanEdit: true,
+              bridgePermissions: bridge,
+              onSubagentEdit: {
+                beforeFileMutation: (filePath: string) => {
+                  this.captureContentBeforeEdit(sessionId, filePath);
+                  this.recordVerificationEdit(sessionId, filePath);
+                  this.recordEvidenceEdit(sessionId, filePath);
+                  this.prepareFileMutationCheckpoint(sessionId, filePath);
+                },
+                afterFileMutation: (filePath: string) => this.recordFileMutationCheckpoint(sessionId, filePath),
+                shellEdits: (sinceMs: number) => this.recordShellEdits(sessionId, sinceMs),
               },
-              afterFileMutation: (filePath: string) => this.recordFileMutationCheckpoint(sessionId, filePath),
-              shellEdits: (sinceMs: number) => this.recordShellEdits(sessionId, sinceMs),
-            },
-          }
-        : {}),
+            }
+          : {}),
     });
     const stop = () => child.interruptActiveSession();
     // Tells the user what the subagent's commands changed and Colmena put back.
@@ -4644,6 +4731,11 @@ ${agentInstructions}
     return drive({
       text: `${custom ? customSubagentInstructions(custom.name, custom.prompt, custom.edits) : subagentInstructions(request.mode)}\n\n# Task\n\n${request.prompt}${diff ? `\n${reviewDiffSection(diff)}` : ""}`,
     });
+  }
+
+  /** Where background workers get their worktrees; tests replace it. */
+  protected worktreesDir(): string {
+    return subagentWorktreesDir(this.projectRoot);
   }
 
   /** The guard that undoes a subagent's changes; tests replace it. */

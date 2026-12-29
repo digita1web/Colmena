@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { execFileSync } from "node:child_process";
 import { SessionManager, type SessionManagerOptions } from "../session";
 import { DEFAULT_SUBAGENTS } from "../common/subagent";
 import { DEFAULT_QUALITY_GATE } from "../common/quality-gate";
@@ -15,7 +16,12 @@ type Reply = { calls: Call[] } | { content: string };
  * The parent session runs for real; each subagent's manager is replaced by one that answers after a
  * delay, so the test sees background agents running while the parent keeps going.
  */
-async function fixture(t: TestContext, replies: Reply[], support: SandboxSupport) {
+async function fixture(
+  t: TestContext,
+  replies: Reply[],
+  support: SandboxSupport,
+  childEffect?: (options: SessionManagerOptions, project: string) => void
+) {
   setSandboxSupportForTests(support);
   t.after(() => setSandboxSupportForTests(null));
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-bg-agent-"));
@@ -49,12 +55,14 @@ async function fixture(t: TestContext, replies: Reply[], support: SandboxSupport
   });
   internal.maybeGenerateSessionTitle = () => {};
   manager.listSkills = async () => [];
+  internal.worktreesDir = () => path.join(root, "worktrees");
   internal.createSubagentManager = (options: SessionManagerOptions) => {
     const run = { options, prompt: "", finishedAt: 0, interrupted: false };
     childRuns.push(run);
     return {
       handleUserPrompt: async (prompt: { text: string }) => {
         run.prompt = prompt.text;
+        childEffect?.(options, project);
         const wait = /slow/.test(prompt.text) ? 3000 : 50;
         for (let waited = 0; waited < wait && !run.interrupted; waited += 10)
           await new Promise((resolve) => setTimeout(resolve, 10));
@@ -90,7 +98,7 @@ async function fixture(t: TestContext, replies: Reply[], support: SandboxSupport
         : { content: reply.content };
     return { choices: [{ message }] };
   };
-  return { manager, id, requests, childRuns };
+  return { manager, id, requests, childRuns, project, root };
 }
 
 const background = (prompt: string, mode = "explore") => ({
@@ -166,4 +174,87 @@ test("Stop reaches background agents, and a stopped agent's answer is not added"
     .map((message) => message.content ?? "")
     .join("\n");
   assert.doesNotMatch(messages, /Background agent .* finished/);
+});
+
+const gitEnv = {
+  ...process.env,
+  GIT_AUTHOR_NAME: "t",
+  GIT_AUTHOR_EMAIL: "t@t",
+  GIT_COMMITTER_NAME: "t",
+  GIT_COMMITTER_EMAIL: "t@t",
+};
+function commitProject(project: string) {
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: project, env: gitEnv });
+  fs.mkdirSync(path.join(project, "src"), { recursive: true });
+  fs.writeFileSync(path.join(project, "src", "a.js"), "line 1\nline 2\n");
+  git("init", "-q");
+  git("add", "-A");
+  git("commit", "-qm", "base");
+}
+
+test("a work subagent in the background edits a worktree of its own, and its changes are merged when it finishes", async (t) => {
+  let projectDuring = "";
+  const f = await fixture(
+    t,
+    [{ calls: [background("add the feature", "work")] }, { content: "done" }, { content: "summary" }],
+    { available: true, command: "bwrap" },
+    (options, project) => {
+      projectDuring = options.projectRoot;
+      // The subagent's edits, in its own copy; the project itself is untouched while it works.
+      fs.writeFileSync(path.join(options.projectRoot, "src", "feature.js"), "export const feature = true;\n");
+      fs.appendFileSync(path.join(options.projectRoot, "src", "a.js"), "line 3\n");
+      assert.equal(fs.existsSync(path.join(project, "src", "feature.js")), false);
+    }
+  );
+  commitProject(f.project);
+  await f.manager.activateSession(f.id);
+
+  assert.notEqual(projectDuring, f.project, "it worked in a worktree");
+  assert.ok(projectDuring.startsWith(path.join(f.root, "worktrees")));
+  const settings = f.childRuns[0]!.options.getResolvedSettings();
+  assert.notEqual(settings.sandbox?.readOnlyProject, true, "its worktree is writable");
+  assert.ok(settings.sandbox?.allowRead?.includes(fs.realpathSync(f.project)), "the repository is readable");
+  assert.equal(fs.readFileSync(path.join(f.project, "src", "feature.js"), "utf8"), "export const feature = true;\n");
+  assert.equal(fs.readFileSync(path.join(f.project, "src", "a.js"), "utf8"), "line 1\nline 2\nline 3\n");
+  assert.match(
+    f.requests[2]!.join("\n"),
+    /merged into the project and count as yours: src\/a\.js, src\/feature\.js|merged into the project and count as yours: src\/feature\.js, src\/a\.js/
+  );
+  assert.equal(fs.existsSync(projectDuring), false, "the worktree is gone");
+});
+
+test("when the project changed the same lines meanwhile, nothing is applied and the worktree stays", async (t) => {
+  let worktreeDuring = "";
+  const f = await fixture(
+    t,
+    [{ calls: [background("change line 1", "work")] }, { content: "done" }, { content: "summary" }],
+    { available: true, command: "bwrap" },
+    (options, project) => {
+      worktreeDuring = options.projectRoot;
+      fs.writeFileSync(path.join(options.projectRoot, "src", "a.js"), "line 1 by the subagent\nline 2\n");
+      fs.writeFileSync(path.join(options.projectRoot, "src", "new.js"), "x\n");
+      // Meanwhile the agent changes the same line in the project.
+      fs.writeFileSync(path.join(project, "src", "a.js"), "line 1 by the agent\nline 2\n");
+    }
+  );
+  commitProject(f.project);
+  await f.manager.activateSession(f.id);
+
+  assert.equal(fs.readFileSync(path.join(f.project, "src", "a.js"), "utf8"), "line 1 by the agent\nline 2\n");
+  assert.equal(fs.existsSync(path.join(f.project, "src", "new.js")), false, "nothing at all was applied");
+  assert.match(f.requests[2]!.join("\n"), /could not be merged without conflicts \(src\/a\.js\)/);
+  assert.ok(fs.existsSync(worktreeDuring), "the worktree stays for the user");
+});
+
+test("outside a Git repository a background work subagent runs in the foreground and says why", async (t) => {
+  const f = await fixture(t, [{ calls: [background("add the feature", "work")] }, { content: "done" }], {
+    available: true,
+    command: "bwrap",
+  });
+  await f.manager.activateSession(f.id);
+  assert.equal(f.childRuns[0]!.options.projectRoot, f.project);
+  assert.match(
+    f.requests[1]!.join("\n"),
+    /ran in the foreground because a subagent that edits needs its own copy of the project.*not a Git repository/
+  );
 });

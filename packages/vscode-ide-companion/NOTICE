@@ -78,6 +78,14 @@ licensed under the Apache License, Version 2.0.
 
 -------------------------------------------------------------------------------
 
+The worktrees of subagents that edit in the background
+(packages/core/src/common/subagent-worktree.ts) adapt the worktree service of
+Google's Gemini CLI (https://github.com/google-gemini/gemini-cli,
+packages/core/src/services/worktreeService.ts), licensed under the Apache
+License, Version 2.0.
+
+-------------------------------------------------------------------------------
+
 The macOS sandbox profile (packages/core/src/common/seatbelt.ts) adapts the
 base of the "allow by default" Seatbelt profile of Anthropic's sandbox-runtime
 (https://github.com/anthropics/sandbox-runtime), licensed under the Apache

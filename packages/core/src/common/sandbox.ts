@@ -1212,6 +1212,14 @@ export function snapshotProject(projectRoot: string): ProjectSnapshot {
 /** What a command left behind: notes for the model, and warnings the user must see. */
 export type CommandInspection = { notes: string[]; warnings: string[] };
 
+/**
+ * Where "work" subagents in the background get their worktrees: the sandbox's state folder, outside
+ * the project and outside ~/.colmena (which file tools never write to without asking).
+ */
+export function subagentWorktreesDir(projectRoot: string, home: string = os.homedir()): string {
+  return path.join(projectStateDir(path.resolve(projectRoot), home), "worktrees");
+}
+
 /** The sandbox's state folder for one project, where its caches, /tmp and quarantine live. */
 function projectStateDir(project: string, home: string = os.homedir()): string {
   return path.join(

@@ -526,5 +526,5 @@ test("a work subagent asked for in the background runs in the foreground for now
   ]);
   await f.manager.activateSession(f.id);
   assert.equal(f.childRuns.length, 1);
-  assert.match(f.toolMessages()[0].content ?? "", /runs in the foreground for now/);
+  assert.match(f.toolMessages()[0].content ?? "", /ran in the foreground because/);
 });

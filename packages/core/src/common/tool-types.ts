@@ -91,7 +91,9 @@ export type SubagentRequest = {
 };
 
 /** Result of asking for a background subagent: its id, or why it cannot run in the background. */
-export type BackgroundSubagentStart = { ok: true; id: string } | { ok: false; reason: string };
+export type BackgroundSubagentStart =
+  /** `edits`: a "work" subagent in a worktree of its own, merged back when it finishes. */
+  { ok: true; id: string; edits?: boolean } | { ok: false; reason: string };
 
 export type BackgroundProcessCompletion = {
   taskId: string;
