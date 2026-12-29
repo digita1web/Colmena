@@ -14,7 +14,11 @@ type Message = { content: string; tool_calls?: unknown[] };
  * The parent session and its "work" subagent both run for real; only the model's answers are scripted.
  * Writing in the project needs the user's permission (write-in-cwd asks).
  */
-async function bridge(t: TestContext, childAnswers: (file: string) => Message[]) {
+async function bridge(
+  t: TestContext,
+  childAnswers: (file: string) => Message[],
+  options: { askScopes?: Array<"write-in-cwd"> } = { askScopes: ["write-in-cwd"] }
+) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-agent-bridge-"));
   const project = path.join(root, "project");
   fs.mkdirSync(project, { recursive: true });
@@ -26,7 +30,7 @@ async function bridge(t: TestContext, childAnswers: (file: string) => Message[])
     permissions: {
       allow: [],
       deny: [],
-      ask: ["write-in-cwd" as const],
+      ask: options.askScopes ?? [],
       defaultMode: "allowAll" as const,
       addWorkingDirs: [],
     },
@@ -172,4 +176,30 @@ test("an answer for a subagent that no longer exists (Colmena restarted) is repo
   assert.equal(fs.existsSync(b.file), false);
   assert.match(b.toolMessage(), /stopped while it waited for the user's permission/);
   assert.equal(b.children.length, 1, "no new subagent was started");
+});
+
+test("in Ask mode a work subagent asks before writing, even when the settings allow everything", async (t) => {
+  const b = await bridge(t, writeThenAnswer, { askScopes: [] });
+  b.parent.setAskBeforeChanges(true);
+  await b.parent.activateSession(b.id);
+  const waiting = b.parent.getSession(b.id);
+  assert.equal(waiting?.status, "ask_permission", "the subagent inherits the agent's Ask mode");
+  assert.ok(waiting?.askPermissions?.[0]?.scopes.includes("write-in-cwd"));
+  assert.equal(fs.existsSync(b.file), false);
+});
+
+test("without Ask mode and with everything allowed, the same subagent writes without asking", async (t) => {
+  const b = await bridge(t, writeThenAnswer, { askScopes: [] });
+  await b.parent.activateSession(b.id);
+  assert.equal(b.parent.getSession(b.id)?.status, "completed");
+  assert.ok(fs.existsSync(b.file));
+});
+
+test("plan mode changes no files: a work subagent is refused there", async (t) => {
+  const b = await bridge(t, writeThenAnswer, { askScopes: [] });
+  b.internal.updateSessionEntry(b.id, (entry: Record<string, unknown>) => ({ ...entry, planMode: true }));
+  await b.parent.activateSession(b.id).catch(() => {});
+  assert.equal(b.children.length, 0, "no subagent was started");
+  assert.match(b.toolMessage(), /Plan mode changes no files/);
+  assert.equal(fs.existsSync(b.file), false);
 });

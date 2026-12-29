@@ -4,6 +4,8 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { execFileSync } from "node:child_process";
+import { createSubagentWorktree } from "../common/subagent-worktree";
+import { withFileLock } from "../common/file-lock";
 import { SessionManager, type SessionManagerOptions } from "../session";
 import { DEFAULT_SUBAGENTS } from "../common/subagent";
 import { DEFAULT_QUALITY_GATE } from "../common/quality-gate";
@@ -257,4 +259,40 @@ test("outside a Git repository a background work subagent runs in the foreground
     f.requests[1]!.join("\n"),
     /ran in the foreground because a subagent that edits needs its own copy of the project.*not a Git repository/
   );
+});
+
+test("in Ask mode a background work subagent runs in the foreground, where it can ask", async (t) => {
+  const f = await fixture(t, [{ calls: [background("add the feature", "work")] }, { content: "done" }], {
+    available: true,
+    command: "bwrap",
+  });
+  commitProject(f.project);
+  f.manager.setAskBeforeChanges(true);
+  await f.manager.activateSession(f.id);
+  assert.equal(f.childRuns[0]!.options.projectRoot, f.project, "no worktree: it works in the project, asking");
+  assert.match(f.requests[1]!.join("\n"), /ran in the foreground because the user approves changes one by one/);
+});
+
+test("a worker's merge waits for an edit of the agent's to the same file, then keeps both changes", async (t) => {
+  const f = await fixture(t, [{ content: "done" }], { available: true, command: "bwrap" });
+  commitProject(f.project);
+  const internal = f.manager as any;
+  const created = createSubagentWorktree(f.project, path.join(f.root, "worktrees"));
+  assert.ok(created.ok);
+  const file = path.join(f.project, "src", "a.js");
+  fs.writeFileSync(path.join(created.worktree.projectPath, "src", "a.js"), "line 1\nline 2\nline 3 by the subagent\n");
+  // The agent's edit holds the file's lock while it waits on the model.
+  let finishEdit!: () => void;
+  const edit = withFileLock(file, async () => {
+    await new Promise<void>((resolve) => (finishEdit = resolve));
+    fs.writeFileSync(file, "line 1 by the agent\nline 2\n");
+  });
+  const merge = internal.mergeWorkerChanges(f.id, created.worktree, false);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(fs.readFileSync(file, "utf8"), "line 1\nline 2\n", "the merge waits for the edit");
+  finishEdit();
+  await edit;
+  const note = await merge;
+  assert.match(note, /merged into the project/);
+  assert.equal(fs.readFileSync(file, "utf8"), "line 1 by the agent\nline 2\nline 3 by the subagent\n");
 });

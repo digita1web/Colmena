@@ -21,6 +21,7 @@ import fs from "fs";
 import path from "path";
 import { childProcessEnv } from "./child-env";
 import { resolveExecutable } from "./executable";
+import { PROTECTED_PROJECT_PATHS } from "./sandbox";
 
 export type SubagentWorktree = {
   /** The repository's top folder. */
@@ -173,6 +174,9 @@ function readFile(file: string): Buffer | null | "link" {
  * makes the whole merge a conflict.
  */
 export function planWorktreeMerge(worktree: SubagentWorktree): WorktreeMerge {
+  // The git commands below run outside the sandbox on the subagent's worktree. One that assigns a
+  // filter in its own .gitattributes would make them run that filter driver: refused before touching it.
+  if (assignsFilters(worktree.worktree)) return { ok: false, conflicts: [".gitattributes (assigns a Git filter)"] };
   const changed = text(git(worktree.worktree, ["diff", "--name-only", "-z", worktree.base])).split("\0");
   const added = text(git(worktree.worktree, ["ls-files", "--others", "--exclude-standard", "-z"])).split("\0");
   const files = [...new Set([...changed, ...added])].filter((file) => file && !worktree.linkedPaths.includes(file));
@@ -180,6 +184,12 @@ export function planWorktreeMerge(worktree: SubagentWorktree): WorktreeMerge {
   const conflicts: string[] = [];
   const realRoot = fs.realpathSync.native(worktree.repoRoot);
   for (const file of files) {
+    // Files that make git, an editor or a tool run programs are never brought back, whatever the
+    // sandbox let happen in the worktree: .git, .vscode, .envrc, .husky and the like, at any depth.
+    if (isProtectedName(file)) {
+      conflicts.push(file);
+      continue;
+    }
     // Colmena writes the result outside the sandbox: a folder of the project that is a link pointing
     // elsewhere must not carry the write out of the repository.
     if (!insideRepository(realRoot, path.join(worktree.repoRoot, file))) {
@@ -220,6 +230,56 @@ export function planWorktreeMerge(worktree: SubagentWorktree): WorktreeMerge {
     }
   }
   return conflicts.length > 0 ? { ok: false, conflicts } : { ok: true, writes };
+}
+
+const PROTECTED_NAMES = new Set(PROTECTED_PROJECT_PATHS.map((name) => name.toLowerCase()));
+
+function isProtectedName(file: string): boolean {
+  const parts = file.split("/").map((part) => part.toLowerCase());
+  return parts.some((part) => part === ".git" || PROTECTED_NAMES.has(part) || part.endsWith(".code-workspace"));
+}
+
+/**
+ * Writes (or, with null, deletes) one merged file in the repository. A command still running in the
+ * project could swap a folder for a link between the merge plan and this write: every folder on the
+ * way is checked to be a real folder inside the repository right before, and the file itself is opened
+ * without following a link.
+ */
+export function applyWorktreeWrite(repoRoot: string, file: string, content: Buffer | null): void {
+  const realRoot = fs.realpathSync.native(repoRoot);
+  const parts = file.split("/").filter(Boolean);
+  if (parts.length === 0 || parts.some((part) => part === ".." || part === "."))
+    throw new Error(`Refused path: ${file}`);
+  let current = realRoot;
+  for (const part of parts.slice(0, -1)) {
+    current = path.join(current, part);
+    let stats: fs.Stats | null = null;
+    try {
+      stats = fs.lstatSync(current);
+    } catch {
+      stats = null;
+    }
+    if (stats === null) {
+      if (content === null) return;
+      fs.mkdirSync(current);
+      continue;
+    }
+    if (stats.isSymbolicLink() || !stats.isDirectory())
+      throw new Error(`Refused: ${file} goes through a link or a file`);
+  }
+  const target = path.join(current, parts[parts.length - 1]!);
+  if (content === null) {
+    const stats = fs.lstatSync(target, { throwIfNoEntry: false });
+    if (stats && !stats.isDirectory()) fs.unlinkSync(target);
+    return;
+  }
+  const flags = fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_TRUNC | (fs.constants.O_NOFOLLOW ?? 0);
+  const fd = fs.openSync(target, flags, 0o644);
+  try {
+    fs.writeFileSync(fd, content);
+  } finally {
+    fs.closeSync(fd);
+  }
 }
 
 function insideRepository(realRoot: string, target: string): boolean {

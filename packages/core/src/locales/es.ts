@@ -697,8 +697,9 @@ export const es: Messages = {
     asksPermission: "El subagente «{{label}}» pide permiso:",
     merged: "Colmena aplicó en el proyecto los cambios de un subagente en segundo plano: {{files}}.",
     mergeConflict:
-      "Los cambios de un subagente en segundo plano chocan con cambios del proyecto ({{files}}); no se aplicó ninguno. Quedaron en {{path}}.",
-    worktreeKept: "Los cambios de un subagente en segundo plano no se aplicaron; quedaron en {{path}}.",
+      "Los cambios de un subagente en segundo plano chocan con cambios del proyecto ({{files}}); no se aplicó ninguno. Quedaron en {{path}}; cuando ya no los necesites, bórrala con: git worktree remove --force {{path}}",
+    worktreeKept:
+      "Los cambios de un subagente en segundo plano no se aplicaron; quedaron en {{path}}. Para borrarlos: git worktree remove --force {{path}}",
     waitingBackground: "Esperando a {{count}} subagente(s) en segundo plano antes de terminar.",
     undone: "Un subagente de solo lectura cambió {{count}} archivo(s) ({{files}}); Colmena deshizo los cambios.",
   },

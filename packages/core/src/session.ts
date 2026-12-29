@@ -83,7 +83,9 @@ import {
   subagentWorktreesDir,
   type ResolvedSandbox,
 } from "./common/sandbox";
+import { withFileLocks } from "./common/file-lock";
 import {
+  applyWorktreeWrite,
   createSubagentWorktree,
   planWorktreeMerge,
   removeSubagentWorktree,
@@ -660,6 +662,11 @@ export type SessionManagerOptions = {
    */
   bridgePermissions?: boolean;
   /**
+   * Scopes the parent session asks about whatever the settings say (Ask mode in VS Code): a "work"
+   * subagent asks about them too, so it cannot write where the agent itself would have to ask.
+   */
+  inheritedForceAskScopes?: AskPermissionScope[];
+  /**
    * The parent session's own bookkeeping for a "work" subagent's edits, so its checks, its quality
    * report and /undo see them as the agent's.
    */
@@ -805,6 +812,7 @@ export class SessionManager {
     this.subagentCanEdit = options.isSubagent === true && options.subagentCanEdit === true;
     this.onSubagentEdit = this.subagentCanEdit ? options.onSubagentEdit : undefined;
     this.bridgePermissions = this.subagentCanEdit && options.bridgePermissions === true;
+    this.inheritedForceAskScopes = this.subagentCanEdit ? (options.inheritedForceAskScopes ?? []) : [];
     this.maxIterations = options.maxIterations;
     this.loadSharp = options.loadSharp;
     this.toolExecutor = new ToolExecutor(this.projectRoot, this.createOpenAIClient, this.mcpManager, options.loadSharp);
@@ -945,6 +953,7 @@ export class SessionManager {
   private readonly subagentCanEdit: boolean;
   private readonly onSubagentEdit?: SessionManagerOptions["onSubagentEdit"];
   private readonly bridgePermissions: boolean;
+  private readonly inheritedForceAskScopes: AskPermissionScope[];
   /**
    * "work" subagents paused on a permission request, by the Agent tool call that started them. The
    * parent's turn waits in ask_permission; the user's answer resumes that call, which resumes them.
@@ -2495,6 +2504,7 @@ ${agentInstructions}
     if (this.askBeforeChanges) {
       for (const scope of ASK_MODE_FORCE_ASK_SCOPES) if (!scopes.includes(scope)) scopes.push(scope);
     }
+    for (const scope of this.inheritedForceAskScopes) if (!scopes.includes(scope)) scopes.push(scope);
     return scopes.length > 0 ? scopes : undefined;
   }
 
@@ -4406,6 +4416,11 @@ ${agentInstructions}
     const edits =
       subagentEdits(request.mode) || Boolean(request.agent && this.customAgents().get(request.agent)?.edits);
     let worktree: SubagentWorktree | undefined;
+    if (edits && this.getForceAskScopes(sessionId)?.length) {
+      // In the background a subagent cannot ask, and the user wants to approve changes (Ask mode or
+      // plan mode): it runs in the foreground, where its requests reach the user.
+      return { ok: false, reason: "the user approves changes one by one in this mode, so it asks in the foreground" };
+    }
     if (edits) {
       const created = createSubagentWorktree(this.projectRoot, this.worktreesDir());
       if (!created.ok) {
@@ -4421,14 +4436,14 @@ ${agentInstructions}
     const label = `${request.mode}: ${request.description}`;
     const finished = this.runSubagent(sessionId, { ...request, background: true }, worktree)
       .then(
-        (result) => {
-          const merged = worktree ? this.mergeWorkerChanges(sessionId, worktree, stopped.aborted) : "";
+        async (result) => {
+          const merged = worktree ? await this.mergeWorkerChanges(sessionId, worktree, stopped.aborted) : "";
           return result.ok
             ? `Background agent ${id} (${label}) finished.${merged} Its answer:\n\n${result.output ?? ""}`
             : `Background agent ${id} (${label}) failed: ${result.error ?? "no answer"}.${merged}`;
         },
-        (error: unknown) => {
-          const merged = worktree ? this.mergeWorkerChanges(sessionId, worktree, true) : "";
+        async (error: unknown) => {
+          const merged = worktree ? await this.mergeWorkerChanges(sessionId, worktree, true) : "";
           return `Background agent ${id} (${label}) stopped: ${error instanceof Error ? error.message : String(error)}.${merged}`;
         }
       )
@@ -4453,7 +4468,16 @@ ${agentInstructions}
    * merge cleanly; then the worktree stays for the user. Runs without awaiting, so no tool of the agent
    * runs in between. A stopped worker's changes are not applied. Returns a note for the model.
    */
-  private mergeWorkerChanges(sessionId: string, worktree: SubagentWorktree, stopped: boolean): string {
+  private async mergeWorkerChanges(sessionId: string, worktree: SubagentWorktree, stopped: boolean): Promise<string> {
+    // The files the merge will write are locked first (common/file-lock.ts), then the merge is planned
+    // again and applied without awaiting: an edit of the agent's that was waiting on the model cannot
+    // overwrite the merged files afterwards, and none can start in between.
+    const first = stopped ? null : planWorktreeMerge(worktree);
+    const files = first?.ok ? first.writes.map((write) => path.join(worktree.repoRoot, write.file)) : [];
+    return withFileLocks(files, () => this.mergeWorkerChangesLocked(sessionId, worktree, stopped));
+  }
+
+  private mergeWorkerChangesLocked(sessionId: string, worktree: SubagentWorktree, stopped: boolean): string {
     try {
       const plan = planWorktreeMerge(worktree);
       if (stopped || !plan.ok) {
@@ -4478,11 +4502,7 @@ ${agentInstructions}
         this.recordVerificationEdit(sessionId, target);
         this.recordEvidenceEdit(sessionId, target);
         this.prepareFileMutationCheckpoint(sessionId, target);
-        if (content === null) fs.rmSync(target, { force: true });
-        else {
-          fs.mkdirSync(path.dirname(target), { recursive: true });
-          fs.writeFileSync(target, content);
-        }
+        applyWorktreeWrite(worktree.repoRoot, file, content);
         this.recordFileMutationCheckpoint(sessionId, target);
       }
       removeSubagentWorktree(worktree);
@@ -4542,6 +4562,14 @@ ${agentInstructions}
     let finalMessage: SessionMessage | undefined;
     const editsAtStart = this.reviewStates.get(sessionId)?.edits;
     const edits = custom ? custom.edits : subagentEdits(request.mode);
+    if (edits && this.getSession(sessionId)?.planMode) {
+      return {
+        ok: false,
+        name: "Agent",
+        error:
+          "Plan mode changes no files, so a subagent that edits cannot run in it. Finish the plan; the work can be delegated once the user leaves plan mode.",
+      };
+    }
     // In the foreground, a worker's permission requests reach the user through this session.
     const bridge = edits && !request.background && request.toolCallId !== undefined;
     // Whatever a subagent's command changes is put back right after that command. A background
@@ -4613,6 +4641,7 @@ ${agentInstructions}
           ? {
               subagentCanEdit: true,
               bridgePermissions: bridge,
+              inheritedForceAskScopes: this.getForceAskScopes(sessionId) ?? [],
               onSubagentEdit: {
                 beforeFileMutation: (filePath: string) => {
                   this.captureContentBeforeEdit(sessionId, filePath);

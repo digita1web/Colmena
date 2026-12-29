@@ -694,8 +694,9 @@ export const en = {
     asksPermission: "The subagent “{{label}}” asks for permission:",
     merged: "Colmena applied a background subagent's changes to the project: {{files}}.",
     mergeConflict:
-      "A background subagent's changes clash with changes in the project ({{files}}); none were applied. They stay in {{path}}.",
-    worktreeKept: "A background subagent's changes were not applied; they stay in {{path}}.",
+      "A background subagent's changes clash with changes in the project ({{files}}); none were applied. They stay in {{path}}; once you no longer need them, remove it with: git worktree remove --force {{path}}",
+    worktreeKept:
+      "A background subagent's changes were not applied; they stay in {{path}}. To remove them: git worktree remove --force {{path}}",
     waitingBackground: "Waiting for {{count}} background subagent(s) before finishing.",
     undone: "A read-only subagent changed {{count}} file(s) ({{files}}); Colmena undid the changes.",
   },

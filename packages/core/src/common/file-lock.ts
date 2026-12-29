@@ -57,3 +57,15 @@ export function withFileLock<T>(filePath: string, run: () => Promise<T>): Promis
 export function fileLocksInUse(): number {
   return locks.size;
 }
+
+/**
+ * Runs `run` holding the locks of several files at once, taken in a fixed order so two callers can
+ * never wait on each other. A background worker's merge takes every file it will write, so no edit of
+ * the agent's can land in the middle of it.
+ */
+export async function withFileLocks<T>(filePaths: readonly string[], run: () => Promise<T> | T): Promise<T> {
+  const keys = [...new Set(filePaths.map(fileLockKey))].sort();
+  const take = async (index: number): Promise<T> =>
+    index === keys.length ? run() : withKeyedLock(keys[index]!, () => take(index + 1));
+  return take(0);
+}
