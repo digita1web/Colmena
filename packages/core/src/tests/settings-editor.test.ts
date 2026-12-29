@@ -73,9 +73,25 @@ test("each value says where it comes from: the project's file, the user's, or th
     }
   );
   const values = new Map(readSettingValues(resolved, project, "linux").map((item) => [item.id, item]));
-  assert.deepEqual(values.get("qualityGate"), { id: "qualityGate", value: false, source: "user" });
-  assert.deepEqual(values.get("autoPlan"), { id: "autoPlan", value: true, source: "project" });
-  assert.deepEqual(values.get("autoReviewLines"), { id: "autoReviewLines", value: 80, source: "default" });
+  assert.deepEqual(values.get("qualityGate"), { id: "qualityGate", value: false, source: "user", recommended: true });
+  assert.deepEqual(values.get("autoPlan"), { id: "autoPlan", value: true, source: "project", recommended: false });
+  assert.deepEqual(values.get("autoReviewLines"), {
+    id: "autoReviewLines",
+    value: 80,
+    source: "default",
+    recommended: 80,
+  });
+  assert.equal(values.get("notify")?.recommended, undefined, "nothing to recommend for a script's path");
+  assert.equal(values.get("allowWrite")?.recommended, undefined, "an empty list is no recommendation");
   assert.equal(values.get("language")?.source, "default");
   assert.equal(values.has("allowLocalhost"), false, "a macOS-only setting is not shown on Linux");
+});
+
+test("the settings that lower a protection say which values do", () => {
+  const risky = (id: string) => SETTING_FIELDS.find((field) => field.id === id)?.risky;
+  assert.deepEqual(risky("sandbox"), [false]);
+  assert.deepEqual(risky("qualityGate"), [false]);
+  assert.deepEqual(risky("verificationGate"), [false]);
+  assert.deepEqual(risky("allowLocalhost"), [true]);
+  assert.equal(risky("autoPlan"), undefined);
 });

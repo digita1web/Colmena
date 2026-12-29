@@ -28,6 +28,11 @@ function hasKey(key: string): boolean {
   return typeof value === "string";
 }
 
+test("every setting with something to recommend explains itself on hover", () => {
+  const missing = SETTING_FIELDS.map((field) => `settingsPage.tip_${field.id}`).filter((key) => !hasKey(key));
+  assert.deepEqual(missing, []);
+});
+
 test("every text the settings page shows exists in the dictionary, including the ones built from names", () => {
   const literal = [...html.matchAll(/\bS\("([A-Za-z0-9_-]+)"\s*[,)]/g)].map((match) => `settingsPage.${match[1]}`);
   const placeholders = [...html.matchAll(/\{\{t:([A-Za-z0-9_.]+)\}\}/g)].map((match) => match[1]!);
@@ -41,6 +46,13 @@ test("every text the settings page shows exists in the dictionary, including the
     ...["writes", "always", "never"].map((value) => `settingsPage.approval_${value}`),
     ...["ready", "starting", "reconnecting", "failed", "auth_required"].map((value) => `settingsPage.status_${value}`),
     ...[...new Set(CONNECTORS.map((connector) => connector.auth.kind))].map((kind) => `settingsPage.auth_${kind}`),
+    ...SETTING_FIELDS.filter((field) => field.risky).map((field) => `settingsPage.risk_${field.id}`),
+    ...PERMISSION_SCOPES.map((scope) => `settingsPage.scopehelp_${scope}`),
+    ...["read-out-cwd", "write-out-cwd", "delete-out-cwd"].map((scope) => `settingsPage.risk_scope_${scope}`),
+    "settingsPage.risk_approval_never",
+    "settingsPage.allowAll",
+    "settingsPage.on",
+    "settingsPage.off",
     "settingsPage.lang_es",
     "settingsPage.lang_en",
     "settingsPage.history_saveAll",
@@ -53,8 +65,10 @@ test("every text the settings page shows exists in the dictionary, including the
 test("the page's script is valid once the extension fills in its placeholders", () => {
   const filled = html
     .replace(/\{\{t:([A-Za-z0-9_.]+)\}\}/g, (_match, key: string) => t(key as MessageKey))
-    .replace(/\{\{i18nJson\}\}/g, () => JSON.stringify(getMessages()).replace(/</g, "\\u003c"))
-    .replace(/\{\{[a-zA-Z]+\}\}/g, "x");
+    // As getWebviewHtml does: the other placeholders first, the dictionary last, so its own
+    // {{value}} placeholders stay for the page's T().
+    .replace(/\{\{(?!i18nJson)[a-zA-Z]+\}\}/g, "x")
+    .replace(/\{\{i18nJson\}\}/g, () => JSON.stringify(getMessages()).replace(/</g, "\\u003c"));
   const script = filled.match(/<script nonce="[^"]+">([\s\S]*?)<\/script>/)?.[1];
   assert.ok(script);
   assert.doesNotThrow(() => new vm.Script(script!));
@@ -111,6 +125,19 @@ test("the state lists the sections' values, and each change is saved at once to 
     state.fields.some((field: { id: string; kind: string }) => field.id === "qualityGate" && field.kind === "boolean")
   );
   assert.equal(state.permissions.defaultMode, "allowAll");
+  assert.deepEqual(state.recommended, {
+    thinking: "max",
+    reasoningSummary: "off",
+    defaultMode: "allowAll",
+    scope: "default",
+    approval: "writes",
+    compaction: "",
+  });
+  assert.equal(
+    state.fields.find((field: { id: string }) => field.id === "autoPlan").recommended,
+    false,
+    "the automatic plan is recommended off: it cost 60% more in the measurements"
+  );
   assert.ok(state.connectors.catalog.length > 5);
 
   await s.controller.handle({ action: "set", id: "requireTests", value: false });
@@ -153,4 +180,107 @@ test("changing the language redraws the page; the other actions reach the panel"
   await s.controller.handle({ action: "back" });
   await s.controller.handle({ action: "openFile", which: "user" });
   assert.deepEqual(s.calls, ["reload", "provider", "back", "open settings.json"]);
+});
+
+/** Just enough of the DOM to run the page's script and read what it drew. */
+function fakeDom() {
+  type Node = {
+    tag: string;
+    attrs: Record<string, string>;
+    children: Node[];
+    textContent: string;
+    className: string;
+    value: string;
+    checked: boolean;
+    selected: boolean;
+    title: string;
+    dataset: Record<string, string>;
+    listeners: Record<string, Array<(event: unknown) => void>>;
+    appendChild(child: Node): Node;
+    replaceChildren(...children: Node[]): void;
+    setAttribute(name: string, value: string): void;
+    addEventListener(name: string, listener: (event: unknown) => void): void;
+  };
+  const make = (tag: string): Node => ({
+    tag,
+    attrs: {},
+    children: [],
+    textContent: "",
+    className: "",
+    value: "",
+    checked: false,
+    selected: false,
+    title: "",
+    dataset: {},
+    listeners: {},
+    appendChild(child) {
+      this.children.push(child);
+      return child;
+    },
+    replaceChildren(...children) {
+      this.children = children;
+    },
+    setAttribute(name, value) {
+      this.attrs[name] = value;
+      if (name === "title") this.title = value;
+    },
+    addEventListener(name, listener) {
+      (this.listeners[name] ??= []).push(listener);
+    },
+  });
+  const byId: Record<string, Node> = {};
+  for (const id of ["status", "nav", "content", "back", "search"]) byId[id] = make("div");
+  let onMessage: ((event: { data: unknown }) => void) | undefined;
+  const posted: unknown[] = [];
+  const context = {
+    acquireVsCodeApi: () => ({
+      postMessage: (message: unknown) => posted.push(message),
+      getState: () => ({}),
+      setState: () => {},
+    }),
+    document: { createElement: make, getElementById: (id: string) => byId[id] },
+    window: {
+      addEventListener: (_name: string, listener: (event: { data: unknown }) => void) => (onMessage = listener),
+    },
+    setTimeout: () => 0,
+  };
+  const text = (node: Node): string => [node.textContent, node.title, ...node.children.map(text)].join(" ");
+  return { context, byId, posted, send: (data: unknown) => onMessage?.({ data }), text };
+}
+
+test("the page draws the recommended badge, the explanation on hover and the warning for a risky choice", async (context) => {
+  const s = setup(context);
+  await s.controller.handle({ action: "set", id: "sandbox", value: false });
+  const state = s.last().state;
+  const dom = fakeDom();
+  const filled = html
+    .replace(/\{\{t:([A-Za-z0-9_.]+)\}\}/g, (_match, key: string) => t(key as MessageKey))
+    // As getWebviewHtml does: the other placeholders first, the dictionary last, so its own
+    // {{value}} placeholders stay for the page's T().
+    .replace(/\{\{(?!i18nJson)[a-zA-Z]+\}\}/g, "x")
+    .replace(/\{\{i18nJson\}\}/g, () => JSON.stringify(getMessages()).replace(/</g, "\\u003c"));
+  const script = filled.match(/<script nonce="[^"]+">([\s\S]*?)<\/script>/)![1]!;
+  vm.runInNewContext(script, dom.context);
+  assert.deepEqual(JSON.parse(JSON.stringify(dom.posted)), [{ type: "settings", action: "load" }]);
+
+  const show = (section: string) => {
+    const button = dom.byId.nav!.children.find(
+      (node) => node.textContent === t(`settingsPage.section_${section}` as MessageKey)
+    );
+    button!.listeners.click![0]!({});
+    return dom.text(dom.byId.content!);
+  };
+  dom.send({ type: "settingsState", state });
+  const quality = show("quality");
+  assert.match(quality, /Recommended/, "a setting at its recommended value says so");
+  assert.match(
+    quality,
+    new RegExp(t("settingsPage.tip_verificationGate").slice(0, 30)),
+    "the longer explanation is there on hover"
+  );
+  const sandbox = show("sandbox");
+  assert.match(sandbox, new RegExp(t("settingsPage.risk_sandbox").slice(0, 30)), "turning the sandbox off warns");
+  assert.match(sandbox, /Recommended: on/);
+  const permissions = show("permissions");
+  assert.match(permissions, new RegExp(t("settingsPage.scopehelp_write-out-cwd").slice(0, 25)));
 });

@@ -38,6 +38,8 @@ export type SettingField = {
   max?: number;
   /** Shown only on this system (sandbox.allowLocalhost is macOS only). */
   platform?: NodeJS.Platform;
+  /** Values that lower a protection: the page warns when one is chosen. */
+  risky?: readonly unknown[];
 };
 
 export const SETTING_FIELDS: readonly SettingField[] = [
@@ -47,8 +49,14 @@ export const SETTING_FIELDS: readonly SettingField[] = [
   { id: "exploreModel", section: "model", path: ["subagents", "exploreModel"], kind: "text" },
   { id: "temperature", section: "model", path: ["temperature"], kind: "decimal", min: 0, max: 2 },
 
-  { id: "qualityGate", section: "quality", path: ["qualityGate", "enabled"], kind: "boolean" },
-  { id: "verificationGate", section: "quality", path: ["verificationGate", "enabled"], kind: "boolean" },
+  { id: "qualityGate", section: "quality", path: ["qualityGate", "enabled"], kind: "boolean", risky: [false] },
+  {
+    id: "verificationGate",
+    section: "quality",
+    path: ["verificationGate", "enabled"],
+    kind: "boolean",
+    risky: [false],
+  },
   { id: "requireTests", section: "quality", path: ["verificationGate", "requireTests"], kind: "boolean" },
   { id: "checkOnEdit", section: "quality", path: ["verificationGate", "checkOnEdit"], kind: "boolean" },
   { id: "qualityReport", section: "quality", path: ["qualityReport", "enabled"], kind: "boolean" },
@@ -73,13 +81,14 @@ export const SETTING_FIELDS: readonly SettingField[] = [
   { id: "autoDebug", section: "quality", path: ["subagents", "autoDebug"], kind: "boolean" },
   { id: "autoPlan", section: "quality", path: ["subagents", "autoPlan"], kind: "boolean" },
 
-  { id: "sandbox", section: "sandbox", path: ["sandbox", "enabled"], kind: "boolean" },
+  { id: "sandbox", section: "sandbox", path: ["sandbox", "enabled"], kind: "boolean", risky: [false] },
   {
     id: "allowLocalhost",
     section: "sandbox",
     path: ["sandbox", "allowLocalhost"],
     kind: "boolean",
     platform: "darwin",
+    risky: [true],
   },
   { id: "allowWrite", section: "sandbox", path: ["sandbox", "allowWrite"], kind: "lines" },
   { id: "allowRead", section: "sandbox", path: ["sandbox", "allowRead"], kind: "lines" },
@@ -114,7 +123,16 @@ function getPath(value: unknown, keys: readonly string[]): unknown {
   return current;
 }
 
-export type SettingValue = { id: string; value: unknown; source: "user" | "project" | "default" };
+export type SettingValue = {
+  id: string;
+  value: unknown;
+  source: "user" | "project" | "default";
+  /**
+   * The value Colmena recommends: its default, chosen from measurements (bench/results). Undefined
+   * for settings with nothing to recommend, such as a script's path.
+   */
+  recommended?: unknown;
+};
 
 /**
  * The value that applies for each field and where it comes from. A value the project's file sets
@@ -142,7 +160,9 @@ export function readSettingValues(
         : getPath(user, field.path) !== undefined
           ? "user"
           : "default";
-    return { id: field.id, value, source };
+    const recommended = getPath(DEFAULTS, field.path);
+    const recommendable = recommended !== undefined && !(Array.isArray(recommended) && recommended.length === 0);
+    return { id: field.id, value, source, ...(recommendable ? { recommended } : {}) };
   });
 }
 

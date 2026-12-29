@@ -607,6 +607,91 @@ export const es: Messages = {
     openFile: "Abrir el archivo",
     aboutHelp:
       "Lo que no está en esta página se cambia en estos archivos. La guía completa de la configuración está en la documentación.",
+    recommended: "Recomendado",
+    recommendedValue: "Recomendado: {{value}}",
+    useRecommended: "Usar el recomendado",
+    recommendedSuffix: " (recomendado)",
+    on: "encendido",
+    off: "apagado",
+    info: "Más información",
+    tip_model:
+      "El modelo que escribe el código y responde. Con DeepSeek, deepseek-flash es rápido y barato para el día a día; Colmena usa deepseek-v4-pro solo donde un error cuesta más.",
+    tip_thinking:
+      "Cuánto razona el modelo antes de responder. Más razonamiento suele acertar más en tareas difíciles, pero gasta más tokens y tarda más.",
+    tip_reasoningSummary:
+      "Solo cambia lo que ves: el resumen no vuelve al modelo. Cada resumen es un pedido extra, barato.",
+    tip_defaultMode:
+      "Permitir sin preguntar deja trabajar al agente de corrido; el aislamiento de comandos y las revisiones de calidad siguen protegiéndote. Preguntar te consulta antes de cada tipo de acción que no esté en la lista.",
+    tip_compaction:
+      "Cuando la conversación llega a este tamaño, Colmena la resume para seguir. Compactar tarde gasta más en cada pedido; compactar temprano puede perder detalles.",
+    tip_approval:
+      "Las herramientas que solo leen nunca preguntan. Antes de cambiar algo es lo más seguro: un conector no puede crear, cambiar ni borrar nada en tu cuenta sin que lo apruebes.",
+    tip_reviewModel:
+      "El modelo que revisa los cambios grandes sin haber visto la conversación. Uno más fuerte encuentra más errores.",
+    tip_planModel: "El modelo que escribe un plan antes de una tarea grande.",
+    tip_debugModel: "El modelo que busca la causa cuando una prueba sigue fallando.",
+    tip_exploreModel: "El modelo que busca y lee código para responder preguntas. Uno rápido y barato alcanza.",
+    tip_temperature:
+      "Valores bajos dan respuestas más predecibles; altos, más variadas. Para programar conviene dejarlo vacío o bajo.",
+    tip_qualityGate:
+      "Al final de cada turno revisa solo las líneas que cambió el agente y le devuelve los problemas para que los corrija. Detecta claves escritas en el código, inyecciones y dependencias con vulnerabilidades conocidas.",
+    tip_verificationGate:
+      "El agente no puede dar por terminado un cambio hasta que pasan las comprobaciones del proyecto después de su última edición. Es la pieza que evita el trabajo a medias.",
+    tip_requireTests:
+      "Si cambió código sin tocar ningún archivo de pruebas, le pide una prueba que falle sin el cambio y pase con él, o que explique por qué no hace falta.",
+    tip_checkOnEdit:
+      "Corre el comprobador de TypeScript justo después de cada edición, así el agente corrige un error de tipos antes de seguir construyendo encima.",
+    tip_qualityReport:
+      "Un informe en Markdown y JSON por cada tarea que cambió archivos: qué se comprobó, qué encontraron las revisiones y un veredicto.",
+    tip_subagents:
+      "Sesiones aparte que revisan, planean, depuran, exploran o editan sin arrastrar la conversación del agente principal.",
+    tip_autoReview:
+      "Un cambio grande lo revisa un subagente con un modelo más fuerte. Cuesta varias veces lo que la tarea, por eso solo en cambios grandes.",
+    tip_autoReviewFiles: "Desde cuántos archivos de código cambiados se considera grande un cambio.",
+    tip_autoReviewLines: "Desde cuántas líneas cambiadas se considera grande un cambio.",
+    tip_autoDebug:
+      "Si una comprobación falla tres veces seguidas, un subagente con un modelo más fuerte busca la causa. Mientras no hace falta, no cuesta nada.",
+    tip_autoPlan:
+      "Pide un plan antes de cada tarea grande. En nuestras mediciones no mejoró el resultado y costó un 60 % más; sirve si en tu proyecto el agente se equivoca en tareas grandes.",
+    tip_sandbox:
+      "Cada comando del agente corre aislado: no ve tus claves ni los archivos de tu carpeta personal, solo escribe en el proyecto y no tiene internet salvo que lo pida. Te protege de un agente engañado por un archivo o una página.",
+    tip_allowLocalhost:
+      "Sin internet, un comando tampoco alcanza los servicios de tu equipo. Esto lo abre para pruebas que levantan un servidor local.",
+    tip_allowWrite: "Carpetas fuera del proyecto donde los comandos aislados pueden escribir, además del proyecto.",
+    tip_allowRead:
+      "Archivos de tu carpeta personal que los comandos aislados pueden leer, por ejemplo ~/.npmrc para un registro privado.",
+    tip_language: "El idioma de la interfaz, de los mensajes y de la ayuda.",
+    tip_toolOutputPruning:
+      "Quita de los pedidos las salidas viejas de herramientas que ya no hacen falta, sin gastar otra llamada y sin romper la caché de DeepSeek. Ahorra tokens.",
+    tip_deepseekSearch: "La búsqueda web de DeepSeek. Lo que buscas solo va a DeepSeek.",
+    tip_webSearchTool: "Un script tuyo que recibe la búsqueda y devuelve resultados en JSON.",
+    tip_notify:
+      "Colmena lo corre cuando una tarea termina, falla o espera tu respuesta; sirve para avisarte por Slack, Telegram o una notificación del sistema.",
+    tip_history: "Lo que escribes se guarda para buscarlo con Ctrl+R. Solo lo que tú enviaste, nunca las respuestas.",
+    tip_debugLog:
+      "Guarda un registro detallado de los pedidos y las herramientas. Solo para investigar un problema: ocupa espacio.",
+    "scopehelp_read-in-cwd": "Abrir y buscar en los archivos del proyecto.",
+    "scopehelp_read-in-tmp": "Leer archivos de la carpeta temporal del sistema.",
+    "scopehelp_read-out-cwd": "Leer archivos de otras carpetas de tu equipo, fuera del proyecto.",
+    "scopehelp_write-in-cwd": "Crear o cambiar archivos del proyecto.",
+    "scopehelp_write-in-tmp": "Crear o cambiar archivos en la carpeta temporal.",
+    "scopehelp_write-out-cwd": "Crear o cambiar archivos de otras carpetas de tu equipo.",
+    "scopehelp_delete-in-cwd": "Borrar archivos del proyecto.",
+    "scopehelp_delete-out-cwd": "Borrar archivos de otras carpetas de tu equipo.",
+    "scopehelp_query-git-log": "Ver el historial de Git: git log, git show, git blame.",
+    "scopehelp_mutate-git-log": "Cambiar el historial de Git: commit, rebase, tag.",
+    scopehelp_network: "Conectarse a internet, por ejemplo con npm install o curl.",
+    scopehelp_mcp: "Usar las herramientas de los conectores.",
+    risk_sandbox:
+      "Sin aislamiento, un comando del agente puede leer tus claves y escribir en cualquier carpeta de tu equipo.",
+    risk_qualityGate: "Sin esta revisión, una clave escrita en el código o una inyección pueden pasar sin aviso.",
+    risk_verificationGate: "Sin pruebas obligatorias, el agente puede dar por terminado un cambio que no funciona.",
+    risk_allowLocalhost:
+      "Un servidor que levanten los comandos escucha en todas las interfaces: otro equipo de tu red podría conectarse mientras corre.",
+    "risk_scope_write-out-cwd": "El agente podrá cambiar archivos de otras carpetas de tu equipo sin preguntarte.",
+    "risk_scope_delete-out-cwd": "El agente podrá borrar archivos de otras carpetas de tu equipo sin preguntarte.",
+    "risk_scope_read-out-cwd": "El agente podrá leer archivos de otras carpetas de tu equipo sin preguntarte.",
+    risk_approval_never: "Este conector podrá crear, cambiar o borrar cosas en tu cuenta sin preguntarte.",
   },
   subagent: {
     asksPermission: "El subagente «{{label}}» pide permiso:",

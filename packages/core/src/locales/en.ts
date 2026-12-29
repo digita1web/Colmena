@@ -603,6 +603,92 @@ export const en = {
     openFile: "Open the file",
     aboutHelp:
       "What this page does not show is changed in these files. The full configuration guide is in the documentation.",
+    recommended: "Recommended",
+    recommendedValue: "Recommended: {{value}}",
+    useRecommended: "Use the recommended value",
+    recommendedSuffix: " (recommended)",
+    on: "on",
+    off: "off",
+    info: "More information",
+    tip_model:
+      "The model that writes the code and answers. On DeepSeek, deepseek-flash is fast and cheap for everyday work; Colmena uses deepseek-v4-pro only where a mistake costs more.",
+    tip_thinking:
+      "How much the model reasons before answering. More reasoning tends to get hard tasks right more often, but spends more tokens and takes longer.",
+    tip_reasoningSummary:
+      "It only changes what you see: the summary is not sent back to the model. Each summary is an extra, cheap request.",
+    tip_defaultMode:
+      "Allow without asking lets the agent work in one go; the command sandbox and the quality checks still protect you. Ask checks with you before each kind of action that is not listed.",
+    tip_compaction:
+      "When the conversation reaches this size, Colmena summarizes it to go on. Compacting late costs more per request; compacting early can lose details.",
+    tip_approval:
+      "Tools that only read never ask. Before changing anything is the safest: a connector cannot create, change or delete anything in your account without your approval.",
+    tip_reviewModel:
+      "The model that reviews large changes without having seen the conversation. A stronger one finds more mistakes.",
+    tip_planModel: "The model that writes a plan before a large task.",
+    tip_debugModel: "The model that looks for the cause when a check keeps failing.",
+    tip_exploreModel: "The model that searches and reads code to answer questions. A fast, cheap one is enough.",
+    tip_temperature:
+      "Low values give more predictable answers; high ones, more varied. For coding, leave it empty or low.",
+    tip_qualityGate:
+      "At the end of each turn it reviews only the lines the agent changed and hands the problems back to fix. It catches keys written in the code, injections and dependencies with known vulnerabilities.",
+    tip_verificationGate:
+      "The agent cannot call a change done until the project's checks pass after its last edit. This is what prevents half-finished work.",
+    tip_requireTests:
+      "If it changed code without touching any test file, it asks for a test that fails without the change and passes with it, or for a reason none is needed.",
+    tip_checkOnEdit:
+      "Runs the TypeScript checker right after each edit, so the agent fixes a type error before building on top of it.",
+    tip_qualityReport:
+      "A Markdown and JSON report for each task that changed files: what was checked, what the reviews found and a verdict.",
+    tip_subagents:
+      "Separate sessions that review, plan, debug, explore or edit without carrying the main agent's conversation.",
+    tip_autoReview:
+      "A large change is reviewed by a subagent on a stronger model. It costs several times the task, so only for large changes.",
+    tip_autoReviewFiles: "From how many changed code files a change counts as large.",
+    tip_autoReviewLines: "From how many changed lines a change counts as large.",
+    tip_autoDebug:
+      "If a check fails three times in a row, a subagent on a stronger model looks for the cause. While it is not needed, it costs nothing.",
+    tip_autoPlan:
+      "Asks for a plan before each large task. In our measurements it did not improve the result and cost 60% more; it helps if the agent gets large tasks wrong in your project.",
+    tip_sandbox:
+      "Each agent command runs isolated: it does not see your keys or the files in your home folder, writes only to the project and has no internet unless it asks. It protects you from an agent tricked by a file or a web page.",
+    tip_allowLocalhost:
+      "Without the network, a command does not reach your machine's services either. This opens it for tests that start a local server.",
+    tip_allowWrite: "Folders outside the project where sandboxed commands may write, besides the project.",
+    tip_allowRead:
+      "Files in your home folder that sandboxed commands may read, for example ~/.npmrc for a private registry.",
+    tip_language: "The language of the interface, the messages and the help.",
+    tip_toolOutputPruning:
+      "Removes old tool outputs that are no longer needed from requests, without spending another call or breaking DeepSeek's cache. It saves tokens.",
+    tip_deepseekSearch: "DeepSeek's web search. What you search for only goes to DeepSeek.",
+    tip_webSearchTool: "A script of yours that gets the query and returns results as JSON.",
+    tip_notify:
+      "Colmena runs it when a task finishes, fails or waits for your answer; use it to be told on Slack, Telegram or with a system notification.",
+    tip_history: "What you type is saved so you can search it with Ctrl+R. Only what you sent, never the answers.",
+    tip_debugLog: "Saves a detailed log of requests and tools. Only to investigate a problem: it takes up space.",
+    "scopehelp_read-in-cwd": "Open and search the project's files.",
+    "scopehelp_read-in-tmp": "Read files in the system's temporary folder.",
+    "scopehelp_read-out-cwd": "Read files in other folders of your machine, outside the project.",
+    "scopehelp_write-in-cwd": "Create or change the project's files.",
+    "scopehelp_write-in-tmp": "Create or change files in the temporary folder.",
+    "scopehelp_write-out-cwd": "Create or change files in other folders of your machine.",
+    "scopehelp_delete-in-cwd": "Delete the project's files.",
+    "scopehelp_delete-out-cwd": "Delete files in other folders of your machine.",
+    "scopehelp_query-git-log": "Look at Git history: git log, git show, git blame.",
+    "scopehelp_mutate-git-log": "Change Git history: commit, rebase, tag.",
+    scopehelp_network: "Connect to the internet, for example with npm install or curl.",
+    scopehelp_mcp: "Use the connectors' tools.",
+    risk_sandbox: "Without the sandbox, an agent command can read your keys and write to any folder of your machine.",
+    risk_qualityGate: "Without this review, a key written in the code or an injection can slip through unnoticed.",
+    risk_verificationGate: "Without required checks, the agent can call a change done that does not work.",
+    risk_allowLocalhost:
+      "A server the commands start listens on every interface: another machine on your network could connect while it runs.",
+    "risk_scope_write-out-cwd":
+      "The agent will be able to change files in other folders of your machine without asking.",
+    "risk_scope_delete-out-cwd":
+      "The agent will be able to delete files in other folders of your machine without asking.",
+    "risk_scope_read-out-cwd": "The agent will be able to read files in other folders of your machine without asking.",
+    risk_approval_never:
+      "This connector will be able to create, change or delete things in your account without asking.",
   },
   subagent: {
     asksPermission: "The subagent “{{label}}” asks for permission:",

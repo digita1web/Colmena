@@ -62,10 +62,10 @@
         for (const child of children || []) if (child) node.appendChild(child);
         return node;
       }
-      function select(options, current, onChange, label) {
+      function select(options, current, onChange, label, recommended) {
         const node = el("select", { "aria-label": label, onchange: (event) => onChange(event.target.value) });
         for (const [value, text] of options) {
-          const option = el("option", { value, text });
+          const option = el("option", { value, text: value === recommended ? text + S("recommendedSuffix") : text });
           if (value === current) option.selected = true;
           node.appendChild(option);
         }
@@ -78,18 +78,42 @@
         if (text && !error) setTimeout(() => node.textContent === text && (node.textContent = ""), 2500);
       }
 
-      /** One setting: its title, help, control, and where its value comes from. */
+      /**
+       * One setting: its title (with the longer explanation on hover, as JetBrains' info icon), help,
+       * control, whether it has the recommended value (as Roo Code and Cline mark it), a warning when
+       * the chosen value lowers a protection, and where its value comes from.
+       */
       function row(title, help, control, options) {
         const opts = options || {};
-        const children = [el("label", { class: "title", text: title })];
+        const label = el("label", { class: "title", text: title, title: opts.tip || undefined });
+        if (opts.tip) label.appendChild(el("span", { class: "info", text: "ⓘ", title: opts.tip, tabindex: "0", role: "note", "aria-label": S("info") + ": " + opts.tip }));
+        const children = [label];
         if (help) children.push(el("div", { class: "help", text: help }));
         const controls = [control];
         if (opts.onReset) controls.push(el("button", { type: "button", class: "link", text: S("reset"), onclick: opts.onReset }));
         children.push(el("div", { class: "control" }, controls));
+        if (opts.recommendedLabel !== undefined) {
+          if (opts.isRecommended) children.push(el("div", { class: "recommend" }, [el("span", { class: "badge-ok", text: S("recommended") })]));
+          else
+            children.push(
+              el("div", { class: "recommend" }, [
+                el("span", { text: S("recommendedValue", { value: opts.recommendedLabel }) }),
+                opts.onUseRecommended
+                  ? el("button", { type: "button", class: "link", text: S("useRecommended"), onclick: opts.onUseRecommended })
+                  : null,
+              ])
+            );
+        }
+        if (opts.risk) children.push(el("div", { class: "risk", text: "⚠ " + opts.risk }));
         if (opts.source === "project") children.push(el("div", { class: "project-note", text: S("fromProject") }));
         const node = el("div", { class: "settings-row" }, children);
-        node.dataset.search = [title, help || "", opts.keywords || ""].join(" ").toLowerCase();
+        node.dataset.search = [title, help || "", opts.tip || "", opts.keywords || ""].join(" ").toLowerCase();
         return node;
+      }
+      /** The longer explanation of a setting, when there is one. */
+      function tip(key) {
+        const full = "settingsPage." + key;
+        return T(full) === full ? "" : T(full);
       }
 
       function field(id) {
@@ -105,7 +129,7 @@
           control.checked = item.value === true;
         } else if (item.kind === "select") {
           const labels = { language: "lang_", history: "history_" };
-          control = select(item.options.map((value) => [value, S((labels[id] || "") + value)]), item.value, set, title);
+          control = select(item.options.map((value) => [value, S((labels[id] || "") + value)]), item.value, set, title, item.recommended);
         } else if (item.kind === "integer" || item.kind === "decimal") {
           control = el("input", {
             type: "number",
@@ -123,10 +147,25 @@
           control = el("input", { type: "text", "aria-label": title, onchange: (event) => set(event.target.value) });
           control.value = typeof item.value === "string" ? item.value : "";
         }
+        const hasRecommendation = item.recommended !== undefined && item.recommended !== null;
+        const recommendedLabel = !hasRecommendation
+          ? undefined
+          : item.kind === "boolean"
+            ? S(item.recommended ? "on" : "off")
+            : item.kind === "select"
+              ? S(({ language: "lang_", history: "history_" }[id] || "") + item.recommended)
+              : String(item.recommended);
+        const same = JSON.stringify(item.value) === JSON.stringify(item.recommended);
         return row(title, help, control, {
           source: item.source,
-          onReset: item.source === "user" ? () => set(null) : undefined,
+          onReset: item.source === "user" && !hasRecommendation ? () => set(null) : undefined,
           keywords: id,
+          tip: tip("tip_" + id),
+          recommendedLabel,
+          isRecommended: same,
+          // The recommended value is Colmena's default: removing the user's own value brings it back.
+          onUseRecommended: item.source === "user" ? () => set(null) : undefined,
+          risk: Array.isArray(item.risky) && item.risky.some((value) => JSON.stringify(value) === JSON.stringify(item.value)) ? S("risk_" + id) : "",
         });
       }
 
@@ -154,8 +193,10 @@
                 S("model")
               ),
             ]);
-        rows.push(row(S("model"), S("modelHelp"), modelControl, { keywords: "model modelo" }));
+        rows.push(row(S("model"), S("modelHelp"), modelControl, { keywords: "model modelo", tip: tip("tip_model") }));
         const effort = model.thinkingEnabled ? model.reasoningEffort : "off";
+        const recommendedEffort = state.recommended.thinking;
+        const effortLabels = { off: S("thinkingOff"), low: S("effort_low"), high: S("effort_high"), max: S("effort_max") };
         rows.push(
           row(
             S("thinking"),
@@ -170,9 +211,16 @@
               effort,
               (value) =>
                 send("model", value === "off" ? { thinkingEnabled: false } : { thinkingEnabled: true, reasoningEffort: value }),
-              S("thinking")
+              S("thinking"),
+              recommendedEffort
             ),
-            { keywords: "thinking reasoning effort razonamiento" }
+            {
+              keywords: "thinking reasoning effort razonamiento",
+              tip: tip("tip_thinking"),
+              recommendedLabel: recommendedEffort ? effortLabels[recommendedEffort] : undefined,
+              isRecommended: effort === recommendedEffort,
+              onUseRecommended: recommendedEffort ? () => send("model", { thinkingEnabled: true, reasoningEffort: recommendedEffort }) : undefined,
+            }
           )
         );
         const summary = el("input", {
@@ -181,7 +229,14 @@
           onchange: (event) => send("reasoningSummary", { value: event.target.checked ? "on" : "off" }),
         });
         summary.checked = model.reasoningSummary === "on";
-        rows.push(row(S("reasoningSummary"), S("reasoningSummaryHelp"), summary));
+        rows.push(
+          row(S("reasoningSummary"), S("reasoningSummaryHelp"), summary, {
+            tip: tip("tip_reasoningSummary"),
+            recommendedLabel: S("off"),
+            isRecommended: model.reasoningSummary !== "on",
+            onUseRecommended: () => send("reasoningSummary", { value: "off" }),
+          })
+        );
         rows.push(el("h3", { text: S("subagentModels") }), el("div", { class: "settings-note", text: S("subagentModelsHelp") }));
         for (const id of ["reviewModel", "planModel", "debugModel", "exploreModel", "temperature"]) rows.push(field(id));
         return rows;
@@ -201,23 +256,38 @@
               ],
               permissions.defaultMode,
               (value) => send("permissionMode", { value }),
-              S("defaultMode")
+              S("defaultMode"),
+              state.recommended.defaultMode
             ),
-            { keywords: "allowAll askAll" }
+            {
+              keywords: "allowAll askAll",
+              tip: tip("tip_defaultMode"),
+              recommendedLabel: S(state.recommended.defaultMode),
+              isRecommended: permissions.defaultMode === state.recommended.defaultMode,
+              onUseRecommended: () => send("permissionMode", { value: state.recommended.defaultMode }),
+            }
           ),
         ];
         for (const [scope, selection] of Object.entries(permissions.scopes)) {
           rows.push(
             row(
               S("scope_" + scope),
-              "",
+              S("scopehelp_" + scope),
               select(
                 ["default", "allow", "ask", "deny"].map((value) => [value, S("sel_" + value)]),
                 selection,
                 (value) => send("permissionScope", { scope, value }),
-                S("scope_" + scope)
+                S("scope_" + scope),
+                state.recommended.scope
               ),
-              { keywords: scope }
+              {
+                keywords: scope,
+                tip: tip("scopehelp_" + scope),
+                recommendedLabel: selection === state.recommended.scope ? undefined : S("sel_" + state.recommended.scope),
+                isRecommended: false,
+                onUseRecommended: () => send("permissionScope", { scope, value: state.recommended.scope }),
+                risk: selection === "allow" && state.riskyScopes.includes(scope) ? S("risk_scope_" + scope) : "",
+              }
             )
           );
         }
@@ -240,9 +310,11 @@
                 ["writes", "always", "never"].map((value) => [value, S("approval_" + value)]),
                 server.approval,
                 (value) => send("connectorApproval", { name: server.name, value }),
-                S("approval")
+                S("approval"),
+                state.recommended.approval
               )
             );
+            controls[controls.length - 1].title = tip("tip_approval");
           }
           controls.push(el("button", { type: "button", class: "action", text: S("signIn"), onclick: () => send("reconnectConnector", { name: server.name }) }));
           if (server.canSignOut)
@@ -259,6 +331,7 @@
             }),
             server.fromUser ? null : el("div", { class: "meta", text: S("fromProjectConnector") }),
             el("div", { class: "control" }, controls),
+            server.approval === "never" ? el("div", { class: "risk", text: "⚠ " + S("risk_approval_never") }) : null,
           ]);
           node.dataset.search = (server.name + " connector conector mcp").toLowerCase();
           rows.push(node);
@@ -287,11 +360,12 @@
           [["", S("compactionDefault", { tokens: context.autoCompactWindow.toLocaleString() })], ...presets.map((value) => [String(value), value.toLocaleString()])],
           "",
           (value) => send("compaction", { value: value === "" ? null : Number(value) }),
-          S("compaction")
+          S("compaction"),
+          state.recommended.compaction
         );
         return [
           field("language"),
-          row(S("compaction"), "", compaction, { keywords: "compact context contexto" }),
+          row(S("compaction"), "", compaction, { keywords: "compact context contexto", tip: tip("tip_compaction") }),
           ...["toolOutputPruning", "deepseekSearch", "webSearchTool", "notify", "history", "debugLog"].map(field),
         ];
       }

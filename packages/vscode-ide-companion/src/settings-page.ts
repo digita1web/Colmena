@@ -78,6 +78,17 @@ export class SettingsPageController {
         reasoningSummary: resolved.experimental.reasoningSummary,
         deepseekModels: [...new Set(["deepseek-flash", ...DEEPSEEK_V4_MODELS])],
       },
+      // Colmena's defaults, chosen from measurements (bench/results): what the page marks as
+      // recommended. On OpenRouter thinking depends on the model, so nothing is recommended there.
+      recommended: {
+        thinking: isOpenRouterBaseUrl(resolved.baseURL) ? null : "max",
+        reasoningSummary: "off",
+        defaultMode: "allowAll",
+        scope: "default",
+        approval: "writes",
+        compaction: "",
+      },
+      riskyScopes: ["read-out-cwd", "write-out-cwd", "delete-out-cwd"],
       fields: readSettingValues(resolved, projectRoot).map((value) => ({
         ...SETTING_FIELDS.find((field) => field.id === value.id),
         ...value,

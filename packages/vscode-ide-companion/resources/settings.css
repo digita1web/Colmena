@@ -152,6 +152,39 @@
   flex-wrap: wrap;
   margin-top: 4px;
 }
+.settings-row .recommend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  color: var(--vscode-descriptionForeground);
+}
+.badge-ok {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 8px;
+  font-size: 0.85em;
+  color: var(--vscode-testing-iconPassed, #3fb950);
+  border: 1px solid var(--vscode-testing-iconPassed, #3fb950);
+}
+.settings-row .risk,
+.connector .risk {
+  margin-top: 4px;
+  color: var(--vscode-editorWarning-foreground, #cca700);
+}
+.info {
+  display: inline-block;
+  margin-left: 6px;
+  width: 1.2em;
+  text-align: center;
+  border-radius: 50%;
+  cursor: help;
+  color: var(--vscode-descriptionForeground);
+  font-weight: normal;
+}
+.info:focus {
+  outline: 1px solid var(--vscode-focusBorder);
+}
 [hidden] {
   display: none !important;
 }
