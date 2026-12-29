@@ -28,6 +28,10 @@ El engranaje del panel abre ahora una página de ajustes con siete secciones: mo
 
 No quedan rastros del nombre Deep Code en mensajes, nombres internos ni en la web, ni comentarios en chino en el código: se mantienen el aviso de licencia, que la licencia MIT exige, y la compatibilidad con configuraciones viejas. La documentación en inglés se rehízo a partir de la española.
 
+### Privacidad y términos
+
+Colmena tiene ahora una página de [privacidad](docs/privacidad.md) y otra de [términos de uso](docs/terminos.md), también en la web y en inglés. Cuentan adónde va cada dato (solo al proveedor del modelo y a los conectores que eliges, nunca al proyecto), qué queda en tu equipo y cómo borrarlo, y que la licencia Apache 2.0 rige el código. Se escribieron siguiendo a Roo Code y Gemini CLI (ver `docs/investigacion/terminos-y-privacidad.md`).
+
 ## 0.9.7 (28 de diciembre de 2026)
 
 Esta versión trae ahorro, privacidad y menos errores de DeepSeek. Colmena deja de pagar de más cuando cambian las herramientas en medio de una conversación, ya no le manda nada al servicio de pago del Deep Code original, frena los bucles en que a veces cae DeepSeek y cierra los huecos que quedaban en el aislamiento de macOS. Cada función nueva se construyó después de estudiar el código de proyectos de referencia; esas investigaciones están en `docs/investigacion/`.

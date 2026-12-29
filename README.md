@@ -155,6 +155,8 @@ Escribe `/` dentro de Colmena para ver todos.
 | Subagentes personalizados | [Revisores y exploradores con tus instrucciones](docs/calidad.md#subagentes-personalizados) |
 | Arquitectura | [Cómo está hecha](docs/architecture.md) |
 | Hoja de ruta | [Lo que viene](docs/hoja-de-ruta.md) |
+| Privacidad | [Qué pasa con tus datos](docs/privacidad.md) |
+| Términos | [Términos de uso](docs/terminos.md) |
 
 La documentación también está en inglés: cada archivo tiene su versión `_en.md`.
 
@@ -179,4 +181,4 @@ Si encuentras un error o tienes una idea, abre un [issue](https://github.com/dig
 
 ## Licencia
 
-Colmena se distribuye bajo la [licencia Apache 2.0](LICENSE). Las versiones publicadas hasta el 24 de diciembre de 2026 (commit `f954efa`) siguen disponibles bajo MIT. Parte del código viene de [Deep Code](https://github.com/lessweb/deepcode-cli) y conserva su aviso MIT; ese aviso, las licencias de las skills de terceros y las de las librerías incluidas están en [NOTICE](NOTICE). El nombre y el logo de Colmena no se licencian con el código.
+Colmena se distribuye bajo la [licencia Apache 2.0](LICENSE). Las versiones publicadas hasta el 24 de diciembre de 2026 (commit `f954efa`) siguen disponibles bajo MIT. Parte del código viene de [Deep Code](https://github.com/lessweb/deepcode-cli) y conserva su aviso MIT; ese aviso, las licencias de las skills de terceros y las de las librerías incluidas están en [NOTICE](NOTICE). El nombre y el logo de Colmena no se licencian con el código. Ver también los [términos de uso](docs/terminos.md) y la [privacidad](docs/privacidad.md).

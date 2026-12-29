@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Privacidad de Colmena</title>
+<meta name="description" content="Qué pasa con tus datos cuando usas Colmena: no tiene servidores, ni cuentas, ni telemetría. Tu código solo va al proveedor de modelos que eliges.">
+<link rel="canonical" href="https://digita1web.github.io/Colmena/privacidad.html">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#F5A30B">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="legal.css">
+</head>
+<body>
+
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="./"><img src="favicon.svg" alt="" width="34" height="34">Colmena</a>
+    <nav aria-label="Legal">
+      <a href="privacidad.html" aria-current="page">Privacidad</a>
+      <a href="terminos.html">Términos</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+<h1>Privacidad</h1>
+<p class="date">Vigente desde el 29 de diciembre de 2026.</p>
+<p class="lede">Esta página cuenta qué pasa con tus datos cuando usas Colmena: el comando <code>colmena</code>, la extensión de VS Code y la página web. En corto: Colmena no tiene servidores, no tiene cuentas y no envía reportes de uso. Nadie del proyecto recibe tu código, tus mensajes ni tus claves.</p>
+<h2>Adónde van tus datos</h2>
+<p>Colmena corre en tu equipo. Solo manda datos afuera en estos casos, y siempre al servicio que corresponde, nunca a nosotros:</p>
+<ul>
+  <li>Al proveedor del modelo que configuraste. Es DeepSeek por defecto, u OpenRouter u otro compatible si cambias <code>BASE_URL</code>. Cada petición lleva lo que escribes, los fragmentos de archivos que el agente lee, la salida de los comandos que corre y las imágenes o archivos que adjuntas. Sin eso el modelo no puede trabajar.</li>
+  <li>A la búsqueda web y la Files API de DeepSeek, cuando el agente busca en la web o le pasas un archivo o una imagen. Solo pasa con <code>BASE_URL</code> en DeepSeek.</li>
+  <li>A los conectores MCP que tú agregas, como GitHub, Supabase o Notion. Cada uno recibe lo que el agente le pide a ese servicio.</li>
+  <li>A npm. El comando instalado desde npm pregunta al registro de npm si hay una versión nueva. La extensión de VS Code baja de ahí la biblioteca de imágenes <code>sharp</code> cuando le hace falta. npm ve tu IP, como en cualquier descarga.</li>
+  <li>A lo que tú ejecutes. Los comandos, hooks y scripts de notificación que corre el agente pueden conectarse a donde estén programados para hacerlo, dentro de lo que permitan el aislamiento y tus permisos.</li>
+</ul>
+<h2>Lo que queda en tu equipo</h2>
+<p>Todo esto vive en la carpeta <code>~/.colmena</code> y se borra con ella, salvo las credenciales que quedan en el llavero del sistema:</p>
+<ul>
+  <li><code>settings.json</code>, con tu configuración y tu clave de la API.</li>
+  <li>Las conversaciones, en <code>projects/</code>, y el historial de lo que escribiste, en <code>history.jsonl</code>.</li>
+  <li>Los informes de calidad, en <code>projects/&lt;proyecto&gt;/reports/</code>, salvo que elijas guardarlos dentro del proyecto.</li>
+  <li>Las credenciales de los conectores. Se guardan en el llavero del sistema y, si no hay, en <code>mcp-auth</code>, un archivo que solo tu usuario puede leer.</li>
+  <li>Archivos pequeños de estado, como <code>files-api-cache.json</code> y <code>update-check.json</code>.</li>
+</ul>
+<p>Tu clave de la API solo se manda al proveedor que configuraste. El aislamiento esconde tus claves de los comandos que corre el agente.</p>
+<h2>Lo que Colmena no hace</h2>
+<ul>
+  <li>No envía reportes de uso, de errores ni de rendimiento. La opción <code>telemetryEnabled</code> existe solo para que las configuraciones viejas sigan siendo válidas, y no tiene efecto.</li>
+  <li>No tiene cuentas, ni cookies, ni identificadores de tu equipo.</li>
+  <li>No vende datos ni los usa para entrenar modelos, porque no los recibe.</li>
+</ul>
+<h2>Tu proveedor de modelos</h2>
+<p>Lo que mandas al modelo queda bajo la política de privacidad de tu proveedor, no bajo esta. Léela antes de elegirlo, sobre todo si trabajas con código de otros o con datos personales.</p>
+<ul>
+  <li>DeepSeek: según su <a href="https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html">política de privacidad</a>, guarda y procesa los datos en la República Popular China. Puede usarlos para mejorar sus servicios, y ofrece cómo oponerse.</li>
+  <li>OpenRouter: <a href="https://openrouter.ai/privacy">política de privacidad</a>. OpenRouter manda tu petición al proveedor del modelo que eliges, y ese proveedor tiene su propia política.</li>
+  <li>Otro proveedor compatible: el que configures, con su política.</li>
+</ul>
+<p>Algunos proveedores usan lo que les mandas para entrenar sus modelos, salvo que te opongas. Si tu código no puede salir de tu equipo, usa un modelo local con un <code>BASE_URL</code> compatible.</p>
+<h2>Las tiendas y la web</h2>
+<p>npm, el Marketplace de VS Code y Open VSX tienen sus propias políticas. VS Code tiene su propia telemetría, que es de Microsoft y se configura en VS Code.</p>
+<p>La página <a href="https://digita1web.github.io/Colmena/">digita1web.github.io/Colmena/</a> es estática y está alojada en GitHub Pages. No usa cookies ni analítica. GitHub registra las visitas como cualquier servidor, y las fuentes se cargan desde Google Fonts, así que GitHub y Google ven tu IP.</p>
+<h2>Borrar tus datos</h2>
+<p>Para borrar lo que Colmena guardó, borra la carpeta <code>~/.colmena</code>. Si un proyecto tiene una carpeta <code>.colmena</code>, bórrala también. Las credenciales de los conectores se borran antes desde <code>/mcp</code> o desde los ajustes de VS Code, o a mano en el llavero del sistema. Si quieres borrar lo que mandaste a tu proveedor de modelos, pídeselo a él según su política.</p>
+<h2>Cambios</h2>
+<p>Si Colmena empieza a manejar datos de otra forma, esta página cambia antes, en la misma versión, y el cambio queda anotado en el <code>CHANGELOG.md</code>. La fecha de arriba dice cuándo cambió por última vez, y el historial del repositorio guarda todas las versiones.</p>
+<h2>Contacto</h2>
+<p>Para preguntas, abre un issue en <a href="https://github.com/digita1web/Colmena/issues">github.com/digita1web/Colmena/issues</a>. No pegues claves ni datos personales en un issue, porque es público.</p>
+<p>Ver también los <a href="terminos.html">términos de uso</a>.</p>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Colmena · Licencia Apache 2.0</p>
+    <ul>
+      <li><a href="./">Inicio</a></li>
+      <li><a href="terminos.html">Términos</a></li>
+      <li><a href="https://github.com/digita1web/Colmena">Código en GitHub</a></li>
+      <li><a href="https://github.com/digita1web/Colmena/issues">Reportar un problema</a></li>
+    </ul>
+  </div>
+</footer>
+</body>
+</html>
