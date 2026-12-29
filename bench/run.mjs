@@ -69,11 +69,19 @@ if (args.deepseek !== undefined && !deepseekKey) throw new Error("No API_KEY in 
 const benchHome = os.homedir();
 const minBalance = args["min-balance"] !== undefined ? Number(args["min-balance"]) : null;
 async function balance() {
-  const response = await fetch("https://api.deepseek.com/user/balance", {
-    headers: { Authorization: `Bearer ${deepseekKey}` },
-  });
-  const data = await response.json();
-  return Number(data.balance_infos?.find((info) => info.currency === "USD")?.total_balance ?? NaN);
+  // A dropped connection is retried; if the balance still cannot be read, NaN stops the bench.
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    try {
+      const response = await fetch("https://api.deepseek.com/user/balance", {
+        headers: { Authorization: `Bearer ${deepseekKey}` },
+      });
+      const data = await response.json();
+      return Number(data.balance_infos?.find((info) => info.currency === "USD")?.total_balance ?? NaN);
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, 3000 * attempt));
+    }
+  }
+  return NaN;
 }
 
 // Subagent calls the agent made through the Agent tool, by mode, read from its session files.

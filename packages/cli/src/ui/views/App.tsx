@@ -257,7 +257,7 @@ function App({
         setRetryEvent(event);
       },
       onMcpStatusChanged: () => {
-        // 当 MCP 状态变更时，如果当前正在查看 MCP 状态页面，则更新显示
+        // When an MCP status changes and the MCP status page is open, refresh it
         setMcpStatuses(sessionManager.getMcpStatus());
       },
       onProcessStdout: (pid, chunk) => {

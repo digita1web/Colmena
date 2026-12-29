@@ -877,7 +877,7 @@ export class SessionManager {
     this.mcpManager.setOnToolsListChanged(() => {
       this.mcpToolDefinitions = this.mcpManager.getMcpToolDefinitions();
     });
-    // 设置状态变更回调，通知 UI 更新
+    // Status change callback, so the interface updates
     this.mcpManager.setOnStatusChanged(() => {
       this.onMcpStatusChanged?.();
     });

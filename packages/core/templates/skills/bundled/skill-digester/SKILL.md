@@ -1,6 +1,6 @@
 ---
 name: skill-digester
-description: Reviews and improves another Colmena skill's SKILL.md description field, and guides Agent Skill installation into user or project .agents/skills roots. Use when the user asks to digest a skill, install an Agent Skill, install a skill to user/project scope, or says "消化技能" or "安装 agent skill".
+description: Reviews and improves another Colmena skill's SKILL.md description field, and guides Agent Skill installation into user or project .agents/skills roots. Use when the user asks to digest a skill, install an Agent Skill, install a skill to user/project scope, or says "digiere esta skill", "mejora la descripción de la skill" or "instala una skill".
 ---
 
 # Skill Digester
@@ -51,8 +51,8 @@ First classify the request:
    - If the script returns no match, state that the skill was not found in Colmena's scanned skill roots and use `AskUserQuestion` to ask whether the user wants to try another name.
 
 2. Infer the user's preferred language before reviewing.
-   - Infer a likely language from the user's wording. For example, if the user says `消化pdf技能`, infer Chinese.
-   - Confirm the language with `AskUserQuestion` in the inferred language. For Chinese, ask: `请选择您偏好的语言。`
+   - Infer a likely language from the user's wording. For example, if the user says `digiere la skill de pdf`, infer Spanish.
+   - Confirm the language with `AskUserQuestion` in the inferred language. For Spanish, ask: `¿En qué idioma prefieres que te hable?`
    - Offer the inferred language first and include `English` as a fallback. The UI provides an `Other` option, so the user can type a different language.
    - Use the confirmed preferred language for every later question, recommendation, and rewritten `description` field.
 
@@ -143,9 +143,9 @@ Examples:
 {
   "questions": [
     {
-      "question": "请选择您偏好的语言。",
+      "question": "¿En qué idioma prefieres que te hable?",
       "options": [
-        { "label": "中文", "description": "后续询问和推荐描述都使用中文。" },
+        { "label": "Español", "description": "Las preguntas y la descripción recomendada irán en español." },
         { "label": "English", "description": "Use English for follow-up questions and the recommended description." }
       ]
     }

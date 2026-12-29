@@ -354,10 +354,10 @@ export class ColmenaViewProvider implements vscode.WebviewViewProvider {
   }
 
   private async createNewSession(): Promise<void> {
-    // 清除当前活动会话
+    // Clear the active session
     this.sessionManager.setActiveSessionId(null);
 
-    // 获取所有会话列表
+    // Get every session
     const sessions = this.sessionManager.listSessions();
     const sessionsList = sessions.map((s) => ({
       id: s.id,
@@ -513,7 +513,7 @@ export class ColmenaViewProvider implements vscode.WebviewViewProvider {
       normalizedImages.length === 0 &&
       ((options.permissions?.length ?? 0) > 0 || (options.alwaysAllows?.length ?? 0) > 0);
 
-    // 先显示用户消息（原始文本，不做 HTML 格式化）
+    // Show the user's message first (raw text, no HTML formatting)
     if (displayPrompt && !isPermissionContinue) {
       webview.postMessage({ type: "userMessage", content: displayPrompt });
     }
@@ -544,7 +544,7 @@ export class ColmenaViewProvider implements vscode.WebviewViewProvider {
         });
       }
 
-      // 发送更新后的会话列表（可能创建了新会话）
+      // Send the updated session list (a new session may have been created)
       const sessions = this.sessionManager.listSessions();
       const sessionsList = sessions.map((s) => ({
         id: s.id,
@@ -972,11 +972,11 @@ export class ColmenaViewProvider implements vscode.WebviewViewProvider {
     const csp = webview.cspSource;
     this.resolveCurrentSettings(); // applies the configured interface language
 
-    // 读取 HTML 模板文件
+    // Read the HTML template
     const htmlPath = vscode.Uri.joinPath(this.context.extensionUri, "resources", page);
     let html = fs.readFileSync(htmlPath.fsPath, "utf8");
 
-    // 获取 CSS 文件 URI
+    // The stylesheet's URI
     const cssPath = vscode.Uri.joinPath(this.context.extensionUri, "resources", "webview.css");
     const cssUri = webview.asWebviewUri(cssPath);
     const attachmentsJsPath = vscode.Uri.joinPath(this.context.extensionUri, "resources", "prompt-attachments.js");
@@ -987,11 +987,11 @@ export class ColmenaViewProvider implements vscode.WebviewViewProvider {
 
     const composerJsUri = webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, "out", "composer.js"));
 
-    // 获取 Logo 文件 URI
+    // The logo's URI
     const iconPath = vscode.Uri.joinPath(this.context.extensionUri, "resources", "colmena_icon.png");
     const iconUri = webview.asWebviewUri(iconPath);
 
-    // 替换占位符
+    // Fill in the placeholders
     html = html.replace(/\{\{nonce\}\}/g, nonce);
     html = html.replace(/\{\{cspSource\}\}/g, csp);
     html = html.replace(/\{\{cssUri\}\}/g, cssUri.toString());
