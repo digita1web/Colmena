@@ -160,6 +160,7 @@ export {
   addConnectorToUserSettings,
   connectorIdFromRegistryName,
   removeConnectorFromUserSettings,
+  setUserMcpServerApproval,
   searchMcpRegistry,
   type Connector,
   type RegistryConnector,
@@ -255,3 +256,12 @@ export type {
 export type { PromptContent, QueuedMessage, QueuePausedReason } from "./prompt-queue";
 
 export type { SessionMessageTarget, SessionMessageTab } from "./session-message-edit";
+export {
+  SETTING_FIELDS,
+  readSettingValues,
+  validateSettingValue,
+  writeUserSetting,
+  type SettingField,
+  type SettingValue,
+  type SettingsSection,
+} from "./settings-editor";
