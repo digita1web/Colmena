@@ -1,5 +1,33 @@
 # Cambios
 
+## 0.9.8 (sin publicar)
+
+Esta versión trae subagentes que editan y una página de ajustes en VS Code. Las dos se construyeron sobre lo que ya hacen otros: las reglas para delegar vienen de Codex, el candado por archivo de OpenCode, la copia de cada subagente de Gemini CLI y la página de ajustes de Cline y Roo Code. Antes de publicarla pasó por una revisión adversarial y por el banco de pruebas.
+
+### Subagentes que editan
+
+Hasta ahora los subagentes solo leían. Ahora el agente puede darle a un subagente un cambio acotado para que lo haga él mismo, con tus permisos, el aislamiento de comandos y tus hooks. Sus ediciones cuentan como del agente: pasan por las pruebas obligatorias, quedan en el informe de calidad y se deshacen con `/undo`. Cuando un subagente necesita tu permiso, la pregunta te llega con su nombre, y al aprobar sigue donde estaba.
+
+En segundo plano, varios subagentes trabajan en paralelo, cada uno en su propia copia del proyecto, sin tocar los archivos que el agente principal está editando. Al terminar, Colmena trae sus cambios archivo por archivo. Si el proyecto cambió las mismas líneas mientras tanto, no aplica nada y te avisa, y la copia queda para que la revises. Los archivos que hacen que una herramienta ejecute programas, como `.vscode` o `.envrc`, nunca se traen de la copia.
+
+Dos agentes nunca escriben el mismo archivo a la vez. Esto también cierra un caso en que podía perderse un cambio sin aviso: cuando una edición esperaba al modelo para corregir un texto, otra edición del mismo archivo podía quedar pisada.
+
+Un agente personalizado puede editar si su archivo dice `mode: work`; si viene de un proyecto, solo cuando confías en ese proyecto.
+
+### Ajustes en el engranaje de VS Code
+
+El engranaje del panel abre ahora una página de ajustes con siete secciones: modelo, permisos, calidad, aislamiento, conectores, general y acerca de. Cada cambio se guarda al instante en tu configuración personal, y hay un buscador. Cada ajuste dice cuál es el valor recomendado (el que trae Colmena, elegido con las mediciones del banco) y, al pasar el puntero, qué activa y cuándo conviene. Apagar el aislamiento, abrir `localhost` o dejar que un conector nunca pregunte, entre otras opciones que bajan la protección, muestra una advertencia. Los conectores se agregan, conectan y quitan desde ahí.
+
+### Arreglos
+
+- Un subagente de solo lectura que necesitaba un permiso se detenía sin responder cuando tu configuración hacía preguntar; ahora recibe un rechazo claro y sigue con su trabajo. Lo encontró el banco.
+- La skill que instala otras skills buscaba en la carpeta vieja `~/.deepcode`.
+- La extensión de VS Code llevaba un aviso de licencias viejo, sin los créditos de OpenCode ni de sandbox-runtime de Anthropic.
+
+### Limpieza
+
+No quedan rastros del nombre Deep Code en mensajes, nombres internos ni en la web, ni comentarios en chino en el código: se mantienen el aviso de licencia, que la licencia MIT exige, y la compatibilidad con configuraciones viejas. La documentación en inglés se rehízo a partir de la española.
+
 ## 0.9.7 (28 de diciembre de 2026)
 
 Esta versión trae ahorro, privacidad y menos errores de DeepSeek. Colmena deja de pagar de más cuando cambian las herramientas en medio de una conversación, ya no le manda nada al servicio de pago del Deep Code original, frena los bucles en que a veces cae DeepSeek y cierra los huecos que quedaban en el aislamiento de macOS. Cada función nueva se construyó después de estudiar el código de proyectos de referencia; esas investigaciones están en `docs/investigacion/`.

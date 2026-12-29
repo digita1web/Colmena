@@ -29,6 +29,8 @@ To check that it is installed:
 colmena --version
 ```
 
+In VS Code, the gear on the panel's bar opens the settings: model, permissions, quality, sandbox, connectors and more, with each one's recommended value.
+
 The VS Code extension is on the [Marketplace](https://marketplace.visualstudio.com/items?itemName=digita1web.colmena): in VS Code open Extensions and search for "Colmena". In Cursor, VSCodium and other compatible editors, install it from [Open VSX](https://open-vsx.org/extension/digita1web/colmena). It uses the same settings as the command.
 
 ## Set up DeepSeek
@@ -189,7 +191,11 @@ A hook is a command of yours that Colmena runs on its own before or after the ag
 
 ## Custom subagents
 
-Besides the subagents Colmena ships, you can write your own: a Markdown file in `.colmena/agents/` (or `~/.colmena/agents/`) with a name, a description, its instructions and, if you want, its model. The agent uses them when the description fits the task. They always work read-only. Details in [quality_en.md](quality_en.md#custom-subagents).
+Besides the subagents Colmena ships, you can write your own: a Markdown file in `.colmena/agents/` (or `~/.colmena/agents/`) with a name, a description, its instructions and, if you want, its model. The agent uses them when the description fits the task. They work read-only unless their header says `mode: work`. Details in [quality_en.md](quality_en.md#custom-subagents).
+
+## Subagents that edit
+
+For a job that splits into independent parts, ask the agent to use subagents: each one does its part in parallel, in its own copy of the project, and Colmena merges the changes at the end. A subagent's permission requests reach you with its name. Details in [quality_en.md](quality_en.md#subagents-that-edit-work).
 
 ## Notifications when it finishes
 

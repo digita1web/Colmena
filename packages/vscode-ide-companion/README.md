@@ -22,11 +22,13 @@ El chat vive en la barra lateral, en el ícono de la abeja, y comparte configura
 - **Conectores.** Se conecta a GitHub, Supabase, Cloudflare, Vercel, Sentry, Linear, Notion y otros servicios con el estándar MCP, y pide permiso antes de que un conector cambie algo en tu cuenta.
 - **Gasta menos.** Usa el modelo rápido y barato para el trabajo de todos los días, recorta las salidas largas y compacta la conversación a tiempo. Las herramientas de los conectores van en una biblioteca, como en Codex, para que DeepSeek no vuelva a cobrar toda la conversación cuando un conector se conecta.
 - **Corrige los fallos de DeepSeek.** Frena los bucles, rescata las llamadas que escribe como texto y no reenvía las mal formadas.
+- **Subagentes que editan.** Para un trabajo que se reparte en partes independientes, varios subagentes trabajan en paralelo, cada uno en su propia copia del proyecto, y Colmena junta los cambios. Sus preguntas de permiso te llegan con su nombre.
+- **Ajustes en el engranaje.** Modelo, permisos, calidad, aislamiento, conectores y más, sin editar archivos: cada ajuste dice el valor recomendado y qué activa, y las opciones riesgosas avisan.
 - **Privada.** No envía reportes de uso ni usa servicios de terceros: tu código solo va al modelo que configuras.
 
 ## Para empezar
 
-1. Consigue una clave de la API de DeepSeek en [platform.deepseek.com](https://platform.deepseek.com/api_keys), o usa el engranaje del panel para conectarte con OpenRouter y elegir otro modelo.
+1. Consigue una clave de la API de DeepSeek en [platform.deepseek.com](https://platform.deepseek.com/api_keys), o abre los ajustes con el engranaje del panel y toca "Cambiar proveedor o clave" para conectarte con OpenRouter y elegir otro modelo.
 2. Crea `~/.colmena/settings.json`:
 
    ```json
