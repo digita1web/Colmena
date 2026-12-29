@@ -74,3 +74,66 @@ Ninguno inventa algo raro: los cuatro dejan editar en la misma carpeta, con los 
 - Cómo mostrar en la terminal y en VS Code qué subagente está pidiendo permiso, sin confundirlo con el agente principal.
 - Si `git apply --3way` alcanza o hace falta algo más para juntar los cambios, por ejemplo cuando el subagente creó o borró archivos.
 - Cuánto cuesta. Cada subagente es una sesión aparte y no rompe la caché de la principal, pero un trabajo en paralelo suma pedidos. Hay que medirlo en el banco con tareas grandes nuevas, con saldo de DeepSeek y estimando el costo antes.
+
+## Plan de implementación
+
+Escrito el 28 de diciembre de 2026, después de leer cómo están hechos hoy los subagentes de Colmena (`runSubagent` y `startBackgroundSubagent` en `session.ts`, `tools/agent-handler.ts`, `common/subagent.ts`).
+
+### Lo que hay hoy y lo que cambia
+
+Un subagente es otro `SessionManager` con `isSubagent: true` y `nonInteractive: true`, permisos de solo lectura (`readOnlyPermissions`) y las revisiones de calidad apagadas. En primer plano, `guardCommand` deshace después de cada comando lo que haya cambiado; en segundo plano corre en el aislamiento con todo el proyecto en solo lectura. Un subagente no puede lanzar otros, y hay como máximo 4 en segundo plano.
+
+Pedir permiso en Colmena cierra el turno: la sesión queda en `ask_permission` y sigue cuando respondes. Un subagente no interactivo no puede hacer eso, así que dejarlo preguntar necesita un puente nuevo con la sesión principal.
+
+### Fase 0: pruebas de concepto, sin tocar Colmena
+
+Guiones aparte, en una carpeta temporal, para responder las dudas antes de diseñar sobre supuestos:
+
+1. Partir un worktree del estado actual con `git stash create`, incluidos los archivos nuevos sin commitear, sin tocar la carpeta ni la lista de stashes del usuario.
+2. Juntar los cambios de vuelta: `git apply --3way` frente a aplicar solo si los archivos no cambiaron desde la base, con archivos creados, borrados y binarios.
+3. Correr `npm test` dentro de un worktree con `node_modules` enlazado desde la carpeta principal, dentro del aislamiento de Linux.
+4. Ver qué hace git dentro del worktree cuando `.git` del repositorio principal está en solo lectura, como en el aislamiento.
+
+Resultado: una sección nueva en este documento con lo que funcionó y lo que no.
+
+### Fase 1: el modo `work` en primer plano
+
+1. `work` en `SUBAGENT_MODES`, con sus instrucciones: editar solo lo pedido, correr las comprobaciones, terminar con la lista de archivos cambiados. Las reglas de Codex para delegar van en la descripción de la herramienta `Agent`.
+2. Un subagente `work` corre sin `guardCommand` y con los permisos del usuario en vez de `readOnlyPermissions`, con el aislamiento y los hooks de siempre. `AskUserQuestion` queda bloqueada para él.
+3. Lo que necesitaría preguntar se rechaza con un mensaje claro y el subagente lo informa en su respuesta, para que el agente principal lo pida él. Es el comportamiento hasta la fase 3.
+4. Sus ediciones cuentan como del agente principal: entran en `reviewStates` y `taskEvidence`, así la puerta de verificación exige las comprobaciones y el informe de calidad las registra.
+5. Los subagentes personalizados siguen en solo lectura; uno que declare `mode: work` en su encabezado puede editar solo si confías en el proyecto, igual que su modelo.
+
+Pruebas: un subagente guionizado que edita y su edición queda; una acción que pediría permiso se rechaza; la verificación exige comprobaciones después de su edición; review, plan, debug y explore siguen deshaciendo cambios.
+
+### Fase 2: candado por archivo
+
+Las herramientas `write` y `edit` toman un candado por ruta real del archivo durante leer, preparar y escribir, como `FileMutation.withLock` de OpenCode. Con el `snippet_id`, una edición sobre una lectura vieja falla y pide volver a leer.
+
+Pruebas: dos ediciones al mismo archivo a la vez, del agente principal y de un subagente, no se mezclan, y la segunda falla si su lectura quedó vieja.
+
+### Fase 3: el puente de permisos
+
+Cuando un subagente `work` en primer plano necesita permiso, la sesión principal pausa su turno en `ask_permission` con la pregunta del subagente y su nombre, y al responder sigue el subagente donde estaba. Así lo hacen Claude Code y Gemini CLI. Negar una llamada no detiene al subagente, y un mensaje de otro agente nunca cuenta como aprobación.
+
+Pruebas: la pregunta aparece con el nombre del subagente en la terminal y en VS Code; aprobar sigue y negar rechaza solo esa llamada; interrumpir detiene al subagente.
+
+### Fase 4: worktree por subagente en segundo plano
+
+1. Un subagente `work` en segundo plano recibe su worktree en la carpeta de estado de Colmena, partido del estado actual con lo que haya confirmado la fase 0.
+2. El aislamiento le da escritura solo a su worktree; la carpeta principal queda en solo lectura para él.
+3. Al terminar, sin cambios, se borra el worktree con su rama (si git falla, no se borra nada). Con cambios, el agente principal recibe el diff y la lista de archivos, y Colmena los aplica con el método elegido en la fase 0. Si no se pueden aplicar limpios, no se aplica nada y el worktree queda para que lo revises.
+4. En segundo plano no hay puente de permisos: lo que necesitaría preguntar se rechaza y se informa, como en la fase 1. Sin aislamiento disponible (Windows sin WSL), un `work` en segundo plano corre en primer plano, como hoy los demás.
+
+Pruebas: dos subagentes en paralelo con archivos distintos entregan los dos cambios; dos que tocan el mismo archivo no dejan nada a medias; un worktree sin cambios desaparece; uno con conflicto queda y se avisa.
+
+### Fase 5: cierre
+
+1. Revisión adversarial de todo lo nuevo, sobre todo del puente de permisos y del worktree.
+2. CI en los cinco sistemas.
+3. Medición en el banco con dos o tres tareas grandes nuevas que se puedan repartir, con y sin subagentes que editan. Gasta saldo de DeepSeek: se estima el costo y se pide permiso antes.
+4. Documentación en español y en inglés (calidad, configuración, permisos), CHANGELOG, web, fichas de las tiendas y hoja de ruta, según la lista de `docs/publicar.md`.
+
+### Límites para empezar
+
+Un solo nivel y 4 subagentes a la vez, como hoy y como Codex. Se suben después con datos del banco.
