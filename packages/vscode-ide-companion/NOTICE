@@ -56,3 +56,33 @@ Protocol TypeScript client (@modelcontextprotocol/client and
 @modelcontextprotocol/core, https://github.com/modelcontextprotocol/typescript-sdk),
 licensed under the Apache License, Version 2.0, with parts contributed under the
 MIT License as described in that project's LICENSE file.
+
+-------------------------------------------------------------------------------
+
+The tool library's search (packages/core/src/common/tool-library.ts) adapts the
+field-weighted BM25 ranking of OpenCode's tool search
+(https://github.com/anomalyco/opencode, packages/codemode/src/codemode/tool-runtime.ts),
+licensed under the MIT License.
+
+-------------------------------------------------------------------------------
+
+The instructions for subagents that edit ("work" mode, in
+packages/core/src/common/subagent.ts and packages/core/templates/tools/agent.md.ejs)
+adapt the guidance for delegated coding work of OpenAI's Codex
+(https://github.com/openai/codex, codex-rs/core/src/tools/handlers/multi_agents_spec.rs),
+licensed under the Apache License, Version 2.0.
+
+-------------------------------------------------------------------------------
+
+The macOS sandbox profile (packages/core/src/common/seatbelt.ts) adapts the
+base of the "allow by default" Seatbelt profile of Anthropic's sandbox-runtime
+(https://github.com/anthropics/sandbox-runtime), licensed under the Apache
+License, Version 2.0.
+
+-------------------------------------------------------------------------------
+
+The command-line package and the VS Code extension bundle the TypeScript
+compiler (https://github.com/microsoft/TypeScript) in code-intel-worker.cjs
+and ship its lib.*.d.ts files in ts-lib/. TypeScript is Copyright (c) Microsoft
+Corporation, licensed under the Apache License, Version 2.0; its LICENSE.txt and
+ThirdPartyNoticeText.txt are included in ts-lib/.

@@ -66,6 +66,14 @@ licensed under the MIT License.
 
 -------------------------------------------------------------------------------
 
+The instructions for subagents that edit ("work" mode, in
+packages/core/src/common/subagent.ts and packages/core/templates/tools/agent.md.ejs)
+adapt the guidance for delegated coding work of OpenAI's Codex
+(https://github.com/openai/codex, codex-rs/core/src/tools/handlers/multi_agents_spec.rs),
+licensed under the Apache License, Version 2.0.
+
+-------------------------------------------------------------------------------
+
 The macOS sandbox profile (packages/core/src/common/seatbelt.ts) adapts the
 base of the "allow by default" Seatbelt profile of Anthropic's sandbox-runtime
 (https://github.com/anthropics/sandbox-runtime), licensed under the Apache
