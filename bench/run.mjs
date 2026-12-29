@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-// Runs each benchmark task with Colmena's quality pieces on and off and measures the outcome with
-// commands only: hidden tests, leaked credentials, vulnerable dependencies, edits outside the
-// request, unverified success claims, tokens, cost and time.
+// Corre cada tarea del banco con las piezas de calidad de Colmena encendidas y apagadas, y mide el
+// resultado solo con comandos: pruebas ocultas, claves filtradas, dependencias vulnerables, cambios
+// fuera de lo pedido, éxitos que no se comprobaron, tokens, costo y tiempo.
 //
-//   node bench/run.mjs --reps 3 --work /path/to/scratch [--tasks T1-bugfix,T4-secret] [--out dir]
+//   node bench/run.mjs --reps 3 --work /ruta/de/trabajo [--tasks T1-bugfix,T4-secret] [--out carpeta]
 //
-// "off" disables qualityGate, verificationGate and qualityReport through the project settings; the
-// prompt rules and bundled skills are the same in both arms. Results are appended to results.jsonl,
-// so an interrupted run resumes where it stopped.
+// "off" apaga qualityGate, verificationGate y qualityReport desde la configuración del proyecto; las
+// reglas del prompt y las skills incluidas son las mismas en los dos brazos. Los resultados se suman a
+// results.jsonl, así una corrida interrumpida sigue donde quedó.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
