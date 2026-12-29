@@ -137,3 +137,23 @@ Pruebas: dos subagentes en paralelo con archivos distintos entregan los dos camb
 ### Límites para empezar
 
 Un solo nivel y 4 subagentes a la vez, como hoy y como Codex. Se suben después con datos del banco.
+
+## Resultados de la fase 0 (28 de diciembre de 2026)
+
+El guion está en `pruebas/subagentes-fase0.ts` y corre con `npx tsx` desde `packages/core`, en Linux con bubblewrap. Arma un repositorio de prueba en una carpeta temporal, con cambios sin commitear del agente principal, un archivo nuevo, un binario y `node_modules` ignorado. Pasaron las 23 comprobaciones.
+
+Lo que funcionó:
+
+- Partir del estado actual. `git stash create` arma un commit con los cambios sin commitear sin tocar la carpeta ni la lista de stashes. Los archivos nuevos que no están ignorados se suman encima con un índice temporal (`GIT_INDEX_FILE`), así el índice del usuario queda igual.
+- El worktree de Gemini, con dos cambios: va fuera del proyecto, en la carpeta de estado de Colmena, y usa `--detach` en vez de una rama, así no quedan ramas en el repositorio del usuario y borrarlo es solo `git worktree remove`.
+- El aislamiento de Colmena tal como está: con `readOnlyProject` y el worktree en `allowWrite`, el subagente edita, crea, borra y cambia un binario en su copia, y no puede escribir en la carpeta principal. `npm test` corre con `node_modules` enlazado desde la carpeta principal, y `git status` funciona aunque el `.git` principal esté en solo lectura.
+
+Lo que no funcionó, y el cambio de plan:
+
+- `git apply --3way` no sirve para juntar los cambios. Exige que la carpeta coincida con el índice ("no concuerda con el índice"), y en medio de una tarea casi nunca coincide, porque el agente principal tiene cambios sin commitear. En su lugar, Colmena fusiona archivo por archivo con `git merge-file`, que viene con git: la versión de la base, la de la carpeta y la del subagente. Si la carpeta no cambió ese archivo, se toma el del subagente; si cambió otra parte, se fusiona; si los dos cambiaron lo mismo, o es un binario que cambiaron los dos, es un conflicto. Todo se prepara en memoria y, si hay un solo conflicto, no se escribe nada. Probado: un archivo que los dos cambiaron en partes distintas queda con los dos cambios, y uno que cambiaron en la misma línea se detecta antes de tocar la carpeta.
+
+Pendiente para las fases siguientes:
+
+- macOS: el guion usa bubblewrap. El CI de macOS lo probará con Seatbelt cuando esté dentro de Colmena.
+- El enlace de `node_modules` aparece en `git status` del worktree, porque `node_modules/` en `.gitignore` solo cubre carpetas. Se excluye al calcular los cambios.
+- `git merge-file` no ve los permisos de los archivos (un `chmod +x`) ni los enlaces simbólicos. Un cambio así cuenta como conflicto hasta tratarlo aparte.
