@@ -15,6 +15,7 @@ import {
   recordFileState,
 } from "../common/state";
 import { detectSandboxSupport, noteFileToolWrite, sandboxWriteViolation } from "../common/sandbox";
+import { withFileLock } from "../common/file-lock";
 
 const MAX_CANDIDATE_COUNT = 5;
 const REPLACE_ALL_MATCH_THRESHOLD = 5;
@@ -79,286 +80,297 @@ export async function handleEditTool(
     editSchema,
     args,
     context,
-    async (input) => {
-      const snippetId = input.snippet_id.trim();
-      const snippet = getSnippet(context.sessionId, snippetId);
+    async (input) =>
+      // One write or edit at a time per file, from the agent or a subagent (common/file-lock.ts). The
+      // lock covers the whole edit: the check that the file has not changed, the model call that may
+      // correct the strings, and the write.
+      withFileLock(
+        normalizeFilePath(
+          input.file_path?.trim() || getSnippet(context.sessionId, input.snippet_id.trim())?.filePath || ""
+        ),
+        async () => {
+          const snippetId = input.snippet_id.trim();
+          const snippet = getSnippet(context.sessionId, snippetId);
 
-      let filePath = input.file_path?.trim() ?? "";
-      if (!snippet) {
-        return {
-          ok: false,
-          name: "edit",
-          error: `Unknown snippet_id: ${snippetId}`,
-        };
-      }
-
-      if (!filePath) {
-        filePath = snippet.filePath;
-      }
-
-      filePath = normalizeFilePath(filePath);
-      if (!isAbsoluteFilePath(filePath)) {
-        return {
-          ok: false,
-          name: "edit",
-          error: "file_path must be an absolute path.",
-        };
-      }
-
-      if (snippet.filePath !== filePath) {
-        return {
-          ok: false,
-          name: "edit",
-          error: "snippet_id does not belong to the provided file_path.",
-        };
-      }
-
-      if (input.old_string === input.new_string) {
-        return {
-          ok: false,
-          name: "edit",
-          error: "new_string must differ from old_string.",
-        };
-      }
-
-      if (!fs.existsSync(filePath)) {
-        return {
-          ok: false,
-          name: "edit",
-          error: `File not found: ${filePath}`,
-        };
-      }
-
-      let stat: fs.Stats;
-      try {
-        stat = fs.statSync(filePath);
-      } catch (error) {
-        context.signal?.throwIfAborted();
-        const message = error instanceof Error ? error.message : String(error);
-        return {
-          ok: false,
-          name: "edit",
-          error: `Failed to stat file: ${message}`,
-        };
-      }
-
-      if (stat.isDirectory()) {
-        return {
-          ok: false,
-          name: "edit",
-          error: "file_path points to a directory.",
-        };
-      }
-
-      const fileState = getFileState(context.sessionId, filePath);
-      if (!fileState) {
-        return {
-          ok: false,
-          name: "edit",
-          error: "Must read file before editing.",
-        };
-      }
-
-      if (hasFileChangedSinceState(filePath, fileState)) {
-        return {
-          ok: false,
-          name: "edit",
-          error: "File has been modified since read. Read it again before editing.",
-        };
-      }
-
-      try {
-        const metadata = readTextFileWithMetadata(filePath);
-        const raw = metadata.content;
-        const oldString = input.old_string;
-        const newString = input.new_string;
-        const replaceAll = input.replace_all ?? false;
-        const lineIndex = buildLineIndex(raw);
-        const scope = buildSearchScope(filePath, raw, lineIndex, snippet);
-        let matches: MatchOccurrence[] = [];
-        let matchedVia: "exact" | "empty_file" | "line_leading_tab_correction" | "llm_escape_correction" = "exact";
-        let replacementOldString = oldString;
-        let replacementNewString = newString;
-
-        if (oldString === "") {
-          if (raw !== "") {
+          let filePath = input.file_path?.trim() ?? "";
+          if (!snippet) {
             return {
               ok: false,
               name: "edit",
-              error: "old_string must not be empty unless the file is empty.",
-              metadata: {
-                scope: formatScopeMetadata(scope),
-              },
+              error: `Unknown snippet_id: ${snippetId}`,
             };
           }
-          matches = [
-            {
-              startOffset: 0,
-              endOffset: 0,
-              startLine: 1,
-              endLine: 1,
-            },
-          ];
-          matchedVia = "empty_file";
-        } else {
-          matches = findOccurrences(raw, oldString, scope);
-        }
 
-        if (matches.length === 0) {
-          const tabStrippedOldString = stripReadResultLineTabs(oldString);
-          if (tabStrippedOldString !== oldString) {
-            const tabStrippedMatches = findOccurrences(raw, tabStrippedOldString, scope);
-            if (tabStrippedMatches.length === 1) {
-              matches = tabStrippedMatches;
-              matchedVia = "line_leading_tab_correction";
-              replacementOldString = tabStrippedOldString;
-              replacementNewString = stripReadResultLineTabs(newString);
-            }
+          if (!filePath) {
+            filePath = snippet.filePath;
           }
-        }
 
-        if (matches.length === 0) {
-          const looseEscapeMatches = findLooseEscapeMatches(raw, oldString, scope);
-          if (looseEscapeMatches.length === 1 && looseEscapeMatches[0]?.score === 1) {
-            const correctedStrings = await correctEscapedStringsWithLLM(
-              raw.slice(
-                Math.min(scope.startOffset, looseEscapeMatches[0].startOffset),
-                Math.max(scope.endOffset, looseEscapeMatches[0].endOffset)
-              ),
-              oldString,
-              newString,
-              looseEscapeMatches[0].text,
-              context
+          filePath = normalizeFilePath(filePath);
+          if (!isAbsoluteFilePath(filePath)) {
+            return {
+              ok: false,
+              name: "edit",
+              error: "file_path must be an absolute path.",
+            };
+          }
+
+          if (snippet.filePath !== filePath) {
+            return {
+              ok: false,
+              name: "edit",
+              error: "snippet_id does not belong to the provided file_path.",
+            };
+          }
+
+          if (input.old_string === input.new_string) {
+            return {
+              ok: false,
+              name: "edit",
+              error: "new_string must differ from old_string.",
+            };
+          }
+
+          if (!fs.existsSync(filePath)) {
+            return {
+              ok: false,
+              name: "edit",
+              error: `File not found: ${filePath}`,
+            };
+          }
+
+          let stat: fs.Stats;
+          try {
+            stat = fs.statSync(filePath);
+          } catch (error) {
+            context.signal?.throwIfAborted();
+            const message = error instanceof Error ? error.message : String(error);
+            return {
+              ok: false,
+              name: "edit",
+              error: `Failed to stat file: ${message}`,
+            };
+          }
+
+          if (stat.isDirectory()) {
+            return {
+              ok: false,
+              name: "edit",
+              error: "file_path points to a directory.",
+            };
+          }
+
+          const fileState = getFileState(context.sessionId, filePath);
+          if (!fileState) {
+            return {
+              ok: false,
+              name: "edit",
+              error: "Must read file before editing.",
+            };
+          }
+
+          if (hasFileChangedSinceState(filePath, fileState)) {
+            return {
+              ok: false,
+              name: "edit",
+              error: "File has been modified since read. Read it again before editing.",
+            };
+          }
+
+          try {
+            const metadata = readTextFileWithMetadata(filePath);
+            const raw = metadata.content;
+            const oldString = input.old_string;
+            const newString = input.new_string;
+            const replaceAll = input.replace_all ?? false;
+            const lineIndex = buildLineIndex(raw);
+            const scope = buildSearchScope(filePath, raw, lineIndex, snippet);
+            let matches: MatchOccurrence[] = [];
+            let matchedVia: "exact" | "empty_file" | "line_leading_tab_correction" | "llm_escape_correction" = "exact";
+            let replacementOldString = oldString;
+            let replacementNewString = newString;
+
+            if (oldString === "") {
+              if (raw !== "") {
+                return {
+                  ok: false,
+                  name: "edit",
+                  error: "old_string must not be empty unless the file is empty.",
+                  metadata: {
+                    scope: formatScopeMetadata(scope),
+                  },
+                };
+              }
+              matches = [
+                {
+                  startOffset: 0,
+                  endOffset: 0,
+                  startLine: 1,
+                  endLine: 1,
+                },
+              ];
+              matchedVia = "empty_file";
+            } else {
+              matches = findOccurrences(raw, oldString, scope);
+            }
+
+            if (matches.length === 0) {
+              const tabStrippedOldString = stripReadResultLineTabs(oldString);
+              if (tabStrippedOldString !== oldString) {
+                const tabStrippedMatches = findOccurrences(raw, tabStrippedOldString, scope);
+                if (tabStrippedMatches.length === 1) {
+                  matches = tabStrippedMatches;
+                  matchedVia = "line_leading_tab_correction";
+                  replacementOldString = tabStrippedOldString;
+                  replacementNewString = stripReadResultLineTabs(newString);
+                }
+              }
+            }
+
+            if (matches.length === 0) {
+              const looseEscapeMatches = findLooseEscapeMatches(raw, oldString, scope);
+              if (looseEscapeMatches.length === 1 && looseEscapeMatches[0]?.score === 1) {
+                const correctedStrings = await correctEscapedStringsWithLLM(
+                  raw.slice(
+                    Math.min(scope.startOffset, looseEscapeMatches[0].startOffset),
+                    Math.max(scope.endOffset, looseEscapeMatches[0].endOffset)
+                  ),
+                  oldString,
+                  newString,
+                  looseEscapeMatches[0].text,
+                  context
+                );
+
+                if (correctedStrings) {
+                  matches = [looseEscapeMatches[0]];
+                  matchedVia = "llm_escape_correction";
+                  replacementOldString = correctedStrings.oldString;
+                  replacementNewString = correctedStrings.newString;
+                }
+              }
+            }
+
+            if (matches.length === 0) {
+              if (snippet && hasSnippetOutdatedFileVersion(context.sessionId, snippet)) {
+                return {
+                  ok: false,
+                  name: "edit",
+                  error: OUTDATED_SNIPPET_NOT_FOUND_ERROR,
+                  metadata: {
+                    scope: formatScopeMetadata(scope),
+                  },
+                };
+              }
+
+              const notFoundReason = await inferOldStringNotFoundReasonWithLLM(
+                raw,
+                lineIndex,
+                scope,
+                oldString,
+                newString,
+                context
+              );
+              return {
+                ok: false,
+                name: "edit",
+                error: notFoundReason
+                  ? `old_string not found in file. ${notFoundReason}`
+                  : "old_string not found in file.",
+                metadata: {
+                  scope: formatScopeMetadata(scope),
+                },
+              };
+            }
+
+            if (!replaceAll && matches.length > 1) {
+              return {
+                ok: false,
+                name: "edit",
+                error: "old_string is not unique; use snippet_id, replace_all, or provide more context.",
+                metadata: {
+                  match_count: matches.length,
+                  scope: formatScopeMetadata(scope),
+                  candidates: buildCandidateMetadata(context.sessionId, filePath, raw, matches),
+                },
+              };
+            }
+
+            const expectedOccurrences = input.expected_occurrences ?? null;
+            const replaceAllGuardError = validateReplaceAllGuard({
+              replaceAll,
+              matchCount: matches.length,
+              oldString: replacementOldString,
+              expectedOccurrences,
+            });
+            if (replaceAllGuardError) {
+              return {
+                ok: false,
+                name: "edit",
+                error: replaceAllGuardError,
+                metadata: {
+                  match_count: matches.length,
+                  scope: formatScopeMetadata(scope),
+                  candidates: buildCandidateMetadata(context.sessionId, filePath, raw, matches),
+                },
+              };
+            }
+
+            const updated = applyReplacement(raw, replacementOldString, replacementNewString, matches, replaceAll);
+            const diff = buildFileDiff(filePath, raw, updated);
+            context.signal?.throwIfAborted();
+            // The permission check ran a moment ago; a background command could have swapped in a symlink since.
+            const swapped =
+              context.sandbox?.enabled && detectSandboxSupport().available
+                ? sandboxWriteViolation(context.projectRoot, filePath)
+                : null;
+            if (swapped) {
+              return { ok: false, name: "edit", error: `Refused: ${swapped}. Write to the real path instead.` };
+            }
+            context.onBeforeFileMutation?.(filePath);
+            context.signal?.throwIfAborted();
+            writeTextFile(filePath, updated, metadata.encoding, metadata.lineEndings);
+            context.onAfterFileMutation?.(filePath);
+            noteFileToolWrite(filePath);
+            const freshMetadata = readTextFileWithMetadata(filePath);
+            recordFileState(
+              context.sessionId,
+              {
+                filePath,
+                content: freshMetadata.content,
+                timestamp: freshMetadata.timestamp,
+                encoding: freshMetadata.encoding,
+                lineEndings: freshMetadata.lineEndings,
+              },
+              { incrementVersion: true }
             );
-
-            if (correctedStrings) {
-              matches = [looseEscapeMatches[0]];
-              matchedVia = "llm_escape_correction";
-              replacementOldString = correctedStrings.oldString;
-              replacementNewString = correctedStrings.newString;
-            }
-          }
-        }
-
-        if (matches.length === 0) {
-          if (snippet && hasSnippetOutdatedFileVersion(context.sessionId, snippet)) {
+            const replacedCount = replaceAll ? matches.length : 1;
             return {
-              ok: false,
+              ok: true,
               name: "edit",
-              error: OUTDATED_SNIPPET_NOT_FOUND_ERROR,
+              output: `Replaced ${replacedCount} occurrence(s) in ${filePath}.`,
               metadata: {
+                file_path: filePath,
+                replaced_count: replacedCount,
+                matched_via: matchedVia,
+                cache_refreshed: true,
+                read_scope_type: snippet.scopeType,
+                encoding: freshMetadata.encoding,
+                line_endings: freshMetadata.lineEndings,
+                diff_preview: diff.preview,
+                diff_details: diff.details,
                 scope: formatScopeMetadata(scope),
               },
             };
+          } catch (error) {
+            context.signal?.throwIfAborted();
+            const message = error instanceof Error ? error.message : String(error);
+            return {
+              ok: false,
+              name: "edit",
+              error: message,
+            };
           }
-
-          const notFoundReason = await inferOldStringNotFoundReasonWithLLM(
-            raw,
-            lineIndex,
-            scope,
-            oldString,
-            newString,
-            context
-          );
-          return {
-            ok: false,
-            name: "edit",
-            error: notFoundReason ? `old_string not found in file. ${notFoundReason}` : "old_string not found in file.",
-            metadata: {
-              scope: formatScopeMetadata(scope),
-            },
-          };
         }
-
-        if (!replaceAll && matches.length > 1) {
-          return {
-            ok: false,
-            name: "edit",
-            error: "old_string is not unique; use snippet_id, replace_all, or provide more context.",
-            metadata: {
-              match_count: matches.length,
-              scope: formatScopeMetadata(scope),
-              candidates: buildCandidateMetadata(context.sessionId, filePath, raw, matches),
-            },
-          };
-        }
-
-        const expectedOccurrences = input.expected_occurrences ?? null;
-        const replaceAllGuardError = validateReplaceAllGuard({
-          replaceAll,
-          matchCount: matches.length,
-          oldString: replacementOldString,
-          expectedOccurrences,
-        });
-        if (replaceAllGuardError) {
-          return {
-            ok: false,
-            name: "edit",
-            error: replaceAllGuardError,
-            metadata: {
-              match_count: matches.length,
-              scope: formatScopeMetadata(scope),
-              candidates: buildCandidateMetadata(context.sessionId, filePath, raw, matches),
-            },
-          };
-        }
-
-        const updated = applyReplacement(raw, replacementOldString, replacementNewString, matches, replaceAll);
-        const diff = buildFileDiff(filePath, raw, updated);
-        context.signal?.throwIfAborted();
-        // The permission check ran a moment ago; a background command could have swapped in a symlink since.
-        const swapped =
-          context.sandbox?.enabled && detectSandboxSupport().available
-            ? sandboxWriteViolation(context.projectRoot, filePath)
-            : null;
-        if (swapped) {
-          return { ok: false, name: "edit", error: `Refused: ${swapped}. Write to the real path instead.` };
-        }
-        context.onBeforeFileMutation?.(filePath);
-        context.signal?.throwIfAborted();
-        writeTextFile(filePath, updated, metadata.encoding, metadata.lineEndings);
-        context.onAfterFileMutation?.(filePath);
-        noteFileToolWrite(filePath);
-        const freshMetadata = readTextFileWithMetadata(filePath);
-        recordFileState(
-          context.sessionId,
-          {
-            filePath,
-            content: freshMetadata.content,
-            timestamp: freshMetadata.timestamp,
-            encoding: freshMetadata.encoding,
-            lineEndings: freshMetadata.lineEndings,
-          },
-          { incrementVersion: true }
-        );
-        const replacedCount = replaceAll ? matches.length : 1;
-        return {
-          ok: true,
-          name: "edit",
-          output: `Replaced ${replacedCount} occurrence(s) in ${filePath}.`,
-          metadata: {
-            file_path: filePath,
-            replaced_count: replacedCount,
-            matched_via: matchedVia,
-            cache_refreshed: true,
-            read_scope_type: snippet.scopeType,
-            encoding: freshMetadata.encoding,
-            line_endings: freshMetadata.lineEndings,
-            diff_preview: diff.preview,
-            diff_details: diff.details,
-            scope: formatScopeMetadata(scope),
-          },
-        };
-      } catch (error) {
-        context.signal?.throwIfAborted();
-        const message = error instanceof Error ? error.message : String(error);
-        return {
-          ok: false,
-          name: "edit",
-          error: message,
-        };
-      }
-    },
+      ),
     {
       preprocess: (rawInput) => {
         const nextInput = { ...rawInput };

@@ -64,6 +64,10 @@ field-weighted BM25 ranking of OpenCode's tool search
 (https://github.com/anomalyco/opencode, packages/codemode/src/codemode/tool-runtime.ts),
 licensed under the MIT License.
 
+The lock per file of the write and edit tools (packages/core/src/common/file-lock.ts)
+adapts OpenCode's KeyedMutex (packages/core/src/effect/keyed-mutex.ts), licensed
+under the MIT License.
+
 -------------------------------------------------------------------------------
 
 The instructions for subagents that edit ("work" mode, in

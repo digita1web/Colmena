@@ -20,6 +20,7 @@ import {
   recordFileState,
 } from "../common/state";
 import { detectSandboxSupport, noteFileToolWrite, sandboxWriteViolation } from "../common/sandbox";
+import { withFileLock } from "../common/file-lock";
 
 const writeSchema = z.strictObject({
   file_path: z.string().min(1, "file_path is required."),
@@ -45,137 +46,139 @@ export async function handleWriteTool(
     writeSchema,
     args,
     context,
-    async (input) => {
-      const filePath = normalizeFilePath(input.file_path);
-      if (!isAbsoluteFilePath(filePath)) {
-        return {
-          ok: false,
-          name: "write",
-          error: "file_path must be an absolute path.",
-        };
-      }
+    async (input) =>
+      // One write or edit at a time per file, from the agent or a subagent (common/file-lock.ts).
+      withFileLock(normalizeFilePath(input.file_path), async () => {
+        const filePath = normalizeFilePath(input.file_path);
+        if (!isAbsoluteFilePath(filePath)) {
+          return {
+            ok: false,
+            name: "write",
+            error: "file_path must be an absolute path.",
+          };
+        }
 
-      const existingFile = fs.existsSync(filePath);
-      if (existingFile) {
-        let stat: fs.Stats;
+        const existingFile = fs.existsSync(filePath);
+        if (existingFile) {
+          let stat: fs.Stats;
+          try {
+            stat = fs.statSync(filePath);
+          } catch (error) {
+            context.signal?.throwIfAborted();
+            const message = error instanceof Error ? error.message : String(error);
+            return {
+              ok: false,
+              name: "write",
+              error: `Failed to stat file: ${message}`,
+            };
+          }
+
+          if (stat.isDirectory()) {
+            return {
+              ok: false,
+              name: "write",
+              error: "file_path points to a directory.",
+            };
+          }
+
+          if (stat.size > 0) {
+            const fileState = getFileState(context.sessionId, filePath);
+            if (!fileState || !isFullFileView(fileState)) {
+              return {
+                ok: false,
+                name: "write",
+                error: "Must read the full existing file before writing.",
+              };
+            }
+
+            if (hasFileChangedSinceState(filePath, fileState)) {
+              return {
+                ok: false,
+                name: "write",
+                error: "File has been modified since read. Read it again before writing.",
+              };
+            }
+          }
+        }
+
+        const normalizedContent = normalizeContent(input.content);
+
         try {
-          stat = fs.statSync(filePath);
+          ensureParentDirectory(filePath);
+
+          const existingMetadata = existingFile ? readTextFileWithMetadata(filePath) : null;
+          const encoding = existingMetadata?.encoding ?? "utf8";
+          const lineEndings = existingMetadata?.lineEndings ?? newFileLineEnding(filePath);
+          const diff = buildFileDiff(filePath, existingMetadata?.content ?? null, normalizedContent);
+          context.signal?.throwIfAborted();
+          // The permission check ran a moment ago; a background command could have swapped in a symlink since.
+          const swapped =
+            context.sandbox?.enabled && detectSandboxSupport().available
+              ? sandboxWriteViolation(context.projectRoot, filePath)
+              : null;
+          if (swapped) {
+            return { ok: false, name: "write", error: `Refused: ${swapped}. Write to the real path instead.` };
+          }
+          context.onBeforeFileMutation?.(filePath);
+          context.signal?.throwIfAborted();
+          const bytes = writeTextFile(filePath, normalizedContent, encoding, lineEndings);
+          context.onAfterFileMutation?.(filePath);
+          noteFileToolWrite(filePath);
+          const freshMetadata = readTextFileWithMetadata(filePath);
+
+          recordFileState(
+            context.sessionId,
+            {
+              filePath,
+              content: freshMetadata.content,
+              timestamp: freshMetadata.timestamp,
+              encoding: freshMetadata.encoding,
+              lineEndings: freshMetadata.lineEndings,
+            },
+            { incrementVersion: true }
+          );
+          const snippet = createFullFileSnippet(
+            context.sessionId,
+            filePath,
+            1,
+            freshMetadata.content.split("\n").length,
+            freshMetadata.content
+          );
+
+          return {
+            ok: true,
+            name: "write",
+            output: existingMetadata ? "Updated file." : "Created file.",
+            metadata: {
+              type: existingMetadata ? "update" : "create",
+              file_path: filePath,
+              bytes,
+              encoding: freshMetadata.encoding,
+              line_endings: freshMetadata.lineEndings,
+              cache_refreshed: true,
+              ...(snippet && {
+                snippet: {
+                  id: snippet.id,
+                  filePath: snippet.filePath,
+                  startLine: snippet.startLine,
+                  endLine: snippet.endLine,
+                },
+              }),
+              diff_preview: diff.preview,
+              diff_details: diff.details,
+              ...repairMetadata,
+            },
+          };
         } catch (error) {
           context.signal?.throwIfAborted();
           const message = error instanceof Error ? error.message : String(error);
           return {
             ok: false,
             name: "write",
-            error: `Failed to stat file: ${message}`,
+            error: message,
           };
         }
-
-        if (stat.isDirectory()) {
-          return {
-            ok: false,
-            name: "write",
-            error: "file_path points to a directory.",
-          };
-        }
-
-        if (stat.size > 0) {
-          const fileState = getFileState(context.sessionId, filePath);
-          if (!fileState || !isFullFileView(fileState)) {
-            return {
-              ok: false,
-              name: "write",
-              error: "Must read the full existing file before writing.",
-            };
-          }
-
-          if (hasFileChangedSinceState(filePath, fileState)) {
-            return {
-              ok: false,
-              name: "write",
-              error: "File has been modified since read. Read it again before writing.",
-            };
-          }
-        }
-      }
-
-      const normalizedContent = normalizeContent(input.content);
-
-      try {
-        ensureParentDirectory(filePath);
-
-        const existingMetadata = existingFile ? readTextFileWithMetadata(filePath) : null;
-        const encoding = existingMetadata?.encoding ?? "utf8";
-        const lineEndings = existingMetadata?.lineEndings ?? newFileLineEnding(filePath);
-        const diff = buildFileDiff(filePath, existingMetadata?.content ?? null, normalizedContent);
-        context.signal?.throwIfAborted();
-        // The permission check ran a moment ago; a background command could have swapped in a symlink since.
-        const swapped =
-          context.sandbox?.enabled && detectSandboxSupport().available
-            ? sandboxWriteViolation(context.projectRoot, filePath)
-            : null;
-        if (swapped) {
-          return { ok: false, name: "write", error: `Refused: ${swapped}. Write to the real path instead.` };
-        }
-        context.onBeforeFileMutation?.(filePath);
-        context.signal?.throwIfAborted();
-        const bytes = writeTextFile(filePath, normalizedContent, encoding, lineEndings);
-        context.onAfterFileMutation?.(filePath);
-        noteFileToolWrite(filePath);
-        const freshMetadata = readTextFileWithMetadata(filePath);
-
-        recordFileState(
-          context.sessionId,
-          {
-            filePath,
-            content: freshMetadata.content,
-            timestamp: freshMetadata.timestamp,
-            encoding: freshMetadata.encoding,
-            lineEndings: freshMetadata.lineEndings,
-          },
-          { incrementVersion: true }
-        );
-        const snippet = createFullFileSnippet(
-          context.sessionId,
-          filePath,
-          1,
-          freshMetadata.content.split("\n").length,
-          freshMetadata.content
-        );
-
-        return {
-          ok: true,
-          name: "write",
-          output: existingMetadata ? "Updated file." : "Created file.",
-          metadata: {
-            type: existingMetadata ? "update" : "create",
-            file_path: filePath,
-            bytes,
-            encoding: freshMetadata.encoding,
-            line_endings: freshMetadata.lineEndings,
-            cache_refreshed: true,
-            ...(snippet && {
-              snippet: {
-                id: snippet.id,
-                filePath: snippet.filePath,
-                startLine: snippet.startLine,
-                endLine: snippet.endLine,
-              },
-            }),
-            diff_preview: diff.preview,
-            diff_details: diff.details,
-            ...repairMetadata,
-          },
-        };
-      } catch (error) {
-        context.signal?.throwIfAborted();
-        const message = error instanceof Error ? error.message : String(error);
-        return {
-          ok: false,
-          name: "write",
-          error: message,
-        };
-      }
-    },
+      }),
     {
       preprocess: (rawInput) => {
         const filePath = typeof rawInput.file_path === "string" ? normalizeFilePath(rawInput.file_path) : "";
