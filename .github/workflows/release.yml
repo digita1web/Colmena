@@ -1,7 +1,7 @@
 name: Release
 
-# Publishing a GitHub release tagged vX.Y.Z checks the code and publishes the CLI to npm and the
-# extension to the VS Code Marketplace and Open VSX. Each store is skipped when its secret is missing.
+# Publicar un release de GitHub con la etiqueta vX.Y.Z revisa el código y publica la CLI en npm y la
+# extensión en el Marketplace de VS Code y en Open VSX. Una tienda sin configurar se salta.
 on:
   release:
     types: [published]
@@ -35,8 +35,8 @@ jobs:
       - run: npm run build
       - run: npm test
 
-  # Pushes test on Linux only (ci.yml): a release is tested on Windows and macOS too before any store
-  # gets it. Nothing here has more than read access.
+  # Los push solo prueban en Linux (ci.yml): una versión se prueba también en Windows y macOS antes de
+  # que la reciba una tienda. Nada aquí tiene más que permiso de lectura.
   check-other-systems:
     name: Node ${{ matrix.node-version }} / ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
@@ -63,8 +63,8 @@ jobs:
       - run: npm run build:vscode
       - run: npm test
 
-  # The package is built in a job without an identity token: npm ci runs the dependencies' install
-  # scripts, and none of them may obtain the token that publishes to npm.
+  # El paquete se arma en un trabajo sin token de identidad: npm ci corre los scripts de instalación de
+  # las dependencias, y ninguno puede obtener el token que publica en npm.
   npm-build:
     name: Build the npm package
     needs: [check, check-other-systems]
@@ -96,25 +96,25 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
-      # Trusted publishing and provenance: npm verifies the package was built by this workflow.
+      # Publicación de confianza y procedencia: npm comprueba que el paquete lo armó este flujo.
       id-token: write
     steps:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
           registry-url: "https://registry.npmjs.org"
-      # npm stage needs npm 11.15.0 or later; trusted publishing, 11.5.1. No install scripts run here.
+      # npm stage necesita npm 11.15.0 o posterior; la publicación de confianza, 11.5.1. Aquí no corre ningún script de instalación.
       - run: npm install --global --ignore-scripts npm@11.21.3
       - uses: actions/download-artifact@v4
         with:
           name: npm-package
           path: dist
-      # The trusted publisher on npm may only stage: the version waits until a maintainer approves it
-      # on npmjs.com with 2FA, so a compromised workflow cannot release on its own.
+      # El publicador de confianza de npm solo puede dejar la versión en espera: queda pendiente hasta que
+      # un mantenedor la aprueba en npmjs.com con 2FA, así un flujo comprometido no puede publicar solo.
       - name: Stage @digita1web/colmena for approval
         working-directory: dist
         env:
-          # Only for the first release, before trusted publishing is configured on npm; see docs/publicar.md.
+          # Solo para la primera versión, antes de configurar la publicación de confianza en npm; ver docs/publicar.md.
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
           npm_config_ignore_scripts: "true"
         run: |
@@ -142,8 +142,8 @@ jobs:
           path: packages/vscode-ide-companion/colmena-*.vsix
           if-no-files-found: error
 
-  # The .vsix goes on the GitHub release too, for people who install it by hand. This job can write to
-  # the release but gets no identity token, and it installs nothing.
+  # El .vsix también va al release de GitHub, para quien lo instala a mano. Este trabajo puede escribir en
+  # el release pero no recibe token de identidad, y no instala nada.
   vscode-attach:
     name: Attach the extension to the release
     needs: vscode-build
@@ -161,8 +161,8 @@ jobs:
           TAG: ${{ github.event.release.tag_name }}
         run: gh release upload "$TAG" colmena-*.vsix --clobber --repo "$GITHUB_REPOSITORY"
 
-  # Publishing runs apart from the build: only this job may request an identity token, and it installs
-  # nothing but the publishing tools, so no dependency install script can obtain the token.
+  # La publicación corre aparte del armado: solo este trabajo puede pedir un token de identidad, y no
+  # instala más que las herramientas de publicación, así ningún script de una dependencia obtiene el token.
   vscode-publish:
     name: Publish the VS Code extension
     needs: vscode-build
@@ -178,9 +178,9 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: vsix
-      # Trusted publishing on both stores: no key is stored. Each store publishes only once its
-      # trusted publisher is set up and the matching repository variable is "true" (docs/publicar.md).
-      # The publishing tools are fetched without running install scripts: this job holds the token.
+      # Publicación de confianza en las dos tiendas: no se guarda ninguna clave. Cada tienda publica solo
+      # cuando su publicador de confianza está configurado y la variable del repositorio vale "true"
+      # (docs/publicar.md). Las herramientas se descargan sin correr scripts: este trabajo tiene el token.
       - name: VS Code Marketplace
         if: vars.MARKETPLACE_TRUSTED_PUBLISHING == 'true'
         env:

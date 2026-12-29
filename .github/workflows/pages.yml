@@ -1,6 +1,6 @@
 name: Pages
 
-# Publishes the landing page in site/ to https://digita1web.github.io/Colmena/ whenever it changes on main.
+# Publica la página de site/ en https://digita1web.github.io/Colmena/ cada vez que cambia en main.
 on:
   push:
     branches: [main]

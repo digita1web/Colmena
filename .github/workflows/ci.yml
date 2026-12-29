@@ -1,9 +1,9 @@
 name: CI
 
-# A push tests on Linux only (Node 22 and 24): quick, and where Colmena is developed. Pull requests and a
-# manual run test on Linux, Windows and macOS, and so does every release before it reaches the stores
-# (release.yml). Branches only: a release tag is not tested twice. Documentation and the website alone
-# do not run anything.
+# Un push prueba solo en Linux (Node 22 y 24): es rápido y es donde se desarrolla Colmena. Los pull
+# requests y una ejecución manual prueban en Linux, Windows y macOS, igual que cada versión antes de
+# llegar a las tiendas (release.yml). Solo ramas: una etiqueta de versión no se prueba dos veces. Los
+# cambios que solo tocan la documentación o la web no corren nada.
 on:
   push:
     branches: ["**"]
@@ -13,7 +13,7 @@ on:
     paths-ignore: ["**/*.md", "docs/**", "site/**"]
   workflow_dispatch:
 
-# The workflow only reads the repository; nothing it runs can write to it.
+# El flujo solo lee el repositorio; nada de lo que corre puede escribir en él.
 permissions:
   contents: read
 
@@ -30,8 +30,8 @@ jobs:
         node-version:
           - "22"
           - "24"
-        # GitHub's macOS runners are scarce: the macOS / Node 22 job was cancelled for capacity on most
-        # runs and turned the whole workflow red. Node 22 stays covered on Linux and Windows.
+        # Las máquinas macOS de GitHub escasean: el trabajo macOS / Node 22 se cancelaba por falta de
+        # capacidad casi siempre y dejaba todo el flujo en rojo. Node 22 sigue probado en Linux y Windows.
         exclude:
           - os: macos-latest
             node-version: "22"
