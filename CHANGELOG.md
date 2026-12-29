@@ -1,6 +1,6 @@
 # Cambios
 
-## 0.9.8 (sin publicar)
+## 0.9.8 (29 de diciembre de 2026)
 
 Esta versión trae subagentes que editan y una página de ajustes en VS Code. Las dos se construyeron sobre lo que ya hacen otros: las reglas para delegar vienen de Codex, el candado por archivo de OpenCode, la copia de cada subagente de Gemini CLI y la página de ajustes de Cline y Roo Code. Antes de publicarla pasó por una revisión adversarial y por el banco de pruebas.
 
