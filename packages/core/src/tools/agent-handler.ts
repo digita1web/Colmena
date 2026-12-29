@@ -30,6 +30,7 @@ export async function handleAgentTool(
       // A custom agent explores and answers like the explore subagent, with its own instructions.
       mode: (input.mode ?? "explore") as (typeof SUBAGENT_MODES)[number],
       ...(input.agent ? { agent: input.agent } : {}),
+      toolCallId: toolContext.toolCall.id,
     };
     let foregroundNote = "";
     if (input.run_in_background && toolContext.onStartBackgroundSubagent) {

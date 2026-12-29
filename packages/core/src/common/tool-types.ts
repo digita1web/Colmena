@@ -83,6 +83,11 @@ export type SubagentRequest = {
   agent?: string;
   /** Runs while the agent keeps working; the answer arrives as a message. */
   background?: boolean;
+  /**
+   * The Agent tool call that started it. A "work" subagent that needs the user's permission pauses,
+   * and the same call resumes it once the user answers (SessionManager.runSubagent).
+   */
+  toolCallId?: string;
 };
 
 /** Result of asking for a background subagent: its id, or why it cannot run in the background. */

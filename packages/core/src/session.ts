@@ -180,6 +180,8 @@ import {
   SUBAGENT_MAX_ITERATIONS,
   formatSubagentOutput,
   readOnlyPermissions,
+  bridgedPermissionRequest,
+  forwardPermissionReply,
   subagentEdits,
   subagentInstructions,
   subagentModel,
@@ -646,6 +648,11 @@ export type SessionManagerOptions = {
    */
   subagentCanEdit?: boolean;
   /**
+   * A "work" subagent in the foreground: what needs the user's permission pauses it instead of being
+   * refused, and the parent session asks the user (SessionManager.runSubagent).
+   */
+  bridgePermissions?: boolean;
+  /**
    * The parent session's own bookkeeping for a "work" subagent's edits, so its checks, its quality
    * report and /undo see them as the agent's.
    */
@@ -790,6 +797,7 @@ export class SessionManager {
     this.guardCommand = options.guardCommand;
     this.subagentCanEdit = options.isSubagent === true && options.subagentCanEdit === true;
     this.onSubagentEdit = this.subagentCanEdit ? options.onSubagentEdit : undefined;
+    this.bridgePermissions = this.subagentCanEdit && options.bridgePermissions === true;
     this.maxIterations = options.maxIterations;
     this.loadSharp = options.loadSharp;
     this.toolExecutor = new ToolExecutor(this.projectRoot, this.createOpenAIClient, this.mcpManager, options.loadSharp);
@@ -903,6 +911,7 @@ export class SessionManager {
     this.titleControllers.clear();
     this.killLiveProcesses();
     for (const sessionId of [...this.backgroundAgentControllers.keys()]) this.stopBackgroundAgents(sessionId);
+    this.dropPausedWorkers();
     // Background commands die with Colmena; what they left in the project is checked now.
     if (!this.isSubagent) inspectUnfinishedBackgroundCommands();
     this.sessionPermissionAllows.clear();
@@ -928,6 +937,20 @@ export class SessionManager {
   private readonly guardCommand?: <T>(run: () => Promise<T>) => Promise<T>;
   private readonly subagentCanEdit: boolean;
   private readonly onSubagentEdit?: SessionManagerOptions["onSubagentEdit"];
+  private readonly bridgePermissions: boolean;
+  /**
+   * "work" subagents paused on a permission request, by the Agent tool call that started them. The
+   * parent's turn waits in ask_permission; the user's answer resumes that call, which resumes them.
+   */
+  private readonly pausedWorkers = new Map<
+    string,
+    {
+      sessionId: string;
+      reply?: PermissionReply;
+      resume: (reply: PermissionReply) => Promise<ToolExecutionResult>;
+      dispose: () => void;
+    }
+  >();
   /** In a "work" subagent: tool calls that would need the user's permission, refused instead of asked. */
   private readonly refusedForPermission = new Map<string, string[]>();
   private readonly maxIterations?: number;
@@ -2448,7 +2471,7 @@ ${agentInstructions}
       sandboxActive: this.sandboxPolicy() !== undefined && detectSandboxSupport().available,
     });
     const answeredIds = new Set(replies.map((reply) => reply.toolCallId));
-    if (this.subagentCanEdit) {
+    if (this.subagentCanEdit && !this.bridgePermissions) {
       // Nobody can answer a subagent's question: what needs permission is refused when it runs.
       for (const request of plan.askPermissions) this.refusedForPermission.set(request.toolCallId, request.scopes);
       return { ...plan, askPermissions: [] };
@@ -2512,6 +2535,9 @@ ${agentInstructions}
         if (permissionPrompt) {
           this.applyPermissionGrants(sessionId, permissionPrompt);
           this.setPromptPlanMode(sessionId, permissionPrompt);
+        } else {
+          // New input supersedes the unfinished tool calls: a subagent paused on one never resumes.
+          this.dropPausedWorkers(sessionId);
         }
         // New instructions supersede unfinished tool calls. Only explicit continuation or
         // permission replies may resume those calls before accepting more input.
@@ -2641,11 +2667,24 @@ ${agentInstructions}
           const toolAppendResult = await this.appendToolMessages(sessionId, pendingToolCallMessage.toolCalls, {
             permissionOverrides: permissionPrompt?.permissions,
             messagePermissions: plan.permissions,
+            permissionReply: permissionPrompt,
           });
           await this.appendDeferredPermissionPrompt(sessionId, permissionPrompt, sessionController);
           // Permission replies are one-shot: do not reuse decisions or append the deferred user prompt again on later tool-call batches.
           permissionPrompt = undefined;
           if (this.isInterrupted(sessionId)) {
+            return;
+          }
+          if (toolAppendResult.askPermissions?.length) {
+            // A "work" subagent asks through this session's turn, as the agent's own tools do.
+            this.updateSessionEntry(sessionId, (entry) => ({
+              ...entry,
+              status: "ask_permission",
+              failReason: null,
+              askPermissions: toolAppendResult.askPermissions,
+              toolCalls: pendingToolCallMessage.toolCalls,
+              updateTime: new Date().toISOString(),
+            }));
             return;
           }
           if (
@@ -2772,6 +2811,24 @@ ${agentInstructions}
             messagePermissions: permissionPlan?.permissions,
           });
           waitingForUser = toolAppendResult.waitingForUser;
+          if (toolAppendResult.askPermissions?.length && !this.isInterrupted(sessionId)) {
+            // A "work" subagent asks through this session's turn, as the agent's own tools do.
+            this.updateSessionEntry(sessionId, (entry) => ({
+              ...entry,
+              assistantReply: content,
+              assistantThinking: thinking,
+              assistantRefusal: refusal,
+              toolCalls,
+              usage: accumulateUsage(entry.usage, responseUsage),
+              usagePerModel: accumulateUsagePerModel(entry.usagePerModel, model, responseUsage),
+              activeTokens: getTotalTokens(responseUsage),
+              status: "ask_permission",
+              failReason: null,
+              askPermissions: toolAppendResult.askPermissions,
+              updateTime: new Date().toISOString(),
+            }));
+            return;
+          }
         }
 
         if (this.isInterrupted(sessionId)) {
@@ -4302,6 +4359,16 @@ ${agentInstructions}
   private stopBackgroundAgents(sessionId: string): void {
     this.backgroundAgentControllers.get(sessionId)?.abort();
     this.backgroundAgentControllers.delete(sessionId);
+    this.dropPausedWorkers(sessionId);
+  }
+
+  /** Stops the "work" subagents waiting for a permission answer: of one session, or all of them. */
+  private dropPausedWorkers(sessionId?: string): void {
+    for (const [toolCallId, paused] of [...this.pausedWorkers]) {
+      if (sessionId !== undefined && paused.sessionId !== sessionId) continue;
+      this.pausedWorkers.delete(toolCallId);
+      paused.dispose();
+    }
   }
 
   /**
@@ -4372,6 +4439,12 @@ ${agentInstructions}
   }
 
   private async runSubagent(sessionId: string, request: SubagentRequest): Promise<ToolExecutionResult> {
+    // The same Agent call again, after the user answered a "work" subagent's permission request.
+    const paused = request.toolCallId ? this.pausedWorkers.get(request.toolCallId) : undefined;
+    if (paused && request.toolCallId) {
+      this.pausedWorkers.delete(request.toolCallId);
+      return paused.resume(paused.reply ?? {});
+    }
     const settings = this.getResolvedSettings();
     const config = settings.subagents ?? DEFAULT_SUBAGENTS;
     if (!config.enabled || this.isSubagent) {
@@ -4395,6 +4468,8 @@ ${agentInstructions}
     let finalMessage: SessionMessage | undefined;
     const editsAtStart = this.reviewStates.get(sessionId)?.edits;
     const edits = custom ? custom.edits : subagentEdits(request.mode);
+    // In the foreground, a worker's permission requests reach the user through this session.
+    const bridge = edits && !request.background && request.toolCallId !== undefined;
     // Whatever a subagent's command changes is put back right after that command. A background
     // subagent runs in a sandbox where the whole project is read-only instead (startBackgroundSubagent
     // checks for one). Each command is guarded on its own, never the whole run: the user may edit
@@ -4450,6 +4525,7 @@ ${agentInstructions}
       ...(edits
         ? {
             subagentCanEdit: true,
+            bridgePermissions: bridge,
             onSubagentEdit: {
               beforeFileMutation: (filePath: string) => {
                 this.captureContentBeforeEdit(sessionId, filePath);
@@ -4463,11 +4539,7 @@ ${agentInstructions}
           }
         : {}),
     });
-    const signal = request.background
-      ? this.backgroundAgentSignal(sessionId)
-      : this.runtimes.get(sessionId)?.controller?.signal;
     const stop = () => child.interruptActiveSession();
-    signal?.addEventListener("abort", stop, { once: true });
     // Tells the user what the subagent's commands changed and Colmena put back.
     const putBack = () => {
       if (undone.length === 0) return;
@@ -4477,74 +4549,101 @@ ${agentInstructions}
         true
       );
     };
-    try {
-      // A reviewer or a debugger gets the diff up front instead of spending requests to find it.
-      const diff =
-        request.mode === "review" || request.mode === "debug"
-          ? collectChangeDiff(this.projectRoot, Object.keys(this.taskEvidence.get(sessionId)?.files ?? {}))
-          : null;
-      await child.handleUserPrompt({
-        text: `${custom ? customSubagentInstructions(custom.name, custom.prompt, custom.edits) : subagentInstructions(request.mode)}\n\n# Task\n\n${request.prompt}${diff ? `\n${reviewDiffSection(diff)}` : ""}`,
-      });
-      signal?.throwIfAborted();
-      const childId = child.getActiveSessionId();
-      const entry = childId ? child.getSession(childId) : null;
-      if (entry?.usage) {
-        this.updateSessionEntry(sessionId, (current) => {
-          const perModel = { ...(current.usagePerModel ?? {}) };
-          for (const [name, usage] of Object.entries(entry.usagePerModel ?? { [model]: entry.usage! }))
-            perModel[name] = accumulateUsage(perModel[name] ?? null, usage)!;
-          return { ...current, usage: accumulateUsage(current.usage, entry.usage), usagePerModel: perModel };
-        });
-      }
-      putBack();
-      const answer = entry?.assistantReply ?? finalMessage?.content ?? "";
-      const undoneNote =
-        undone.length > 0
-          ? `\n\nNote from Colmena: this read-only subagent changed ${undone.length} file(s) (${listFiles(undone.map((change) => change.path))}); the changes were undone.`
-          : "";
-      if (entry?.status !== "completed" || !answer.trim()) {
-        const reason = entry?.failReason ?? (entry ? `ended as ${entry.status}` : "did not start");
+    const label = custom?.name ?? `${request.mode}: ${request.description}`;
+    // Runs the subagent on a prompt: its task, or the user's answer to its permission request. A
+    // worker that stops to ask is kept alive and paused; anything else ends here.
+    const drive = async (prompt: UserPromptContent): Promise<ToolExecutionResult> => {
+      // Taken again on each run: after a pause, the parent's turn has a controller of its own.
+      const signal = request.background
+        ? this.backgroundAgentSignal(sessionId)
+        : this.runtimes.get(sessionId)?.controller?.signal;
+      signal?.addEventListener("abort", stop, { once: true });
+      let keepAlive = false;
+      try {
+        await child.handleUserPrompt(prompt);
+        signal?.throwIfAborted();
+        const childId = child.getActiveSessionId();
+        const entry = childId ? child.getSession(childId) : null;
+        if (bridge && entry?.status === "ask_permission" && entry.askPermissions?.length) {
+          keepAlive = true;
+          const asks = entry.askPermissions;
+          this.pausedWorkers.set(request.toolCallId!, {
+            sessionId,
+            resume: (reply) => drive(forwardPermissionReply(reply, request.toolCallId!, asks)),
+            dispose: () => child.dispose(),
+          });
+          return {
+            ok: true,
+            name: "Agent",
+            output: "",
+            metadata: { awaitingPermission: bridgedPermissionRequest(request.toolCallId!, label, asks) },
+          };
+        }
+        if (entry?.usage) {
+          this.updateSessionEntry(sessionId, (current) => {
+            const perModel = { ...(current.usagePerModel ?? {}) };
+            for (const [name, usage] of Object.entries(entry.usagePerModel ?? { [model]: entry.usage! }))
+              perModel[name] = accumulateUsage(perModel[name] ?? null, usage)!;
+            return { ...current, usage: accumulateUsage(current.usage, entry.usage), usagePerModel: perModel };
+          });
+        }
+        putBack();
+        const answer = entry?.assistantReply ?? finalMessage?.content ?? "";
+        const undoneNote =
+          undone.length > 0
+            ? `\n\nNote from Colmena: this read-only subagent changed ${undone.length} file(s) (${listFiles(undone.map((change) => change.path))}); the changes were undone.`
+            : "";
+        if (entry?.status !== "completed" || !answer.trim()) {
+          const reason = entry?.failReason ?? (entry ? `ended as ${entry.status}` : "did not start");
+          return {
+            ok: false,
+            name: "Agent",
+            error: `The ${custom?.name ?? request.mode} subagent ${reason}.${undoneNote}`,
+            metadata: { model, undone: undone.length },
+          };
+        }
+        const { text, truncated } = formatSubagentOutput(answer);
+        if (request.mode === "review") {
+          const reviewState = this.reviewStates.get(sessionId);
+          // Only what existed when the review started was reviewed: a background review runs while the
+          // agent keeps editing, and those later edits still need one.
+          if (reviewState) reviewState.reviewedAtEdit = editsAtStart ?? reviewState.edits;
+          const evidence = this.taskEvidence.get(sessionId);
+          if (evidence) evidence.review = { automatic: false, model, verdict: reviewVerdict(answer) };
+        }
         return {
-          ok: false,
+          ok: true,
           name: "Agent",
-          error: `The ${custom?.name ?? request.mode} subagent ${reason}.${undoneNote}`,
-          metadata: { model, undone: undone.length },
+          output: `${text}${undoneNote}${
+            edits
+              ? "\n\nNote from Colmena: this subagent's edits are in the project and count as yours. Review them with git diff, and the project's checks must pass after them before you finish."
+              : ""
+          }`,
+          metadata: {
+            mode: request.mode,
+            ...(custom ? { agent: custom.name } : {}),
+            model,
+            subagentSessionId: childId,
+            truncated,
+            undone: undone.length,
+          },
         };
+      } catch (error) {
+        putBack();
+        throw error;
+      } finally {
+        signal?.removeEventListener("abort", stop);
+        if (!keepAlive) child.dispose();
       }
-      const { text, truncated } = formatSubagentOutput(answer);
-      if (request.mode === "review") {
-        const reviewState = this.reviewStates.get(sessionId);
-        // Only what existed when the review started was reviewed: a background review runs while the
-        // agent keeps editing, and those later edits still need one.
-        if (reviewState) reviewState.reviewedAtEdit = editsAtStart ?? reviewState.edits;
-        const evidence = this.taskEvidence.get(sessionId);
-        if (evidence) evidence.review = { automatic: false, model, verdict: reviewVerdict(answer) };
-      }
-      return {
-        ok: true,
-        name: "Agent",
-        output: `${text}${undoneNote}${
-          edits
-            ? "\n\nNote from Colmena: this subagent's edits are in the project and count as yours. Review them with git diff, and the project's checks must pass after them before you finish."
-            : ""
-        }`,
-        metadata: {
-          mode: request.mode,
-          ...(custom ? { agent: custom.name } : {}),
-          model,
-          subagentSessionId: childId,
-          truncated,
-          undone: undone.length,
-        },
-      };
-    } catch (error) {
-      putBack();
-      throw error;
-    } finally {
-      signal?.removeEventListener("abort", stop);
-      child.dispose();
-    }
+    };
+    // A reviewer or a debugger gets the diff up front instead of spending requests to find it.
+    const diff =
+      request.mode === "review" || request.mode === "debug"
+        ? collectChangeDiff(this.projectRoot, Object.keys(this.taskEvidence.get(sessionId)?.files ?? {}))
+        : null;
+    return drive({
+      text: `${custom ? customSubagentInstructions(custom.name, custom.prompt, custom.edits) : subagentInstructions(request.mode)}\n\n# Task\n\n${request.prompt}${diff ? `\n${reviewDiffSection(diff)}` : ""}`,
+    });
   }
 
   /** The guard that undoes a subagent's changes; tests replace it. */
@@ -5479,8 +5578,10 @@ ${agentInstructions}
     options: {
       permissionOverrides?: UserToolPermission[];
       messagePermissions?: MessageToolPermission[];
+      /** The user's whole answer, for a paused "work" subagent's permission request. */
+      permissionReply?: PermissionReply;
     } = {}
-  ): Promise<{ waitingForUser: boolean }> {
+  ): Promise<{ waitingForUser: boolean; askPermissions?: AskPermissionRequest[] }> {
     // A CallTool call runs as the connector tool it names, with the same id: hooks, the interface
     // and execution see the real tool, rewritten the same way as for the permission check.
     toolCalls = toolCalls.map(expandLibraryCall);
@@ -5521,11 +5622,25 @@ ${agentInstructions}
         this.noticeSandboxUnavailable(sessionId);
         this.noticeNetworkUnscoped(sessionId, toolCall);
       }
-      const blockedResult =
-        this.refuseForPermission(toolCall) ??
-        buildPermissionToolExecution(toolCall, options) ??
-        this.blockWritingCommand(toolCall) ??
-        (await this.runPreToolUseHooks(sessionId, toolCall));
+      // An Agent call whose "work" subagent waits for the user's answer: the answer is the subagent's,
+      // so the call itself runs again, without its permission check or hooks, and resumes it.
+      const paused = toolCall.function.name === "Agent" ? this.pausedWorkers.get(toolCall.id) : undefined;
+      if (paused) paused.reply = options.permissionReply ?? { permissions: options.permissionOverrides };
+      const orphaned =
+        !paused &&
+        toolCall.function.name === "Agent" &&
+        options.permissionOverrides?.some((reply) => reply.toolCallId === toolCall.id);
+      const blockedResult = paused
+        ? null
+        : orphaned
+          ? buildSyntheticToolExecution(
+              toolCall,
+              "The subagent stopped while it waited for the user's permission (Colmena was restarted or the subagent was stopped). Start it again if its work is still needed."
+            )
+          : (this.refuseForPermission(toolCall) ??
+            buildPermissionToolExecution(toolCall, options) ??
+            this.blockWritingCommand(toolCall) ??
+            (await this.runPreToolUseHooks(sessionId, toolCall)));
       if (this.isInterrupted(sessionId)) return { waitingForUser: false };
       const commandStartedAt = Date.now();
       const execute = () =>
@@ -5542,6 +5657,14 @@ ${agentInstructions}
           ? await this.guardCommand(execute)
           : await execute();
       if (this.isInterrupted(sessionId)) return { waitingForUser: false };
+      // A "work" subagent stopped to ask: the call stays pending, and the turn asks the user.
+      const awaiting = executions
+        .map((execution) => execution.result.metadata?.awaitingPermission as AskPermissionRequest | undefined)
+        .filter((request): request is AskPermissionRequest => Boolean(request));
+      if (awaiting.length > 0) {
+        for (const followUpMessage of followUpMessages) this.appendSessionMessage(sessionId, followUpMessage);
+        return { waitingForUser, askPermissions: awaiting };
+      }
       if (!blockedResult) {
         for (const execution of executions) await this.runPostToolUseHooks(sessionId, toolCall, execution);
         if (this.isInterrupted(sessionId)) return { waitingForUser: false };

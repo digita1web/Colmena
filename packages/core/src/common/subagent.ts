@@ -3,12 +3,14 @@
  * explore the code, and returns its final answer. A second pair of eyes that has not seen the
  * conversation catches what the first agent talked itself into.
  *
- * Subagents are read-only: a subagent cannot edit files or start subagents of its own, so the parent
- * stays the only author of the change and the gates keep checking it. Reviewing, planning and
+ * Subagents are read-only, except in "work" mode, where one makes a bounded change itself and its edits
+ * are recorded as the parent's, so the gates keep checking them. No subagent starts subagents of its own. Reviewing, planning and
  * debugging run on a stronger model than the main one; exploring stays on the main model.
  */
 import type { PermissionScope, PermissionSettings } from "../settings";
 import { DEFAULT_AUTO_REVIEW, type AutoReviewSettings } from "./auto-review";
+import type { AskPermissionRequest, PermissionReply } from "./permissions";
+import { t } from "./i18n";
 
 export type SubagentMode = "review" | "explore" | "plan" | "debug" | "work";
 
@@ -167,7 +169,7 @@ export function subagentInstructions(mode: SubagentMode): string {
       "You are a subagent started by another Colmena agent to make one bounded code change. You do not see its conversation: everything you know about the task is below.",
       "Edit files directly in the project, but only the files your task names or clearly needs. Other agents may be editing other files at the same time: do not reformat, rename or tidy anything outside your task, and do not revert changes you did not make.",
       "Run the project's checks that cover your change (tests, lint, type check) before you finish, and fix what your change broke.",
-      "You cannot ask the user anything. If an action needs the user's permission, Colmena refuses it: do not retry it or work around it; finish what you can and say in your answer what the other agent must ask the user.",
+      "You cannot ask the user questions. If an action needs the user's permission, Colmena asks the user for you; if it is refused, do not retry it or work around it: finish what you can and say in your answer what was refused.",
       "Do not commit, push or change Git history unless the task says so.",
       "Your final answer is the only thing returned to the other agent: list every file you changed, say which checks you ran and their result, and mention anything left undone. Keep it short.",
     ].join("\n");
@@ -230,4 +232,50 @@ export function formatSubagentOutput(answer: string): { text: string; truncated:
   const text = answer.trim();
   if (text.length <= MAX_SUBAGENT_OUTPUT_CHARS) return { text, truncated: false };
   return { text: `${text.slice(0, MAX_SUBAGENT_OUTPUT_CHARS)}\n…(truncated)`, truncated: true };
+}
+
+/**
+ * A paused "work" subagent's permission requests, shown to the user as one request of the Agent call
+ * that started it: the interface answers per tool call of the parent's turn, and that is the one still
+ * pending. With a single request it keeps its name, command and diff; the subagent is named first, as
+ * Gemini CLI and Claude Code do.
+ */
+export function bridgedPermissionRequest(
+  agentCallId: string,
+  label: string,
+  asks: readonly AskPermissionRequest[]
+): AskPermissionRequest {
+  const prefix = t("subagent.asksPermission", { label });
+  if (asks.length === 1) {
+    const [ask] = asks;
+    return {
+      ...ask!,
+      toolCallId: agentCallId,
+      description: ask!.description ? `${prefix} ${ask!.description}` : prefix,
+    };
+  }
+  return {
+    toolCallId: agentCallId,
+    scopes: [...new Set(asks.flatMap((ask) => ask.scopes))],
+    name: asks.map((ask) => ask.name).join(", "),
+    command: asks.map((ask) => ask.command).join("\n"),
+    description: prefix,
+  };
+}
+
+/**
+ * The user's answer to that request, turned into the subagent's own reply: the same decision for each
+ * of its requests. "Always allow" was already saved by the parent session; for the subagent it is a
+ * grant for the rest of its run.
+ */
+export function forwardPermissionReply(
+  reply: PermissionReply,
+  agentCallId: string,
+  asks: readonly AskPermissionRequest[]
+): PermissionReply {
+  const decision = reply.permissions?.find((item) => item.toolCallId === agentCallId)?.permission ?? "deny";
+  return {
+    permissions: asks.map((ask) => ({ toolCallId: ask.toolCallId, permission: decision })),
+    sessionAllows: decision === "allow" ? [...(reply.sessionAllows ?? []), ...(reply.alwaysAllows ?? [])] : [],
+  };
 }

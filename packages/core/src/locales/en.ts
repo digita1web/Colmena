@@ -470,6 +470,7 @@ export const en = {
     saveFailed: "The quality report could not be saved: {{error}}",
   },
   subagent: {
+    asksPermission: "The subagent “{{label}}” asks for permission:",
     waitingBackground: "Waiting for {{count}} background subagent(s) before finishing.",
     undone: "A read-only subagent changed {{count}} file(s) ({{files}}); Colmena undid the changes.",
   },
