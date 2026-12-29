@@ -1,1 +1,2 @@
+# Revisa y formatea los archivos preparados antes de cada commit.
 npx lint-staged
