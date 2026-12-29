@@ -11,11 +11,13 @@
  *
  * They are read from the project (.colmena/agents, then .claude/agents) and from the user's folder
  * (~/.colmena/agents, ~/.claude/agents); a project agent wins over a user one with the same name, as in
- * Claude Code. They run like the built-in subagents: read-only, whatever a `tools` field says.
+ * Claude Code. They run like the built-in subagents: read-only, whatever a `tools` field says, unless
+ * the front matter says `mode: work`, which makes one edit like a "work" subagent.
  *
  * A project agent is only text the model reads, like AGENTS.md, so it needs no trust to be offered. Its
  * `model` does: before the user trusts the project it is ignored, as a project's own model is, so a
- * cloned repository cannot pick an expensive model to run on the user's account.
+ * cloned repository cannot pick an expensive model to run on the user's account. The same goes for
+ * `mode: work`: a project agent edits only once the user trusts the project.
  */
 import fs from "fs";
 import os from "os";
@@ -26,8 +28,10 @@ import { getProjectConfigDir, getUserConfigDir } from "./paths";
 export type CustomAgent = {
   name: string;
   description: string;
-  /** The model it asks for; null to use the explore subagent's model. */
+  /** The model it asks for; null to use the explore subagent's model (the main model when it edits). */
   model: string | null;
+  /** `mode: work` in its front matter: it edits the project like a "work" subagent. */
+  edits: boolean;
   prompt: string;
   /** Where it was read from, for messages. */
   source: string;
@@ -56,6 +60,7 @@ function readAgent(file: string, fromProject: boolean): CustomAgent | null {
       name,
       description: description.slice(0, MAX_DESCRIPTION_CHARS),
       model,
+      edits: typeof data.mode === "string" && data.mode.trim() === "work",
       prompt: prompt.slice(0, MAX_PROMPT_CHARS),
       source: file,
       fromProject,
@@ -108,7 +113,7 @@ export function loadCustomAgents(
   // Later layers win: the project over the user, .colmena over .claude.
   for (const [dir, fromProject] of layers) {
     for (const agent of agentsIn(dir, fromProject)) {
-      agents.set(agent.name, fromProject && !options.projectTrusted ? { ...agent, model: null } : agent);
+      agents.set(agent.name, fromProject && !options.projectTrusted ? { ...agent, model: null, edits: false } : agent);
     }
   }
   return new Map([...agents.entries()].slice(0, MAX_AGENTS));

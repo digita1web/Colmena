@@ -9,7 +9,7 @@ import { DEFAULT_QUALITY_GATE } from "../common/quality-gate";
 import { detectVerificationChecks, newVerificationCycle, recordCommand, recordEdit } from "../common/verification-gate";
 
 type Reply =
-  | { agent: { mode: "review" | "explore" | "plan" | "debug"; prompt: string } }
+  | { agent: { mode: "review" | "explore" | "plan" | "debug" | "work"; prompt: string; run_in_background?: boolean } }
   | { write: { file: string; content: string } }
   | { content: string };
 /** sideEffect runs inside the subagent, as a command that slipped past its permissions would. */
@@ -17,7 +17,7 @@ type ChildScript = {
   status?: string;
   reply?: string;
   failReason?: string;
-  sideEffect?: (project: string) => void;
+  sideEffect?: (project: string, options: SessionManagerOptions) => void;
   /** Runs while the subagent works but outside any of its commands, as the user editing would. */
   beforeCommand?: (project: string) => void;
 };
@@ -70,7 +70,7 @@ async function fixture(
       handleUserPrompt: async (prompt: { text: string }) => {
         child.beforeCommand?.(project);
         // As one of the subagent's commands: the parent guards each command on its own.
-        const command = async () => child.sideEffect?.(project);
+        const command = async () => child.sideEffect?.(project, options);
         if (options.guardCommand) await options.guardCommand(command);
         else await command();
         run.prompt = prompt.text;
@@ -470,4 +470,61 @@ test("asking for a custom agent that does not exist is a tool error", async (t) 
   await f.manager.activateSession(f.id);
   assert.equal(f.childRuns.length, 0);
   assert.match(f.toolMessages()[0]?.content ?? "", /no custom agent named \\"ghost\\"/);
+});
+
+test("a work subagent edits the project with the user's permissions, and its edits count as the agent's", async (t) => {
+  const parent: { f?: any } = {};
+  let seenDuring: { evidence: boolean; verification: boolean } | undefined;
+  const f = await fixture(
+    t,
+    [{ agent: { mode: "work", prompt: "Add src/added.ts with an add function. Run npm test." } }, { content: "done" }],
+    {
+      reply: "Changed src/added.ts. Ran npm test: 3/3 pass.",
+      // As the subagent's write tool does: the parent's bookkeeping runs around the write.
+      sideEffect: (project, options) => {
+        const file = path.join(project, "src", "added.ts");
+        options.onSubagentEdit?.beforeFileMutation(file);
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, "export const add = (a: number, b: number) => a + b;\n");
+        options.onSubagentEdit?.afterFileMutation(file);
+        const sessionId = parent.f.manager.getActiveSessionId();
+        seenDuring = {
+          evidence: Boolean(parent.f.internal.taskEvidence.get(sessionId)?.files["src/added.ts"]),
+          verification: Boolean(parent.f.internal.verificationCycles.get(sessionId)),
+        };
+      },
+    }
+  );
+  parent.f = f;
+  // A project with checks, so the verification gate has something to require.
+  fs.writeFileSync(path.join(f.project, "package.json"), JSON.stringify({ scripts: { test: "node --test" } }));
+  await f.manager.activateSession(f.id);
+
+  const [run] = f.childRuns;
+  assert.equal(run.options.subagentCanEdit, true);
+  assert.equal(run.options.guardCommand, undefined, "nothing it changes is undone");
+  assert.equal(run.options.nonInteractive, true, "it cannot ask the user anything");
+  assert.equal(run.options.createOpenAIClient().model, "deepseek-flash", "it stays on the main model");
+  const settings = run.options.getResolvedSettings();
+  assert.ok(!settings.permissions?.deny.includes("write-in-cwd"), "the user's permissions, not read-only ones");
+  assert.equal(settings.verificationGate?.enabled, false, "the parent's gate checks its edits");
+  assert.match(run.prompt, /bounded code change/);
+
+  assert.ok(fs.existsSync(path.join(f.project, "src", "added.ts")), "the edit stays");
+  assert.deepEqual(seenDuring, { evidence: true, verification: true }, "recorded in the parent session");
+  assert.ok(
+    f.manager.listSessionMessages(f.id).some((message: SessionMessage) => message.meta?.isVerificationFeedback),
+    "the parent's verification gate asks for the checks after the subagent's edit"
+  );
+  assert.match(f.toolMessages()[0].content ?? "", /count as yours/);
+});
+
+test("a work subagent asked for in the background runs in the foreground for now", async (t) => {
+  const f = await fixture(t, [
+    { agent: { mode: "work", prompt: "Change src/a.ts.", run_in_background: true } },
+    { content: "done" },
+  ]);
+  await f.manager.activateSession(f.id);
+  assert.equal(f.childRuns.length, 1);
+  assert.match(f.toolMessages()[0].content ?? "", /runs in the foreground for now/);
 });

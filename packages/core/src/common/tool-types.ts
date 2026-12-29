@@ -74,11 +74,11 @@ export type ToolExecutionHooks = {
   shouldStop?: () => boolean;
 };
 
-/** What the Agent tool asks for: a read-only subagent with a clean context. */
+/** What the Agent tool asks for: a subagent with a clean context, read-only except in "work" mode. */
 export type SubagentRequest = {
   description: string;
   prompt: string;
-  mode: "review" | "explore" | "plan" | "debug";
+  mode: "review" | "explore" | "plan" | "debug" | "work";
   /** A custom agent by name (.colmena/agents): its own prompt and model, read-only like the others. */
   agent?: string;
   /** Runs while the agent keeps working; the answer arrives as a message. */

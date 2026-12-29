@@ -10,9 +10,14 @@
 import type { PermissionScope, PermissionSettings } from "../settings";
 import { DEFAULT_AUTO_REVIEW, type AutoReviewSettings } from "./auto-review";
 
-export type SubagentMode = "review" | "explore" | "plan" | "debug";
+export type SubagentMode = "review" | "explore" | "plan" | "debug" | "work";
 
-export const SUBAGENT_MODES: readonly SubagentMode[] = ["review", "explore", "plan", "debug"];
+export const SUBAGENT_MODES: readonly SubagentMode[] = ["review", "explore", "plan", "debug", "work"];
+
+/** Modes whose subagent edits the project; every other mode is read-only. */
+export function subagentEdits(mode: SubagentMode): boolean {
+  return mode === "work";
+}
 
 export type SubagentsConfig = {
   enabled?: boolean;
@@ -115,6 +120,8 @@ const DEEPSEEK_STRONG_MODEL = "deepseek-v4-pro";
  */
 export function subagentModel(mode: SubagentMode, mainModel: string, config: ResolvedSubagents): string {
   if (mode === "explore") return config.exploreModel ?? mainModel;
+  // A worker does the same kind of work as the agent, so it stays on its model, as in Codex.
+  if (mode === "work") return mainModel;
   const configured = { review: config.reviewModel, plan: config.planModel, debug: config.debugModel }[mode];
   // Only DeepSeek's own API knows "deepseek-v4-pro"; through OpenRouter ("deepseek/deepseek-chat")
   // the subagent stays on the main model unless one is configured.
@@ -153,6 +160,18 @@ export function readOnlyPermissions(base: Required<PermissionSettings> = NO_PERM
 
 /** Instructions that open every subagent's task. Written for the model, so they stay in English. */
 export function subagentInstructions(mode: SubagentMode): string {
+  if (mode === "work") {
+    // Adapted from Codex's guidance for delegated coding work (codex-rs/core/src/tools/handlers/
+    // multi_agents_spec.rs, Apache-2.0, see NOTICE).
+    return [
+      "You are a subagent started by another Colmena agent to make one bounded code change. You do not see its conversation: everything you know about the task is below.",
+      "Edit files directly in the project, but only the files your task names or clearly needs. Other agents may be editing other files at the same time: do not reformat, rename or tidy anything outside your task, and do not revert changes you did not make.",
+      "Run the project's checks that cover your change (tests, lint, type check) before you finish, and fix what your change broke.",
+      "You cannot ask the user anything. If an action needs the user's permission, Colmena refuses it: do not retry it or work around it; finish what you can and say in your answer what the other agent must ask the user.",
+      "Do not commit, push or change Git history unless the task says so.",
+      "Your final answer is the only thing returned to the other agent: list every file you changed, say which checks you ran and their result, and mention anything left undone. Keep it short.",
+    ].join("\n");
+  }
   const common = [
     "You are a subagent started by another Colmena agent. You do not see its conversation: everything you know about the task is below.",
     "You are read-only: do not edit, create or delete files, and do not change Git history. Inspect with read, git diff, git log, grep and the project's own checks (tests, lint, type check), which you may run.",
@@ -188,7 +207,15 @@ export function subagentInstructions(mode: SubagentMode): string {
 }
 
 /** Instructions for a custom agent: the common read-only rules, then the job its author wrote. */
-export function customSubagentInstructions(name: string, prompt: string): string {
+export function customSubagentInstructions(name: string, prompt: string, edits = false): string {
+  if (edits) {
+    return [
+      subagentInstructions("work"),
+      `You are the "${name}" agent. Your job, as its author describes it:`,
+      "",
+      prompt,
+    ].join("\n");
+  }
   const [common] = subagentInstructions("explore").split("\nYour job:");
   return [common, `You are the "${name}" agent. Your job, as its author describes it:`, "", prompt].join("\n");
 }
