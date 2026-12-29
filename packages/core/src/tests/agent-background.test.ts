@@ -213,7 +213,7 @@ test("a work subagent in the background edits a worktree of its own, and its cha
   assert.ok(projectDuring.startsWith(path.join(f.root, "worktrees")));
   const settings = f.childRuns[0]!.options.getResolvedSettings();
   assert.notEqual(settings.sandbox?.readOnlyProject, true, "its worktree is writable");
-  assert.ok(settings.sandbox?.allowRead?.includes(fs.realpathSync(f.project)), "the repository is readable");
+  assert.ok(settings.sandbox?.allowRead?.includes(fs.realpathSync.native(f.project)), "the repository is readable");
   assert.equal(fs.readFileSync(path.join(f.project, "src", "feature.js"), "utf8"), "export const feature = true;\n");
   assert.equal(fs.readFileSync(path.join(f.project, "src", "a.js"), "utf8"), "line 1\nline 2\nline 3\n");
   assert.match(

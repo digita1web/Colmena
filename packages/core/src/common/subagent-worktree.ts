@@ -60,6 +60,34 @@ function text(result: SpawnSyncReturns<string | Buffer>): string {
   return typeof result.stdout === "string" ? result.stdout : result.stdout.toString("utf8");
 }
 
+/**
+ * Whether any attributes file git reads for this repository assigns a filter (`filter=...`). Only
+ * then does git run a filter driver; one that is merely configured, as Git LFS installs itself
+ * globally, runs for nothing else. Read: every .gitattributes in the repository (tracked or new), the
+ * repository's info/attributes, and the user's own attributes file.
+ */
+function assignsFilters(repoRoot: string): boolean {
+  const files = text(
+    git(repoRoot, ["ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", ":(glob)**/.gitattributes"])
+  )
+    .split("\0")
+    .filter(Boolean)
+    .map((file) => path.join(repoRoot, file));
+  const gitDir = text(git(repoRoot, ["rev-parse", "--git-common-dir"])).trim();
+  if (gitDir) files.push(path.join(path.resolve(repoRoot, gitDir), "info", "attributes"));
+  const configured = text(git(repoRoot, ["config", "--get", "core.attributesFile"])).trim();
+  const home = process.env.HOME ?? process.env.USERPROFILE ?? "";
+  if (configured) files.push(configured.startsWith("~/") ? path.join(home, configured.slice(2)) : configured);
+  files.push(path.join(process.env.XDG_CONFIG_HOME || path.join(home, ".config"), "git", "attributes"));
+  return files.some((file) => {
+    try {
+      return /(^|\s)filter=\S/m.test(fs.readFileSync(file, "utf8"));
+    } catch {
+      return false;
+    }
+  });
+}
+
 /** Creates the worktree, or says why it cannot (not a repository, filters configured, git failed). */
 export function createSubagentWorktree(
   projectRoot: string,
@@ -72,7 +100,7 @@ export function createSubagentWorktree(
   if (git(repoRoot, ["rev-parse", "--verify", "HEAD"]).status !== 0) {
     return { ok: false, reason: "the repository has no commit yet" };
   }
-  if (text(git(repoRoot, ["config", "--get-regexp", "^filter\\."])).trim()) {
+  if (assignsFilters(repoRoot)) {
     return { ok: false, reason: "the repository uses Git filters (such as Git LFS), which Colmena does not run" };
   }
 

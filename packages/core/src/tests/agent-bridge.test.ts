@@ -135,7 +135,7 @@ test("a work subagent's permission request reaches the user through the parent's
 
   await b.parent.replySession(b.id, { permissions: [{ toolCallId: "agent-call", permission: "allow" }] });
 
-  assert.equal(fs.readFileSync(b.file, "utf8"), "export {};\n");
+  assert.equal(fs.readFileSync(b.file, "utf8").replace(/\r\n/g, "\n"), "export {};\n");
   assert.match(b.toolMessage(), /count as yours/);
   assert.equal(b.parent.getSession(b.id)?.status, "completed");
   assert.equal(b.children.length, 1, "the same subagent went on; none was started again");

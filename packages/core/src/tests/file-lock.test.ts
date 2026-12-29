@@ -44,7 +44,7 @@ test("a call that throws releases the lock for the next one", async () => {
 });
 
 test("a link and its target share one key; a new file is keyed by its folder's real path", (t) => {
-  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "colmena-file-lock-")));
+  const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "colmena-file-lock-")));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   fs.writeFileSync(path.join(dir, "target.txt"), "x");
   if (process.platform !== "win32") {

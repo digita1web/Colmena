@@ -120,6 +120,6 @@ test("a work subagent's file edits reach the parent session's bookkeeping, befor
     return { choices: [{ message }] };
   };
   await s.manager.activateSession(s.id);
-  assert.equal(fs.readFileSync(file, "utf8"), "export {};\n");
+  assert.equal(fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n"), "export {};\n");
   assert.deepEqual(seen, ["before added.ts", "after added.ts"]);
 });

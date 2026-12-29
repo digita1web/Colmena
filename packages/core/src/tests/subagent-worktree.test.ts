@@ -119,7 +119,13 @@ test("no worktree outside a repository, in a repository without commits, or with
   fs.mkdirSync(empty);
   git(empty, "init", "-q");
   assert.match((createSubagentWorktree(empty, r.parentDir) as { reason: string }).reason, /no commit/);
+  // A filter that is only configured (Git LFS installs itself globally) runs for nothing: allowed.
   git(r.project, "config", "filter.lfs.clean", "git-lfs clean -- %f");
+  const configuredOnly = createSubagentWorktree(r.project, r.parentDir);
+  assert.ok(configuredOnly.ok);
+  removeSubagentWorktree(configuredOnly.worktree);
+  // One the project assigns to its files would run: refused.
+  fs.writeFileSync(path.join(r.project, ".gitattributes"), "*.bin filter=lfs diff=lfs\n");
   assert.match((createSubagentWorktree(r.project, r.parentDir) as { reason: string }).reason, /filters/);
 });
 
