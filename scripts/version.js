@@ -245,7 +245,7 @@ if (bumpArg === "from-git") {
 // ── Banner ───────────────────────────────────────────────────────────────────
 
 log("=========================================");
-log(`  Deep Code — Bump Version`);
+log(`  Colmena: bump version`);
 log(`  ${currentVersion} → ${version}`);
 log("=========================================\n");
 

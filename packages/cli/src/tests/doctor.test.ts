@@ -130,17 +130,17 @@ test("directory checks and PATH inspection use existing files without creating s
   const f = fixture(t);
   assert.equal(checkWritable(path.join(f.home, "not-created"), "State").status, "PASS");
   assert.equal(fs.existsSync(path.join(f.home, "not-created")), false);
-  const file = path.join(f.home, process.platform === "win32" ? "deepcode.cmd" : "deepcode");
+  const file = path.join(f.home, process.platform === "win32" ? "colmena.cmd" : "colmena");
   fs.writeFileSync(file, "test", { mode: 0o755 });
   assert.equal(checkWritable(file, "State").status, "FAIL");
-  assert.deepEqual(executablePaths("deepcode", { PATH: f.home }), [file]);
+  assert.deepEqual(executablePaths("colmena", { PATH: f.home }), [file]);
 });
 
 test("command runner bounds output and reports missing executables", async () => {
   const result = await runDoctorCommand(process.execPath, ["-e", "process.stdout.write('x'.repeat(100000))"]);
   assert.equal(result.code, 0);
   assert.equal(result.stdout.length, 65536);
-  assert.equal((await runDoctorCommand("deepcode-nonexistent-command", [])).error, "ENOENT");
+  assert.equal((await runDoctorCommand("colmena-nonexistent-command", [])).error, "ENOENT");
 });
 
 test("doctor bootstrap runs with broken settings, no TTY, no npm, and no normal app import", (t) => {

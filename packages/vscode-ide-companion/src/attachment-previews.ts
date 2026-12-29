@@ -5,7 +5,7 @@ import { collectPromptImageUrls } from "./utils.js";
 
 /** Serve only referenced attachments, without changing the options of an open webview. */
 export class AttachmentPreviews implements vscode.Disposable {
-  readonly root = vscode.Uri.from({ scheme: "deepcode-attachment", path: "/images" });
+  readonly root = vscode.Uri.from({ scheme: "colmena-attachment", path: "/images" });
   private readonly files = new Map<string, vscode.Uri>();
   private readonly changes = new vscode.EventEmitter<vscode.FileChangeEvent[]>();
   private readonly registration: vscode.Disposable;

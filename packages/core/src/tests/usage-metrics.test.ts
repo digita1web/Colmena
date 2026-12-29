@@ -28,7 +28,7 @@ afterEach(() => {
 });
 
 function tempDir(): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "deepcode-usage-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-usage-"));
   directories.push(dir);
   return dir;
 }

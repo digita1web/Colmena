@@ -126,7 +126,7 @@
         document.addEventListener("click", (event) => {
           if (event.target?.id === "startupRetry") window.location.reload();
         });
-        window.deepcodeStartup = {
+        window.colmenaStartup = {
           stylesLoaded,
           ready() {
             sessionReady = true;
@@ -385,7 +385,7 @@
         return values ? text.replace(/\{\{(\w+)\}\}/g, (match, name) => (name in values ? String(values[name]) : match)) : text;
       }
       const savedState = vscode.getState() || {};
-      const composerState = new DeepcodeComposer.ComposerState(savedState.drafts);
+      const composerState = new ColmenaComposer.ComposerState(savedState.drafts);
       composerState.sessionId = savedState.sessionId || null;
       const savedDraft = savedState.drafts?.[composerState.sessionId || "new"];
       composerState.planMode = savedDraft?.planMode === true;
@@ -519,7 +519,7 @@
 
       const planImplementationMenu = document.getElementById("planImplementationMenu");
       const planImplementationChoices = document.getElementById("planImplementationChoices");
-      DeepcodeComposer.PLAN_IMPLEMENTATION_CHOICES.forEach((choice, index) => {
+      ColmenaComposer.PLAN_IMPLEMENTATION_CHOICES.forEach((choice, index) => {
         const button = document.createElement("button");
         button.type = "button";
         button.className = "skills-popup-item plan-implementation-choice";
@@ -531,11 +531,11 @@
           if (event.isComposing || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
           if (event.key === "ArrowUp" || event.key === "ArrowDown") {
             event.preventDefault();
-            const next = (index + (event.key === "ArrowUp" ? -1 : 1) + DeepcodeComposer.PLAN_IMPLEMENTATION_CHOICES.length) % DeepcodeComposer.PLAN_IMPLEMENTATION_CHOICES.length;
+            const next = (index + (event.key === "ArrowUp" ? -1 : 1) + ColmenaComposer.PLAN_IMPLEMENTATION_CHOICES.length) % ColmenaComposer.PLAN_IMPLEMENTATION_CHOICES.length;
             planImplementationChoices.children[next].focus();
           } else if (/^[1-4]$/.test(event.key)) {
             event.preventDefault();
-            choosePlanImplementation(DeepcodeComposer.PLAN_IMPLEMENTATION_CHOICES[Number(event.key) - 1].value);
+            choosePlanImplementation(ColmenaComposer.PLAN_IMPLEMENTATION_CHOICES[Number(event.key) - 1].value);
           }
         });
         planImplementationChoices.appendChild(button);
@@ -885,9 +885,9 @@
       }
 
       function refreshSlashMenu() {
-        const token = DeepcodeComposer.getSlashToken(promptInput.value);
+        const token = ColmenaComposer.getSlashToken(promptInput.value);
         slashMatches = token && !editingQueue && slashDismissedText !== promptInput.value
-          ? DeepcodeComposer.filterSlashCommands(DeepcodeComposer.buildComposerCommands(availableSkills).filter((item) => !isProcessing() || item.kind === "undo"), token)
+          ? ColmenaComposer.filterSlashCommands(ColmenaComposer.buildComposerCommands(availableSkills).filter((item) => !isProcessing() || item.kind === "undo"), token)
           : [];
         slashIndex = Math.max(0, Math.min(slashIndex, slashMatches.length - 1));
         if (!slashMatches.length) { closeSlashMenu(); return; }
@@ -901,10 +901,10 @@
           row.setAttribute("aria-selected", String(index === slashIndex));
           const label = document.createElement("span");
           label.className = "skills-popup-item-name";
-          label.textContent = DeepcodeComposer.formatSlashCommandLabel(item);
+          label.textContent = ColmenaComposer.formatSlashCommandLabel(item);
           const description = document.createElement("span");
           description.className = "skills-popup-item-path";
-          description.textContent = DeepcodeComposer.formatSlashCommandDescription(item.description);
+          description.textContent = ColmenaComposer.formatSlashCommandDescription(item.description);
           row.title = description.textContent;
           row.append(label, description);
           row.addEventListener("mousedown", (event) => event.preventDefault());
@@ -3124,8 +3124,8 @@
           requestUndo("save", editingQueue.id, composerDraft());
           return;
         }
-        const submission = DeepcodeComposer.resolveSlashSubmission(
-          DeepcodeComposer.buildComposerCommands(availableSkills), text
+        const submission = ColmenaComposer.resolveSlashSubmission(
+          ColmenaComposer.buildComposerCommands(availableSkills), text
         );
         if (submission?.kind === "command") {
           selectSlashCommand(submission.item);
@@ -3685,7 +3685,7 @@
           refreshSlashMenu();
         }
         if (message.type === "initializeEmpty" || message.type === "loadSession") {
-          window.deepcodeStartup.ready();
+          window.colmenaStartup.ready();
         }
       });
 
@@ -3698,7 +3698,7 @@
         }, 100);
       });
 
-      window.deepcodeStartup.stylesLoaded.then(() => {
+      window.colmenaStartup.stylesLoaded.then(() => {
         // Wait for styles before rendering the initial session and measuring its layout.
         vscode.postMessage({ type: "ready", ...(Object.hasOwn(savedState, "sessionId") ? { sessionId: savedState.sessionId } : {}) });
         vscode.postMessage({ type: "requestSkills" });

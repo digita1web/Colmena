@@ -25,7 +25,7 @@ afterEach(() => {
 });
 
 test("Sharp loader reuses a CLI installation without notifying or installing", async () => {
-  const storageRoot = createTempDir("deepcode-sharp-loader-cli-");
+  const storageRoot = createTempDir("colmena-sharp-loader-cli-");
   let notificationCount = 0;
   let installCount = 0;
   const loader = createSharpLoader(
@@ -53,7 +53,7 @@ test("Sharp loader reuses a CLI installation without notifying or installing", a
 });
 
 test("Sharp loader installs once for concurrent first calls and reuses the cache", async () => {
-  const storageRoot = createTempDir("deepcode-sharp-loader-cache-");
+  const storageRoot = createTempDir("colmena-sharp-loader-cache-");
   let installed = false;
   let notificationCount = 0;
   let installCount = 0;
@@ -95,7 +95,7 @@ test("Sharp loader installs once for concurrent first calls and reuses the cache
 });
 
 test("Sharp loader retries installation after a failure", async () => {
-  const storageRoot = createTempDir("deepcode-sharp-loader-retry-");
+  const storageRoot = createTempDir("colmena-sharp-loader-retry-");
   let installed = false;
   let installCount = 0;
   const loader = createSharpLoader(
@@ -166,8 +166,8 @@ function createTempDir(prefix: string): string {
 test("Sharp is never loaded from the open workspace, and npm is resolved outside it", () => {
   const workspace = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-ws-"));
   try {
-    fs.mkdirSync(path.join(workspace, "node_modules", "@vegamo", "deepcode-cli"), { recursive: true });
-    fs.writeFileSync(path.join(workspace, "node_modules", "@vegamo", "deepcode-cli", "package.json"), "{}");
+    fs.mkdirSync(path.join(workspace, "node_modules", "@digita1web", "colmena"), { recursive: true });
+    fs.writeFileSync(path.join(workspace, "node_modules", "@digita1web", "colmena", "package.json"), "{}");
     const anchors: string[] = [];
     const loader = createSharpLoader(
       {

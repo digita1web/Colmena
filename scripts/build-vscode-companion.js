@@ -18,7 +18,7 @@ function run(command, args, label) {
 }
 
 console.log("=========================================");
-console.log("  Deep Code — Build VSCode Companion");
+console.log("  Colmena: build the VS Code extension");
 console.log("=========================================");
 
 run("npm", ["run", "build", "--workspace=colmena-core"], "1/4 Build core");

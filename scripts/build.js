@@ -15,7 +15,7 @@ function run(command, args, label) {
 }
 
 console.log("=========================================");
-console.log("  Deep Code CLI — Build");
+console.log("  Colmena CLI: build");
 console.log("=========================================");
 
 // tsc never removes output whose source is gone: a stale file (an old module that called a removed

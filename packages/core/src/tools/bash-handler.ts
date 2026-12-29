@@ -33,14 +33,14 @@ const MAX_CAPTURE_CHARS = 10 * 1024 * 1024;
 const BACKGROUND_OUTPUT_DIR = path.join(os.tmpdir(), "colmena-background");
 const FULL_OUTPUT_DIR = path.join(os.tmpdir(), "colmena-output");
 const TRAILING_BACKGROUND_OPERATOR_PATTERN = /(^|[^\\&])\s*&\s*$/;
-const MARKER_PREFIX = "__DEEPCODE_PWD__";
+const MARKER_PREFIX = "__COLMENA_PWD__";
 const MARKER_SUFFIX = "__";
 const sessionWorkingDirs = new Map<string, string>();
 // Process completion and output EOF are separate: descendants may retain pipes.
 // Bound output draining after exit, and completion after a timeout kill attempt.
 const IO_DRAIN_TIMEOUT_MS = 2_000;
 const HELD_PIPE_NOTE =
-  "[deepcode] Output streams did not close within the drain deadline; later output may not have been collected. Use run_in_background: true for detached work.";
+  "[colmena] Output streams did not close within the drain deadline; later output may not have been collected. Use run_in_background: true for detached work.";
 
 export function clearSessionWorkingDir(sessionId: string): void {
   if (!sessionId) {
@@ -286,10 +286,10 @@ function buildShellCommand(
   }
   wrappedParts.push(
     normalizedCommand,
-    "__DEEPCODE_STATUS__=$?",
+    "__COLMENA_STATUS__=$?",
     // The token is passed as a separate argument so the full marker never appears in the command text (argv, `set -x`).
     `printf '${MARKER_PREFIX}%s${MARKER_SUFFIX}%s\\n' "${token}" ${cwdExpression}`,
-    "exit $__DEEPCODE_STATUS__"
+    "exit $__COLMENA_STATUS__"
   );
   const wrappedCommand = `{ ${wrappedParts.join("; ")}; } < /dev/null`;
   return { shellPath, shellArgs: ["-c", wrappedCommand], marker };
@@ -724,7 +724,7 @@ export function truncateOutput(output: string, fullOutputPath?: string): { text:
   }
   const omitted = output.length - OUTPUT_HEAD_CHARS - OUTPUT_TAIL_CHARS;
   const where = fullOutputPath ? ` Full output saved to ${fullOutputPath}; read or grep it for the omitted part.` : "";
-  const notice = `\n\n[deepcode] ... ${omitted} characters omitted from the middle.${where} ...\n\n`;
+  const notice = `\n\n[colmena] ... ${omitted} characters omitted from the middle.${where} ...\n\n`;
   return {
     text: `${output.slice(0, OUTPUT_HEAD_CHARS)}${notice}${output.slice(-OUTPUT_TAIL_CHARS)}`,
     truncated: true,

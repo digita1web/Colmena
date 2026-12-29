@@ -15,7 +15,7 @@ import App from "../ui/views/App";
 import { RawMode, RawModeProvider, useRawModeContext } from "../ui/contexts";
 
 async function harness(t: TestContext, config?: string) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "deepcode-raw-mode-"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-raw-mode-"));
   const originalEnv = process.env;
   process.env = Object.fromEntries(Object.entries(originalEnv).filter(([key]) => !key.startsWith("DEEPCODE_")));
   t.mock.method(os, "homedir", () => root);

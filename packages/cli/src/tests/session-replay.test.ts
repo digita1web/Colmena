@@ -14,7 +14,7 @@ for (const ssh of [false, true]) {
   test(`resuming over ${ssh ? "SSH" : "a local terminal"} limits replay and preserves prompt recall`, async (t) => {
     isolateSshEnvironment(t);
     if (ssh) process.env.SSH_CONNECTION = "test";
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "deepcode-session-replay-"));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-session-replay-"));
     t.mock.method(os, "homedir", () => root);
     syncBuiltinESMExports();
     const projectDir = path.join(root, ".deepcode", "projects", getProjectCode(root));

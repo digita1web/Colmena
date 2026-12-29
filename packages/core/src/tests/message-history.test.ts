@@ -17,7 +17,7 @@ import {
 import { resolveSettingsSources } from "../settings";
 
 async function fixture(t: TestContext) {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), "deepcode-history-"));
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "colmena-history-"));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
   return path.join(root, "history.jsonl");
 }

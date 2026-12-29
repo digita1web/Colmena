@@ -37,7 +37,7 @@ async function harness(
   { active = true, outcome = "success" }: { active?: boolean; outcome?: "success" | "failure" | "throw" } = {}
 ) {
   isolateSshEnvironment(t);
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "deepcode-copy-command-"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-copy-command-"));
   const originalEnv = process.env;
   const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
   process.env = Object.fromEntries(Object.entries(originalEnv).filter(([key]) => !key.startsWith("DEEPCODE_")));

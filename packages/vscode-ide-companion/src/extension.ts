@@ -78,7 +78,7 @@ class ToolTabDocuments implements vscode.TextDocumentContentProvider {
   }
 }
 
-export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
+export class ColmenaViewProvider implements vscode.WebviewViewProvider {
   public static readonly viewType = "colmena.chatView";
 
   private readonly context: vscode.ExtensionContext;
@@ -110,7 +110,7 @@ export class DeepCodeViewProvider implements vscode.WebviewViewProvider {
       loadSharp: createSharpLoader({
         workspaceRoot: this.getWorkspaceRoot(),
         storageRoot: context.globalStorageUri.fsPath,
-        sharpVersion: __DEEPCODE_SHARP_VERSION__,
+        sharpVersion: __COLMENA_SHARP_VERSION__,
         notifyInstalling: async (task) =>
           await vscode.window.withProgress(
             {
@@ -1046,9 +1046,9 @@ export function activate(context: vscode.ExtensionContext): void {
     void vscode.window.showErrorMessage(message);
   }
 
-  const provider = new DeepCodeViewProvider(context);
+  const provider = new ColmenaViewProvider(context);
   context.subscriptions.push(provider);
-  context.subscriptions.push(vscode.window.registerWebviewViewProvider(DeepCodeViewProvider.viewType, provider));
+  context.subscriptions.push(vscode.window.registerWebviewViewProvider(ColmenaViewProvider.viewType, provider));
   context.subscriptions.push(
     vscode.commands.registerCommand("colmena.openView", async () => {
       await vscode.commands.executeCommand("workbench.view.extension.colmena");

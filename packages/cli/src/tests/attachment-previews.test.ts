@@ -390,7 +390,7 @@ for (const protocol of ["kitty", "iTerm.app"]) {
 
 for (const protocol of ["kitty", "iTerm.app"]) {
   test(`saved attachments remain in the transcript when the assistant replies (${protocol})`, async (t) => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "deepcode-saved-preview-"));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-saved-preview-"));
     const originalEnv = process.env;
     process.env = Object.fromEntries(Object.entries(originalEnv).filter(([key]) => !key.startsWith("DEEPCODE_")));
     t.mock.method(os, "homedir", () => root);
@@ -536,7 +536,7 @@ for (const protocol of ["kitty", "iTerm.app"]) {
 
 for (const protocol of ["kitty", "iTerm.app", "unknown"]) {
   test(`resuming image history restores the input cursor after asynchronous previews (${protocol})`, async (t) => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "deepcode-resume-image-cursor-"));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-resume-image-cursor-"));
     const originalEnv = process.env;
     process.env = Object.fromEntries(Object.entries(originalEnv).filter(([key]) => !key.startsWith("DEEPCODE_")));
     t.mock.method(os, "homedir", () => root);

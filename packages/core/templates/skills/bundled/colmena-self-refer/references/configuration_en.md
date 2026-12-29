@@ -208,7 +208,7 @@ When `BASE_URL` is `https://api.deepseek.com`, `filesApiEnabled` uploads images 
 }
 ```
 
-Each file can be up to 64 MiB, and the upload time cannot go past the 10 minutes DeepSeek allows. Identifiers are stored in `~/.colmena/files-api-cache.json`, without the API key. If DeepSeek says the space is full, Colmena deletes only the oldest files whose name starts with `deepcode-` and tries once more.
+Each file can be up to 64 MiB, and the upload time cannot go past the 10 minutes DeepSeek allows. Identifiers are stored in `~/.colmena/files-api-cache.json`, without the API key. If DeepSeek says the space is full, Colmena deletes only the oldest files it uploaded itself and tries once more.
 
 #### `notify`: status notifications
 
@@ -305,9 +305,7 @@ With `true` a detailed log is saved (default `false`), useful to investigate pro
 
 #### `telemetryEnabled`: no usage reports
 
-Colmena sends no usage reports. Deep Code, the project it comes from, sent one to its own service on every request, with a machine identifier that included the computer's name; Colmena removed it. The field is still accepted so that old files stay valid, and it does nothing.
-
-Since 0.9.7 Colmena does not contact the original Deep Code's service for anything either (see [DeepCode Plus is no longer used](#deepcode-plus-is-no-longer-used)).
+Colmena sends no usage reports. The field is still accepted so that old files stay valid, and it does nothing.
 
 ## Environment variables
 

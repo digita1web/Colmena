@@ -92,10 +92,7 @@ function isInside(root: string, target: string): boolean {
  */
 function findCliAnchors(workspaceRoot: string): string[] {
   const anchors: string[] = [];
-  const executableNames =
-    process.platform === "win32"
-      ? ["colmena.cmd", "colmena.exe", "colmena.bat", "deepcode.cmd", "deepcode.exe", "deepcode.bat"]
-      : ["colmena", "deepcode"];
+  const executableNames = process.platform === "win32" ? ["colmena.cmd", "colmena.exe", "colmena.bat"] : ["colmena"];
   for (const directory of (process.env.PATH ?? "").split(path.delimiter).filter(Boolean)) {
     if (!path.isAbsolute(directory) || isInside(path.resolve(workspaceRoot), path.resolve(directory))) continue;
     for (const executableName of executableNames) {

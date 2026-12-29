@@ -4,7 +4,7 @@ import path from "node:path";
 import type { TestContext } from "node:test";
 
 export function createMcpTestServer(t: TestContext): string {
-  const directory = mkdtempSync(path.join(tmpdir(), "deepcode-mcp-probe-"));
+  const directory = mkdtempSync(path.join(tmpdir(), "colmena-mcp-probe-"));
   const serverPath = path.join(directory, "server.cjs");
   // Windows MCP commands run through cmd.exe, which cannot safely pass multiline node -e scripts.
   writeFileSync(serverPath, MCP_TEST_SERVER);

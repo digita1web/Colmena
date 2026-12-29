@@ -12,7 +12,7 @@ import { PromptInput, type PromptSubmission, type PromptDraft } from "../ui/view
 import { stripTerminalControls } from "./terminal-output";
 
 async function harness(t: TestContext, busy = false) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "deepcode-search-input-"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-search-input-"));
   t.mock.method(os, "homedir", () => root);
   syncBuiltinESMExports();
   fs.mkdirSync(path.join(root, ".deepcode"));

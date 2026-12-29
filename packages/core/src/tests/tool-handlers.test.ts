@@ -255,7 +255,7 @@ test("Bash strips the cwd marker when command output has no trailing newline", a
   const result = await handleBashTool({ command: "printf 'x'" }, createContext("bash-no-trailing-newline", workspace));
   assert.equal(result.ok, true);
   assert.equal(result.output, "x");
-  assert.doesNotMatch(result.output ?? "", /__DEEPCODE_PWD__/);
+  assert.doesNotMatch(result.output ?? "", /__COLMENA_PWD__/);
   assert.equal(fs.realpathSync.native(String(result.metadata?.cwd)), fs.realpathSync.native(workspace));
 
   const multiline = await handleBashTool(
@@ -288,7 +288,7 @@ test(
       createContext("bash-marker-argv", workspace)
     );
     assert.equal(result.ok, false);
-    assert.match(result.output ?? "", /exit \$__DEEPCODE_STATUS__/);
+    assert.match(result.output ?? "", /exit \$__COLMENA_STATUS__/);
 
     const next = await handleBashTool({ command: "pwd" }, createContext("bash-marker-argv", workspace));
     assert.equal(fs.realpathSync.native((next.output ?? "").trim()), fs.realpathSync.native(subdir));
@@ -390,7 +390,7 @@ test("Bash can run commands in the background and report completion output", asy
   const output = fs.readFileSync(outputPath, "utf8");
   assert.match(output, /start/);
   assert.match(output, /done/);
-  assert.doesNotMatch(output, /__DEEPCODE_PWD__/);
+  assert.doesNotMatch(output, /__COLMENA_PWD__/);
 });
 
 test("Bash background completion reports failed exit codes", async () => {
@@ -1629,7 +1629,7 @@ function createContext(
 }
 
 function createTempWorkspace(): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "deepcode-tools-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-tools-"));
   tempDirs.push(dir);
   return dir;
 }

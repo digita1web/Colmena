@@ -37,7 +37,7 @@ const question = () => ({
 });
 
 async function fixture(t: TestContext) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "deepcode-queue-"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-queue-"));
   const committed: SessionMessage[] = [];
   const manager = new SessionManager({
     projectRoot: root,

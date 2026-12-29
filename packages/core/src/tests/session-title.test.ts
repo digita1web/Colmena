@@ -82,7 +82,7 @@ afterEach(() => {
 });
 
 function setup() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "deepcode-title-"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-title-"));
   cleanups.push(() => fs.rmSync(root, { recursive: true, force: true }));
   const requests: any[] = [];
   const signals: AbortSignal[] = [];

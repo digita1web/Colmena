@@ -6,14 +6,14 @@ import { createTerminalTitle, terminalTitleState } from "../utils/terminal-title
 test("terminal titles follow changes, deduplicate writes and clear on exit", () => {
   const writes: string[] = [];
   const title = createTerminalTitle({ isTTY: true, write: (text) => writes.push(text) });
-  title.set("Deep Code");
+  title.set("Colmena");
   title.set("修复登录");
   title.set("修复登录");
   title.set("Another session");
   title.clear();
   title.clear();
   assert.deepEqual(writes, [
-    "\u001b]0;Deep Code\u0007",
+    "\u001b]0;Colmena\u0007",
     "\u001b]0;修复登录\u0007",
     "\u001b]0;Another session\u0007",
     "\u001b]0;\u0007",

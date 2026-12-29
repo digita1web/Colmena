@@ -6,7 +6,7 @@ import { test, type TestContext } from "node:test";
 import { readRawMode, writeRawMode } from "../common/cli-config";
 
 function setup(t: TestContext) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "deepcode-cli-config-"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-cli-config-"));
   t.mock.method(os, "homedir", () => root);
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const directory = path.join(root, ".colmena");

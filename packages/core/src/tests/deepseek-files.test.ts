@@ -55,7 +55,7 @@ test("DeepSeekFilesClient uploads multipart data to the fixed official endpoint"
 });
 
 test("DeepSeekFileStore reuses cached uploads without persisting the API key", async (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "deepcode-files-cache-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-files-cache-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const cachePath = path.join(dir, "files.json");
   let uploads = 0;
@@ -80,7 +80,7 @@ test("DeepSeekFileStore reuses cached uploads without persisting the API key", a
 });
 
 test("DeepSeekFileStore cleans only owned files before one quota retry", async (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "deepcode-files-quota-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-files-quota-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const methods: string[] = [];
   let uploads = 0;

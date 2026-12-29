@@ -20,7 +20,7 @@ export async function runCliApp(parsed: ParsedCliArgs, packageInfo: PackageJson)
     try {
       resolveCurrentSettings(projectRoot, settingsFile);
     } catch (error) {
-      writeStderrLine(`deepcode: ${error instanceof Error ? error.message : String(error)}`);
+      writeStderrLine(`colmena: ${error instanceof Error ? error.message : String(error)}`);
       process.exitCode = 1;
       return;
     }
@@ -195,7 +195,7 @@ function configureWindowsShell(): void {
     setShellIfWindows();
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    writeStderrLine(`deepcode: ${message}\n`);
+    writeStderrLine(`colmena: ${message}\n`);
     process.exit(1);
   }
 }

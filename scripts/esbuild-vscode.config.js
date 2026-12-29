@@ -27,7 +27,7 @@ await build({
   outfile,
   external: ["vscode", "sharp"],
   define: {
-    __DEEPCODE_SHARP_VERSION__: JSON.stringify(sharpPackage.version),
+    __COLMENA_SHARP_VERSION__: JSON.stringify(sharpPackage.version),
   },
   sourcemap: true,
   footer: {
@@ -43,7 +43,7 @@ await build({
   bundle: true,
   platform: "browser",
   format: "iife",
-  globalName: "DeepcodeComposer",
+  globalName: "ColmenaComposer",
   target: "es2022",
   outfile: join(outDir, "composer.js"),
   sourcemap: true,

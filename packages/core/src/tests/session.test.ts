@@ -56,7 +56,7 @@ test("getProjectCode shortens long project roots for Windows-compatible storage 
 
   const longRoot = path.join(
     os.tmpdir(),
-    "deepcode-project-code-workspace-with-a-long-name-that-would-create-long-git-internal-paths"
+    "colmena-project-code-workspace-with-a-long-name-that-would-create-long-git-internal-paths"
   );
   const projectCode = getProjectCode(longRoot);
 
@@ -181,8 +181,8 @@ test("non-interactive SessionManager removes AskUserQuestion docs from restored 
 });
 
 test("SessionManager appends failed background log tail as XML", () => {
-  const workspace = createTempDir("deepcode-background-log-workspace-");
-  const home = createTempDir("deepcode-background-log-home-");
+  const workspace = createTempDir("colmena-background-log-workspace-");
+  const home = createTempDir("colmena-background-log-home-");
   setHomeDir(home);
   const outputPath = path.join(workspace, "background.log");
   fs.writeFileSync(outputPath, ["before", "failure <line> & one", "failure line two"].join("\n"), "utf8");
@@ -396,8 +396,8 @@ test("SessionManager replays normal assistant messages with reasoning content in
 });
 
 test("SessionManager normalizes legacy sessions without activeTokens to zero", () => {
-  const workspace = createTempDir("deepcode-legacy-active-tokens-workspace-");
-  const home = createTempDir("deepcode-legacy-active-tokens-home-");
+  const workspace = createTempDir("colmena-legacy-active-tokens-workspace-");
+  const home = createTempDir("colmena-legacy-active-tokens-home-");
   setHomeDir(home);
 
   const projectCode = getProjectCode(workspace);
@@ -428,8 +428,8 @@ test("SessionManager normalizes legacy sessions without activeTokens to zero", (
 });
 
 test("SessionManager keeps usagePerModel null until response usage is available", async () => {
-  const workspace = createTempDir("deepcode-null-usage-per-model-workspace-");
-  const home = createTempDir("deepcode-null-usage-per-model-home-");
+  const workspace = createTempDir("colmena-null-usage-per-model-workspace-");
+  const home = createTempDir("colmena-null-usage-per-model-home-");
   setHomeDir(home);
 
   const manager = createMockedClientSessionManager(workspace, [{ choices: [{ message: { content: "no usage" } }] }]);
@@ -441,8 +441,8 @@ test("SessionManager keeps usagePerModel null until response usage is available"
 });
 
 test("handleUserPrompt persists a requested session ID in lowercase and rejects reuse", async (t) => {
-  const workspace = createTempDir("deepcode-custom-session-workspace-");
-  const home = createTempDir("deepcode-custom-session-home-");
+  const workspace = createTempDir("colmena-custom-session-workspace-");
+  const home = createTempDir("colmena-custom-session-home-");
   setHomeDir(home);
   const requestedId = "0A5CB7A5-C39D-4C39-A11B-05F8B22B8DF6";
   const sessionId = requestedId.toLowerCase();
@@ -468,8 +468,8 @@ test("handleUserPrompt persists a requested session ID in lowercase and rejects 
 
 for (const source of ["same-project-index", "other-project-index", "other-project-messages"] as const) {
   test(`createSession rejects a case-insensitive duplicate from ${source} before writing`, async (t) => {
-    const workspace = createTempDir("deepcode-duplicate-session-workspace-");
-    const home = createTempDir("deepcode-duplicate-session-home-");
+    const workspace = createTempDir("colmena-duplicate-session-workspace-");
+    const home = createTempDir("colmena-duplicate-session-home-");
     setHomeDir(home);
     const sessionId = "0a5cb7a5-c39d-4c39-a11b-05f8b22b8df6";
     const projectsDir = path.join(home, ".colmena", "projects");
@@ -497,8 +497,8 @@ for (const source of ["same-project-index", "other-project-index", "other-projec
 
 for (const contents of ["{", "{}", '{"entries":[{}]}']) {
   test(`createSession with a generated ID ignores another project's invalid index: ${contents}`, async (t) => {
-    const workspace = createTempDir("deepcode-generated-id-workspace-");
-    const home = createTempDir("deepcode-generated-id-home-");
+    const workspace = createTempDir("colmena-generated-id-workspace-");
+    const home = createTempDir("colmena-generated-id-home-");
     setHomeDir(home);
     const otherProject = path.join(home, ".colmena", "projects", "other-project");
     fs.mkdirSync(otherProject, { recursive: true });
@@ -516,8 +516,8 @@ for (const contents of ["{", "{}", '{"entries":[{}]}']) {
   });
 
   test(`createSession refuses a custom ID when another project's index is invalid: ${contents}`, async (t) => {
-    const workspace = createTempDir("deepcode-invalid-index-workspace-");
-    const home = createTempDir("deepcode-invalid-index-home-");
+    const workspace = createTempDir("colmena-invalid-index-workspace-");
+    const home = createTempDir("colmena-invalid-index-home-");
     setHomeDir(home);
     const projectsDir = path.join(home, ".colmena", "projects");
     const existingDir = path.join(projectsDir, "other-project");
@@ -537,8 +537,8 @@ for (const contents of ["{", "{}", '{"entries":[{}]}']) {
 }
 
 test("createSession rejects invalid explicit IDs without creating storage", async (t) => {
-  const workspace = createTempDir("deepcode-invalid-id-workspace-");
-  const home = createTempDir("deepcode-invalid-id-home-");
+  const workspace = createTempDir("colmena-invalid-id-workspace-");
+  const home = createTempDir("colmena-invalid-id-home-");
   setHomeDir(home);
   const manager = createSessionManager(workspace, "machine-id-invalid-id");
   t.after(() => manager.dispose());
@@ -549,8 +549,8 @@ test("createSession rejects invalid explicit IDs without creating storage", asyn
 });
 
 test("createSession allows reusing a fully deleted custom ID", async (t) => {
-  const workspace = createTempDir("deepcode-reuse-id-workspace-");
-  const home = createTempDir("deepcode-reuse-id-home-");
+  const workspace = createTempDir("colmena-reuse-id-workspace-");
+  const home = createTempDir("colmena-reuse-id-home-");
   setHomeDir(home);
   const sessionId = "0a5cb7a5-c39d-4c39-a11b-05f8b22b8df6";
   const manager = createMockedClientSessionManager(workspace, [
@@ -571,8 +571,8 @@ test("createSession allows reusing a fully deleted custom ID", async (t) => {
 });
 
 test("SessionManager marks skills loaded from existing session messages", async () => {
-  const workspace = createTempDir("deepcode-loaded-skills-workspace-");
-  const home = createTempDir("deepcode-loaded-skills-home-");
+  const workspace = createTempDir("colmena-loaded-skills-workspace-");
+  const home = createTempDir("colmena-loaded-skills-home-");
   setHomeDir(home);
 
   const skillDir = path.join(home, ".agents", "skills", "lessweb-starter");
@@ -617,9 +617,9 @@ test("SessionManager marks skills loaded from existing session messages", async 
   assert.equal(loadedSkill?.isLoaded, true);
 });
 
-test("SessionManager lists skills from Deep Code and .agents roots by priority", async () => {
-  const workspace = createTempDir("deepcode-project-skills-workspace-");
-  const home = createTempDir("deepcode-project-skills-home-");
+test("SessionManager lists skills from Colmena and .agents roots by priority", async () => {
+  const workspace = createTempDir("colmena-project-skills-workspace-");
+  const home = createTempDir("colmena-project-skills-home-");
   setHomeDir(home);
 
   const userSkillDir = path.join(home, ".agents", "skills", "shared");
@@ -674,8 +674,8 @@ test("SessionManager lists skills from Deep Code and .agents roots by priority",
 });
 
 test("SessionManager lists bundled skills at lowest priority", async () => {
-  const workspace = createTempDir("deepcode-bundled-skills-workspace-");
-  const home = createTempDir("deepcode-bundled-skills-home-");
+  const workspace = createTempDir("colmena-bundled-skills-workspace-");
+  const home = createTempDir("colmena-bundled-skills-home-");
   setHomeDir(home);
 
   const manager = createSessionManager(workspace, "machine-id-bundled-skills");
@@ -689,8 +689,8 @@ test("SessionManager lists bundled skills at lowest priority", async () => {
 });
 
 test("SessionManager lets project skills override bundled skills", async () => {
-  const workspace = createTempDir("deepcode-bundled-override-workspace-");
-  const home = createTempDir("deepcode-bundled-override-home-");
+  const workspace = createTempDir("colmena-bundled-override-workspace-");
+  const home = createTempDir("colmena-bundled-override-home-");
   setHomeDir(home);
 
   const projectSkillDir = path.join(workspace, ".colmena", "skills", "skill-writer");
@@ -709,8 +709,8 @@ test("SessionManager lets project skills override bundled skills", async () => {
 });
 
 test("SessionManager resolves bundled skill prompts", () => {
-  const workspace = createTempDir("deepcode-bundled-prompt-workspace-");
-  const home = createTempDir("deepcode-bundled-prompt-home-");
+  const workspace = createTempDir("colmena-bundled-prompt-workspace-");
+  const home = createTempDir("colmena-bundled-prompt-home-");
   setHomeDir(home);
 
   const manager = createSessionManager(workspace, "machine-id-bundled-prompt");
@@ -725,8 +725,8 @@ test("SessionManager resolves bundled skill prompts", () => {
 });
 
 test("SessionManager persists Plan Mode and appends prompts only on mode transitions", async () => {
-  const workspace = createTempDir("deepcode-plan-matched-workspace-");
-  const home = createTempDir("deepcode-plan-matched-home-");
+  const workspace = createTempDir("colmena-plan-matched-workspace-");
+  const home = createTempDir("colmena-plan-matched-home-");
   setHomeDir(home);
 
   const manager = createMockedClientSessionManager(workspace, [
@@ -755,8 +755,8 @@ test("SessionManager persists Plan Mode and appends prompts only on mode transit
 });
 
 test("SessionManager tags AskUserQuestion answer messages", async () => {
-  const workspace = createTempDir("deepcode-answers-workspace-");
-  const home = createTempDir("deepcode-answers-home-");
+  const workspace = createTempDir("colmena-answers-workspace-");
+  const home = createTempDir("colmena-answers-home-");
   setHomeDir(home);
 
   const manager = createMockedClientSessionManager(workspace, [
@@ -773,8 +773,8 @@ test("SessionManager tags AskUserQuestion answer messages", async () => {
 });
 
 test("SessionManager excludes the former bundled plan skill and defaults legacy sessions to Default mode", async () => {
-  const workspace = createTempDir("deepcode-plan-legacy-workspace-");
-  const home = createTempDir("deepcode-plan-legacy-home-");
+  const workspace = createTempDir("colmena-plan-legacy-workspace-");
+  const home = createTempDir("colmena-plan-legacy-home-");
   setHomeDir(home);
 
   const manager = createSessionManager(workspace, "machine-id-plan-legacy");
@@ -808,8 +808,8 @@ test("SessionManager excludes the former bundled plan skill and defaults legacy 
 });
 
 test("SessionManager excludes disabled skills by resolved skill name", async () => {
-  const workspace = createTempDir("deepcode-disabled-skills-workspace-");
-  const home = createTempDir("deepcode-disabled-skills-home-");
+  const workspace = createTempDir("colmena-disabled-skills-workspace-");
+  const home = createTempDir("colmena-disabled-skills-home-");
   setHomeDir(home);
 
   const writeSkill = (root: string, dirName: string, skillName: string): void => {
@@ -875,8 +875,8 @@ test("SessionManager excludes disabled skills by resolved skill name", async () 
 });
 
 test("SessionManager keeps implicit opt-out skills available for manual invocation", async () => {
-  const workspace = createTempDir("deepcode-manual-only-skill-workspace-");
-  const home = createTempDir("deepcode-manual-only-skill-home-");
+  const workspace = createTempDir("colmena-manual-only-skill-workspace-");
+  const home = createTempDir("colmena-manual-only-skill-home-");
   setHomeDir(home);
 
   const skillDir = path.join(workspace, ".agents", "skills", "manual-only");
@@ -903,8 +903,8 @@ test("SessionManager keeps implicit opt-out skills available for manual invocati
 });
 
 test("SessionManager excludes implicit opt-out skills from automatic matching candidates", async () => {
-  const workspace = createTempDir("deepcode-implicit-opt-out-workspace-");
-  const home = createTempDir("deepcode-implicit-opt-out-home-");
+  const workspace = createTempDir("colmena-implicit-opt-out-workspace-");
+  const home = createTempDir("colmena-implicit-opt-out-home-");
   setHomeDir(home);
   globalThis.fetch = (async () => ({ ok: true, text: async () => "" }) as Response) as typeof fetch;
 
@@ -956,8 +956,8 @@ test("SessionManager excludes implicit opt-out skills from automatic matching ca
 });
 
 test("replySession appends the skill catalog only when content changes", async () => {
-  const workspace = createTempDir("deepcode-skill-catalog-change-workspace-");
-  const home = createTempDir("deepcode-skill-catalog-change-home-");
+  const workspace = createTempDir("colmena-skill-catalog-change-workspace-");
+  const home = createTempDir("colmena-skill-catalog-change-home-");
   setHomeDir(home);
   globalThis.fetch = (async () => ({ ok: true, text: async () => "" }) as Response) as typeof fetch;
 
@@ -1000,8 +1000,8 @@ test("replySession appends the skill catalog only when content changes", async (
 });
 
 test("skill tool stores the full document and metadata in its tool message", async () => {
-  const workspace = createTempDir("deepcode-skill-load-by-name-workspace-");
-  const home = createTempDir("deepcode-skill-load-by-name-home-");
+  const workspace = createTempDir("colmena-skill-load-by-name-workspace-");
+  const home = createTempDir("colmena-skill-load-by-name-home-");
   setHomeDir(home);
 
   const assistantMessages: SessionMessage[] = [];
@@ -1064,8 +1064,8 @@ test("skill tool stores the full document and metadata in its tool message", asy
 });
 
 test("skill tool avoids duplicate loads within the same tool call batch", async () => {
-  const workspace = createTempDir("deepcode-skill-batch-dedupe-workspace-");
-  const home = createTempDir("deepcode-skill-batch-dedupe-home-");
+  const workspace = createTempDir("colmena-skill-batch-dedupe-workspace-");
+  const home = createTempDir("colmena-skill-batch-dedupe-home-");
   setHomeDir(home);
 
   const manager = createSessionManager(workspace, "machine-id-skill-batch-dedupe");
@@ -1092,8 +1092,8 @@ test("skill tool avoids duplicate loads within the same tool call batch", async 
 });
 
 test("compactSession does not mark skill catalog messages compacted", async () => {
-  const workspace = createTempDir("deepcode-skill-catalog-compact-workspace-");
-  const home = createTempDir("deepcode-skill-catalog-compact-home-");
+  const workspace = createTempDir("colmena-skill-catalog-compact-workspace-");
+  const home = createTempDir("colmena-skill-catalog-compact-home-");
   setHomeDir(home);
   globalThis.fetch = (async () => ({ ok: true, text: async () => "" }) as Response) as typeof fetch;
 
@@ -1182,7 +1182,7 @@ test("compactSession does not mark skill catalog messages compacted", async () =
 });
 
 test("SessionManager dispose disconnects MCP servers", async () => {
-  const workspace = createTempDir("deepcode-mcp-dispose-workspace-");
+  const workspace = createTempDir("colmena-mcp-dispose-workspace-");
   const serverPath = path.join(workspace, "mcp-server.cjs");
   fs.writeFileSync(
     serverPath,
@@ -1269,7 +1269,7 @@ rl.on("line", (line) => {
 });
 
 test("SessionManager exposes MCP tools with API-safe names and preserves original dispatch names", async () => {
-  const workspace = createTempDir("deepcode-mcp-safe-name-workspace-");
+  const workspace = createTempDir("colmena-mcp-safe-name-workspace-");
   const serverPath = path.join(workspace, "mcp-invalid-name-server.cjs");
   fs.writeFileSync(
     serverPath,
@@ -1332,8 +1332,8 @@ test("SessionManager dispose kills live processes without timeout controls", (t)
     return;
   }
 
-  const workspace = createTempDir("deepcode-dispose-process-workspace-");
-  const home = createTempDir("deepcode-dispose-process-home-");
+  const workspace = createTempDir("colmena-dispose-process-workspace-");
+  const home = createTempDir("colmena-dispose-process-home-");
   setHomeDir(home);
   const manager = createSessionManager(workspace, "machine-id-dispose-process");
   const sessionId = createSessionAndMessages(manager, "session-dispose-process", "Dispose process session");
@@ -1361,8 +1361,8 @@ test("SessionManager deleteSession ignores persisted processes that are not live
     return;
   }
 
-  const workspace = createTempDir("deepcode-delete-stale-process-workspace-");
-  const home = createTempDir("deepcode-delete-stale-process-home-");
+  const workspace = createTempDir("colmena-delete-stale-process-workspace-");
+  const home = createTempDir("colmena-delete-stale-process-home-");
   setHomeDir(home);
   const manager = createSessionManager(workspace, "machine-id-delete-stale-process");
   const sessionId = createSessionAndMessages(manager, "session-delete-stale-process", "Delete stale process session");
@@ -1388,7 +1388,7 @@ test("SessionManager deleteSession ignores persisted processes that are not live
 });
 
 test("SessionManager refreshes cached MCP tool definitions after server crash", async () => {
-  const workspace = createTempDir("deepcode-mcp-crash-cache-workspace-");
+  const workspace = createTempDir("colmena-mcp-crash-cache-workspace-");
   const serverPath = path.join(workspace, "mcp-server-crash.cjs");
   fs.writeFileSync(
     serverPath,
@@ -1442,7 +1442,7 @@ rl.on("line", (line) => {
 });
 
 test("SessionManager reports configured MCP servers as starting before initialization", () => {
-  const workspace = createTempDir("deepcode-mcp-configured-workspace-");
+  const workspace = createTempDir("colmena-mcp-configured-workspace-");
   const manager = new SessionManager({
     projectRoot: workspace,
     createOpenAIClient: () => ({
@@ -1476,7 +1476,7 @@ test("SessionManager reports configured MCP servers as starting before initializ
 });
 
 test("SessionManager reports MCP startup stderr on failure", async () => {
-  const workspace = createTempDir("deepcode-mcp-failure-workspace-");
+  const workspace = createTempDir("colmena-mcp-failure-workspace-");
   const serverPath = path.join(workspace, "mcp-server-fail.cjs");
   fs.writeFileSync(serverPath, 'process.stderr.write("mcp startup boom"); process.exit(7);', "utf8");
 
@@ -1494,7 +1494,7 @@ test(
   "SessionManager adds -y when launching MCP servers through npx",
   { skip: process.platform === "win32" },
   async () => {
-    const workspace = createTempDir("deepcode-mcp-npx-workspace-");
+    const workspace = createTempDir("colmena-mcp-npx-workspace-");
     const argsPath = path.join(workspace, "args.json");
     const fakeNpxPath = path.join(workspace, "npx");
     fs.writeFileSync(
@@ -1538,16 +1538,16 @@ rl.on("line", (line) => {
 );
 
 test("createSession stores /init and sends the active .colmena project AGENTS path to the LLM", async () => {
-  const workspace = createTempDir("deepcode-init-deepcode-workspace-");
-  const home = createTempDir("deepcode-init-deepcode-home-");
+  const workspace = createTempDir("colmena-init-colmena-workspace-");
+  const home = createTempDir("colmena-init-colmena-home-");
   setHomeDir(home);
   globalThis.fetch = (async () => ({ ok: true, text: async () => "" }) as Response) as typeof fetch;
 
   fs.mkdirSync(path.join(workspace, ".colmena"), { recursive: true });
-  fs.writeFileSync(path.join(workspace, ".colmena", "AGENTS.md"), "deepcode project instructions", "utf8");
+  fs.writeFileSync(path.join(workspace, ".colmena", "AGENTS.md"), "colmena project instructions", "utf8");
   fs.writeFileSync(path.join(workspace, "AGENTS.md"), "root project instructions", "utf8");
 
-  const manager = createSessionManager(workspace, "machine-id-init-deepcode");
+  const manager = createSessionManager(workspace, "machine-id-init-colmena");
   (manager as any).runSessionIterations = async () => {};
 
   const sessionId = await manager.createSession({ text: "/init" });
@@ -1565,13 +1565,13 @@ test("createSession stores /init and sends the active .colmena project AGENTS pa
   assert.equal(userMessage?.content, "/init");
   assert.match(openAIUserMessage?.content ?? "", /Update \.\/\.colmena\/AGENTS\.md/);
   assert.doesNotMatch(openAIUserMessage?.content ?? "", /Update \.\/AGENTS\.md/);
-  assert.ok(systemContents.includes("deepcode project instructions"));
+  assert.ok(systemContents.includes("colmena project instructions"));
   assert.ok(!systemContents.includes("root project instructions"));
 });
 
 test("createSession appends default system prompts in prefix-cache-friendly order", async () => {
-  const workspace = createTempDir("deepcode-system-order-workspace-");
-  const home = createTempDir("deepcode-system-order-home-");
+  const workspace = createTempDir("colmena-system-order-workspace-");
+  const home = createTempDir("colmena-system-order-home-");
   setHomeDir(home);
   globalThis.fetch = (async () => ({ ok: true, text: async () => "" }) as Response) as typeof fetch;
 
@@ -1600,8 +1600,8 @@ test("createSession appends default system prompts in prefix-cache-friendly orde
 });
 
 test("createSession includes agent instructions in the skill matching system prompt", async () => {
-  const workspace = createTempDir("deepcode-skill-match-create-workspace-");
-  const home = createTempDir("deepcode-skill-match-create-home-");
+  const workspace = createTempDir("colmena-skill-match-create-workspace-");
+  const home = createTempDir("colmena-skill-match-create-home-");
   setHomeDir(home);
   globalThis.fetch = (async () => ({ ok: true, text: async () => "" }) as Response) as typeof fetch;
 
@@ -1644,8 +1644,8 @@ test("createSession includes agent instructions in the skill matching system pro
 });
 
 test("replySession includes current agent instructions in the skill matching system prompt", async () => {
-  const workspace = createTempDir("deepcode-skill-match-reply-workspace-");
-  const home = createTempDir("deepcode-skill-match-reply-home-");
+  const workspace = createTempDir("colmena-skill-match-reply-workspace-");
+  const home = createTempDir("colmena-skill-match-reply-home-");
   setHomeDir(home);
   globalThis.fetch = (async () => ({ ok: true, text: async () => "" }) as Response) as typeof fetch;
 
@@ -1685,8 +1685,8 @@ test("replySession includes current agent instructions in the skill matching sys
 });
 
 test("replySession stores /init and sends the active root project AGENTS path to the LLM", async () => {
-  const workspace = createTempDir("deepcode-init-root-workspace-");
-  const home = createTempDir("deepcode-init-root-home-");
+  const workspace = createTempDir("colmena-init-root-workspace-");
+  const home = createTempDir("colmena-init-root-home-");
   setHomeDir(home);
   globalThis.fetch = (async () => ({ ok: true, text: async () => "" }) as Response) as typeof fetch;
 
@@ -1712,8 +1712,8 @@ test("replySession stores /init and sends the active root project AGENTS path to
 });
 
 test("createSession stores /init and sends generate prompt when no project AGENTS file is effective", async () => {
-  const workspace = createTempDir("deepcode-init-generate-workspace-");
-  const home = createTempDir("deepcode-init-generate-home-");
+  const workspace = createTempDir("colmena-init-generate-workspace-");
+  const home = createTempDir("colmena-init-generate-home-");
   setHomeDir(home);
   globalThis.fetch = (async () => ({ ok: true, text: async () => "" }) as Response) as typeof fetch;
 
@@ -1738,8 +1738,8 @@ test("createSession stores /init and sends generate prompt when no project AGENT
 });
 
 test("creating a session and replying send no usage report", async () => {
-  const workspace = createTempDir("deepcode-session-workspace-");
-  const home = createTempDir("deepcode-session-home-");
+  const workspace = createTempDir("colmena-session-workspace-");
+  const home = createTempDir("colmena-session-home-");
   setHomeDir(home);
 
   const fetchCalls: Array<string | URL> = [];
@@ -1760,8 +1760,8 @@ test("creating a session and replying send no usage report", async () => {
 });
 
 test("reporting a new prompt does not warn when the background request fails", async () => {
-  const workspace = createTempDir("deepcode-report-failure-workspace-");
-  const home = createTempDir("deepcode-report-failure-home-");
+  const workspace = createTempDir("colmena-report-failure-workspace-");
+  const home = createTempDir("colmena-report-failure-home-");
   setHomeDir(home);
 
   const warnings: unknown[][] = [];
@@ -1785,8 +1785,8 @@ test(
   "SessionManager notifies successful completion with session context",
   { skip: process.platform === "win32" },
   async () => {
-    const workspace = createTempDir("deepcode-notify-success-workspace-");
-    const home = createTempDir("deepcode-notify-success-home-");
+    const workspace = createTempDir("colmena-notify-success-workspace-");
+    const home = createTempDir("colmena-notify-success-home-");
     setHomeDir(home);
 
     const notifyOutput = path.join(workspace, "notify.jsonl");
@@ -1814,8 +1814,8 @@ test(
   "SessionManager notifies failed completion with failure context",
   { skip: process.platform === "win32" },
   async () => {
-    const workspace = createTempDir("deepcode-notify-failure-workspace-");
-    const home = createTempDir("deepcode-notify-failure-home-");
+    const workspace = createTempDir("colmena-notify-failure-workspace-");
+    const home = createTempDir("colmena-notify-failure-home-");
     setHomeDir(home);
 
     const notifyOutput = path.join(workspace, "notify.jsonl");
@@ -1847,8 +1847,8 @@ test(
 );
 
 test("replySession continues without appending /continue as a user message", async () => {
-  const workspace = createTempDir("deepcode-continue-workspace-");
-  const home = createTempDir("deepcode-continue-home-");
+  const workspace = createTempDir("colmena-continue-workspace-");
+  const home = createTempDir("colmena-continue-home-");
   setHomeDir(home);
 
   const fetchCalls: Array<{ input: string | URL; init?: RequestInit }> = [];
@@ -1894,8 +1894,8 @@ test("replySession records the current file-history branch head as checkpointHas
     return;
   }
 
-  const workspace = createTempDir("deepcode-checkpoint-hash-workspace-");
-  const home = createTempDir("deepcode-checkpoint-hash-home-");
+  const workspace = createTempDir("colmena-checkpoint-hash-workspace-");
+  const home = createTempDir("colmena-checkpoint-hash-home-");
   setHomeDir(home);
 
   const manager = createSessionManager(workspace, "machine-id-checkpoint-hash");
@@ -1916,8 +1916,8 @@ test("createSession initializes file-history repo and session branch", async (t)
     return;
   }
 
-  const workspace = createTempDir("deepcode-file-history-init-workspace-");
-  const home = createTempDir("deepcode-file-history-init-home-");
+  const workspace = createTempDir("colmena-file-history-init-workspace-");
+  const home = createTempDir("colmena-file-history-init-home-");
   setHomeDir(home);
 
   const manager = createSessionManager(workspace, "machine-id-file-history-init");
@@ -1941,8 +1941,8 @@ test("createSession initializes an empty file-history manifest without scanning 
     return;
   }
 
-  const workspace = createTempDir("deepcode-file-history-empty-init-workspace-");
-  const home = createTempDir("deepcode-file-history-empty-init-home-");
+  const workspace = createTempDir("colmena-file-history-empty-init-workspace-");
+  const home = createTempDir("colmena-file-history-empty-init-home-");
   setHomeDir(home);
   fs.writeFileSync(path.join(workspace, "unrelated.txt"), "keep me\n", "utf8");
   fs.mkdirSync(path.join(workspace, "nested"));
@@ -1965,8 +1965,8 @@ test("replySession snapshots manual edits to tracked files before appending the 
     return;
   }
 
-  const workspace = createTempDir("deepcode-prompt-checkpoint-manual-edit-workspace-");
-  const home = createTempDir("deepcode-prompt-checkpoint-manual-edit-home-");
+  const workspace = createTempDir("colmena-prompt-checkpoint-manual-edit-workspace-");
+  const home = createTempDir("colmena-prompt-checkpoint-manual-edit-home-");
   setHomeDir(home);
 
   const filePath = path.join(workspace, "hello_world.py");
@@ -2003,8 +2003,8 @@ test("replySession inserts hidden system notice for manually changed tracked fil
     return;
   }
 
-  const workspace = createTempDir("deepcode-manual-change-notice-workspace-");
-  const home = createTempDir("deepcode-manual-change-notice-home-");
+  const workspace = createTempDir("colmena-manual-change-notice-workspace-");
+  const home = createTempDir("colmena-manual-change-notice-home-");
   setHomeDir(home);
 
   const firstPath = path.join(workspace, "a.txt");
@@ -2039,8 +2039,8 @@ test("replySession does not insert manual-change notice when tracked files are u
     return;
   }
 
-  const workspace = createTempDir("deepcode-no-manual-change-notice-workspace-");
-  const home = createTempDir("deepcode-no-manual-change-notice-home-");
+  const workspace = createTempDir("colmena-no-manual-change-notice-workspace-");
+  const home = createTempDir("colmena-no-manual-change-notice-home-");
   setHomeDir(home);
 
   const filePath = path.join(workspace, "tracked.txt");
@@ -2071,8 +2071,8 @@ test("replySession reports manual deletion of a tracked file", async (t) => {
     return;
   }
 
-  const workspace = createTempDir("deepcode-manual-delete-notice-workspace-");
-  const home = createTempDir("deepcode-manual-delete-notice-home-");
+  const workspace = createTempDir("colmena-manual-delete-notice-workspace-");
+  const home = createTempDir("colmena-manual-delete-notice-home-");
   setHomeDir(home);
 
   const filePath = path.join(workspace, "deleted.txt");
@@ -2103,8 +2103,8 @@ test("replySession ignores manually created untracked files", async (t) => {
     return;
   }
 
-  const workspace = createTempDir("deepcode-untracked-manual-file-workspace-");
-  const home = createTempDir("deepcode-untracked-manual-file-home-");
+  const workspace = createTempDir("colmena-untracked-manual-file-workspace-");
+  const home = createTempDir("colmena-untracked-manual-file-home-");
   setHomeDir(home);
 
   const trackedPath = path.join(workspace, "tracked.txt");
@@ -2137,8 +2137,8 @@ test("replySession does not insert manual-change notice for /continue", async (t
     return;
   }
 
-  const workspace = createTempDir("deepcode-continue-no-manual-change-notice-workspace-");
-  const home = createTempDir("deepcode-continue-no-manual-change-notice-home-");
+  const workspace = createTempDir("colmena-continue-no-manual-change-notice-workspace-");
+  const home = createTempDir("colmena-continue-no-manual-change-notice-home-");
   setHomeDir(home);
 
   const filePath = path.join(workspace, "tracked.txt");
@@ -2170,8 +2170,8 @@ test("replySession does not insert manual-change notice for permission-only repl
     return;
   }
 
-  const workspace = createTempDir("deepcode-permission-no-manual-change-notice-workspace-");
-  const home = createTempDir("deepcode-permission-no-manual-change-notice-home-");
+  const workspace = createTempDir("colmena-permission-no-manual-change-notice-workspace-");
+  const home = createTempDir("colmena-permission-no-manual-change-notice-home-");
   setHomeDir(home);
 
   const filePath = path.join(workspace, "tracked.txt");
@@ -2216,8 +2216,8 @@ test("Write tool advances file-history while preserving the user prompt checkpoi
     return;
   }
 
-  const workspace = createTempDir("deepcode-write-checkpoint-workspace-");
-  const home = createTempDir("deepcode-write-checkpoint-home-");
+  const workspace = createTempDir("colmena-write-checkpoint-workspace-");
+  const home = createTempDir("colmena-write-checkpoint-home-");
   setHomeDir(home);
 
   const filePath = path.join(workspace, "index.html");
@@ -2260,9 +2260,9 @@ test("Write checkpoints restore tool-touched files outside the workspace and lea
     return;
   }
 
-  const workspace = createTempDir("deepcode-write-outside-workspace-");
-  const outsideDir = createTempDir("deepcode-write-outside-target-");
-  const home = createTempDir("deepcode-write-outside-home-");
+  const workspace = createTempDir("colmena-write-outside-workspace-");
+  const outsideDir = createTempDir("colmena-write-outside-target-");
+  const home = createTempDir("colmena-write-outside-home-");
   setHomeDir(home);
 
   const outsideFilePath = path.join(outsideDir, "outside.txt");
@@ -2303,8 +2303,8 @@ test("Write checkpoints restore tool-touched files outside the workspace and lea
 });
 
 test("missing git executable does not block sessions or Write tool calls", async () => {
-  const workspace = createTempDir("deepcode-no-git-write-workspace-");
-  const home = createTempDir("deepcode-no-git-write-home-");
+  const workspace = createTempDir("colmena-no-git-write-workspace-");
+  const home = createTempDir("colmena-no-git-write-home-");
   setHomeDir(home);
 
   const originalPath = process.env.PATH;
@@ -2350,8 +2350,8 @@ test("missing git executable does not block sessions or Write tool calls", async
 });
 
 test("restoreSessionConversation truncates messages before the selected user prompt", async () => {
-  const workspace = createTempDir("deepcode-undo-conversation-workspace-");
-  const home = createTempDir("deepcode-undo-conversation-home-");
+  const workspace = createTempDir("colmena-undo-conversation-workspace-");
+  const home = createTempDir("colmena-undo-conversation-home-");
   setHomeDir(home);
 
   const manager = createSessionManager(workspace, "machine-id-undo-conversation");
@@ -2441,8 +2441,8 @@ test("undo restores code and conversation from a compacted prompt checkpoint", a
     t.skip("git is not available");
     return;
   }
-  const workspace = createTempDir("deepcode-undo-compacted-code-workspace-");
-  const home = createTempDir("deepcode-undo-compacted-code-home-");
+  const workspace = createTempDir("colmena-undo-compacted-code-workspace-");
+  const home = createTempDir("colmena-undo-compacted-code-home-");
   setHomeDir(home);
   const manager = createSessionManager(workspace, "machine-id-undo-compacted-code");
   (manager as any).runSessionIterations = async () => {};
@@ -2488,8 +2488,8 @@ test("restoreSessionCode restores project files from the recorded Git checkpoint
     return;
   }
 
-  const workspace = createTempDir("deepcode-undo-code-workspace-");
-  const home = createTempDir("deepcode-undo-code-home-");
+  const workspace = createTempDir("colmena-undo-code-workspace-");
+  const home = createTempDir("colmena-undo-code-home-");
   setHomeDir(home);
 
   const manager = createSessionManager(workspace, "machine-id-undo-code");
@@ -2518,8 +2518,8 @@ test("restoreSessionCode preserves files that predate their first tracked mutati
     return;
   }
 
-  const workspace = createTempDir("deepcode-undo-preexisting-files-workspace-");
-  const home = createTempDir("deepcode-undo-preexisting-files-home-");
+  const workspace = createTempDir("colmena-undo-preexisting-files-workspace-");
+  const home = createTempDir("colmena-undo-preexisting-files-home-");
   setHomeDir(home);
 
   const readmePath = path.join(workspace, "README.md");
@@ -2566,8 +2566,8 @@ test("restoreSessionCode restores deleted tracked files and leaves unrelated fil
     return;
   }
 
-  const workspace = createTempDir("deepcode-undo-deleted-files-workspace-");
-  const home = createTempDir("deepcode-undo-deleted-files-home-");
+  const workspace = createTempDir("colmena-undo-deleted-files-workspace-");
+  const home = createTempDir("colmena-undo-deleted-files-home-");
   setHomeDir(home);
 
   const trackedPath = path.join(workspace, "tracked.txt");
@@ -2598,8 +2598,8 @@ test("restoreSessionCode restores deleted tracked files and leaves unrelated fil
 });
 
 test("replySession /continue runs trailing pending tool calls before requesting another response", async () => {
-  const workspace = createTempDir("deepcode-continue-tool-workspace-");
-  const home = createTempDir("deepcode-continue-tool-home-");
+  const workspace = createTempDir("colmena-continue-tool-workspace-");
+  const home = createTempDir("colmena-continue-tool-home-");
   setHomeDir(home);
 
   const responses = [
@@ -2650,8 +2650,8 @@ test("replySession /continue runs trailing pending tool calls before requesting 
 });
 
 test("replySession rebuilds snippet state from persisted read history before editing", async () => {
-  const workspace = createTempDir("deepcode-rebuild-snippet-workspace-");
-  const home = createTempDir("deepcode-rebuild-snippet-home-");
+  const workspace = createTempDir("colmena-rebuild-snippet-workspace-");
+  const home = createTempDir("colmena-rebuild-snippet-home-");
   setHomeDir(home);
 
   const filePath = path.join(workspace, "note.txt");
@@ -2719,8 +2719,8 @@ test("replySession rebuilds snippet state from persisted read history before edi
 });
 
 test("activateSession pauses for permission when a tool call requires ask", async () => {
-  const workspace = createTempDir("deepcode-permission-ask-workspace-");
-  const home = createTempDir("deepcode-permission-ask-home-");
+  const workspace = createTempDir("colmena-permission-ask-workspace-");
+  const home = createTempDir("colmena-permission-ask-home-");
   setHomeDir(home);
 
   const manager = createPermissionSessionManager(
@@ -2776,8 +2776,8 @@ test("activateSession pauses for permission when a tool call requires ask", asyn
 });
 
 test("activateSession temporarily asks before allowed writes in Plan Mode", async () => {
-  const workspace = createTempDir("deepcode-plan-permission-workspace-");
-  const home = createTempDir("deepcode-plan-permission-home-");
+  const workspace = createTempDir("colmena-plan-permission-workspace-");
+  const home = createTempDir("colmena-plan-permission-home-");
   setHomeDir(home);
 
   const manager = createPermissionSessionManager(
@@ -2827,9 +2827,9 @@ test(
   "activateSession does not force allowed temporary writes to ask in Plan Mode",
   { skip: process.platform === "win32" },
   async () => {
-    const workspace = createTempDir("deepcode-plan-tmp-permission-workspace-");
-    const home = createTempDir("deepcode-plan-tmp-permission-home-");
-    const targetPath = path.join("/tmp", `deepcode-plan-${crypto.randomUUID()}.txt`);
+    const workspace = createTempDir("colmena-plan-tmp-permission-workspace-");
+    const home = createTempDir("colmena-plan-tmp-permission-home-");
+    const targetPath = path.join("/tmp", `colmena-plan-${crypto.randomUUID()}.txt`);
     tempDirs.push(targetPath);
     setHomeDir(home);
 
@@ -2879,8 +2879,8 @@ test(
 );
 
 test("SessionManager preserves permission_denied status when sessions are reloaded", async () => {
-  const workspace = createTempDir("deepcode-permission-denied-workspace-");
-  const home = createTempDir("deepcode-permission-denied-home-");
+  const workspace = createTempDir("colmena-permission-denied-workspace-");
+  const home = createTempDir("colmena-permission-denied-home-");
   setHomeDir(home);
 
   const permissions = {
@@ -2930,8 +2930,8 @@ test("SessionManager preserves permission_denied status when sessions are reload
 });
 
 test("replySession applies permission replies, runs pending tools, and stores always allow scopes", async () => {
-  const workspace = createTempDir("deepcode-permission-allow-workspace-");
-  const home = createTempDir("deepcode-permission-allow-home-");
+  const workspace = createTempDir("colmena-permission-allow-workspace-");
+  const home = createTempDir("colmena-permission-allow-home-");
   setHomeDir(home);
   fs.writeFileSync(path.join(workspace, "note.txt"), "allowed content\n", "utf8");
 
@@ -2979,8 +2979,8 @@ test("replySession applies permission replies, runs pending tools, and stores al
 });
 
 test("replySession turns denied permission replies into tool errors before appending user text", async () => {
-  const workspace = createTempDir("deepcode-permission-deny-workspace-");
-  const home = createTempDir("deepcode-permission-deny-home-");
+  const workspace = createTempDir("colmena-permission-deny-workspace-");
+  const home = createTempDir("colmena-permission-deny-home-");
   setHomeDir(home);
 
   const manager = createPermissionSessionManager(
@@ -3029,8 +3029,8 @@ test("replySession turns denied permission replies into tool errors before appen
 });
 
 test("replySession appends new instructions without executing pending tools", async () => {
-  const workspace = createTempDir("deepcode-pending-tool-workspace-");
-  const home = createTempDir("deepcode-pending-tool-home-");
+  const workspace = createTempDir("colmena-pending-tool-workspace-");
+  const home = createTempDir("colmena-pending-tool-home-");
   setHomeDir(home);
 
   globalThis.fetch = (async () =>
@@ -3429,8 +3429,8 @@ test("ReadImage tool params show a workspace-relative file path", () => {
 });
 
 test("LLM tool calls without ids receive generated 32 character ids", async () => {
-  const workspace = createTempDir("deepcode-tool-call-id-workspace-");
-  const home = createTempDir("deepcode-tool-call-id-home-");
+  const workspace = createTempDir("colmena-tool-call-id-workspace-");
+  const home = createTempDir("colmena-tool-call-id-home-");
   setHomeDir(home);
 
   const filePath = path.join(workspace, "note.txt");
@@ -3595,8 +3595,8 @@ test("buildOpenAIMessages ignores tool messages that appear before their assista
 });
 
 test("SessionManager accumulates response usage while active tokens track the latest response", async () => {
-  const workspace = createTempDir("deepcode-usage-workspace-");
-  const home = createTempDir("deepcode-usage-home-");
+  const workspace = createTempDir("colmena-usage-workspace-");
+  const home = createTempDir("colmena-usage-home-");
   setHomeDir(home);
 
   const responses = [
@@ -3646,8 +3646,8 @@ test("SessionManager accumulates response usage while active tokens track the la
 });
 
 test("SessionManager stores usage per model across model changes", async () => {
-  const workspace = createTempDir("deepcode-usage-per-model-workspace-");
-  const home = createTempDir("deepcode-usage-per-model-home-");
+  const workspace = createTempDir("colmena-usage-per-model-workspace-");
+  const home = createTempDir("colmena-usage-per-model-home-");
   setHomeDir(home);
 
   let currentModel = "deepseek-v4-pro";
@@ -3710,8 +3710,8 @@ test("SessionManager stores usage per model across model changes", async () => {
 });
 
 test("SessionManager resets active tokens to latest post-compaction response usage", async () => {
-  const workspace = createTempDir("deepcode-compact-usage-workspace-");
-  const home = createTempDir("deepcode-compact-usage-home-");
+  const workspace = createTempDir("colmena-compact-usage-workspace-");
+  const home = createTempDir("colmena-compact-usage-home-");
   setHomeDir(home);
 
   const responses = [
@@ -3752,8 +3752,8 @@ test("SessionManager resets active tokens to latest post-compaction response usa
 });
 
 test("SessionManager uses the configured auto compact window", async () => {
-  const workspace = createTempDir("deepcode-custom-compact-window-workspace-");
-  const home = createTempDir("deepcode-custom-compact-window-home-");
+  const workspace = createTempDir("colmena-custom-compact-window-workspace-");
+  const home = createTempDir("colmena-custom-compact-window-home-");
   setHomeDir(home);
 
   const responses = [
@@ -3771,8 +3771,8 @@ test("SessionManager uses the configured auto compact window", async () => {
 });
 
 test("SessionManager streams chat completions and counts reasoning progress", async () => {
-  const workspace = createTempDir("deepcode-stream-workspace-");
-  const home = createTempDir("deepcode-stream-home-");
+  const workspace = createTempDir("colmena-stream-workspace-");
+  const home = createTempDir("colmena-stream-home-");
   setHomeDir(home);
 
   const progressEvents: Array<{
@@ -4069,8 +4069,8 @@ test("SessionManager retries a stream after sixty seconds without data", async (
 });
 
 test("SessionManager retains an uncommitted prompt in the queue when skill matching is cancelled", async () => {
-  const workspace = createTempDir("deepcode-skill-abort-workspace-");
-  const home = createTempDir("deepcode-skill-abort-home-");
+  const workspace = createTempDir("colmena-skill-abort-workspace-");
+  const home = createTempDir("colmena-skill-abort-home-");
   setHomeDir(home);
 
   const skillDir = path.join(home, ".agents", "skills", "demo");
@@ -4109,8 +4109,8 @@ test("SessionManager retains an uncommitted prompt in the queue when skill match
 });
 
 test("SessionManager treats OpenAI APIUserAbortError as interrupted", async () => {
-  const workspace = createTempDir("deepcode-api-abort-workspace-");
-  const home = createTempDir("deepcode-api-abort-home-");
+  const workspace = createTempDir("colmena-api-abort-workspace-");
+  const home = createTempDir("colmena-api-abort-home-");
   setHomeDir(home);
 
   let manager: SessionManager;
@@ -4156,7 +4156,7 @@ test("SessionManager treats OpenAI APIUserAbortError as interrupted", async () =
 });
 
 test("SessionManager marks MCP server as failed on single failed attempt (no auto-retry)", async () => {
-  const workspace = createTempDir("deepcode-mcp-fail-noworkspace-");
+  const workspace = createTempDir("colmena-mcp-fail-noworkspace-");
   const serverPath = path.join(workspace, "mcp-server-fail.cjs");
   fs.writeFileSync(serverPath, "process.exit(7);", "utf8");
 
@@ -4172,7 +4172,7 @@ test("SessionManager marks MCP server as failed on single failed attempt (no aut
 });
 
 test("SessionManager reconnect succeeds on previously failed server", async () => {
-  const workspace = createTempDir("deepcode-mcp-reconn-ok-workspace-");
+  const workspace = createTempDir("colmena-mcp-reconn-ok-workspace-");
   const serverPath = path.join(workspace, "mcp-server-ok.cjs");
   fs.writeFileSync(
     serverPath,
@@ -4211,8 +4211,8 @@ rl.on("line", (line) => {
 });
 
 test("SessionManager publishes each tool result before starting the next tool", async () => {
-  const workspace = createTempDir("deepcode-process-history-");
-  setHomeDir(createTempDir("deepcode-process-history-home-"));
+  const workspace = createTempDir("colmena-process-history-");
+  setHomeDir(createTempDir("colmena-process-history-home-"));
   const manager = createSessionManager(workspace, "");
   const sessionId = await manager.createSession({ text: "hello" });
   const calls = ["first", "second"].map((id) => ({
@@ -4249,8 +4249,8 @@ test("SessionManager publishes each tool result before starting the next tool", 
 });
 
 test("SessionManager adjusts the active Bash timeout control and session metadata", async () => {
-  const workspace = createTempDir("deepcode-bash-timeout-session-");
-  const home = createTempDir("deepcode-bash-timeout-home-");
+  const workspace = createTempDir("colmena-bash-timeout-session-");
+  const home = createTempDir("colmena-bash-timeout-home-");
   setHomeDir(home);
 
   const manager = createSessionManager(workspace, "");
@@ -4287,8 +4287,8 @@ test("SessionManager adjusts the active Bash timeout control and session metadat
 });
 
 test("SessionManager.deleteSession removes session entry from the index", () => {
-  const workspace = createTempDir("deepcode-delete-workspace-");
-  const home = createTempDir("deepcode-delete-home-");
+  const workspace = createTempDir("colmena-delete-workspace-");
+  const home = createTempDir("colmena-delete-home-");
   setHomeDir(home);
 
   const manager = createSessionManager(workspace, "machine-id-delete");
@@ -4310,8 +4310,8 @@ test("SessionManager.deleteSession removes session entry from the index", () => 
 });
 
 test("SessionManager.deleteSession removes the messages file", () => {
-  const workspace = createTempDir("deepcode-delete-msg-workspace-");
-  const home = createTempDir("deepcode-delete-msg-home-");
+  const workspace = createTempDir("colmena-delete-msg-workspace-");
+  const home = createTempDir("colmena-delete-msg-home-");
   setHomeDir(home);
 
   const manager = createSessionManager(workspace, "machine-id-delete-msg");
@@ -4330,8 +4330,8 @@ test("SessionManager.deleteSession removes the messages file", () => {
 });
 
 test("sessions persist pasted images as file URLs without changing user content", async () => {
-  const workspace = createTempDir("deepcode-session-image-workspace-");
-  const home = createTempDir("deepcode-session-image-home-");
+  const workspace = createTempDir("colmena-session-image-workspace-");
+  const home = createTempDir("colmena-session-image-home-");
   setHomeDir(home);
   const manager = createSessionManagerForModel(workspace, "deepseek-chat");
   (manager as any).runSessionIterations = async () => {};
@@ -4360,8 +4360,8 @@ test("sessions persist pasted images as file URLs without changing user content"
 });
 
 test("native multimodal sessions persist pasted images without storing inline content", async () => {
-  const workspace = createTempDir("deepcode-native-image-workspace-");
-  const home = createTempDir("deepcode-native-image-home-");
+  const workspace = createTempDir("colmena-native-image-workspace-");
+  const home = createTempDir("colmena-native-image-home-");
   setHomeDir(home);
   const manager = createSessionManagerForModel(workspace, "custom-vision-model");
   (manager as any).runSessionIterations = async () => {};
@@ -4377,8 +4377,8 @@ test("native multimodal sessions persist pasted images without storing inline co
 });
 
 test("multimodal off forces non-multimodal image handling for a multimodal model", async () => {
-  const workspace = createTempDir("deepcode-multimodal-off-workspace-");
-  const home = createTempDir("deepcode-multimodal-off-home-");
+  const workspace = createTempDir("colmena-multimodal-off-workspace-");
+  const home = createTempDir("colmena-multimodal-off-home-");
   setHomeDir(home);
   const manager = createSessionManagerForModel(workspace, "custom-vision-model", "off");
   (manager as any).runSessionIterations = async () => {};
@@ -4393,8 +4393,8 @@ test("multimodal off forces non-multimodal image handling for a multimodal model
 });
 
 test("multimodal on persists images for a non-multimodal model", async () => {
-  const workspace = createTempDir("deepcode-multimodal-on-workspace-");
-  const home = createTempDir("deepcode-multimodal-on-home-");
+  const workspace = createTempDir("colmena-multimodal-on-workspace-");
+  const home = createTempDir("colmena-multimodal-on-home-");
   setHomeDir(home);
   const manager = createSessionManagerForModel(workspace, "deepseek-chat", "on");
   (manager as any).runSessionIterations = async () => {};
@@ -4409,8 +4409,8 @@ test("multimodal on persists images for a non-multimodal model", async () => {
 });
 
 test("multimodal requests send normalized image content without path metadata", async () => {
-  const workspace = createTempDir("deepcode-multimodal-payload-workspace-");
-  const home = createTempDir("deepcode-multimodal-payload-home-");
+  const workspace = createTempDir("colmena-multimodal-payload-workspace-");
+  const home = createTempDir("colmena-multimodal-payload-home-");
   setHomeDir(home);
   let request: any;
   const client = {
@@ -4449,8 +4449,8 @@ test("multimodal requests send normalized image content without path metadata", 
 });
 
 test("non-multimodal requests send text and image metadata without loading Sharp", async () => {
-  const workspace = createTempDir("deepcode-non-multimodal-payload-workspace-");
-  const home = createTempDir("deepcode-non-multimodal-payload-home-");
+  const workspace = createTempDir("colmena-non-multimodal-payload-workspace-");
+  const home = createTempDir("colmena-non-multimodal-payload-home-");
   setHomeDir(home);
   const imagePath = path.join(workspace, "local image.png");
   fs.writeFileSync(imagePath, "not decoded for non-multimodal requests");
@@ -4510,8 +4510,8 @@ test("non-multimodal requests send text and image metadata without loading Sharp
 });
 
 test("Files API mode reuses one upload for duplicate images without path metadata", async () => {
-  const workspace = createTempDir("deepcode-files-session-workspace-");
-  const home = createTempDir("deepcode-files-session-home-");
+  const workspace = createTempDir("colmena-files-session-workspace-");
+  const home = createTempDir("colmena-files-session-home-");
   setHomeDir(home);
   let request: any;
   const client = {
@@ -4570,8 +4570,8 @@ test("Files API mode reuses one upload for duplicate images without path metadat
 });
 
 test("Files API mode fails the session when image upload fails", async () => {
-  const workspace = createTempDir("deepcode-files-failure-workspace-");
-  const home = createTempDir("deepcode-files-failure-home-");
+  const workspace = createTempDir("colmena-files-failure-workspace-");
+  const home = createTempDir("colmena-files-failure-home-");
   setHomeDir(home);
   const client = { chat: { completions: { create: async () => assert.fail("chat request must not start") } } };
   const manager = new SessionManager({
@@ -4602,8 +4602,8 @@ test("Files API mode fails the session when image upload fails", async () => {
 });
 
 test("Files API mode invalidates a rejected file ID and uploads it once more", async () => {
-  const workspace = createTempDir("deepcode-files-stale-workspace-");
-  const home = createTempDir("deepcode-files-stale-home-");
+  const workspace = createTempDir("colmena-files-stale-workspace-");
+  const home = createTempDir("colmena-files-stale-home-");
   setHomeDir(home);
   const requests: any[] = [];
   const rejected = Object.assign(new Error("file_id expired"), { status: 400 });
@@ -4656,8 +4656,8 @@ test("Files API mode invalidates a rejected file ID and uploads it once more", a
 });
 
 test("Files API mode omits over-budget images before uploading and preserves the attachment", async () => {
-  const workspace = createTempDir("deepcode-files-limit-workspace-");
-  const home = createTempDir("deepcode-files-limit-home-");
+  const workspace = createTempDir("colmena-files-limit-workspace-");
+  const home = createTempDir("colmena-files-limit-home-");
   setHomeDir(home);
   const requests: any[] = [];
   const client = {
@@ -4706,8 +4706,8 @@ test("Files API mode omits over-budget images before uploading and preserves the
 });
 
 test("sessions reject unsupported pasted image data before creating a session", async () => {
-  const workspace = createTempDir("deepcode-invalid-image-workspace-");
-  const home = createTempDir("deepcode-invalid-image-home-");
+  const workspace = createTempDir("colmena-invalid-image-workspace-");
+  const home = createTempDir("colmena-invalid-image-home-");
   setHomeDir(home);
   const manager = createSessionManagerForModel(workspace, "deepseek-chat");
   (manager as any).runSessionIterations = async () => {};
@@ -4723,8 +4723,8 @@ test("forkSession copies image resources and rewrites stored paths", async () =>
   if (!hasGit()) {
     return;
   }
-  const workspace = createTempDir("deepcode-fork-image-workspace-");
-  const home = createTempDir("deepcode-fork-image-home-");
+  const workspace = createTempDir("colmena-fork-image-workspace-");
+  const home = createTempDir("colmena-fork-image-home-");
   setHomeDir(home);
   const manager = createSessionManagerForModel(workspace, "deepseek-chat");
   (manager as any).runSessionIterations = async () => {};
@@ -4746,8 +4746,8 @@ test("forkSession copies image resources and rewrites stored paths", async () =>
 });
 
 test("SessionManager.deleteSession returns false when session does not exist", () => {
-  const workspace = createTempDir("deepcode-delete-nonexist-workspace-");
-  const home = createTempDir("deepcode-delete-nonexist-home-");
+  const workspace = createTempDir("colmena-delete-nonexist-workspace-");
+  const home = createTempDir("colmena-delete-nonexist-home-");
   setHomeDir(home);
 
   const manager = createSessionManager(workspace, "machine-id-delete-nonexist");
@@ -4758,8 +4758,8 @@ test("SessionManager.deleteSession returns false when session does not exist", (
 });
 
 test("SessionManager.deleteSession does not affect other sessions", () => {
-  const workspace = createTempDir("deepcode-delete-others-workspace-");
-  const home = createTempDir("deepcode-delete-others-home-");
+  const workspace = createTempDir("colmena-delete-others-workspace-");
+  const home = createTempDir("colmena-delete-others-home-");
   setHomeDir(home);
 
   const manager = createSessionManager(workspace, "machine-id-delete-others");
@@ -4788,8 +4788,8 @@ test("SessionManager.forkSession copies conversation state with fresh usage and 
     return;
   }
 
-  const workspace = createTempDir("deepcode-fork-workspace-");
-  const home = createTempDir("deepcode-fork-home-");
+  const workspace = createTempDir("colmena-fork-workspace-");
+  const home = createTempDir("colmena-fork-home-");
   setHomeDir(home);
   const manager = createSessionManager(workspace, "machine-id-fork");
   const sourceSessionId = createSessionAndMessages(manager, "source-session", "Fork source");
@@ -4882,8 +4882,8 @@ test("SessionManager.forkSession copies conversation state with fresh usage and 
 });
 
 test("SessionManager ignores malformed fork lineage in persisted entries", () => {
-  const workspace = createTempDir("deepcode-fork-lineage-workspace-");
-  const home = createTempDir("deepcode-fork-lineage-home-");
+  const workspace = createTempDir("colmena-fork-lineage-workspace-");
+  const home = createTempDir("colmena-fork-lineage-home-");
   setHomeDir(home);
   const manager = createSessionManager(workspace, "machine-id-fork-lineage");
   const sessionId = createSessionAndMessages(manager, "lineage-session", "Lineage");
@@ -4939,8 +4939,8 @@ function createSessionAndMessages(manager: SessionManager, sessionId: string, su
 }
 
 test("history pages read complete UTF-8 records backwards and keep their boundaries after appends", () => {
-  const workspace = createTempDir("deepcode-history-workspace-");
-  setHomeDir(createTempDir("deepcode-history-home-"));
+  const workspace = createTempDir("colmena-history-workspace-");
+  setHomeDir(createTempDir("colmena-history-home-"));
   const manager = createSessionManager(workspace, "history-pages");
   const id = createSessionAndMessages(manager, "history-pages", "Short history");
   const filename = path.join((manager as any).getProjectStorage().projectDir, `${id}.jsonl`);
@@ -5040,7 +5040,7 @@ function getFileHistoryGitDir(home: string, workspace: string): string {
 function readFileHistoryManifest(home: string, workspace: string, checkpointHash: string): any {
   const gitDir = getFileHistoryGitDir(home, workspace);
   return JSON.parse(
-    runFileHistoryGit(gitDir, workspace, ["cat-file", "blob", `${checkpointHash}:.deepcode-file-history.json`])
+    runFileHistoryGit(gitDir, workspace, ["cat-file", "blob", `${checkpointHash}:.colmena-file-history.json`])
   );
 }
 
@@ -5427,8 +5427,8 @@ test("stream previews combine only reasoning and content, sanitize text, and res
 });
 
 test("interrupt settles an active prompt waiting for an internal tool request", { timeout: 5000 }, async () => {
-  const workspace = createTempDir("deepcode-cancel-tool-workspace-");
-  setHomeDir(createTempDir("deepcode-cancel-tool-home-"));
+  const workspace = createTempDir("colmena-cancel-tool-workspace-");
+  setHomeDir(createTempDir("colmena-cancel-tool-home-"));
   let notifyStarted!: () => void;
   const started = new Promise<void>((resolve) => {
     notifyStarted = resolve;
@@ -5490,8 +5490,8 @@ test("interrupt settles an active prompt waiting for an internal tool request", 
 });
 
 test("global history records user submissions once and ignores replay, system and tool messages", async () => {
-  const workspace = createTempDir("deepcode-history-session-workspace-");
-  const home = createTempDir("deepcode-history-session-home-");
+  const workspace = createTempDir("colmena-history-session-workspace-");
+  const home = createTempDir("colmena-history-session-home-");
   setHomeDir(home);
   const manager = createSessionManager(workspace, "history-test");
   (manager as any).runSessionIterations = async () => {};

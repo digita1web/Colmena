@@ -66,7 +66,7 @@ test("standalone setup page preserves paste shortcuts and handles Escape without
 });
 
 function setup(t: TestContext) {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "deepcode-vscode-key-"));
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-vscode-key-"));
   const project = path.join(home, "project");
   const user = path.join(home, ".colmena/settings.json");
   const plus = path.join(home, ".deepcode-plus/settings.json");

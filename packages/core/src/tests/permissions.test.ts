@@ -21,7 +21,7 @@ import { buildFileDiff } from "../common/file-utils";
 const tempDirs: string[] = [];
 
 test("permission previews cover write and edit without mutating files", () => {
-  const projectRoot = createTempDir("deepcode-permission-diff-");
+  const projectRoot = createTempDir("colmena-permission-diff-");
   const existing = path.join(projectRoot, "existing.txt");
   const created = path.join(projectRoot, "new", "file.txt");
   fs.writeFileSync(existing, "\ufeffbefore\r\n", "utf16le");
@@ -79,7 +79,7 @@ test("permission previews cover write and edit without mutating files", () => {
 });
 
 test("missing permission previews do not affect approval decisions", () => {
-  const projectRoot = createTempDir("deepcode-permission-diff-fallback-");
+  const projectRoot = createTempDir("colmena-permission-diff-fallback-");
   const toolCalls = [
     { name: "write", args: { file_path: projectRoot, content: "directory cannot be read" } },
     { name: "write", args: { file_path: path.join(projectRoot, "file"), content: 123 } },
@@ -211,7 +211,7 @@ test("getPermissionScopesRequiringAsk includes unknown when defaultMode is askAl
 });
 
 test("computeToolCallPermissions maps tool calls to permission requests", () => {
-  const projectRoot = createTempDir("deepcode-permissions-workspace-");
+  const projectRoot = createTempDir("colmena-permissions-workspace-");
   const plan = computeToolCallPermissions({
     sessionId: "session-1",
     projectRoot,
@@ -259,7 +259,7 @@ test("computeToolCallPermissions maps tool calls to permission requests", () => 
 });
 
 test("computeToolCallPermissions only asks for scopes not already allowed", () => {
-  const projectRoot = createTempDir("deepcode-permissions-filter-workspace-");
+  const projectRoot = createTempDir("colmena-permissions-filter-workspace-");
   const plan = computeToolCallPermissions({
     sessionId: "session-1",
     projectRoot,
@@ -292,7 +292,7 @@ test("computeToolCallPermissions only asks for scopes not already allowed", () =
 });
 
 test("computeToolCallPermissions temporarily upgrades allowed forced scopes to ask", () => {
-  const projectRoot = createTempDir("deepcode-permissions-force-ask-workspace-");
+  const projectRoot = createTempDir("colmena-permissions-force-ask-workspace-");
   const forcedScopes: PermissionScope[] = [
     "write-in-cwd",
     "write-out-cwd",
@@ -389,8 +389,8 @@ test("computeToolCallPermissions temporarily upgrades allowed forced scopes to a
 });
 
 test("computeToolCallPermissions allows read tool calls under skill scan paths", () => {
-  const projectRoot = createTempDir("deepcode-permissions-skill-read-workspace-");
-  const home = createTempDir("deepcode-permissions-skill-read-home-", process.cwd());
+  const projectRoot = createTempDir("colmena-permissions-skill-read-workspace-");
+  const home = createTempDir("colmena-permissions-skill-read-home-", process.cwd());
   const skillRoot = path.join(home, ".agents", "skills");
   const skillResourcePath = path.join(skillRoot, "pdf", "scripts", "extract.py");
   const outsidePath = path.join(home, "notes.txt");
@@ -429,8 +429,8 @@ test("computeToolCallPermissions allows read tool calls under skill scan paths",
 });
 
 test("ReadImage uses filesystem read permissions without network access", () => {
-  const projectRoot = createTempDir("deepcode-permissions-read-image-workspace-");
-  const home = createTempDir("deepcode-permissions-read-image-home-", process.cwd());
+  const projectRoot = createTempDir("colmena-permissions-read-image-workspace-");
+  const home = createTempDir("colmena-permissions-read-image-home-", process.cwd());
   const projectImage = path.join(projectRoot, "project.png");
   const outsideImage = path.join(home, "outside.png");
   const plan = computeToolCallPermissions({
@@ -466,8 +466,8 @@ test("ReadImage uses filesystem read permissions without network access", () => 
 });
 
 test("isPathInAnyDirectory matches absolute and project-relative directories without sibling leaks", () => {
-  const projectRoot = createTempDir("deepcode-permissions-directory-match-workspace-");
-  const home = createTempDir("deepcode-permissions-directory-match-home-");
+  const projectRoot = createTempDir("colmena-permissions-directory-match-workspace-");
+  const home = createTempDir("colmena-permissions-directory-match-home-");
   const absoluteSkillRoot = path.join(home, ".agents", "skills");
   const relativeSkillRoot = path.join(".colmena", "skills");
 
@@ -497,7 +497,7 @@ test("isPathInAnyDirectory matches absolute and project-relative directories wit
 });
 
 test("classifyFilePermissionScope prioritizes working directories over temporary directories", () => {
-  const projectRoot = createTempDir("deepcode-permissions-classify-workspace-");
+  const projectRoot = createTempDir("colmena-permissions-classify-workspace-");
   const siblingRoot = path.join(path.dirname(projectRoot), "shared-workspace");
 
   assert.equal(classifyFilePermissionScope(projectRoot, path.join(projectRoot, "file.txt"), "write"), "write-in-cwd");
@@ -512,7 +512,7 @@ test("classifyFilePermissionScope prioritizes working directories over temporary
 });
 
 test("computeToolCallPermissions applies temporary and additional working directory scopes to file tools", () => {
-  const projectRoot = createTempDir("deepcode-permissions-file-scopes-");
+  const projectRoot = createTempDir("colmena-permissions-file-scopes-");
   const additionalRoot = "../shared-project";
   const plan = computeToolCallPermissions({
     sessionId: "session-1",
@@ -561,7 +561,7 @@ test("computeToolCallPermissions applies temporary and additional working direct
 });
 
 test("appendProjectPermissionAllows writes unique project-level allow scopes", () => {
-  const projectRoot = createTempDir("deepcode-permission-settings-");
+  const projectRoot = createTempDir("colmena-permission-settings-");
   const settingsPath = path.join(projectRoot, ".colmena", "settings.json");
   fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
   fs.writeFileSync(settingsPath, JSON.stringify({ permissions: { allow: ["read-in-cwd"] } }), "utf8");
@@ -574,7 +574,7 @@ test("appendProjectPermissionAllows writes unique project-level allow scopes", (
 });
 
 test("appendProjectPermissionAllows seeds inherited permissions before adding allow scopes", () => {
-  const projectRoot = createTempDir("deepcode-permission-settings-default-");
+  const projectRoot = createTempDir("colmena-permission-settings-default-");
 
   appendProjectPermissionAllows(projectRoot, ["query-git-log"], {
     inheritedPermissions: {
@@ -598,7 +598,7 @@ test("appendProjectPermissionAllows seeds inherited permissions before adding al
 });
 
 test("appendProjectPermissionAllows moves inherited ask and deny scopes into allow", () => {
-  const projectRoot = createTempDir("deepcode-permission-settings-move-inherited-");
+  const projectRoot = createTempDir("colmena-permission-settings-move-inherited-");
 
   appendProjectPermissionAllows(projectRoot, ["network", "write-out-cwd"], {
     inheritedPermissions: {
@@ -620,7 +620,7 @@ test("appendProjectPermissionAllows moves inherited ask and deny scopes into all
 });
 
 test("appendProjectPermissionAllows writes inherited permissions even when scope is already allowed", () => {
-  const projectRoot = createTempDir("deepcode-permission-settings-inherited-existing-");
+  const projectRoot = createTempDir("colmena-permission-settings-inherited-existing-");
 
   appendProjectPermissionAllows(projectRoot, ["read-in-cwd"], {
     inheritedPermissions: {
@@ -642,7 +642,7 @@ test("appendProjectPermissionAllows writes inherited permissions even when scope
 });
 
 test("appendProjectPermissionAllows preserves existing project permissions", () => {
-  const projectRoot = createTempDir("deepcode-permission-settings-explicit-default-");
+  const projectRoot = createTempDir("colmena-permission-settings-explicit-default-");
   const settingsPath = path.join(projectRoot, ".colmena", "settings.json");
   fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
   fs.writeFileSync(
@@ -668,7 +668,7 @@ test("appendProjectPermissionAllows preserves existing project permissions", () 
 });
 
 test("appendProjectPermissionAllows removes existing ask and deny conflicts", () => {
-  const projectRoot = createTempDir("deepcode-permission-settings-existing-conflict-");
+  const projectRoot = createTempDir("colmena-permission-settings-existing-conflict-");
   const settingsPath = path.join(projectRoot, ".colmena", "settings.json");
   fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
   fs.writeFileSync(
@@ -849,7 +849,7 @@ test("an MCP tool that may write asks first, unless the user allowed mcp or it i
 });
 
 test("computeToolCallPermissions can force approval for commands with undeclared effects", () => {
-  const projectRoot = createTempDir("deepcode-permissions-force-unknown-");
+  const projectRoot = createTempDir("colmena-permissions-force-unknown-");
   const bash = (id: string, sideEffects?: string[]) => ({
     id,
     type: "function",

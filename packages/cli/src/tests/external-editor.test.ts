@@ -86,7 +86,7 @@ for (const failure of ["missing vim", "nonzero exit", "signal", "missing file"])
 }
 
 test("temporary directory is removed even if writing the seed fails", async (t) => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "deepcode-editor-test-"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-editor-test-"));
   const promises = await import("node:fs/promises");
   t.mock.method(promises.default, "mkdtemp", async () => root);
   t.mock.method(promises.default, "writeFile", async () => {

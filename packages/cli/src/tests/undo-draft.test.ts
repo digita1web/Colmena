@@ -24,7 +24,7 @@ const WEATHER_PROMPT = "用 AskUserQuestion tool 查询天气预报";
 const QUESTION = "想查询哪个城市的天气预报？";
 
 async function harness(t: TestContext, imageUrls: string[] = []) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "deepcode-undo-draft-"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-undo-draft-"));
   const originalEnv = process.env;
   process.env = Object.fromEntries(Object.entries(originalEnv).filter(([key]) => !key.startsWith("DEEPCODE_")));
   t.mock.method(os, "homedir", () => root);

@@ -208,7 +208,7 @@ Cuando `BASE_URL` es `https://api.deepseek.com`, `filesApiEnabled` sube las imá
 }
 ```
 
-Cada archivo puede pesar hasta 64 MiB, y el tiempo de subida no puede pasar de los 10 minutos que permite DeepSeek. Los identificadores se guardan en `~/.colmena/files-api-cache.json`, sin la clave de la API. Si DeepSeek avisa que se llenó el espacio, Colmena borra solo los archivos más viejos cuyo nombre empieza con `deepcode-` y vuelve a intentar una vez.
+Cada archivo puede pesar hasta 64 MiB, y el tiempo de subida no puede pasar de los 10 minutos que permite DeepSeek. Los identificadores se guardan en `~/.colmena/files-api-cache.json`, sin la clave de la API. Si DeepSeek avisa que se llenó el espacio, Colmena borra solo los archivos más viejos que subió ella misma y vuelve a intentar una vez.
 
 #### `notify`: avisos de estado
 
@@ -305,9 +305,7 @@ Con `true` se guarda un registro detallado (por defecto `false`), útil para inv
 
 #### `telemetryEnabled`: sin reportes de uso
 
-Colmena no envía reportes de uso. Deep Code, el proyecto del que viene, mandaba uno a su propio servicio en cada petición, con un identificador de la máquina que incluía el nombre del equipo; Colmena lo quitó. El campo se sigue aceptando para que los archivos viejos sean válidos, y no hace nada.
-
-Desde la 0.9.7 Colmena tampoco contacta el servicio del Deep Code original para nada (ver [DeepCode Plus ya no se usa](#deepcode-plus-ya-no-se-usa)).
+Colmena no envía reportes de uso. El campo se sigue aceptando para que los archivos viejos sean válidos, y no hace nada.
 
 ## Variables de entorno
 

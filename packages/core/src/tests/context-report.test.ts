@@ -84,7 +84,7 @@ test("pruned tool results count their notice and report the tokens saved", () =>
 });
 
 test("the session context report matches what pruning sends and reads limits from settings", () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "deepcode-context-"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-context-"));
   directories.push(root);
   process.env.HOME = root;
   process.env.USERPROFILE = root;

@@ -23,7 +23,7 @@ function createContext(sessionId: string, projectRoot: string): ToolExecutionCon
 }
 
 function createTempWorkspace(): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "deepcode-trunc-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-trunc-"));
   tempDirs.push(dir);
   return dir;
 }

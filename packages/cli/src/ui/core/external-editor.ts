@@ -11,7 +11,7 @@ export async function editInExternalEditor(
   cwd: string,
   withTerminal: (run: () => Promise<void>) => Promise<void> = (run) => run()
 ): Promise<string> {
-  const directory = await mkdtemp(join(tmpdir(), "deepcode-edit-"));
+  const directory = await mkdtemp(join(tmpdir(), "colmena-edit-"));
   try {
     const file = join(directory, "prompt.md");
     await writeFile(file, initialText, { encoding: "utf8", mode: 0o600 });

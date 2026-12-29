@@ -13,7 +13,7 @@ import { isBusyCommandAllowed, BUILTIN_SLASH_COMMANDS } from "../ui/core/slash-c
 import { terminal } from "./terminal-helper";
 
 test("submitted prompts display during preparation and appear once after consumption", async (t) => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "deepcode-prompt-display-"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-prompt-display-"));
   const originalEnv = process.env;
   process.env = Object.fromEntries(Object.entries(originalEnv).filter(([key]) => !key.startsWith("DEEPCODE_")));
   t.mock.method(os, "homedir", () => root);
@@ -100,7 +100,7 @@ test("submitted prompts display during preparation and appear once after consump
 });
 
 async function input(t: TestContext, editing = false) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "deepcode-input-queue-"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-input-queue-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const submissions: PromptSubmission[] = [];
   const events: string[] = [];

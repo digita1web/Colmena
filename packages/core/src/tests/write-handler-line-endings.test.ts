@@ -21,7 +21,7 @@ afterEach(() => {
 });
 
 function createTempWorkspace(): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "deepcode-line-endings-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-line-endings-"));
   tempDirs.push(dir);
   return dir;
 }

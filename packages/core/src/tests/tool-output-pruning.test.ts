@@ -200,7 +200,7 @@ function longSession(): SessionMessage[] {
 }
 
 function fixture(history: SessionMessage[], toolOutputPruning?: boolean) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "deepcode-pruning-"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-pruning-"));
   directories.push(root);
   process.env.HOME = root;
   process.env.USERPROFILE = root;

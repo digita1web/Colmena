@@ -64,8 +64,8 @@ afterEach(() => {
 });
 
 test("SessionManager.deleteSession clears state cache for that session", async () => {
-  const home = createTempDir("deepcode-mem-home-");
-  const projectRoot = createTempDir("deepcode-mem-workspace-");
+  const home = createTempDir("colmena-mem-home-");
+  const projectRoot = createTempDir("colmena-mem-workspace-");
   setHomeDir(home);
   const manager = createSessionManager(projectRoot);
 
@@ -88,8 +88,8 @@ test("SessionManager.deleteSession clears state cache for that session", async (
 });
 
 test("SessionManager.createSession auto-prune clears dropped session state cache", async () => {
-  const home = createTempDir("deepcode-mem-home-");
-  const projectRoot = createTempDir("deepcode-mem-workspace-");
+  const home = createTempDir("colmena-mem-home-");
+  const projectRoot = createTempDir("colmena-mem-workspace-");
   setHomeDir(home);
   const manager = createSessionManager(projectRoot);
 
@@ -109,8 +109,8 @@ test("SessionManager.createSession auto-prune clears dropped session state cache
 });
 
 test("SessionManager.deleteSession releases its runtime and aborts its controller", async () => {
-  const home = createTempDir("deepcode-mem-home-");
-  const projectRoot = createTempDir("deepcode-mem-workspace-");
+  const home = createTempDir("colmena-mem-home-");
+  const projectRoot = createTempDir("colmena-mem-workspace-");
   setHomeDir(home);
   const manager = createSessionManager(projectRoot);
 
@@ -124,7 +124,7 @@ test("SessionManager.deleteSession releases its runtime and aborts its controlle
 });
 
 test("SessionManager.dispose aborts and clears controllers", () => {
-  const projectRoot = createTempDir("deepcode-mem-workspace-");
+  const projectRoot = createTempDir("colmena-mem-workspace-");
   const manager = createSessionManager(projectRoot);
   const controllerA = new AbortController();
   const controllerB = new AbortController();
@@ -137,8 +137,8 @@ test("SessionManager.dispose aborts and clears controllers", () => {
 });
 
 test("Deleted session id reuse should reset bash cwd to project root", async () => {
-  const home = createTempDir("deepcode-mem-home-");
-  const projectRoot = createTempDir("deepcode-mem-workspace-");
+  const home = createTempDir("colmena-mem-home-");
+  const projectRoot = createTempDir("colmena-mem-workspace-");
   setHomeDir(home);
   const manager = createSessionManager(projectRoot);
 
@@ -182,8 +182,8 @@ test("Deleted session id reuse should reset bash cwd to project root", async () 
 });
 
 test("deleteSession should not kill untracked stale persisted pids", async () => {
-  const home = createTempDir("deepcode-mem-home-");
-  const projectRoot = createTempDir("deepcode-mem-workspace-");
+  const home = createTempDir("colmena-mem-home-");
+  const projectRoot = createTempDir("colmena-mem-workspace-");
   setHomeDir(home);
   const manager = createSessionManager(projectRoot);
   const sessionId = await manager.createSession({ text: "stale-pid" });

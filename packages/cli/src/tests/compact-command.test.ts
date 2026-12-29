@@ -13,7 +13,7 @@ import { SessionManager, type SessionEntry, type SessionMessage } from "colmena-
 import App from "../ui/views/App";
 
 async function harness(t: TestContext, compact: (signal: AbortSignal) => Promise<boolean>, active = true) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "deepcode-compact-command-"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-compact-command-"));
   const originalEnv = process.env;
   process.env = Object.fromEntries(Object.entries(originalEnv).filter(([key]) => !key.startsWith("DEEPCODE_")));
   t.mock.method(os, "homedir", () => root);

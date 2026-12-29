@@ -98,7 +98,7 @@ Para compilar desde el código, ver [Desarrollo](#desarrollo).
 
 **En español.** La interfaz, la ayuda, los mensajes y la documentación están en español, con inglés disponible (`COLMENA_LANGUAGE=en`).
 
-**Privada.** No envía reportes de uso. Tu código solo sale de tu equipo en las peticiones al modelo que configuras. Desde la 0.9.7 tampoco usa el servicio de pago del Deep Code original, al que antes podían ir conversaciones, búsquedas e imágenes.
+**Privada.** No envía reportes de uso. Tu código solo sale de tu equipo en las peticiones al modelo que configuras.
 
 Las mediciones que respaldan estas decisiones, con su costo, están en [`bench/results/`](bench/results/).
 

@@ -8,7 +8,7 @@ La aprobamos el 23 de diciembre de 2026 y avanzamos en este orden.
 
 - Revisión de calidad y seguridad, verificación con pedido de pruebas e informe de calidad (ver [calidad.md](calidad.md)).
 - Variables de entorno `COLMENA_*`.
-- Privacidad: Colmena no envía reportes de uso, la búsqueda web va a DeepSeek y, desde la 0.9.7, el servicio de pago del Deep Code original (DeepCode Plus) ya no se usa en ningún caso.
+- Privacidad: Colmena no envía reportes de uso y la búsqueda web va a DeepSeek; tu código solo sale de tu equipo hacia el modelo que configuras.
 - Primera medición con el banco de pruebas (`bench/results/2026-12-23/ANALISIS.md`).
 - Revisor independiente: subagentes de solo lectura para revisar, con `deepseek-v4-pro`, y para explorar el código. Colmena lanza la revisión sola cuando el cambio es grande.
 - Reglas para que la documentación, los comentarios y los commits que escribe Colmena se lean como escritos por una persona.

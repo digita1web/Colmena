@@ -15,7 +15,7 @@ async function bundleComposer(): Promise<string> {
     bundle: true,
     platform: "browser",
     format: "iife",
-    globalName: "DeepcodeComposer",
+    globalName: "ColmenaComposer",
     target: "es2022",
     write: false,
     logLevel: "silent",
@@ -30,14 +30,14 @@ function runInBrowserLikeContext(code: string, globals: Record<string, unknown> 
   context.globalThis = context;
   vm.createContext(context);
   vm.runInContext(code, context);
-  return context as { DeepcodeComposer?: Record<string, unknown> };
+  return context as { ColmenaComposer?: Record<string, unknown> };
 }
 
 test("the composer bundle loads in a browser context without Node globals", async () => {
   const code = await bundleComposer();
   const context = runInBrowserLikeContext(code);
-  assert.ok(context.DeepcodeComposer, "DeepcodeComposer global must be defined");
-  assert.equal(typeof context.DeepcodeComposer.ComposerState, "function");
+  assert.ok(context.ColmenaComposer, "ColmenaComposer global must be defined");
+  assert.equal(typeof context.ColmenaComposer.ComposerState, "function");
 });
 
 test("the composer applies the language injected by the extension", async () => {
@@ -45,7 +45,7 @@ test("the composer applies the language injected by the extension", async () => 
   const spanish = runInBrowserLikeContext(code, { COLMENA_LANGUAGE: "es" });
   const english = runInBrowserLikeContext(code, { COLMENA_LANGUAGE: "en" });
   const description = (context: typeof spanish) => {
-    const build = context.DeepcodeComposer!.buildComposerCommands as (
+    const build = context.ColmenaComposer!.buildComposerCommands as (
       skills: unknown[]
     ) => Array<{ kind: string; description: string }>;
     return build([]).find((item) => item.kind === "compact")?.description;

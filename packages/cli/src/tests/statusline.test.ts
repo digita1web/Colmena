@@ -35,20 +35,20 @@ test("sanitizeStatusText respects custom max length", () => {
 });
 
 test("validateModulePath accepts paths under project root", () => {
-  const projectRoot = path.resolve(os.tmpdir(), "deepcode-test-project");
+  const projectRoot = path.resolve(os.tmpdir(), "colmena-test-project");
   const inside = path.join(projectRoot, "plugins", "status.js");
   const result = validateModulePath(inside, projectRoot);
   assert.equal(result, path.normalize(inside));
 });
 
 test("validateModulePath accepts relative paths resolved under project root", () => {
-  const projectRoot = path.resolve(os.tmpdir(), "deepcode-test-project");
+  const projectRoot = path.resolve(os.tmpdir(), "colmena-test-project");
   const result = validateModulePath("plugins/status.js", projectRoot);
   assert.equal(result, path.normalize(path.join(projectRoot, "plugins", "status.js")));
 });
 
 test("validateModulePath rejects paths outside project root and home", () => {
-  const projectRoot = path.resolve(os.tmpdir(), "deepcode-isolated-test");
+  const projectRoot = path.resolve(os.tmpdir(), "colmena-isolated-test");
   // Use a path guaranteed to be outside both projectRoot and HOME.
   const outside = path.resolve("/totally-not-in-any-allowed-base/status.js");
   const result = validateModulePath(outside, projectRoot);
@@ -142,7 +142,7 @@ test("loadModuleProvider returns null when the path does not exist", async () =>
 
 test("loadModuleProvider isolates errors thrown by the user function", async () => {
   // Create a temporary module that throws.
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "deepcode-statusline-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-statusline-"));
   const modPath = path.join(dir, "bad.mjs");
   fs.writeFileSync(modPath, "export default () => { throw new Error('boom'); }", "utf8");
   try {
@@ -156,7 +156,7 @@ test("loadModuleProvider isolates errors thrown by the user function", async () 
 });
 
 test("loadModuleProvider succeeds for a well-formed module", async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "deepcode-statusline-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-statusline-"));
   const modPath = path.join(dir, "good.mjs");
   fs.writeFileSync(modPath, "export default ({ projectRoot }) => `root=${projectRoot}`;", "utf8");
   try {
@@ -172,7 +172,7 @@ test("loadModuleProvider succeeds for a well-formed module", async () => {
 });
 
 test("loadModuleProvider removes abort listener after successful fetch", async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "deepcode-statusline-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-statusline-"));
   const modPath = path.join(dir, "cleanup.mjs");
   fs.writeFileSync(modPath, "export default () => 'ok';", "utf8");
   try {
@@ -279,7 +279,7 @@ test("StatusLineManager skips fetch when disabled", async () => {
 });
 
 test("StatusLineManager isolates a failing provider from succeeding ones", async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "deepcode-statusline-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-statusline-"));
   const badMod = path.join(dir, "bad.mjs");
   const goodMod = path.join(dir, "good.mjs");
   fs.writeFileSync(badMod, "export default () => { throw new Error('boom'); }", "utf8");

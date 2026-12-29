@@ -225,7 +225,7 @@ const TOTAL_STEPS = 8;
 // ── Banner ───────────────────────────────────────────────────────────────────
 
 log("=========================================");
-log(`  Deep Code CLI — Publish v${version}`);
+log(`  Colmena CLI: publish v${version}`);
 log(`  tag=${tag}  dryRun=${dryRun}  force=${force}`);
 log("=========================================");
 

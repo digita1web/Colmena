@@ -1,13 +1,13 @@
 ---
 name: skill-digester
-description: Reviews and improves another DeepCode skill's SKILL.md description field, and guides Agent Skill installation into user or project .agents/skills roots. Use when the user asks to digest a skill, install an Agent Skill, install a skill to user/project scope, or says "消化技能" or "安装 agent skill".
+description: Reviews and improves another Colmena skill's SKILL.md description field, and guides Agent Skill installation into user or project .agents/skills roots. Use when the user asks to digest a skill, install an Agent Skill, install a skill to user/project scope, or says "消化技能" or "安装 agent skill".
 ---
 
 # Skill Digester
 
 Use this skill for two related tasks:
 
-- Review and optionally rewrite the `description` field of another DeepCode skill.
+- Review and optionally rewrite the `description` field of another Colmena skill.
 - Guide installation of an Agent Skill into an interoperable `.agents/skills` root.
 
 ## Interaction Rule
@@ -33,22 +33,22 @@ First classify the request:
 
      If this skill is loaded from a project-level or different user-level path, use the `scripts/find-skill.cjs` file next to this `SKILL.md` instead.
 
-   - The script searches the same roots Deep Code CLI scans, in priority order:
+   - The script searches the same roots Colmena scans, in priority order:
      1. Project native skills: `./.colmena/skills/<folder>/SKILL.md`
      2. Project interoperable skills: `./.agents/skills/<folder>/SKILL.md`
      3. User native skills: `~/.colmena/skills/<folder>/SKILL.md`
      4. User interoperable skills: `~/.agents/skills/<folder>/SKILL.md`
-   - Treat `./` as the current Deep Code project root only; do not scan parent directories unless the running project root is changed.
-   - The script resolves each candidate's skill name the way Deep Code does: use the trimmed frontmatter `name` when present, otherwise use the folder name with underscores converted to hyphens.
+   - Treat `./` as the current Colmena project root only; do not scan parent directories unless the running project root is changed.
+   - The script resolves each candidate's skill name the way Colmena does: use the trimmed frontmatter `name` when present, otherwise use the folder name with underscores converted to hyphens.
    - Match the user's input against the resolved skill name first. If needed, also consider the folder name or an explicit path the user provided.
    - Treat the matched skill's `path` as the source `SKILL.md` to review.
    - Treat the matched skill's `digestTarget.path` as the only output `SKILL.md` path to create or edit.
-   - `digestTarget.path` always points to the same scope's native Deep Code root:
+   - `digestTarget.path` always points to the same scope's native Colmena root:
      - Project sources from `./.colmena/skills` or `./.agents/skills` digest to `./.colmena/skills/<folder>/SKILL.md`.
      - User sources from `~/.colmena/skills` or `~/.agents/skills` digest to `~/.colmena/skills/<folder>/SKILL.md`.
    - If the script returns one active match, use its `path` for reading and `digestTarget.path` for writing.
    - If the script returns active and shadowed matches, present each source path and digest target path, then use `AskUserQuestion` before using a shadowed source.
-   - If the script returns no match, state that the skill was not found in Deep Code's scanned skill roots and use `AskUserQuestion` to ask whether the user wants to try another name.
+   - If the script returns no match, state that the skill was not found in Colmena's scanned skill roots and use `AskUserQuestion` to ask whether the user wants to try another name.
 
 2. Infer the user's preferred language before reviewing.
    - Infer a likely language from the user's wording. For example, if the user says `消化pdf技能`, infer Chinese.

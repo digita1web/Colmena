@@ -16,7 +16,7 @@ afterEach(() => {
 });
 
 test("ReadImage returns supported image formats as hidden image messages", async () => {
-  const workspace = createTempDir("deepcode-read-image-formats-");
+  const workspace = createTempDir("colmena-read-image-formats-");
   const fixtures = [
     { extension: ".png", mime: "image/png", encode: (image: Sharp) => image.png() },
     { extension: ".jpg", mime: "image/jpeg", encode: (image: Sharp) => image.jpeg() },
@@ -48,7 +48,7 @@ test("ReadImage returns supported image formats as hidden image messages", async
 });
 
 test("ReadImage downsizes large images and reports original dimensions", async () => {
-  const workspace = createTempDir("deepcode-read-image-resize-");
+  const workspace = createTempDir("colmena-read-image-resize-");
   const filePath = path.join(workspace, "wide.png");
   await sharp({ create: { width: 3000, height: 300, channels: 3, background: "#336699" } })
     .png()
@@ -65,7 +65,7 @@ test("ReadImage downsizes large images and reports original dimensions", async (
 });
 
 test("ReadImage applies EXIF orientation and preserves transparency", async () => {
-  const workspace = createTempDir("deepcode-read-image-orientation-");
+  const workspace = createTempDir("colmena-read-image-orientation-");
   const orientedPath = path.join(workspace, "oriented.jpg");
   const transparentPath = path.join(workspace, "transparent.png");
   await sharp({ create: { width: 40, height: 20, channels: 3, background: "red" } })
@@ -90,7 +90,7 @@ test("ReadImage applies EXIF orientation and preserves transparency", async () =
 });
 
 test("ReadImage rejects unsupported, mismatched, malformed, empty, and oversized sources", async () => {
-  const workspace = createTempDir("deepcode-read-image-validation-");
+  const workspace = createTempDir("colmena-read-image-validation-");
   const unsupportedPath = path.join(workspace, "pixel.bmp");
   const mismatchPath = path.join(workspace, "pixel.png");
   const malformedPath = path.join(workspace, "broken.webp");
@@ -119,7 +119,7 @@ test("ReadImage rejects unsupported, mismatched, malformed, empty, and oversized
 });
 
 test("ReadImage enforces decoded dimension limits", async () => {
-  const workspace = createTempDir("deepcode-read-image-dimensions-");
+  const workspace = createTempDir("colmena-read-image-dimensions-");
   const filePath = path.join(workspace, "too-wide.png");
   await sharp({ create: { width: 8193, height: 1, channels: 3, background: "red" } })
     .png()
@@ -132,7 +132,7 @@ test("ReadImage enforces decoded dimension limits", async () => {
 });
 
 test("ReadImage loads Sharp only when image normalization starts", async () => {
-  const workspace = createTempDir("deepcode-read-image-loader-");
+  const workspace = createTempDir("colmena-read-image-loader-");
   const filePath = path.join(workspace, "pixel.png");
   await sharp({ create: { width: 1, height: 1, channels: 3, background: "red" } })
     .png()

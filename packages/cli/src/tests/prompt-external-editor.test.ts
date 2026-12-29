@@ -14,7 +14,7 @@ import { PromptInput, type PromptDraft, type PromptSubmission } from "../ui/view
 import { stripTerminalControls } from "./terminal-output";
 
 async function harness(t: TestContext, busy = false, tty = true) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "deepcode-vim-input-"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-vim-input-"));
   const writes: string[] = [];
   let rawMode = false;
   const output = Object.assign(

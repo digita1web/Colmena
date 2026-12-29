@@ -10,7 +10,7 @@ const skillSource = fileURLToPath(new URL("../../templates/skills/bundled/skill-
 
 for (const type of ["module", "commonjs"]) {
   test(`skill-digester's documented helper finds skills inside a ${type} package`, () => {
-    const root = mkdtempSync(join(tmpdir(), "deepcode-skill-digester-"));
+    const root = mkdtempSync(join(tmpdir(), "colmena-skill-digester-"));
     try {
       const project = join(root, "project");
       const home = join(root, "home");

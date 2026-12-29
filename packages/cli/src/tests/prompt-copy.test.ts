@@ -17,7 +17,7 @@ import { isolateSshEnvironment, mockClipboardTerminal } from "./clipboard-test-h
 
 async function harness(t: TestContext, busy = false) {
   isolateSshEnvironment(t);
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "deepcode-copy-input-"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-copy-input-"));
   const frames: string[] = [];
   const output = Object.assign(
     new Writable({

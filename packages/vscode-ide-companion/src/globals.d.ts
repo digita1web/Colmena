@@ -1,1 +1,1 @@
-declare const __DEEPCODE_SHARP_VERSION__: string;
+declare const __COLMENA_SHARP_VERSION__: string;

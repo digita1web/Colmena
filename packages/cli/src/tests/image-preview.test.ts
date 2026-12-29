@@ -263,7 +263,7 @@ test("input adapter filters replies before data/readable consumers and resumes a
 });
 
 test("persisted file attachments render without creating thumbnails on disk and refresh after changes", async (t) => {
-  const root = await mkdtemp(join(tmpdir(), "deepcode-preview-files-"));
+  const root = await mkdtemp(join(tmpdir(), "colmena-preview-files-"));
   t.after(() => rm(root, { recursive: true, force: true }));
   const file = join(root, "图片 #1.png");
   const url = pathToFileURL(file).href;

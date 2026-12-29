@@ -52,7 +52,7 @@ function answer(content = "## Current Work\n- Continue the requested implementat
 }
 
 function fixture(history: SessionMessage[], respond: (request: any, call: number) => unknown = () => answer()) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "deepcode-compaction-"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-compaction-"));
   directories.push(root);
   process.env.HOME = root;
   process.env.USERPROFILE = root;

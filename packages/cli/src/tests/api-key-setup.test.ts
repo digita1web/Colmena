@@ -12,7 +12,7 @@ import AppContainer from "../ui/views/AppContainer";
 import { terminal } from "./terminal-helper";
 
 function setup(t: TestContext) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "deepcode-key-setup-"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-key-setup-"));
   const projectRoot = path.join(root, "project");
   fs.mkdirSync(projectRoot);
   const env = process.env;

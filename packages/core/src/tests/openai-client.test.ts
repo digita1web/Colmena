@@ -7,7 +7,7 @@ import { Models } from "openai/resources/models";
 import { createOpenAIClient, createOpenAIClientFactory } from "../common/openai-client";
 
 test("client factory passes fresh search settings through missing, new and cached clients", (t) => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "deepcode-search-settings-"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-search-settings-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   t.mock.method(os, "homedir", () => root);
   t.mock.method(Models.prototype, "list", async () => ({ data: [] }));

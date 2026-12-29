@@ -4,9 +4,11 @@ import * as fs from "fs";
 import * as path from "path";
 import { resolveExecutable } from "./executable";
 
-const FILE_HISTORY_AUTHOR_NAME = "DeepCode Checkpoint";
-const FILE_HISTORY_AUTHOR_EMAIL = "deepcode-checkpoint@localhost";
-const MANIFEST_PATH = ".deepcode-file-history.json";
+const FILE_HISTORY_AUTHOR_NAME = "Colmena Checkpoint";
+const FILE_HISTORY_AUTHOR_EMAIL = "colmena-checkpoint@localhost";
+const MANIFEST_PATH = ".colmena-file-history.json";
+/** The name checkpoints had before 0.9.8: still read, so /undo keeps working on older sessions. */
+const LEGACY_MANIFEST_PATH = ".deepcode-file-history.json";
 
 type FileHistoryEntry = {
   path: string;
@@ -281,7 +283,12 @@ export class GitFileHistory {
   }
 
   private readManifest(commitHash: string): FileHistoryManifest {
-    const buffer = this.runGitBuffer(["cat-file", "blob", `${commitHash}:${MANIFEST_PATH}`]);
+    let buffer: Buffer;
+    try {
+      buffer = this.runGitBuffer(["cat-file", "blob", `${commitHash}:${MANIFEST_PATH}`]);
+    } catch {
+      buffer = this.runGitBuffer(["cat-file", "blob", `${commitHash}:${LEGACY_MANIFEST_PATH}`]);
+    }
     const parsed = JSON.parse(buffer.toString("utf8")) as FileHistoryManifest;
     if (
       !parsed ||

@@ -179,7 +179,7 @@ export class DeepSeekFilesClient {
     form.set(
       "file",
       new Blob([Uint8Array.from(image.buffer).buffer], { type: image.mediaType }),
-      `deepcode-${image.hash.slice(0, 24)}.${image.extension}`
+      `colmena-${image.hash.slice(0, 24)}.${image.extension}`
     );
     const response = await this.request("/files", { method: "POST", body: form }, signal);
     const file = parseRemoteFile(await response.json(), "upload");
@@ -366,7 +366,8 @@ export class DeepSeekFileStore {
     while (owned.length < count) {
       const page = await client.list(after, signal);
       for (const file of page.files) {
-        if (file.filename.startsWith("deepcode-")) {
+        // Files uploaded before 0.9.8 were named deepcode-*.
+        if (file.filename.startsWith("colmena-") || file.filename.startsWith("deepcode-")) {
           owned.push(file.id);
         }
         if (owned.length === count) {

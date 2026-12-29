@@ -23,7 +23,7 @@ async function harness(
   respond: (messages: SessionMessage[], signal: AbortSignal) => unknown | Promise<unknown>,
   options?: { rows: number; incrementalRendering?: boolean }
 ) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "deepcode-session-lifecycle-"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-session-lifecycle-"));
   const originalEnv = process.env;
   process.env = Object.fromEntries(Object.entries(originalEnv).filter(([key]) => !key.startsWith("DEEPCODE_")));
   t.mock.method(os, "homedir", () => root);

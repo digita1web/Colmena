@@ -8,7 +8,7 @@ import { McpManager } from "../mcp/mcp-manager";
 import { getTools } from "../prompt";
 
 test("MCP tuple tools validate before dispatch, preserve arguments, and refresh validators with tools/list", async (t) => {
-  const directory = mkdtempSync(path.join(tmpdir(), "deepcode-mcp-schema-"));
+  const directory = mkdtempSync(path.join(tmpdir(), "colmena-mcp-schema-"));
   const serverPath = path.join(directory, "server.cjs");
   writeFileSync(
     serverPath,
