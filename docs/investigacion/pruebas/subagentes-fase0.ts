@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
-import { buildSandboxArgs, detectSandboxSupport } from "/home/oem/dev/deepcode-cli/packages/core/src/common/sandbox";
+import { buildSandboxArgs, detectSandboxSupport } from "../../../packages/core/src/common/sandbox";
 
 const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "colmena-fase0-")));
 const project = path.join(root, "proyecto");
