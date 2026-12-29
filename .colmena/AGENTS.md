@@ -31,7 +31,7 @@ npm workspaces monorepo under `packages/`:
 
 ## Commits and pull requests
 
-- Conventional commits: `feat:`, `fix:`, `chore:`, `refactor:`, `style:`, `test:`, `docs:`, `perf:`, `build:`.
+- Conventional commits with the type in English and the description in Spanish: `feat: biblioteca de herramientas`, `fix: …`, `chore: …`, `docs: …`, `test: …`, `ci: …`. The body is in Spanish too. No AI attribution lines.
 - A pull request needs a clear description, screenshots for interface changes, and `npm run check && npm test` passing.
 - Before building a new feature, study how two or three reference open source projects solve it and write it down in `docs/investigacion/` (see `docs/publicar.md`, "Antes de implementar").
 
