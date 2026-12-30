@@ -3,12 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Colmena, agente de programación para DeepSeek, Claude, GPT y más</title>
+<title>Colmena IA: agente de programación para DeepSeek, Claude y GPT</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="description" content="Colmena es un agente de programación para DeepSeek, Claude, GPT y más, en la terminal y en VS Code. No te entrega trabajo a medias: corre las pruebas de tu proyecto antes de decir que terminó. Gratis, de código abierto (Apache 2.0) y en español.">
 <link rel="canonical" href="https://digita1web.github.io/Colmena/">
 <meta name="robots" content="index, follow">
 <meta name="theme-color" content="#F5A30B">
+<meta name="application-name" content="Colmena">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -33,8 +34,26 @@
   "@context": "https://schema.org",
   "@graph": [
     {
+      "@type": "WebSite",
+      "@id": "https://digita1web.github.io/Colmena/#website",
+      "name": "Colmena",
+      "alternateName": ["Colmena IA", "Colmena agente de programación"],
+      "url": "https://digita1web.github.io/Colmena/",
+      "inLanguage": "es",
+      "publisher": { "@id": "https://digita1web.github.io/Colmena/#org" }
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://digita1web.github.io/Colmena/#org",
+      "name": "digita1web",
+      "url": "https://github.com/digita1web",
+      "logo": "https://digita1web.github.io/Colmena/apple-touch-icon.png"
+    },
+    {
       "@type": "SoftwareApplication",
       "name": "Colmena",
+      "alternateName": ["Colmena IA", "Colmena CLI", "Colmena para VS Code"],
+      "publisher": { "@id": "https://digita1web.github.io/Colmena/#org" },
       "description": "Agente de programación para DeepSeek, Claude, GPT y más, en la terminal y en VS Code. No te entrega trabajo a medias: corre las pruebas de tu proyecto antes de decir que terminó. Gratis, de código abierto y en español.",
       "url": "https://digita1web.github.io/Colmena/",
       "applicationCategory": "DeveloperApplication",

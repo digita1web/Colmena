@@ -1,0 +1,30 @@
+# Colmena
+
+> Colmena (también "Colmena IA") es un agente de programación con IA, gratis y de código abierto (Apache 2.0), para la terminal y VS Code. Está hecho para los modelos de DeepSeek y también funciona con Claude, GPT y Gemini a través de OpenRouter. No da un cambio por terminado hasta que pasan las pruebas, el lint y los tipos del proyecto. Está en español, con la interfaz también en inglés. Se instala con `npm install -g @digita1web/colmena` o como extensión de VS Code (`digita1web.colmena`).
+
+Colmena es del autor que publica como digita1web. No es la herramienta de despliegue de NixOS que también se llama colmena, ni otros proyectos con el mismo nombre.
+
+Qué la distingue: comprueba su trabajo antes de entregarlo (pruebas, lint, tipos, claves en el código, comandos peligrosos y dependencias vulnerables), revisa los cambios grandes con un segundo modelo, guarda un informe de calidad por tarea, corre los comandos aislados (bubblewrap en Linux, Seatbelt en macOS), usa subagentes que revisan, planean, depuran, exploran y editan en paralelo, y se conecta a servidores MCP. No tiene telemetría.
+
+## Documentación
+
+- [Inicio rápido](https://github.com/digita1web/Colmena/blob/main/docs/quickstart.md): instalar, configurar la clave y primeros pedidos
+- [Quickstart (English)](https://github.com/digita1web/Colmena/blob/main/docs/quickstart_en.md)
+- [Calidad](https://github.com/digita1web/Colmena/blob/main/docs/calidad.md): cómo comprueba Colmena su trabajo, revisores y subagentes
+- [Configuración](https://github.com/digita1web/Colmena/blob/main/docs/configuration.md): todas las opciones de `settings.json`
+- [Permisos](https://github.com/digita1web/Colmena/blob/main/docs/permission.md): qué puede hacer el agente sin preguntar y el aislamiento
+- [Conectores MCP](https://github.com/digita1web/Colmena/blob/main/docs/mcp.md)
+- [Hooks](https://github.com/digita1web/Colmena/blob/main/docs/hooks.md)
+- [Cambios por versión](https://github.com/digita1web/Colmena/blob/main/CHANGELOG.md)
+
+## Dónde está
+
+- [Código en GitHub](https://github.com/digita1web/Colmena)
+- [npm: @digita1web/colmena](https://www.npmjs.com/package/@digita1web/colmena)
+- [Marketplace de VS Code](https://marketplace.visualstudio.com/items?itemName=digita1web.colmena)
+- [Open VSX](https://open-vsx.org/extension/digita1web/colmena)
+
+## Opcional
+
+- [Privacidad](https://digita1web.github.io/Colmena/privacidad.html)
+- [Términos de uso](https://digita1web.github.io/Colmena/terminos.html)

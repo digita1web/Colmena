@@ -8,7 +8,7 @@
     "type": "git",
     "url": "git+https://github.com/digita1web/Colmena.git"
   },
-  "homepage": "https://github.com/digita1web/Colmena",
+  "homepage": "https://digita1web.github.io/Colmena/",
   "bin": {
     "colmena": "./dist/cli.js"
   },
