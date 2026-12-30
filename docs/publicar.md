@@ -84,7 +84,7 @@ Antes de publicar, todo tiene que describir lo que trae la versión. Es obligato
 
 ### Formato del CHANGELOG
 
-Cada versión sigue el orden de las notas de OpenCode, para que quien actualiza vea primero lo importante y después el detalle. Solo van las secciones que tengan algo:
+Cada versión sigue este orden, para que quien actualiza vea primero lo importante y después el detalle. Solo van las secciones que tengan algo:
 
 - `### Destacado`: tres o cuatro novedades, cada una con su nombre en negrita y una frase.
 - `### Notas para actualizar`: lo que cambia para quien ya usa Colmena, como un comportamiento distinto, una opción nueva que hay que poner o algo que se quitó.
