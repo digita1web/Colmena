@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { loadCustomAgents } from "../common/custom-agents";
+import { loadCustomAgents, loadCustomAgentsWithOverflow } from "../common/custom-agents";
 
 function setup(t: TestContext) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-agents-"));
@@ -85,4 +85,20 @@ test("Claude Code's model names (sonnet, opus, haiku) fall back to the default m
   assert.equal(agents.get("rust-reviewer")?.model, null);
   assert.equal(agents.get("planner")?.model, null);
   assert.equal(agents.get("pinned")?.model, "deepseek-v4-pro");
+});
+
+test("past the limit the project's and the user's own agents stay, and the rest are reported", (t) => {
+  const s = setup(t);
+  for (let i = 0; i < 60; i++) {
+    const name = `collected-${String(i).padStart(2, "0")}`;
+    s.write(path.join(s.home, ".claude", "agents", `${name}.md`), agent(name));
+  }
+  s.write(path.join(s.project, ".colmena", "agents", "project-reviewer.md"), agent("project-reviewer"));
+  s.write(path.join(s.home, ".colmena", "agents", "my-planner.md"), agent("my-planner"));
+  const { agents, dropped } = loadCustomAgentsWithOverflow(s.project, { home: s.home, projectTrusted: true });
+  assert.equal(agents.size, 50);
+  assert.ok(agents.has("project-reviewer"), "the project's agent was left out");
+  assert.ok(agents.has("my-planner"), "the user's own agent was left out");
+  assert.equal(dropped.length, 12);
+  assert.ok(dropped.every((name) => name.startsWith("collected-")));
 });

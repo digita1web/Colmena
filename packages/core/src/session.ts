@@ -19,7 +19,7 @@ import * as crypto from "crypto";
 import { stripVTControlCharacters } from "node:util";
 import { fileURLToPath, pathToFileURL } from "url";
 import { parseFrontmatter } from "./common/frontmatter";
-import { loadCustomAgents, type CustomAgent } from "./common/custom-agents";
+import { loadCustomAgentsWithOverflow, MAX_CUSTOM_AGENTS, type CustomAgent } from "./common/custom-agents";
 import { filesModifiedSince } from "./common/changed-files";
 import ejs from "ejs";
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
@@ -2550,6 +2550,7 @@ ${agentInstructions}
           failReason: null,
           askPermissions: undefined,
         }));
+        this.warnDroppedCustomAgents(sessionId);
         if (permissionPrompt) {
           this.applyPermissionGrants(sessionId, permissionPrompt);
           this.setPromptPlanMode(sessionId, permissionPrompt);
@@ -3454,7 +3455,32 @@ ${agentInstructions}
     } catch {
       // Unreadable settings: nothing of the project's is trusted.
     }
-    return loadCustomAgents(this.projectRoot, { projectTrusted });
+    const { agents, dropped } = loadCustomAgentsWithOverflow(this.projectRoot, { projectTrusted });
+    this.droppedCustomAgents = dropped;
+    return agents;
+  }
+
+  /** Custom agents left out past the limit, from the last time they were read. */
+  private droppedCustomAgents: string[] = [];
+  private warnedDroppedAgents = "";
+
+  /** Says once which custom agents were left out, so a large collection does not hide them silently. */
+  private warnDroppedCustomAgents(sessionId: string): void {
+    if (this.isSubagent) return;
+    this.customAgents();
+    const key = this.droppedCustomAgents.join(",");
+    if (!key || key === this.warnedDroppedAgents) return;
+    this.warnedDroppedAgents = key;
+    const names = this.droppedCustomAgents;
+    this.showQualityNotice(
+      sessionId,
+      t("subagent.agentsDropped", {
+        limit: MAX_CUSTOM_AGENTS,
+        count: names.length,
+        names: names.slice(0, 10).join(", ") + (names.length > 10 ? ", …" : ""),
+      }),
+      true
+    );
   }
 
   private prepareSessionMessagesForRequest(messages: SessionMessage[]): SessionMessage[] {
