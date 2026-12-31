@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { WorkspaceGuard } from "../common/workspace-guard";
+import { WorkspaceGuard, isGuardableRoot } from "../common/workspace-guard";
 
 function workspace(t: TestContext) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "colmena-guard-"));
@@ -24,17 +24,17 @@ function workspace(t: TestContext) {
   return { project, write, read, exists, guard };
 }
 
-test("changes made after the snapshot are listed and put back", (t) => {
+test("changes made after the snapshot are listed and put back", async (t) => {
   const w = workspace(t);
-  const before = w.guard.snapshot();
+  const before = await w.guard.snapshot();
   assert.ok(before, "Git is available in CI and here");
 
   w.write("src/a.ts", "export const a = 999;\n");
   fs.rmSync(path.join(w.project, "src/b.ts"));
   w.write("src/new.ts", "export const n = 0;\n");
 
-  const after = w.guard.snapshot()!;
-  const changes = w.guard.changes(before!, after);
+  const after = (await w.guard.snapshot())!;
+  const changes = await w.guard.changes(before!, after);
   assert.deepEqual(
     [...changes].sort((x, y) => x.path.localeCompare(y.path)),
     [
@@ -44,26 +44,35 @@ test("changes made after the snapshot are listed and put back", (t) => {
     ]
   );
 
-  w.guard.restore(before!, changes);
+  await w.guard.restore(before!, changes);
   assert.equal(w.read("src/a.ts"), "export const a = 1;\n");
   assert.equal(w.read("src/b.ts"), "export const b = 2;\n");
   assert.equal(w.exists("src/new.ts"), false);
-  assert.equal(w.guard.snapshot(), before, "the project is exactly as before");
+  assert.equal(await w.guard.snapshot(), before, "the project is exactly as before");
 });
 
-test("ignored files and generated folders are neither watched nor touched", (t) => {
+test("ignored files and generated folders are neither watched nor touched", async (t) => {
   const w = workspace(t);
-  const before = w.guard.snapshot()!;
+  const before = (await w.guard.snapshot())!;
   w.write("secret.env", "TOKEN=2\n");
   w.write("node_modules/pkg/index.js", "module.exports = 2;\n");
   w.write("coverage/lcov.info", "data\n");
-  assert.deepEqual(w.guard.changes(before, w.guard.snapshot()!), []);
+  assert.deepEqual(await w.guard.changes(before, (await w.guard.snapshot())!), []);
   assert.equal(w.read("secret.env"), "TOKEN=2\n");
 });
 
-test("the project's own Git repository is left alone", (t) => {
+test("the project's own Git repository is left alone", async (t) => {
   const w = workspace(t);
   assert.equal(fs.existsSync(path.join(w.project, ".git")), false, "the guard keeps its repository elsewhere");
-  w.guard.snapshot();
+  await w.guard.snapshot();
   assert.equal(fs.existsSync(path.join(w.project, ".git")), false);
+});
+
+test("the home folder and the folders that contain it are not photographed", () => {
+  const home = path.join(path.sep, "home", "someone");
+  assert.equal(isGuardableRoot(home, home), false);
+  assert.equal(isGuardableRoot(path.dirname(home), home), false);
+  assert.equal(isGuardableRoot(path.parse(home).root, home), false);
+  assert.equal(isGuardableRoot(path.join(home, "dev", "app"), home), true);
+  assert.equal(isGuardableRoot(path.join(path.sep, "srv", "app"), home), true);
 });

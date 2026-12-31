@@ -698,6 +698,8 @@ export const en = {
     worktreeKept:
       "A background subagent's changes were not applied; they stay in {{path}}. To remove them: git worktree remove --force {{path}}",
     waitingBackground: "Waiting for {{count}} background subagent(s) before finishing.",
+    unguarded:
+      "This project is your home folder or too large to photograph before each command, so Colmena cannot undo what a read-only subagent changes. Its commands are still limited to read-only ones. Open the project folder to get that safety net back.",
     undone: "A read-only subagent changed {{count}} file(s) ({{files}}); Colmena undid the changes.",
   },
   autoReview: {

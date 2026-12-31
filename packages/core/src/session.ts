@@ -167,7 +167,7 @@ import { runQualityCheck } from "./common/quality-gate-runner";
 import { findSecrets, maskSecrets, mergeFindings } from "./common/secret-scan";
 import { findShellInjection } from "./common/injection-scan";
 import { isReadOnlyCommand } from "./common/read-only-commands";
-import { WorkspaceGuard, type GuardChange } from "./common/workspace-guard";
+import { WorkspaceGuard, isGuardableRoot, type GuardChange } from "./common/workspace-guard";
 import {
   buildAutoReviewPrompt,
   changeSize,
@@ -4577,18 +4577,29 @@ ${agentInstructions}
     // subagent runs in a sandbox where the whole project is read-only instead (startBackgroundSubagent
     // checks for one). Each command is guarded on its own, never the whole run: the user may edit
     // files while the subagent thinks, and those edits must stay.
-    const guard = request.background || edits ? null : this.createWorkspaceGuard();
+    // The home folder (or a folder that contains it) is not photographed: it takes minutes on every
+    // command. The subagent stays read-only through its tools and its command list.
+    const guardable = isGuardableRoot(this.projectRoot);
+    const guard = request.background || edits || !guardable ? null : this.createWorkspaceGuard();
+    let guardWarned = false;
+    const warnUnguarded = () => {
+      if (guardWarned) return;
+      guardWarned = true;
+      this.showQualityNotice(sessionId, t("subagent.unguarded"), true);
+    };
+    if (!request.background && !edits && !guardable) warnUnguarded();
     let undone: GuardChange[] = [];
     const guardCommand = async <T>(run: () => Promise<T>): Promise<T> => {
-      const before = guard!.snapshot();
+      const before = await guard!.snapshot();
+      if (!before) warnUnguarded();
       try {
         return await run();
       } finally {
-        const after = before ? guard!.snapshot() : null;
+        const after = before ? await guard!.snapshot() : null;
         if (before && after) {
-          const changes = guard!.changes(before, after);
+          const changes = await guard!.changes(before, after);
           if (changes.length > 0) {
-            guard!.restore(before, changes);
+            await guard!.restore(before, changes);
             const seen = new Set(undone.map((change) => change.path));
             undone = [...undone, ...changes.filter((change) => !seen.has(change.path))];
           }
