@@ -701,24 +701,10 @@ export function buildSandboxArgs(options: SandboxCommand, shellPath: string, she
   if (!projectCoversHome) args.push(options.readOnlyProject ? "--ro-bind" : "--bind", project, project);
   for (const dir of options.allowWrite) if (exists(dir)) args.push("--bind", dir, dir);
 
-  // A read-only project means .git too, whatever the command declared.
-  protectGit(args, project, options.gitWrite === true && !options.readOnlyProject);
-  for (const relative of PROTECTED_PROJECT_PATHS) {
-    const target = path.join(project, relative);
-    // bwrap cannot mount onto a symlink, and trying would make every command fail; a symlinked
-    // name is left to the write guard, which follows it.
-    if (exists(target) && !isSymlink(target)) args.push("--ro-bind", target, target);
-  }
-  // The protected names that already exist in subfolders (outside node_modules) are read-only too: a
-  // package of a monorepo with its own .vscode or .claude must not be changed either (review round,
-  // 0.9.7). A mount point also cannot be removed and created again.
-  for (const relative of gitEntries(project).names) {
-    const target = path.join(project, ...relative.split("/"));
-    if (exists(target) && !isSymlink(target)) args.push("--ro-bind", target, target);
-  }
-  for (const entry of safeReaddir(project)) {
-    if (entry.endsWith(".code-workspace")) args.push("--ro-bind", path.join(project, entry), path.join(project, entry));
-  }
+  // When the project covers the home folder it is not mounted at all, so there is nothing to protect
+  // inside it. Mounting every .git and .vscode found under the home folder would instead show them
+  // inside the sandbox, and their number passes bwrap's limit of 9000 arguments.
+  if (!projectCoversHome) protectProjectContents(args, project, options);
 
   const unset = new Set([
     ...ALWAYS_UNSET,
@@ -1081,6 +1067,34 @@ function submoduleGitFiles(gitDir: string): string[] {
   return found;
 }
 
+/** .git, the protected names and the workspace files of a mounted project, all read-only. */
+function protectProjectContents(
+  args: string[],
+  project: string,
+  options: { gitWrite?: boolean; readOnlyProject?: boolean }
+): void {
+  // One walk of the project serves both the nested repositories and the protected names below.
+  const entries = gitEntries(project);
+  // A read-only project means .git too, whatever the command declared.
+  protectGit(args, project, options.gitWrite === true && !options.readOnlyProject, entries.paths);
+  for (const relative of PROTECTED_PROJECT_PATHS) {
+    const target = path.join(project, relative);
+    // bwrap cannot mount onto a symlink, and trying would make every command fail; a symlinked
+    // name is left to the write guard, which follows it.
+    if (exists(target) && !isSymlink(target)) args.push("--ro-bind", target, target);
+  }
+  // The protected names that already exist in subfolders (outside node_modules) are read-only too: a
+  // package of a monorepo with its own .vscode or .claude must not be changed either (review round,
+  // 0.9.7). A mount point also cannot be removed and created again.
+  for (const relative of entries.names) {
+    const target = path.join(project, ...relative.split("/"));
+    if (exists(target) && !isSymlink(target)) args.push("--ro-bind", target, target);
+  }
+  for (const entry of safeReaddir(project)) {
+    if (entry.endsWith(".code-workspace")) args.push("--ro-bind", path.join(project, entry), path.join(project, entry));
+  }
+}
+
 /**
  * Git in the project, protected so nothing a command does makes git run a program later.
  *
@@ -1090,7 +1104,7 @@ function submoduleGitFiles(gitDir: string): string[] {
  * (nested repositories, submodule .git files) is read-only, as are files the config includes and
  * hooks folders it names. A missing hooks folder is created first so it can be protected.
  */
-function protectGit(args: string[], project: string, gitWrite: boolean): void {
+function protectGit(args: string[], project: string, gitWrite: boolean, nested: Set<string>): void {
   const gitPath = path.join(project, ".git");
   const stats = exists(gitPath);
   if (stats) {
@@ -1116,7 +1130,7 @@ function protectGit(args: string[], project: string, gitWrite: boolean): void {
       for (const target of submoduleGitFiles(gitPath)) args.push("--ro-bind", target, target);
     }
   }
-  for (const relative of gitEntries(project).paths) {
+  for (const relative of nested) {
     if (relative === ".git") continue;
     const target = path.join(project, ...relative.split("/"));
     args.push("--ro-bind", target, target);

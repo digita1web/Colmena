@@ -701,6 +701,10 @@ export const es: Messages = {
     worktreeKept:
       "Los cambios de un subagente en segundo plano no se aplicaron; quedaron en {{path}}. Para borrarlos: git worktree remove --force {{path}}",
     waitingBackground: "Esperando a {{count}} subagente(s) en segundo plano antes de terminar.",
+    agentsDropped:
+      "Hay más de {{limit}} agentes personalizados, así que Colmena dejó fuera {{count}}: {{names}}. Tienen prioridad los del proyecto y los de .colmena/agents. Quita los que no uses de ~/.claude/agents o de ~/.colmena/agents.",
+    unguarded:
+      "Este proyecto es tu carpeta personal o es demasiado grande para fotografiarlo antes de cada comando, así que Colmena no puede deshacer lo que cambie un subagente de solo lectura. Sus comandos siguen limitados a los de lectura. Abre la carpeta del proyecto para tener esa red.",
     undone: "Un subagente de solo lectura cambió {{count}} archivo(s) ({{files}}); Colmena deshizo los cambios.",
   },
   autoReview: {
@@ -737,6 +741,8 @@ export const es: Messages = {
     skillsEdit: " (cámbialas con /skills)",
   },
   apiKeySetup: {
+    missing:
+      "No hay una clave de API. Abre `colmena` para pegarla, conéctate con `colmena --openrouter`, o ponla en `env.API_KEY` de ~/.colmena/settings.json. Las claves de DeepSeek se crean en https://platform.deepseek.com/api_keys",
     perMillion: "por millón de tokens",
     providerLabel: "Proveedor",
     providerDeepseek: "DeepSeek",

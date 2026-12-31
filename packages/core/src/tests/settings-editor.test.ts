@@ -90,6 +90,18 @@ test("each value says where it comes from: the project's file, the user's, or th
   assert.equal(values.get("allowWrite")?.recommended, undefined, "an empty list is no recommendation");
   assert.equal(values.get("language")?.source, "default");
   assert.equal(values.has("allowLocalhost"), false, "a macOS-only setting is not shown on Linux");
+
+  // A project value that is not applied (held until the project is trusted) is not the one in effect.
+  fs.writeFileSync(path.join(project, ".colmena", "settings.json"), JSON.stringify({ sandbox: { enabled: false } }));
+  const held = new Map(
+    readSettingValues(
+      resolveSettingsSources({}, null, { model: "deepseek-flash", baseURL: "https://api.deepseek.com" }),
+      project,
+      "linux"
+    ).map((item) => [item.id, item])
+  );
+  assert.equal(held.get("sandbox")?.value, true);
+  assert.equal(held.get("sandbox")?.source, "default", "the page said the project's value applies");
 });
 
 test("the settings that lower a protection say which values do", () => {

@@ -698,6 +698,10 @@ export const en = {
     worktreeKept:
       "A background subagent's changes were not applied; they stay in {{path}}. To remove them: git worktree remove --force {{path}}",
     waitingBackground: "Waiting for {{count}} background subagent(s) before finishing.",
+    agentsDropped:
+      "There are more than {{limit}} custom agents, so Colmena left out {{count}}: {{names}}. The project's and those in .colmena/agents come first. Remove the ones you do not use from ~/.claude/agents or ~/.colmena/agents.",
+    unguarded:
+      "This project is your home folder or too large to photograph before each command, so Colmena cannot undo what a read-only subagent changes. Its commands are still limited to read-only ones. Open the project folder to get that safety net back.",
     undone: "A read-only subagent changed {{count}} file(s) ({{files}}); Colmena undid the changes.",
   },
   autoReview: {
@@ -734,6 +738,8 @@ export const en = {
     skillsEdit: " (use /skills to edit)",
   },
   apiKeySetup: {
+    missing:
+      "No API key is set. Open `colmena` to paste one, connect with `colmena --openrouter`, or put it in `env.API_KEY` in ~/.colmena/settings.json. DeepSeek keys are created at https://platform.deepseek.com/api_keys",
     perMillion: "per million tokens",
     providerLabel: "Provider",
     providerDeepseek: "DeepSeek",

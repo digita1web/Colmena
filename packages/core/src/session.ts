@@ -19,7 +19,7 @@ import * as crypto from "crypto";
 import { stripVTControlCharacters } from "node:util";
 import { fileURLToPath, pathToFileURL } from "url";
 import { parseFrontmatter } from "./common/frontmatter";
-import { loadCustomAgents, type CustomAgent } from "./common/custom-agents";
+import { loadCustomAgentsWithOverflow, MAX_CUSTOM_AGENTS, type CustomAgent } from "./common/custom-agents";
 import { filesModifiedSince } from "./common/changed-files";
 import ejs from "ejs";
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
@@ -167,7 +167,7 @@ import { runQualityCheck } from "./common/quality-gate-runner";
 import { findSecrets, maskSecrets, mergeFindings } from "./common/secret-scan";
 import { findShellInjection } from "./common/injection-scan";
 import { isReadOnlyCommand } from "./common/read-only-commands";
-import { WorkspaceGuard, type GuardChange } from "./common/workspace-guard";
+import { WorkspaceGuard, isGuardableRoot, type GuardChange } from "./common/workspace-guard";
 import {
   buildAutoReviewPrompt,
   changeSize,
@@ -2550,6 +2550,7 @@ ${agentInstructions}
           failReason: null,
           askPermissions: undefined,
         }));
+        this.warnDroppedCustomAgents(sessionId);
         if (permissionPrompt) {
           this.applyPermissionGrants(sessionId, permissionPrompt);
           this.setPromptPlanMode(sessionId, permissionPrompt);
@@ -2609,14 +2610,7 @@ ${agentInstructions}
         failReason: "API key not found",
         updateTime: now,
       }));
-      this.onAssistantMessage(
-        this.buildAssistantMessage(
-          sessionId,
-          "API key not found. Please configure ~/.colmena/settings.json or ./.colmena/settings.json.",
-          null
-        ),
-        false
-      );
+      this.onAssistantMessage(this.buildAssistantMessage(sessionId, t("apiKeySetup.missing"), null), false);
       this.maybeNotifySessionStatus(sessionId, notify, startedAt, env);
       return;
     }
@@ -3454,7 +3448,32 @@ ${agentInstructions}
     } catch {
       // Unreadable settings: nothing of the project's is trusted.
     }
-    return loadCustomAgents(this.projectRoot, { projectTrusted });
+    const { agents, dropped } = loadCustomAgentsWithOverflow(this.projectRoot, { projectTrusted });
+    this.droppedCustomAgents = dropped;
+    return agents;
+  }
+
+  /** Custom agents left out past the limit, from the last time they were read. */
+  private droppedCustomAgents: string[] = [];
+  private warnedDroppedAgents = "";
+
+  /** Says once which custom agents were left out, so a large collection does not hide them silently. */
+  private warnDroppedCustomAgents(sessionId: string): void {
+    if (this.isSubagent) return;
+    this.customAgents();
+    const key = this.droppedCustomAgents.join(",");
+    if (!key || key === this.warnedDroppedAgents) return;
+    this.warnedDroppedAgents = key;
+    const names = this.droppedCustomAgents;
+    this.showQualityNotice(
+      sessionId,
+      t("subagent.agentsDropped", {
+        limit: MAX_CUSTOM_AGENTS,
+        count: names.length,
+        names: names.slice(0, 10).join(", ") + (names.length > 10 ? ", …" : ""),
+      }),
+      true
+    );
   }
 
   private prepareSessionMessagesForRequest(messages: SessionMessage[]): SessionMessage[] {
@@ -4577,18 +4596,29 @@ ${agentInstructions}
     // subagent runs in a sandbox where the whole project is read-only instead (startBackgroundSubagent
     // checks for one). Each command is guarded on its own, never the whole run: the user may edit
     // files while the subagent thinks, and those edits must stay.
-    const guard = request.background || edits ? null : this.createWorkspaceGuard();
+    // The home folder (or a folder that contains it) is not photographed: it takes minutes on every
+    // command. The subagent stays read-only through its tools and its command list.
+    const guardable = isGuardableRoot(this.projectRoot);
+    const guard = request.background || edits || !guardable ? null : this.createWorkspaceGuard();
+    let guardWarned = false;
+    const warnUnguarded = () => {
+      if (guardWarned) return;
+      guardWarned = true;
+      this.showQualityNotice(sessionId, t("subagent.unguarded"), true);
+    };
+    if (!request.background && !edits && !guardable) warnUnguarded();
     let undone: GuardChange[] = [];
     const guardCommand = async <T>(run: () => Promise<T>): Promise<T> => {
-      const before = guard!.snapshot();
+      const before = await guard!.snapshot();
+      if (!before) warnUnguarded();
       try {
         return await run();
       } finally {
-        const after = before ? guard!.snapshot() : null;
+        const after = before ? await guard!.snapshot() : null;
         if (before && after) {
-          const changes = guard!.changes(before, after);
+          const changes = await guard!.changes(before, after);
           if (changes.length > 0) {
-            guard!.restore(before, changes);
+            await guard!.restore(before, changes);
             const seen = new Set(undone.map((change) => change.path));
             undone = [...undone, ...changes.filter((change) => !seen.has(change.path))];
           }

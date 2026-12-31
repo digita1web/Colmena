@@ -154,8 +154,11 @@ export function readSettingValues(
   const project = read(getProjectSettingsPath(projectRoot));
   return SETTING_FIELDS.filter((field) => !field.platform || field.platform === platform).map((field) => {
     const value = getPath(resolved, field.path) ?? getPath(DEFAULTS, field.path) ?? null;
+    // A project value that is not applied (a project the user has not trusted may not lower a
+    // protection) does not count: the user's own value is the one in effect.
+    const fromProject = getPath(project, field.path);
     const source =
-      getPath(project, field.path) !== undefined
+      fromProject !== undefined && JSON.stringify(fromProject) === JSON.stringify(getPath(resolved, field.path))
         ? "project"
         : getPath(user, field.path) !== undefined
           ? "user"

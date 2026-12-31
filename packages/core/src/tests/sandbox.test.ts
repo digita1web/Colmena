@@ -172,6 +172,24 @@ test("with the home folder as the project, nothing in it becomes writable", (t) 
   assert.equal(indexOfArgs(args, ["--bind", home, home]), -1);
 });
 
+test("with the home folder as the project, its repositories and editor folders are not mounted", (t) => {
+  const home = tempDir(t, "colmena-home-");
+  const state = tempDir(t, "colmena-state-");
+  for (const relative of ["dev/app/.git", "dev/app/.vscode", "dev/other/.git", ".vscode"]) {
+    fs.mkdirSync(path.join(home, relative), { recursive: true });
+  }
+  const args = buildSandboxArgs(
+    { projectRoot: home, network: false, allowWrite: [], home, stateDir: state, pathValue: "" },
+    "/bin/bash",
+    []
+  );
+  const mounted = args.filter(
+    (arg, index) => args[index - 1] === "--ro-bind" && arg.startsWith(path.join(home, "dev"))
+  );
+  assert.deepEqual(mounted, [], "nothing under the home folder is shown inside the sandbox");
+  assert.equal(indexOfArgs(args, ["--ro-bind", path.join(home, ".vscode"), path.join(home, ".vscode")]), -1);
+});
+
 test("variables that look like secrets are removed, the rest stay", () => {
   const names = [
     "PATH",

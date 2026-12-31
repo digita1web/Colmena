@@ -40,6 +40,7 @@ export type CustomAgent = {
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const MODEL = /^[\w.:/-]{1,100}$/;
+const CLAUDE_CODE_ALIASES = new Set(["inherit", "sonnet", "opus", "haiku", "opusplan"]);
 const MAX_FILE_BYTES = 64 * 1024;
 const MAX_DESCRIPTION_CHARS = 500;
 const MAX_PROMPT_CHARS = 20_000;
@@ -55,7 +56,10 @@ function readAgent(file: string, fromProject: boolean): CustomAgent | null {
     const prompt = content.trim();
     if (!NAME.test(name) || !description || !prompt) return null;
     const rawModel = typeof data.model === "string" ? data.model.trim() : "";
-    const model = rawModel && rawModel !== "inherit" && MODEL.test(rawModel) ? rawModel : null;
+    // Claude Code's short names (sonnet, opus, haiku) name no model any provider knows: an agent
+    // written for Claude Code uses the default model instead of failing on every request.
+    const model =
+      rawModel && !CLAUDE_CODE_ALIASES.has(rawModel.toLowerCase()) && MODEL.test(rawModel) ? rawModel : null;
     return {
       name,
       description: description.slice(0, MAX_DESCRIPTION_CHARS),
@@ -94,6 +98,19 @@ export function loadCustomAgents(
   projectRoot: string,
   options: { projectTrusted?: boolean; home?: string } = {}
 ): Map<string, CustomAgent> {
+  return loadCustomAgentsWithOverflow(projectRoot, options).agents;
+}
+
+/**
+ * The custom agents, and the names left out past the limit. Their descriptions go to the model on
+ * every request, so at most MAX_AGENTS are offered. Past it the most specific win: the project's over
+ * the user's, and .colmena over .claude, so installing a large collection in ~/.claude/agents never
+ * hides the agents of a project or the user's own.
+ */
+export function loadCustomAgentsWithOverflow(
+  projectRoot: string,
+  options: { projectTrusted?: boolean; home?: string } = {}
+): { agents: Map<string, CustomAgent>; dropped: string[] } {
   const home = options.home ?? os.homedir();
   const userDir = getUserConfigDir(home);
   const projectDir = getProjectConfigDir(projectRoot);
@@ -109,12 +126,24 @@ export function loadCustomAgents(
           [path.join(projectDir, "agents"), true],
         ] as Array<[string, boolean]>)),
   ];
-  const agents = new Map<string, CustomAgent>();
+  const agents = new Map<string, { agent: CustomAgent; layer: number }>();
   // Later layers win: the project over the user, .colmena over .claude.
-  for (const [dir, fromProject] of layers) {
+  layers.forEach(([dir, fromProject], layer) => {
     for (const agent of agentsIn(dir, fromProject)) {
-      agents.set(agent.name, fromProject && !options.projectTrusted ? { ...agent, model: null, edits: false } : agent);
+      agents.set(agent.name, {
+        agent: fromProject && !options.projectTrusted ? { ...agent, model: null, edits: false } : agent,
+        layer,
+      });
     }
-  }
-  return new Map([...agents.entries()].slice(0, MAX_AGENTS));
+  });
+  const ranked = [...agents.values()].sort((a, b) => b.layer - a.layer);
+  const kept = new Set(ranked.slice(0, MAX_AGENTS).map(({ agent }) => agent.name));
+  return {
+    agents: new Map(
+      [...agents.values()].filter(({ agent }) => kept.has(agent.name)).map(({ agent }) => [agent.name, agent])
+    ),
+    dropped: ranked.slice(MAX_AGENTS).map(({ agent }) => agent.name),
+  };
 }
+
+export { MAX_AGENTS as MAX_CUSTOM_AGENTS };
