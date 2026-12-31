@@ -91,10 +91,34 @@ function epilog(): string {
   ].join("\n");
 }
 
+/** yargs' own words in Spanish, in the tone of the rest of the help. */
+const YARGS_SPANISH: Record<string, string> = {
+  "Commands:": "Comandos:",
+  "Options:": "Opciones:",
+  "Examples:": "Ejemplos:",
+  "Positionals:": "Argumentos:",
+  boolean: "sí/no",
+  count: "cuenta",
+  string: "texto",
+  number: "número",
+  array: "lista",
+  required: "obligatorio",
+  default: "por defecto",
+  "default:": "por defecto:",
+  "choices:": "opciones:",
+  "aliases:": "alias:",
+  "Show help": "Muestra la ayuda",
+  "Show version number": "Muestra la versión",
+  "Invalid values:": "Valores no válidos:",
+  "Did you mean %s?": "¿Quisiste decir %s?",
+};
+
 async function configureYargs(argv?: string[]) {
   const rawArgv = argv ?? hideBin(process.argv);
   const yargsInstance = Yargs(rawArgv)
     .locale(getLanguage())
+    // The bundle does not ship yargs' own translations, so its words would stay in English.
+    .updateStrings(getLanguage() === "es" ? YARGS_SPANISH : {})
     .scriptName("colmena")
     .usage(h("usage"))
     .command("$0 [query..]", h("command"), (yargsInstance: Argv) =>

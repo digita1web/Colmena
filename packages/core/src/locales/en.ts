@@ -738,6 +738,8 @@ export const en = {
     skillsEdit: " (use /skills to edit)",
   },
   apiKeySetup: {
+    missing:
+      "No API key is set. Open `colmena` to paste one, connect with `colmena --openrouter`, or put it in `env.API_KEY` in ~/.colmena/settings.json. DeepSeek keys are created at https://platform.deepseek.com/api_keys",
     perMillion: "per million tokens",
     providerLabel: "Provider",
     providerDeepseek: "DeepSeek",

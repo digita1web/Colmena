@@ -741,6 +741,8 @@ export const es: Messages = {
     skillsEdit: " (cámbialas con /skills)",
   },
   apiKeySetup: {
+    missing:
+      "No hay una clave de API. Abre `colmena` para pegarla, conéctate con `colmena --openrouter`, o ponla en `env.API_KEY` de ~/.colmena/settings.json. Las claves de DeepSeek se crean en https://platform.deepseek.com/api_keys",
     perMillion: "por millón de tokens",
     providerLabel: "Proveedor",
     providerDeepseek: "DeepSeek",

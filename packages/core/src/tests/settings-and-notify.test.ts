@@ -372,13 +372,13 @@ test("resolveSettings reads TEMPERATURE, THINKING_ENABLED, REASONING_EFFORT, and
   assert.equal(resolved.baseURL, "https://default.example.com");
 });
 
-test("resolveSettings defaults telemetryEnabled to true", () => {
+test("resolveSettings defaults telemetryEnabled to false: Colmena sends no usage reports", () => {
   const resolved = resolveSettings(
     {},
     { model: "default-model", baseURL: "https://default.example.com" },
     TEST_PROCESS_ENV
   );
-  assert.equal(resolved.telemetryEnabled, true);
+  assert.equal(resolved.telemetryEnabled, false);
 });
 
 test("resolveSettings reads TELEMETRY_ENABLED from env", () => {

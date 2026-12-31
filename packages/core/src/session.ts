@@ -2610,14 +2610,7 @@ ${agentInstructions}
         failReason: "API key not found",
         updateTime: now,
       }));
-      this.onAssistantMessage(
-        this.buildAssistantMessage(
-          sessionId,
-          "API key not found. Please configure ~/.colmena/settings.json or ./.colmena/settings.json.",
-          null
-        ),
-        false
-      );
+      this.onAssistantMessage(this.buildAssistantMessage(sessionId, t("apiKeySetup.missing"), null), false);
       this.maybeNotifySessionStatus(sessionId, notify, startedAt, env);
       return;
     }

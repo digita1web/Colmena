@@ -146,9 +146,11 @@ export async function runExecMode(
     }
     if (session.status !== "completed") {
       deps.writeStderrLine(
-        session.failReason
-          ? t("cliMessages.execFailedReason", { reason: session.failReason })
-          : t("cliMessages.execFailedStatus", { status: session.status })
+        session.failReason === "API key not found"
+          ? t("apiKeySetup.missing")
+          : session.failReason
+            ? t("cliMessages.execFailedReason", { reason: session.failReason })
+            : t("cliMessages.execFailedStatus", { status: session.status })
       );
       return 1;
     }

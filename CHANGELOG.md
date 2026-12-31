@@ -12,6 +12,9 @@
 - Un agente personalizado escrito para Claude Code con `model: sonnet`, `opus` o `haiku` fallaba en cada pedido, porque Colmena le mandaba ese nombre al proveedor tal cual. Ahora esos nombres usan el modelo por defecto, como `inherit`.
 - Con más de 50 agentes personalizados, Colmena descartaba en silencio los que sobraban, y descartaba justo los del proyecto y los de `.colmena/agents`: instalar una colección grande en `~/.claude/agents` los escondía. Ahora tienen prioridad los más específicos y Colmena avisa cuáles quedaron fuera.
 - En la página de ajustes de VS Code, un ajuste que un proyecto sin tu confianza intentaba aflojar (por ejemplo, apagar el aislamiento) aparecía como "el proyecto define otro valor y ese es el que se aplica", aunque Colmena lo ignoraba y seguía el tuyo.
+- `colmena --doctor` mostraba `telemetryEnabled: true` por defecto. La opción nunca hizo nada (Colmena no envía reportes de uso), pero el diagnóstico sugería lo contrario. Ahora dice `false`.
+- Sin clave de API, `colmena -x` respondía "API key not found", en inglés y sin decir qué hacer. Ahora explica en español cómo pegarla, conectarse con OpenRouter o dónde se crea una clave de DeepSeek.
+- En `colmena --help` quedaban en inglés "Options:", "Show help", "Show version number" y "[default: false]".
 - Con la carpeta personal como proyecto, los comandos aislados fallaban con `bwrap: Exceeded maximum number of arguments 9000`: el aislamiento montaba cada `.git` y `.vscode` que encontraba dentro de ella. Como esa carpeta no se muestra dentro del aislamiento, ya no se monta nada de su contenido.
 
 ## 0.9.8 (29 de diciembre de 2026)

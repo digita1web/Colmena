@@ -1011,7 +1011,8 @@ export function resolveSettingsSources(
       ["user.telemetryEnabled", parseBoolean(userSettings?.telemetryEnabled)],
       ["user.env.TELEMETRY_ENABLED", parseBoolean(userEnv.TELEMETRY_ENABLED)],
     ],
-    true
+    // Colmena sends no usage reports whatever this says; off, so --doctor does not suggest otherwise.
+    false
   );
 
   const notify = choose(
