@@ -74,3 +74,15 @@ test("mode: work lets a custom agent edit; a project agent edits only once the p
   assert.equal(untrusted.get("imported")?.edits, false, "a tools field alone does not make it edit");
   assert.equal(loadCustomAgents(s.project, { home: s.home, projectTrusted: true }).get("fixer")?.edits, true);
 });
+
+test("Claude Code's model names (sonnet, opus, haiku) fall back to the default model", (t) => {
+  const s = setup(t);
+  const dir = path.join(s.home, ".claude", "agents");
+  s.write(path.join(dir, "rust-reviewer.md"), agent("rust-reviewer", "model: sonnet\n"));
+  s.write(path.join(dir, "planner.md"), agent("planner", "model: Opus\n"));
+  s.write(path.join(dir, "pinned.md"), agent("pinned", "model: deepseek-v4-pro\n"));
+  const agents = loadCustomAgents(s.project, { home: s.home, projectTrusted: true });
+  assert.equal(agents.get("rust-reviewer")?.model, null);
+  assert.equal(agents.get("planner")?.model, null);
+  assert.equal(agents.get("pinned")?.model, "deepseek-v4-pro");
+});

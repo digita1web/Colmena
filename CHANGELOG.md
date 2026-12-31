@@ -5,6 +5,7 @@
 ### Correcciones
 
 - Con la carpeta personal abierta como proyecto, el botón de parar no detenía a un subagente de solo lectura y cada comando suyo tardaba minutos. Antes y después de cada comando, Colmena fotografiaba la carpeta entera para poder deshacer cambios, y lo hacía sin soltar el control: mientras tanto, la extensión no atendía el botón. Ahora la foto no bloquea, tiene un tiempo máximo y no se saca en la carpeta personal ni en las que la contienen; en ese caso Colmena avisa que no puede deshacer lo que cambie el subagente, cuyos comandos siguen limitados a los de lectura.
+- Un agente personalizado escrito para Claude Code con `model: sonnet`, `opus` o `haiku` fallaba en cada pedido, porque Colmena le mandaba ese nombre al proveedor tal cual. Ahora esos nombres usan el modelo por defecto, como `inherit`.
 - Con la carpeta personal como proyecto, los comandos aislados fallaban con `bwrap: Exceeded maximum number of arguments 9000`: el aislamiento montaba cada `.git` y `.vscode` que encontraba dentro de ella. Como esa carpeta no se muestra dentro del aislamiento, ya no se monta nada de su contenido.
 
 ## 0.9.8 (29 de diciembre de 2026)

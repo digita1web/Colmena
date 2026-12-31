@@ -40,6 +40,7 @@ export type CustomAgent = {
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const MODEL = /^[\w.:/-]{1,100}$/;
+const CLAUDE_CODE_ALIASES = new Set(["inherit", "sonnet", "opus", "haiku", "opusplan"]);
 const MAX_FILE_BYTES = 64 * 1024;
 const MAX_DESCRIPTION_CHARS = 500;
 const MAX_PROMPT_CHARS = 20_000;
@@ -55,7 +56,10 @@ function readAgent(file: string, fromProject: boolean): CustomAgent | null {
     const prompt = content.trim();
     if (!NAME.test(name) || !description || !prompt) return null;
     const rawModel = typeof data.model === "string" ? data.model.trim() : "";
-    const model = rawModel && rawModel !== "inherit" && MODEL.test(rawModel) ? rawModel : null;
+    // Claude Code's short names (sonnet, opus, haiku) name no model any provider knows: an agent
+    // written for Claude Code uses the default model instead of failing on every request.
+    const model =
+      rawModel && !CLAUDE_CODE_ALIASES.has(rawModel.toLowerCase()) && MODEL.test(rawModel) ? rawModel : null;
     return {
       name,
       description: description.slice(0, MAX_DESCRIPTION_CHARS),
