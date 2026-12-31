@@ -9,6 +9,7 @@ import {
   connectorIdFromRegistryName,
   removeConnectorFromUserSettings,
   searchMcpRegistry,
+  setUserMcpServerApproval,
 } from "../mcp/connector-catalog";
 import { parseRemoteMcpUrl } from "../mcp/mcp-remote-client";
 
@@ -148,4 +149,16 @@ test("removing a connector edits only the user's settings and reports when it is
   assert.deepEqual(JSON.parse(fs.readFileSync(file, "utf8")).mcpServers, { local: { command: "node" } });
   assert.equal(removeConnectorFromUserSettings("github", file), false, "already gone");
   assert.equal(removeConnectorFromUserSettings("x", tempSettings(t, {})), false);
+});
+
+test("a connector's approval is written, writes goes back to the default, and an unknown one is refused", (t) => {
+  const file = tempSettings(t, { mcpServers: { linear: { url: "https://mcp.linear.app/mcp" } }, model: "x" });
+  assert.equal(setUserMcpServerApproval("linear", "never", file), true);
+  assert.equal(JSON.parse(fs.readFileSync(file, "utf8")).mcpServers.linear.approval, "never");
+  assert.equal(setUserMcpServerApproval("linear", "writes", file), true);
+  const after = JSON.parse(fs.readFileSync(file, "utf8"));
+  assert.deepEqual(after.mcpServers.linear, { url: "https://mcp.linear.app/mcp" }, "the default is left out");
+  assert.equal(after.model, "x", "the rest of the file stays");
+  assert.equal(setUserMcpServerApproval("missing", "always", file), false);
+  assert.throws(() => setUserMcpServerApproval("linear", "sometimes" as never, file));
 });
