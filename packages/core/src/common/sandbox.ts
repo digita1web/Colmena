@@ -1073,8 +1073,10 @@ function protectProjectContents(
   project: string,
   options: { gitWrite?: boolean; readOnlyProject?: boolean }
 ): void {
+  // One walk of the project serves both the nested repositories and the protected names below.
+  const entries = gitEntries(project);
   // A read-only project means .git too, whatever the command declared.
-  protectGit(args, project, options.gitWrite === true && !options.readOnlyProject);
+  protectGit(args, project, options.gitWrite === true && !options.readOnlyProject, entries.paths);
   for (const relative of PROTECTED_PROJECT_PATHS) {
     const target = path.join(project, relative);
     // bwrap cannot mount onto a symlink, and trying would make every command fail; a symlinked
@@ -1084,7 +1086,7 @@ function protectProjectContents(
   // The protected names that already exist in subfolders (outside node_modules) are read-only too: a
   // package of a monorepo with its own .vscode or .claude must not be changed either (review round,
   // 0.9.7). A mount point also cannot be removed and created again.
-  for (const relative of gitEntries(project).names) {
+  for (const relative of entries.names) {
     const target = path.join(project, ...relative.split("/"));
     if (exists(target) && !isSymlink(target)) args.push("--ro-bind", target, target);
   }
@@ -1102,7 +1104,7 @@ function protectProjectContents(
  * (nested repositories, submodule .git files) is read-only, as are files the config includes and
  * hooks folders it names. A missing hooks folder is created first so it can be protected.
  */
-function protectGit(args: string[], project: string, gitWrite: boolean): void {
+function protectGit(args: string[], project: string, gitWrite: boolean, nested: Set<string>): void {
   const gitPath = path.join(project, ".git");
   const stats = exists(gitPath);
   if (stats) {
@@ -1128,7 +1130,7 @@ function protectGit(args: string[], project: string, gitWrite: boolean): void {
       for (const target of submoduleGitFiles(gitPath)) args.push("--ro-bind", target, target);
     }
   }
-  for (const relative of gitEntries(project).paths) {
+  for (const relative of nested) {
     if (relative === ".git") continue;
     const target = path.join(project, ...relative.split("/"));
     args.push("--ro-bind", target, target);
