@@ -1172,7 +1172,7 @@ export class SessionManager {
         const errorMessage = describeLlmError(error);
         if (sessionId) {
           this.onAssistantMessage(
-            this.buildAssistantMessage(sessionId, `Request failed: ${errorMessage}`, null),
+            this.buildAssistantMessage(sessionId, t("sessionNotice.requestFailed", { error: errorMessage }), null),
             false
           );
         }
@@ -2017,7 +2017,11 @@ ${agentInstructions}
     void this.activateSession(sessionId).catch((error: unknown) => {
       if (!this.isAbortLikeError(error))
         this.onAssistantMessage(
-          this.buildAssistantMessage(sessionId, `Request failed: ${describeLlmError(error)}`, null),
+          this.buildAssistantMessage(
+            sessionId,
+            t("sessionNotice.requestFailed", { error: describeLlmError(error) }),
+            null
+          ),
           false
         );
     });
@@ -2951,7 +2955,11 @@ ${agentInstructions}
       this.recordSessionFailure(sessionId, error, sessionController.signal);
       if (!this.isAbortLikeError(error) && !sessionController.signal.aborted)
         this.onAssistantMessage(
-          this.buildAssistantMessage(sessionId, `Request failed: ${describeLlmError(error)}`, null),
+          this.buildAssistantMessage(
+            sessionId,
+            t("sessionNotice.requestFailed", { error: describeLlmError(error) }),
+            null
+          ),
           false
         );
     } finally {
@@ -3085,7 +3093,7 @@ ${agentInstructions}
       while (needsCompaction() && compactAttempts < 2) {
         const attempt = compactAttempts++;
         if (attempt === 0) {
-          const notice = this.buildAssistantMessage(sessionId, "The conversation is getting long, compacting...", null);
+          const notice = this.buildAssistantMessage(sessionId, t("sessionNotice.compactingLong"), null);
           notice.meta = { asThinking: true };
           this.onAssistantMessage(notice, false);
         }
@@ -3159,7 +3167,7 @@ ${agentInstructions}
     await this.getRuntime(sessionId)
       .run(async () => {
         try {
-          this.onAssistantMessage(this.buildAssistantMessage(sessionId, "Compacting conversation...", null), false);
+          this.onAssistantMessage(this.buildAssistantMessage(sessionId, t("sessionNotice.compacting"), null), false);
           changed = await this.compactSessionOnce(sessionId, compactionSignal, 0);
           if (changed)
             this.onAssistantMessage(this.buildUserMessage(sessionId, { text: "Conversation compacted." }), false);
@@ -3586,12 +3594,12 @@ ${agentInstructions}
       updateTime: now,
     }));
 
-    const contentParts = ["Interrupted."];
+    const contentParts = [t("sessionNotice.interrupted")];
     if (killedPids.length > 0) {
-      contentParts.push(`Killed processes: ${killedPids.join(", ")}.`);
+      contentParts.push(t("sessionNotice.killed", { pids: killedPids.join(", ") }));
     }
     if (failedPids.length > 0) {
-      contentParts.push(`Failed to kill processes: ${failedPids.join(", ")}.`);
+      contentParts.push(t("sessionNotice.killFailed", { pids: failedPids.join(", ") }));
     }
 
     this.onAssistantMessage(this.buildUserMessage(sessionId, { text: contentParts.join(" ") }), false);
@@ -5185,7 +5193,7 @@ ${agentInstructions}
         this.getResolvedSettings().history
       );
     } catch {
-      this.addSessionSystemMessage(message.sessionId, "Could not save prompt history.", true);
+      this.addSessionSystemMessage(message.sessionId, t("sessionNotice.historySaveFailed"), true);
     }
   }
 

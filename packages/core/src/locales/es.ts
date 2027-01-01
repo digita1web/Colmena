@@ -693,6 +693,15 @@ export const es: Messages = {
     "risk_scope_read-out-cwd": "El agente podrá leer archivos de otras carpetas de tu equipo sin preguntarte.",
     risk_approval_never: "Este conector podrá crear, cambiar o borrar cosas en tu cuenta sin preguntarte.",
   },
+  sessionNotice: {
+    requestFailed: "La solicitud falló: {{error}}",
+    compactingLong: "La conversación se está alargando; compactando...",
+    compacting: "Compactando la conversación...",
+    historySaveFailed: "No se pudo guardar el historial de mensajes.",
+    interrupted: "Detenido.",
+    killed: "Procesos terminados: {{pids}}.",
+    killFailed: "No se pudieron terminar los procesos: {{pids}}.",
+  },
   subagent: {
     asksPermission: "El subagente «{{label}}» pide permiso:",
     merged: "Colmena aplicó en el proyecto los cambios de un subagente en segundo plano: {{files}}.",

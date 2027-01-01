@@ -690,6 +690,15 @@ export const en = {
     risk_approval_never:
       "This connector will be able to create, change or delete things in your account without asking.",
   },
+  sessionNotice: {
+    requestFailed: "Request failed: {{error}}",
+    compactingLong: "The conversation is getting long, compacting...",
+    compacting: "Compacting conversation...",
+    historySaveFailed: "Could not save prompt history.",
+    interrupted: "Interrupted.",
+    killed: "Killed processes: {{pids}}.",
+    killFailed: "Failed to kill processes: {{pids}}.",
+  },
   subagent: {
     asksPermission: "The subagent “{{label}}” asks for permission:",
     merged: "Colmena applied a background subagent's changes to the project: {{files}}.",
