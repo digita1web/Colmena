@@ -32,6 +32,26 @@ Tu clave de la API solo se manda al proveedor que configuraste. El aislamiento e
 - No tiene cuentas, ni cookies, ni identificadores de tu equipo.
 - No vende datos ni los usa para entrenar modelos, porque no los recibe.
 
+## Modo privado
+
+Con el modo privado encendido, tus datos personales no salen de tu equipo: antes de cada pedido al modelo, Colmena los cambia por marcas, y cuando vuelve la respuesta pone los valores reales antes de mostrarla o de ejecutar algo. Sirve igual con DeepSeek, con OpenRouter o con un modelo que corre en tu equipo. Se enciende con `"privacy": { "enabled": true }` en tu configuración, con `/privacidad` en la terminal, desde los ajustes de VS Code o con `COLMENA_PRIVACY=1`. Mientras está encendido ves 🛡️ en la barra.
+
+Lo que cambia por marcas:
+
+- Tu identidad: tu usuario, tu carpeta personal (pasa a ser una genérica, como `/home/usuario`, para que las rutas sigan funcionando), el nombre de tu equipo, tu nombre real y tu nombre y correo de git.
+- Los términos que agregues en `terms`, como tu empresa o tus clientes.
+- Lo que aparezca en lo que escribes, en los archivos y en las salidas de los comandos: correos, teléfonos, tarjetas, IBAN, direcciones IP, claves de API, tokens, llaves privadas y contraseñas escritas junto a su nombre.
+
+El contexto del equipo deja de llevar la versión exacta del sistema, y se apagan la búsqueda web de DeepSeek, la subida de archivos y el aviso de versiones nuevas. Las imágenes no se mandan. Si algo falla al enmascarar, el pedido no sale. La misma información da siempre la misma marca, así que la caché de DeepSeek sigue funcionando y no sube el costo. Tu historial local guarda los valores reales.
+
+Lo que el modo privado no puede esconder:
+
+- El proveedor sabe qué cuenta paga la clave y desde qué IP llega el pedido. Se puede salir por una VPN o un proxy (`HTTPS_PROXY`); con un modelo local no sale nada.
+- El código de tu proyecto sí se manda, porque sin él el agente no puede trabajar. Se esconden tus datos personales y tus secretos, no la lógica.
+- El modelo puede deducir cosas por el contexto: las marcas bajan mucho el riesgo, pero no lo eliminan.
+- Los conectores reciben los valores reales, porque son servicios tuyos.
+- Lo que ya se envió antes de encenderlo quedó enviado.
+
 ## Tu proveedor de modelos
 
 Lo que mandas al modelo queda bajo la política de privacidad de tu proveedor, no bajo esta. Léela antes de elegirlo, sobre todo si trabajas con código de otros o con datos personales.

@@ -62,6 +62,7 @@ Estos son todos los campos de primer nivel, seguidos de los que van dentro de `e
 | `qualityGate` | objeto | Revisión estática y de seguridad de las líneas que cambió el agente, al final de cada turno (ver [calidad.md](./calidad.md)) |
 | `verificationGate` | objeto | Exige que pasen las comprobaciones del proyecto después de que el agente edita código, y con `checkOnEdit` revisa los tipos de cada archivo TypeScript justo después de editarlo (ver [calidad.md](./calidad.md)) |
 | `sandbox` | objeto | Aislamiento de los comandos del agente en Linux y macOS: `enabled` (por defecto `true`), `allowWrite` y `allowRead` para sumar carpetas o archivos, y `allowLocalhost` (macOS, por defecto `false`) para que los comandos sin red alcancen `localhost`; solo desde tu configuración personal (ver [permission.md](./permission.md#aislamiento-de-comandos)) |
+| `privacy` | objeto | Modo privado: `enabled` (por defecto `false`) cambia tus datos personales por marcas antes de que un pedido salga de tu equipo, y `terms` suma nombres a esconder. Un proyecto puede encenderlo pero no apagarlo; también se enciende con `COLMENA_PRIVACY=1` (ver [privacidad.md](./privacidad.md#modo-privado)) |
 | `qualityReport` | objeto | Guarda un informe de calidad al terminar cada tarea que cambió archivos (ver [calidad.md](./calidad.md)) |
 | `subagents` | objeto | Subagentes para revisar, planear, depurar o explorar, de solo lectura, y para editar (`work`, desde la 0.9.8): `enabled`, `reviewModel`, `planModel`, `debugModel`, `exploreModel`, `autoReview` (`enabled`, `minFiles`, `minLines`) para revisar solos los cambios grandes, `autoDebug` para una comprobación que sigue fallando y `autoPlan` para pedir un plan antes de una tarea grande (apagado por defecto). Los subagentes personalizados no van aquí: son archivos en `.colmena/agents/` (ver [calidad.md](./calidad.md#subagentes-personalizados)) |
 
@@ -304,6 +305,19 @@ Cómo usar MCP en detalle: [mcp.md](mcp.md).
 #### `debugLogEnabled`: registro de depuración
 
 Con `true` se guarda un registro detallado (por defecto `false`), útil para investigar problemas con la API o con las herramientas.
+
+#### `privacy`: modo privado
+
+```json
+{
+  "privacy": {
+    "enabled": true,
+    "terms": ["Mi Empresa SAS", "Cliente Importante"]
+  }
+}
+```
+
+Con `enabled` en `true`, tus datos personales se cambian por marcas antes de cada pedido al modelo, y vuelven a ser los reales en tu equipo. En la terminal, `/privacidad` lo enciende o lo apaga; en VS Code, los ajustes del engranaje. Qué esconde y qué no está en [privacidad.md](./privacidad.md#modo-privado).
 
 #### `telemetryEnabled`: sin reportes de uso
 

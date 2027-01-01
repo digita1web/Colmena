@@ -90,6 +90,8 @@ Para compilar desde el código, ver [Desarrollo](#desarrollo).
 
 **Subagentes que editan, en paralelo.** Para un trabajo que se reparte en partes independientes, el agente le da cada parte a un subagente que la hace él mismo, con tus permisos, el aislamiento y las mismas revisiones de calidad. En segundo plano, cada uno trabaja en su propia copia del proyecto y Colmena junta los cambios al final; si dos tocaron las mismas líneas, no aplica nada y te avisa. Cuando un subagente necesita permiso, la pregunta te llega con su nombre. Desde la 0.9.8.
 
+**Modo privado.** Con `/privacidad`, antes de que un pedido salga de tu equipo Colmena cambia tus datos personales por marcas: tu usuario, tu carpeta, tu nombre, tus correos, tus claves y los términos que agregues. La respuesta vuelve con lo real antes de mostrarse o ejecutarse. Sirve igual con la API que con un modelo local, y no rompe la caché de DeepSeek. Desde la 0.9.9.
+
 **Ajustes en VS Code sin editar archivos.** El engranaje del panel abre una página con el modelo, los permisos, la calidad, el aislamiento, los conectores y más. Cada ajuste dice cuál es el valor recomendado y qué activa, y las opciones que bajan la protección muestran una advertencia. Desde la 0.9.8.
 
 **Corrige los fallos conocidos de DeepSeek.** Frena los bucles en que a veces cae en sesiones largas, rescata las llamadas a herramientas que escribe como texto y no reenvía las mal formadas, que romperían la conversación. Desde la 0.9.7.

@@ -62,6 +62,7 @@ These are all the top-level fields, followed by the ones that go inside `env`:
 | `qualityGate` | object | Static and security review of the lines the agent changed, at the end of each turn (see [quality_en.md](./quality_en.md)) |
 | `verificationGate` | object | Requires the project's checks to pass after the agent edits code, and with `checkOnEdit` checks the types of each TypeScript file right after it is edited (see [quality_en.md](./quality_en.md)) |
 | `sandbox` | object | Sandbox for the agent's commands on Linux and macOS: `enabled` (default `true`), `allowWrite` and `allowRead` to add folders or files, and `allowLocalhost` (macOS, default `false`) to let commands without the network reach `localhost`; user settings only (see [permission_en.md](./permission_en.md#command-sandbox)) |
+| `privacy` | object | Privacy mode: `enabled` (default `false`) swaps your personal data for placeholders before a request leaves your computer, and `terms` adds names to hide. A project may turn it on but not off; `COLMENA_PRIVACY=1` turns it on too (see [privacy_en.md](./privacy_en.md#privacy-mode)) |
 | `qualityReport` | object | Saves a quality report when each task that changed files ends (see [quality_en.md](./quality_en.md)) |
 | `subagents` | object | Subagents to review, plan, debug or explore, read-only, and to edit (`work`, since 0.9.8): `enabled`, `reviewModel`, `planModel`, `debugModel`, `exploreModel`, `autoReview` (`enabled`, `minFiles`, `minLines`) to review large changes on their own, `autoDebug` for a check that keeps failing and `autoPlan` to ask for a plan before a large task (off by default). Custom subagents do not go here: they are files in `.colmena/agents/` (see [quality_en.md](./quality_en.md#custom-subagents)) |
 
@@ -304,6 +305,19 @@ How to use MCP in detail: [mcp_en.md](mcp_en.md).
 #### `debugLogEnabled`: debug log
 
 With `true` a detailed log is saved (default `false`), useful to investigate problems with the API or the tools.
+
+#### `privacy`: privacy mode
+
+```json
+{
+  "privacy": {
+    "enabled": true,
+    "terms": ["My Company Ltd", "Important Client"]
+  }
+}
+```
+
+With `enabled` set to `true`, your personal data is swapped for placeholders before each request to the model, and turned back into the real values on your computer. In the terminal, `/privacidad` turns it on or off; in VS Code, the gear's settings. What it hides and what it cannot is in [privacy_en.md](./privacy_en.md#privacy-mode).
 
 #### `telemetryEnabled`: no usage reports
 

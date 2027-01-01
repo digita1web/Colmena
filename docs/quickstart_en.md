@@ -144,6 +144,7 @@ Type `/` in the text box to open the command menu. The interface is in Spanish b
 | `/copy` | Copies the last answer to the clipboard |
 | `/undo` | Takes the code, the conversation or both back to an earlier point (not what commands changed) |
 | `/raw` | Changes the display mode |
+| `/privacidad` | Turns privacy mode on or off: your personal data stays on your computer |
 | `/exit` | Quits Colmena |
 
 ## Project instructions
@@ -196,6 +197,10 @@ Besides the subagents Colmena ships, you can write your own: a Markdown file in 
 ## Subagents that edit
 
 For a job that splits into independent parts, ask the agent to use subagents: each one does its part in parallel, in its own copy of the project, and Colmena merges the changes at the end. A subagent's permission requests reach you with its name. Details in [quality_en.md](quality_en.md#subagents-that-edit-work).
+
+## Privacy mode
+
+If you do not want your personal data to leave your computer, type `/privacidad` or set `"privacy": { "enabled": true }` in your settings. Before each request, Colmena swaps your user name, folder, name, emails and keys for placeholders, and turns them back into the real values on your computer. It works with the API and with a local model. What it hides and what it cannot: [privacy_en.md](privacy_en.md#privacy-mode).
 
 ## Notifications when it finishes
 

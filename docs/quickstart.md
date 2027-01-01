@@ -144,6 +144,7 @@ Escribe `/` en el cuadro de texto para abrir el menú de comandos.
 | `/copy` | Copia la última respuesta al portapapeles |
 | `/undo` | Devuelve el código, la conversación o los dos a un punto anterior (no deshace lo que cambiaron los comandos) |
 | `/raw` | Cambia el modo de visualización |
+| `/privacidad` | Enciende o apaga el modo privado: tus datos personales no salen de tu equipo |
 | `/exit` | Sale de Colmena |
 
 ## Instrucciones del proyecto
@@ -196,6 +197,10 @@ Además de los subagentes que trae Colmena, puedes escribir los tuyos: un archiv
 ## Subagentes que editan
 
 Para un trabajo que se reparte en partes independientes, pídele al agente que use subagentes: cada uno hace su parte en paralelo, en su propia copia del proyecto, y Colmena junta los cambios al final. Las preguntas de permiso de un subagente te llegan con su nombre. Detalles en [calidad.md](calidad.md#subagentes-que-editan-work).
+
+## Modo privado
+
+Si no quieres que tus datos personales salgan de tu equipo, escribe `/privacidad` o pon `"privacy": { "enabled": true }` en tu configuración. Antes de cada pedido, Colmena cambia tu usuario, tu carpeta, tu nombre, tus correos y tus claves por marcas, y los devuelve a lo real en tu equipo. Sirve con la API y con un modelo local. Qué esconde y qué no: [privacidad.md](privacidad.md#modo-privado).
 
 ## Avisos al terminar
 

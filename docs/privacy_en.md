@@ -32,6 +32,26 @@ Your API key is only sent to the provider you set up. The sandbox hides your key
 - It has no accounts, no cookies and no identifiers for your computer.
 - It does not sell data or use it to train models, because it never receives it.
 
+## Privacy mode
+
+With privacy mode on, your personal data stays on your computer: before each request to the model, Colmena swaps it for placeholders, and when the reply comes back it puts the real values in before showing it or running anything. It works the same with DeepSeek, with OpenRouter or with a model running on your computer. Turn it on with `"privacy": { "enabled": true }` in your settings, with `/privacidad` in the terminal, from the VS Code settings or with `COLMENA_PRIVACY=1`. While it is on you see 🛡️ in the status bar.
+
+What it swaps for placeholders:
+
+- Your identity: your user name, your home folder (it becomes a generic one, such as `/home/usuario`, so paths keep working), your computer's name, your real name and your Git name and email.
+- The terms you add in `terms`, such as your company or your clients.
+- What shows up in what you write, in files and in command output: emails, phone numbers, cards, IBANs, IP addresses, API keys, tokens, private keys and passwords written next to their name.
+
+The computer's context no longer carries the exact system version, and DeepSeek's web search, file uploads and the new-version check are turned off. Images are not sent. If masking fails, the request does not go out. The same value always gives the same placeholder, so DeepSeek's cache keeps working and the cost does not go up. Your local history keeps the real values.
+
+What privacy mode cannot hide:
+
+- The provider knows which account pays for the key and the IP the request comes from. You can go out through a VPN or a proxy (`HTTPS_PROXY`); with a local model nothing goes out.
+- Your project's code is sent, because the agent cannot work without it. Your personal data and secrets are hidden, not the logic.
+- The model can infer things from context: placeholders lower the risk a lot, but do not remove it.
+- Connectors receive the real values, because they are your own services.
+- What was sent before you turned it on stays sent.
+
 ## Your model provider
 
 What you send to the model falls under your provider's privacy policy, not this one. Read it before you choose, especially if you work with other people's code or with personal data.
