@@ -2,6 +2,10 @@
 
 ## 0.9.9 (sin publicar)
 
+### Destacado
+
+- **Modo privado**: con `"privacy": { "enabled": true }` (o `COLMENA_PRIVACY=1`), antes de que un pedido salga de tu equipo Colmena cambia tus datos personales por marcas: tu usuario, tu carpeta personal, el nombre del equipo, tu nombre real, tu nombre y correo de git, los términos que agregues y los correos, teléfonos, tarjetas, IP y claves que encuentre. La respuesta vuelve con los valores reales antes de mostrarse o ejecutarse. Sirve igual con un modelo en la nube o uno local, no rompe la caché de DeepSeek y, si algo falla, el pedido no sale. Un proyecto puede encenderlo pero no apagarlo.
+
 ### Mejoras
 
 - Armar cada comando aislado recorre el proyecto una sola vez en vez de dos: en un proyecto mediano, unos 100 ms menos por comando.

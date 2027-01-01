@@ -178,6 +178,7 @@ const UNTRUSTED_PROJECT_FIELDS: ReadonlySet<string> = new Set([
   "qualityGate",
   "verificationGate",
   "sandbox",
+  "privacy",
   "qualityReport",
   "subagents",
   "multimodal",
@@ -196,6 +197,7 @@ const UNTRUSTED_PROJECT_FIELDS: ReadonlySet<string> = new Set([
  */
 const LOOSENING_RULES: ReadonlyArray<[path: string, loosens: (value: unknown) => boolean]> = [
   ["qualityGate.enabled", (value) => value === false],
+  ["privacy.enabled", (value) => value === false],
   // No rounds, or a timeout so short that the checker never finishes, silence the gate too.
   ["qualityGate.maxRounds", (value) => value !== undefined],
   ["qualityGate.timeoutMs", (value) => value !== undefined],

@@ -304,8 +304,14 @@ export function frameCompactSummary(summary: string): string {
   return `${CHECKPOINT_PREAMBLE}\n\n${SUMMARY_OPEN_TAG}\n${summary}\n${SUMMARY_CLOSE_TAG}`;
 }
 
-export function getRuntimeContext(projectRoot: string, model?: string, addWorkingDirs: string[] = []): string {
-  const uname = getUnameInfo();
+export function getRuntimeContext(
+  projectRoot: string,
+  model?: string,
+  addWorkingDirs: string[] = [],
+  options: { privacy?: boolean } = {}
+): string {
+  // In privacy mode only the kind of system: `uname -a` also names the computer and its exact kernel.
+  const uname = options.privacy ? `${os.type()} ${os.arch()}` : getUnameInfo();
   const shellPath = getShellPathInfo();
   const shellModeOpts = process.platform === "win32" ? { "shell mode": "git-bash" } : {};
   const runtimeVersions = getRuntimeVersionInfo();

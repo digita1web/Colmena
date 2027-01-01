@@ -169,6 +169,7 @@ import { findShellInjection } from "./common/injection-scan";
 import { isReadOnlyCommand } from "./common/read-only-commands";
 import { WorkspaceGuard, isGuardableRoot, type GuardChange } from "./common/workspace-guard";
 import { appendJsonLine } from "./common/append-line";
+import { withPrivacy } from "./common/privacy";
 import {
   buildAutoReviewPrompt,
   changeSize,
@@ -621,6 +622,7 @@ export type SessionManagerOptions = {
     qualityGate?: ResolvedQualityGate;
     verificationGate?: ResolvedVerificationGate;
     sandbox?: ResolvedSandbox;
+    privacy?: { enabled: boolean; terms: string[] };
     qualityReport?: ResolvedQualityReport;
     subagents?: ResolvedSubagents;
     webSearchTool?: string;
@@ -718,6 +720,7 @@ export class SessionManager {
     qualityGate?: ResolvedQualityGate;
     verificationGate?: ResolvedVerificationGate;
     sandbox?: ResolvedSandbox;
+    privacy?: { enabled: boolean; terms: string[] };
     qualityReport?: ResolvedQualityReport;
     subagents?: ResolvedSubagents;
     webSearchTool?: string;
@@ -797,7 +800,8 @@ export class SessionManager {
 
   constructor(options: SessionManagerOptions) {
     this.projectRoot = options.projectRoot;
-    this.createOpenAIClient = options.createOpenAIClient;
+    // Privacy mode masks what each client sends; off, the factory's clients are used as they are.
+    this.createOpenAIClient = withPrivacy(options.createOpenAIClient, () => this.getResolvedSettings().privacy);
     this.getResolvedSettings = options.getResolvedSettings;
     this.onAssistantMessage = options.onAssistantMessage;
     this.onUserMessage = options.onUserMessage;
@@ -1066,7 +1070,8 @@ export class SessionManager {
   } {
     const settings = this.getResolvedSettings();
     return {
-      enabled: settings.filesApiEnabled === true,
+      // Files go to DeepSeek as they are, outside the masking: never in privacy mode.
+      enabled: settings.filesApiEnabled === true && settings.privacy?.enabled !== true,
       maxRequestFilesBytes: settings.maxRequestFilesBytes ?? DEFAULT_MAX_REQUEST_FILES_BYTES,
       policy: {
         timeoutMs: settings.filesApiTimeoutMs ?? DEFAULT_FILES_API_TIMEOUT_MS,
@@ -2396,7 +2401,8 @@ ${agentInstructions}
       getRuntimeContext(
         this.projectRoot,
         promptToolOptions.model,
-        this.getResolvedSettings().permissions?.addWorkingDirs
+        this.getResolvedSettings().permissions?.addWorkingDirs,
+        { privacy: this.getResolvedSettings().privacy?.enabled === true }
       )
     );
     this.appendSessionMessage(sessionId, runtimeContextMessage);

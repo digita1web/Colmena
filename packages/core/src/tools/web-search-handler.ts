@@ -28,6 +28,15 @@ export async function handleWebSearchTool(
   if (scriptPath) {
     return executeConfiguredWebSearch(query, scriptPath, context, llmContext?.env ?? {});
   }
+  // In privacy mode the query would go out as written, outside the masking: only the user's own script.
+  if (llmContext?.privacy === true) {
+    return {
+      ok: false,
+      name: "WebSearch",
+      error:
+        "WebSearch is off in privacy mode: DeepSeek's search would receive the query unmasked. A search script of the user's own (webSearchTool) still works.",
+    };
+  }
   if (llmContext?.deepseekSearchApiEnabled === true && llmContext.baseURL === DEFAULT_BASE_URL) {
     return executeDeepSeekWebSearch(query, llmContext, context, formatWebSearchActivityLabel(query));
   }
