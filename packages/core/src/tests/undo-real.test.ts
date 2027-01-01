@@ -91,8 +91,7 @@ async function undoFirstPrompt(s: ReturnType<typeof setup>, id: string) {
 
 test("undo puts back what a subagent that edits changed", async (t) => {
   if (!hasGit()) return t.skip("git is not available");
-  let s!: ReturnType<typeof setup>;
-  s = setup(
+  const s: ReturnType<typeof setup> = setup(
     t,
     (n) =>
       n === 1

@@ -168,6 +168,7 @@ import { findSecrets, maskSecrets, mergeFindings } from "./common/secret-scan";
 import { findShellInjection } from "./common/injection-scan";
 import { isReadOnlyCommand } from "./common/read-only-commands";
 import { WorkspaceGuard, isGuardableRoot, type GuardChange } from "./common/workspace-guard";
+import { appendJsonLine } from "./common/append-line";
 import {
   buildAutoReviewPrompt,
   changeSize,
@@ -5191,7 +5192,7 @@ ${agentInstructions}
   private appendSessionMessage(sessionId: string, message: SessionMessage): void {
     this.ensureProjectDir();
     const messagePath = this.getSessionMessagesPath(sessionId);
-    fs.appendFileSync(messagePath, `${JSON.stringify(message)}\n`, { encoding: "utf8", mode: 0o600 });
+    appendJsonLine(messagePath, message);
   }
 
   private saveSessionMessages(sessionId: string, messages: SessionMessage[]): void {

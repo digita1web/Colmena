@@ -1,5 +1,6 @@
 import * as fs from "fs";
 import * as path from "path";
+import { appendJsonLine } from "./append-line";
 import type { UsageNumbers } from "./usage-pricing";
 
 /**
@@ -34,7 +35,7 @@ export type UsageRecord = UsageRequestRecord | UsagePruneRecord;
 export function appendUsageRecord(filePath: string, record: UsageRecord): void {
   try {
     fs.mkdirSync(path.dirname(filePath), { recursive: true, mode: 0o700 });
-    fs.appendFileSync(filePath, `${JSON.stringify(record)}\n`, { encoding: "utf8", mode: 0o600 });
+    appendJsonLine(filePath, record);
   } catch {
     // Usage logging is diagnostic only.
   }
