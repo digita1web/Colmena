@@ -142,7 +142,7 @@ Escribe `/` en el cuadro de texto para abrir el menú de comandos.
 | `/mcp` | Muestra los servidores MCP y sus herramientas, y permite iniciar sesión |
 | `/conectores` | Agrega conectores oficiales: GitHub, Supabase, Cloudflare y más |
 | `/copy` | Copia la última respuesta al portapapeles |
-| `/undo` | Devuelve el código, la conversación o los dos a un punto anterior |
+| `/undo` | Devuelve el código, la conversación o los dos a un punto anterior (no deshace lo que cambiaron los comandos) |
 | `/raw` | Cambia el modo de visualización |
 | `/exit` | Sale de Colmena |
 

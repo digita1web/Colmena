@@ -134,7 +134,7 @@ La guía completa está en [docs/mcp.md](docs/mcp.md).
 | `/conectores` | Agrega conectores: GitHub, Supabase, Cloudflare y más |
 | `/mcp` | Servidores MCP: estado, herramientas e inicio de sesión |
 | `/new`, `/resume`, `/fork` | Conversación nueva, retomar una anterior o copiar la actual |
-| `/undo` | Devuelve el código, la conversación o los dos a un punto anterior |
+| `/undo` | Devuelve el código, la conversación o los dos a un punto anterior (no deshace lo que cambiaron los comandos) |
 
 Escribe `/` dentro de Colmena para ver todos.
 

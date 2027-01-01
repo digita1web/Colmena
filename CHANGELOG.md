@@ -6,6 +6,10 @@
 
 - Armar cada comando aislado recorre el proyecto una sola vez en vez de dos: en un proyecto mediano, unos 100 ms menos por comando.
 
+### Documentación y web
+
+- La documentación dice con claridad que `/undo` devuelve lo que el agente cambió con sus herramientas de escribir y editar (también por un subagente que edita), pero no lo que cambiaron los comandos que corrió, como `sed -i` o `rm`.
+
 ### Correcciones
 
 - Con la carpeta personal abierta como proyecto, el botón de parar no detenía a un subagente de solo lectura y cada comando suyo tardaba minutos. Antes y después de cada comando, Colmena fotografiaba la carpeta entera para poder deshacer cambios, y lo hacía sin soltar el control: mientras tanto, la extensión no atendía el botón. Ahora la foto no bloquea, tiene un tiempo máximo y no se saca en la carpeta personal ni en las que la contienen; en ese caso Colmena avisa que no puede deshacer lo que cambie el subagente, cuyos comandos siguen limitados a los de lectura.

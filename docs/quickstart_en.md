@@ -142,7 +142,7 @@ Type `/` in the text box to open the command menu. The interface is in Spanish b
 | `/mcp` | Shows the MCP servers and their tools, and lets you sign in |
 | `/conectores` | Adds official connectors: GitHub, Supabase, Cloudflare and more |
 | `/copy` | Copies the last answer to the clipboard |
-| `/undo` | Takes the code, the conversation or both back to an earlier point |
+| `/undo` | Takes the code, the conversation or both back to an earlier point (not what commands changed) |
 | `/raw` | Changes the display mode |
 | `/exit` | Quits Colmena |
 
