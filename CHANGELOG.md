@@ -20,7 +20,7 @@
 - Sin clave de API, `colmena -x` respondía "API key not found", en inglés y sin decir qué hacer. Ahora explica en español cómo pegarla, conectarse con OpenRouter o dónde se crea una clave de DeepSeek.
 - En `colmena --help` quedaban en inglés "Options:", "Show help", "Show version number" y "[default: false]".
 - Si Colmena se cortaba a mitad de guardar un mensaje (cierre forzado o apagón), el mensaje siguiente se pegaba a la línea rota y se perdía sin aviso. Ahora empieza en una línea propia; lo mismo vale para el registro de consumo.
-- Algunos avisos salían en inglés aunque la interfaz estuviera en español: "Interrupted." al detener, "Request failed" cuando fallaba un pedido, los de compactación y el de historial no guardado.
+- Algunos avisos salían en inglés aunque la interfaz estuviera en español: "Interrupted." al detener, "Request failed" cuando fallaba un pedido, los de compactación, el de conversación demasiado grande y el de historial no guardado.
 - Con la carpeta personal como proyecto, los comandos aislados fallaban con `bwrap: Exceeded maximum number of arguments 9000`: el aislamiento montaba cada `.git` y `.vscode` que encontraba dentro de ella. Como esa carpeta no se muestra dentro del aislamiento, ya no se monta nada de su contenido.
 
 ## 0.9.8 (29 de diciembre de 2026)

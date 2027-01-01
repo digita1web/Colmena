@@ -695,6 +695,7 @@ export const en = {
     compactingLong: "The conversation is getting long, compacting...",
     compacting: "Compacting conversation...",
     historySaveFailed: "Could not save prompt history.",
+    tooLarge: "The conversation is too large to compact safely. Shorten the input or start a new session.",
     interrupted: "Interrupted.",
     killed: "Killed processes: {{pids}}.",
     killFailed: "Failed to kill processes: {{pids}}.",

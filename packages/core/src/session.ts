@@ -3109,7 +3109,7 @@ ${agentInstructions}
         measurement = this.measureRequest(sessionId, context.messages, model);
       }
       if (needsCompaction()) {
-        throw new Error("The conversation is too large to compact safely. Shorten the input or start a new session.");
+        throw new Error(t("sessionNotice.tooLarge"));
       }
       try {
         const response = await this.sendPreparedCompletion(

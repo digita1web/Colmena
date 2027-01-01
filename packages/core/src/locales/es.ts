@@ -698,6 +698,8 @@ export const es: Messages = {
     compactingLong: "La conversación se está alargando; compactando...",
     compacting: "Compactando la conversación...",
     historySaveFailed: "No se pudo guardar el historial de mensajes.",
+    tooLarge:
+      "La conversación es demasiado grande para resumirla sin perder datos. Acorta lo que pegaste o empieza una sesión nueva.",
     interrupted: "Detenido.",
     killed: "Procesos terminados: {{pids}}.",
     killFailed: "No se pudieron terminar los procesos: {{pids}}.",
