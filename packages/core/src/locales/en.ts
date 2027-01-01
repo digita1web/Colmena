@@ -5,6 +5,7 @@
  */
 export const en = {
   commands: {
+    privacy: "Turns privacy mode on or off: your personal data stays on your computer",
     noDescription: "(no description)",
     skills: "List available skills",
     model: "Select model, thinking mode and effort control",
@@ -28,6 +29,7 @@ export const en = {
     exit: "Quit Colmena CLI",
   },
   statusLine: {
+    privacy: "🛡️ private",
     status: "status: {{status}}",
     fail: "fail: {{reason}}",
     cache: "cache {{percent}}",
@@ -248,6 +250,8 @@ export const en = {
     resume: "To continue this session, run ",
   },
   webview: {
+    privacyOnHint:
+      "Privacy mode on: your personal data is swapped for placeholders before it leaves. Change it in the settings.",
     answerAbove: "Answer above, or type something else…",
     answerQuestion: "Answer question {{number}}.",
     questionNumber: "Question {{number}}",
@@ -579,6 +583,10 @@ export const en = {
     auth_oauth: "You sign in in the browser",
     auth_token: "Needs a token",
     auth_none: "No account",
+    field_privacy: "Privacy mode",
+    help_privacy: "Swaps your personal data for placeholders before a request leaves your computer.",
+    field_privacyTerms: "Terms to hide too",
+    help_privacyTerms: "One per line: your company, your clients, names that must not go out.",
     field_language: "Language",
     lang_es: "Español",
     lang_en: "English",
@@ -659,6 +667,9 @@ export const en = {
     tip_language: "The language of the interface, the messages and the help.",
     tip_toolOutputPruning:
       "Removes old tool outputs that are no longer needed from requests, without spending another call or breaking DeepSeek's cache. It saves tokens.",
+    tip_privacy:
+      "Before each request, your user name, home folder, computer name, your name, your Git name and email, and any emails, phone numbers, cards, IP addresses and keys are swapped for placeholders. The reply comes back with the real values. Works with the API and with a local model. The provider still knows which account pays and the IP the request comes from, and receives the project's code.",
+    tip_privacyTerms: "Hidden as whole words, inside files and command output too.",
     tip_deepseekSearch: "DeepSeek's web search. What you search for only goes to DeepSeek.",
     tip_webSearchTool: "A script of yours that gets the query and returns results as JSON.",
     tip_notify:
@@ -835,6 +846,10 @@ export const en = {
     leaveFiles: "Leave files unchanged.",
   },
   cliUi: {
+    privacyOn:
+      "🛡️ Privacy mode on: from the next request, your personal data is swapped for placeholders before it leaves. What was already sent stays sent.",
+    privacyOff: "Privacy mode off: requests go out as written.",
+    privacyKeptOn: "You turned it off in your settings, but this project keeps it on.",
     noItems: "No items found",
     experimentalFailed: "Failed to update experimental settings: {{error}}",
     experimentalTitle: "Experimental Features",

@@ -147,3 +147,22 @@ test("message attachments use saved prompt metadata with a legacy contentParams 
   message.meta.userPrompt!.imageUrls = [];
   assert.deepEqual(extractMessageImageUrls(message), []);
 });
+
+test("buildStatusLine shows privacy mode first while it is on", () => {
+  const entry = { status: "completed", activeTokens: 0, failReason: null } as unknown as SessionEntry;
+  const line = buildStatusLine(entry, {
+    contextWindow: 1000,
+    model: "deepseek-flash",
+    thinkingEnabled: false,
+    reasoningEffort: "high",
+    privacy: { enabled: true },
+  });
+  assert.ok(line.startsWith("🛡️ private · "), line);
+  const off = buildStatusLine(entry, {
+    contextWindow: 1000,
+    model: "deepseek-flash",
+    thinkingEnabled: false,
+    reasoningEffort: "high",
+  });
+  assert.equal(off.includes("🛡️"), false);
+});

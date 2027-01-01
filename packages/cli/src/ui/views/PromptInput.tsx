@@ -106,6 +106,7 @@ export type PromptSubmission = PermissionReply & {
     | "connectors"
     | "usage"
     | "context"
+    | "privacy"
     | "exit";
 };
 
@@ -1037,7 +1038,13 @@ export const PromptInput = React.memo(function PromptInput({
       resetPromptInput();
       return;
     }
-    if (item.kind === "mcp" || item.kind === "connectors" || item.kind === "usage" || item.kind === "context") {
+    if (
+      item.kind === "mcp" ||
+      item.kind === "connectors" ||
+      item.kind === "usage" ||
+      item.kind === "context" ||
+      item.kind === "privacy"
+    ) {
       onSubmit({ text: item.label, imageUrls: [], command: item.kind, savedDraft: snapshotDraft() });
       resetPromptInput();
       return;

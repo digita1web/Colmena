@@ -40,6 +40,8 @@ export type SettingField = {
   platform?: NodeJS.Platform;
   /** Values that lower a protection: the page warns when one is chosen. */
   risky?: readonly unknown[];
+  /** A personal choice with no value to recommend, whatever the default. */
+  noRecommendation?: boolean;
 };
 
 export const SETTING_FIELDS: readonly SettingField[] = [
@@ -92,6 +94,8 @@ export const SETTING_FIELDS: readonly SettingField[] = [
   },
   { id: "allowWrite", section: "sandbox", path: ["sandbox", "allowWrite"], kind: "lines" },
   { id: "allowRead", section: "sandbox", path: ["sandbox", "allowRead"], kind: "lines" },
+  { id: "privacy", section: "sandbox", path: ["privacy", "enabled"], kind: "boolean", noRecommendation: true },
+  { id: "privacyTerms", section: "sandbox", path: ["privacy", "terms"], kind: "lines" },
 
   { id: "language", section: "general", path: ["language"], kind: "select", options: ["es", "en"] },
   { id: "toolOutputPruning", section: "general", path: ["toolOutputPruning"], kind: "boolean" },
@@ -164,7 +168,8 @@ export function readSettingValues(
           ? "user"
           : "default";
     const recommended = getPath(DEFAULTS, field.path);
-    const recommendable = recommended !== undefined && !(Array.isArray(recommended) && recommended.length === 0);
+    const recommendable =
+      !field.noRecommendation && recommended !== undefined && !(Array.isArray(recommended) && recommended.length === 0);
     return { id: field.id, value, source, ...(recommendable ? { recommended } : {}) };
   });
 }

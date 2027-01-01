@@ -9,6 +9,7 @@ import {
   createOpenAIClientFactory,
   getUserSettingsPath,
   searchMcpRegistry,
+  writeUserSetting,
 } from "colmena-core";
 import type { PermissionSettingsEdit, PermissionSettingsChanges } from "colmena-core";
 import { type ReasoningSummaryMode, type ModelConfigSelection, type SettingsTarget } from "colmena-core";
@@ -697,6 +698,20 @@ function App({
       if (submission.command === "connectors") {
         setPromptDraft(submission.savedDraft ?? null);
         navigateToSubView("connectors");
+        return;
+      }
+      if (submission.command === "privacy") {
+        setPromptDraft(submission.savedDraft ?? null);
+        setErrorLine(null);
+        try {
+          const next = resolveCurrentSettings(projectRoot).privacy?.enabled !== true;
+          writeUserSetting("privacy", next ? true : null);
+          // A project may keep it on even when the user turns it off.
+          const now = resolveCurrentSettings(projectRoot).privacy?.enabled === true;
+          setCommandNotice(t(now ? (next ? "cliUi.privacyOn" : "cliUi.privacyKeptOn") : "cliUi.privacyOff"));
+        } catch (error) {
+          setErrorLine(error instanceof Error ? error.message : String(error));
+        }
         return;
       }
       if (submission.command === "usage" || submission.command === "context") {

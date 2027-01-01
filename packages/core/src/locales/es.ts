@@ -3,6 +3,7 @@ import type { Messages } from "./en";
 /** Spanish messages. Must provide every key of `en` (checked by the `Messages` type). */
 export const es: Messages = {
   commands: {
+    privacy: "Enciende o apaga el modo privado: tus datos personales no salen de tu equipo",
     noDescription: "(sin descripción)",
     skills: "Lista las skills disponibles",
     model: "Elige modelo, modo de pensamiento y esfuerzo",
@@ -26,6 +27,7 @@ export const es: Messages = {
     exit: "Sale de Colmena",
   },
   statusLine: {
+    privacy: "🛡️ privado",
     status: "estado: {{status}}",
     fail: "fallo: {{reason}}",
     cache: "caché {{percent}}",
@@ -247,6 +249,8 @@ export const es: Messages = {
     resume: "Para continuar esta sesión, ejecuta ",
   },
   webview: {
+    privacyOnHint:
+      "Modo privado encendido: tus datos personales se cambian por marcas antes de salir. Se cambia en los ajustes.",
     answerAbove: "Responde arriba o escribe otra cosa…",
     answerQuestion: "Responde la pregunta {{number}}.",
     questionNumber: "Pregunta {{number}}",
@@ -583,6 +587,10 @@ export const es: Messages = {
     auth_oauth: "Inicias sesión en el navegador",
     auth_token: "Necesita un token",
     auth_none: "Sin cuenta",
+    field_privacy: "Modo privado",
+    help_privacy: "Cambia tus datos personales por marcas antes de que un pedido salga de tu equipo.",
+    field_privacyTerms: "Términos que también se esconden",
+    help_privacyTerms: "Uno por línea: tu empresa, tus clientes, nombres que no quieres que salgan.",
     field_language: "Idioma",
     lang_es: "Español",
     lang_en: "English",
@@ -663,6 +671,9 @@ export const es: Messages = {
     tip_language: "El idioma de la interfaz, de los mensajes y de la ayuda.",
     tip_toolOutputPruning:
       "Quita de los pedidos las salidas viejas de herramientas que ya no hacen falta, sin gastar otra llamada y sin romper la caché de DeepSeek. Ahorra tokens.",
+    tip_privacy:
+      "Antes de cada pedido, tu usuario, tu carpeta personal, el nombre del equipo, tu nombre, tu correo y tu nombre de git, y los correos, teléfonos, tarjetas, IP y claves que aparezcan se cambian por marcas. La respuesta vuelve con lo real. Vale con la API y con un modelo local. El proveedor igual sabe qué cuenta paga y desde qué IP llega el pedido, y recibe el código del proyecto.",
+    tip_privacyTerms: "Se esconden como palabras enteras, también dentro de archivos y salidas de comandos.",
     tip_deepseekSearch: "La búsqueda web de DeepSeek. Lo que buscas solo va a DeepSeek.",
     tip_webSearchTool: "Un script tuyo que recibe la búsqueda y devuelve resultados en JSON.",
     tip_notify:
@@ -840,6 +851,10 @@ export const es: Messages = {
     leaveFiles: "Los archivos quedan como están.",
   },
   cliUi: {
+    privacyOn:
+      "🛡️ Modo privado encendido: desde el próximo pedido, tus datos personales se cambian por marcas antes de salir. Lo que ya se envió quedó enviado.",
+    privacyOff: "Modo privado apagado: los pedidos salen como están escritos.",
+    privacyKeptOn: "Lo apagaste en tu configuración, pero este proyecto lo mantiene encendido.",
     noItems: "No se encontró nada",
     experimentalFailed: "No se pudo guardar la configuración experimental: {{error}}",
     experimentalTitle: "Funciones experimentales",

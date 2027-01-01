@@ -1150,7 +1150,9 @@
           return;
         }
         modelChip.hidden = false;
-        modelChip.textContent = `${telemetry.model} · ${effortLabel(telemetry)}`;
+        // Privacy mode stays in sight while it is on.
+        modelChip.textContent = `${telemetry.privacy ? "🛡️ " : ""}${telemetry.model} · ${effortLabel(telemetry)}`;
+        modelChip.title = telemetry.privacy ? T("webview.privacyOnHint") : T("webview.modelChipHint");
         modelChip.setAttribute("aria-label", T("webview.modelChipAria", { model: telemetry.model, effort: effortLabel(telemetry) }));
         const parts = [];
         const elapsed = telemetry.startedAt ? formatElapsed(telemetry.startedAt) : null;

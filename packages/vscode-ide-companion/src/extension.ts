@@ -657,6 +657,7 @@ export class ColmenaViewProvider implements vscode.WebviewViewProvider {
     usage: unknown | null;
     costUsd: number | null;
     startedAt: string | null;
+    privacy: boolean;
   } {
     const settings = this.resolveCurrentSettings();
     // Session cost and start time for the composer; missing usage data is not an error.
@@ -681,6 +682,7 @@ export class ColmenaViewProvider implements vscode.WebviewViewProvider {
       usage: session?.usage ?? null,
       costUsd,
       startedAt,
+      privacy: settings.privacy?.enabled === true,
     };
   }
 
