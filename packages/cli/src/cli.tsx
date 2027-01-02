@@ -7,6 +7,7 @@ async function main(): Promise<void> {
   routeThroughEnvironmentProxy();
   const parsed = await parseArguments();
   if (parsed.version || parsed.help) return;
+  applyRunOverrides(parsed);
   if (parsed.doctor) {
     const { runDoctor } = await import("./doctor");
     process.exitCode = await runDoctor({ settingsFile: parsed.settingsFile });
@@ -26,4 +27,20 @@ async function main(): Promise<void> {
   await runCliApp(parsed, await getPackageJson());
 }
 
-void main();
+/**
+ * --model and --effort hold for this run only: they go in the environment variables settings already
+ * read first (COLMENA_MODEL, COLMENA_THINKING_ENABLED, COLMENA_REASONING_EFFORT), so nothing is saved.
+ */
+export function applyRunOverrides(
+  parsed: { model?: string; effort?: string },
+  env: NodeJS.ProcessEnv = process.env
+): void {
+  if (parsed.model) env.COLMENA_MODEL = parsed.model;
+  if (parsed.effort === "off") env.COLMENA_THINKING_ENABLED = "false";
+  else if (parsed.effort) {
+    env.COLMENA_THINKING_ENABLED = "true";
+    env.COLMENA_REASONING_EFFORT = parsed.effort;
+  }
+}
+
+if (!process.env.COLMENA_NO_MAIN) void main();

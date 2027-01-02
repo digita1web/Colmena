@@ -84,6 +84,12 @@ To start with a request already written:
 colmena -p "Summarize this project"
 ```
 
+To use another model or make it think more just this once, without changing your settings, add `--model` (or `-m`) and `--effort` (`off`, `low`, `high` or `max`). It works with `-x` too, which runs one request without opening the interface:
+
+```bash
+colmena -x -p "Review this change" -m deepseek-v4-pro --effort max
+```
+
 ## First requests
 
 Start with something that only reads the project:

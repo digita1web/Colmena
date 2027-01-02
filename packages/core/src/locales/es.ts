@@ -1423,6 +1423,8 @@ export const es: Messages = {
     doctor: "Revisa la configuración, el acceso a la API y la instalación",
     openrouter:
       "Conecta Colmena a OpenRouter (Claude, GPT, Gemini…) iniciando sesión en el navegador; opcionalmente con el modelo",
+    model: "El modelo solo para esta vez, sin cambiar tu configuración (por ejemplo deepseek-v4-pro)",
+    effort: "Cuánto piensa el modelo solo para esta vez: off, low, high o max",
     local:
       "Usa un modelo que corre en tu equipo (Ollama o LM Studio): nada sale de tu equipo; opcionalmente con el modelo",
     errLocal: "--local solo se usa solo, o con el nombre del modelo: colmena --local [modelo]",

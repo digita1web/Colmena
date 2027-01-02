@@ -1412,6 +1412,8 @@ export const en = {
     doctor: "Check configuration, API access, and installation",
     openrouter:
       "Connect Colmena to OpenRouter (Claude, GPT, Gemini…) by signing in in the browser; optionally with the model",
+    model: "The model for this run only, without changing your settings (for example deepseek-v4-pro)",
+    effort: "How much the model thinks for this run only: off, low, high or max",
     local: "Use a model running on your computer (Ollama or LM Studio): nothing leaves it; optionally with the model",
     errLocal: "--local is used on its own, or with the model's name: colmena --local [model]",
     settings: "Path to a settings JSON file",

@@ -84,6 +84,12 @@ Para arrancar con un pedido ya escrito:
 colmena -p "Resume este proyecto"
 ```
 
+Para usar otro modelo o que piense más solo esta vez, sin cambiar tu configuración, agrega `--model` (o `-m`) y `--effort` (`off`, `low`, `high` o `max`). Sirve también con `-x`, que corre un pedido sin abrir la interfaz:
+
+```bash
+colmena -x -p "Revisa este cambio" -m deepseek-v4-pro --effort max
+```
+
 ## Primeros pedidos
 
 Empieza con algo que solo lea el proyecto:

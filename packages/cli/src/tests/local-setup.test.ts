@@ -1,6 +1,26 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { runLocalSetup } from "../local-setup";
+import { parseArguments } from "../cli-args";
+
+process.env.COLMENA_NO_MAIN = "1";
+
+test("--model and --effort hold for this run only, through the variables settings read first", async () => {
+  const { applyRunOverrides } = await import("../cli");
+  const env: NodeJS.ProcessEnv = {};
+  applyRunOverrides({ model: "deepseek-v4-pro", effort: "max" }, env);
+  assert.deepEqual(env, {
+    COLMENA_MODEL: "deepseek-v4-pro",
+    COLMENA_THINKING_ENABLED: "true",
+    COLMENA_REASONING_EFFORT: "max",
+  });
+  const off: NodeJS.ProcessEnv = {};
+  applyRunOverrides({ effort: "off" }, off);
+  assert.deepEqual(off, { COLMENA_THINKING_ENABLED: "false" });
+  const parsed = await parseArguments(["-x", "-p", "hola", "-m", "deepseek-v4-pro", "--effort", "low"]);
+  assert.equal(parsed.model, "deepseek-v4-pro");
+  assert.equal(parsed.effort, "low");
+});
 
 const setup = async (servers: any[], requested = "", loaded: number | null = null) => {
   const out: string[] = [];

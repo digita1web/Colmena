@@ -26,6 +26,10 @@ export interface ParsedCliArgs {
   openrouter: string | undefined;
   /** Use a model running on this computer (Ollama, LM Studio) and exit: undefined when unused, the model otherwise ("" to choose). */
   local: string | undefined;
+  /** The model for this run only (COLMENA_MODEL), without touching the saved settings. */
+  model: string | undefined;
+  /** How much the model thinks for this run only: off, low, high or max. */
+  effort: string | undefined;
   /** Diagnose installation, configuration, and API access. */
   doctor: boolean;
   /** Prompt text from -p / --prompt */
@@ -115,6 +119,10 @@ const YARGS_SPANISH: Record<string, string> = {
   "Show version number": "Muestra la versión",
   "Invalid values:": "Valores no válidos:",
   "Did you mean %s?": "¿Quisiste decir %s?",
+  "Argument: %s, Given: %s, Choices: %s": "Opción: %s, recibido: %s, se acepta: %s",
+  "Not enough arguments following: %s": "Falta el valor de: %s",
+  "Unknown argument: %s": "Opción desconocida: %s",
+  "Unknown arguments: %s": "Opciones desconocidas: %s",
 };
 
 async function configureYargs(argv?: string[]) {
@@ -139,6 +147,18 @@ async function configureYargs(argv?: string[]) {
         .option("local", {
           type: "string",
           describe: h("local"),
+        })
+        .option("model", {
+          alias: "m",
+          type: "string",
+          requiresArg: true,
+          describe: h("model"),
+        })
+        .option("effort", {
+          type: "string",
+          requiresArg: true,
+          choices: ["off", "low", "high", "max"],
+          describe: h("effort"),
         })
         .option("settings", {
           alias: "s",
@@ -344,6 +364,8 @@ export async function parseArguments(argv?: string[]): Promise<ParsedCliArgs> {
     settingsFile: parsed.settings as string | undefined,
     openrouter: typeof parsed.openrouter === "string" ? parsed.openrouter.trim() : undefined,
     local: typeof parsed.local === "string" ? parsed.local.trim() : undefined,
+    model: typeof parsed.model === "string" && parsed.model.trim() ? parsed.model.trim() : undefined,
+    effort: typeof parsed.effort === "string" ? parsed.effort : undefined,
     doctor: parsed.doctor === true,
     prompt: parsed.prompt as string | undefined,
     exec: parsed.exec === true,
