@@ -34,6 +34,8 @@ Your API key is only sent to the provider you set up. The sandbox hides your key
 
 ## Privacy mode
 
+If you prefer to go step by step, with clicks, follow the [privacy mode guide](privacy-mode-guide_en.md).
+
 With privacy mode on, your personal data stays on your computer: before each request to the model, Colmena swaps it for placeholders, and when the reply comes back it puts the real values in before showing it or running anything. It works the same with DeepSeek, with OpenRouter or with a model running on your computer. Turn it on with `"privacy": { "enabled": true }` in your settings, with `/privacidad` in the terminal, from the VS Code settings or with `COLMENA_PRIVACY=1`. While it is on you see 🛡️ in the status bar.
 
 What it swaps for placeholders:

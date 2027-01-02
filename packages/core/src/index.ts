@@ -265,3 +265,13 @@ export {
   type SettingValue,
   type SettingsSection,
 } from "./settings-editor";
+export {
+  detectTorPort,
+  detectedIdentity,
+  previewPrivacy,
+  torInstall,
+  TOR_PORTS,
+  type TorInstall,
+} from "./common/privacy/setup";
+export { probeExitAddress, type ExitProbe } from "./common/doctor-api";
+export { parsePrivacyProxy } from "./common/network-dispatcher";

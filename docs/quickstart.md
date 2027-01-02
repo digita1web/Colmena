@@ -200,7 +200,7 @@ Para un trabajo que se reparte en partes independientes, pídele al agente que u
 
 ## Modo privado
 
-Si no quieres que tus datos personales salgan de tu equipo, escribe `/privacidad` o pon `"privacy": { "enabled": true }` en tu configuración. Antes de cada pedido, Colmena cambia tu usuario, tu carpeta, tu nombre, tus correos y tus claves por marcas, y los devuelve a lo real en tu equipo. Sirve con la API y con un modelo local. Qué esconde y qué no: [privacidad.md](privacidad.md#modo-privado).
+Si no quieres que tus datos personales salgan de tu equipo, escribe `/privacidad` o pon `"privacy": { "enabled": true }` en tu configuración. Antes de cada pedido, Colmena cambia tu usuario, tu carpeta, tu nombre, tus correos y tus claves por marcas, y los devuelve a lo real en tu equipo. Sirve con la API y con un modelo local. En VS Code también se configura desde el engranaje, sección Privacidad, incluido esconder tu IP con Tor. Paso a paso en la [guía del modo privado](guia-modo-privado.md); qué esconde y qué no, en [privacidad.md](privacidad.md#modo-privado).
 
 ## Avisos al terminar
 

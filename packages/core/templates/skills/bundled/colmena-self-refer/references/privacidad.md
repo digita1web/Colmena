@@ -34,6 +34,8 @@ Tu clave de la API solo se manda al proveedor que configuraste. El aislamiento e
 
 ## Modo privado
 
+Si prefieres ir paso a paso y con clics, sigue la [guía del modo privado](guia-modo-privado.md).
+
 Con el modo privado encendido, tus datos personales no salen de tu equipo: antes de cada pedido al modelo, Colmena los cambia por marcas, y cuando vuelve la respuesta pone los valores reales antes de mostrarla o de ejecutar algo. Sirve igual con DeepSeek, con OpenRouter o con un modelo que corre en tu equipo. Se enciende con `"privacy": { "enabled": true }` en tu configuración, con `/privacidad` en la terminal, desde los ajustes de VS Code o con `COLMENA_PRIVACY=1`. Mientras está encendido ves 🛡️ en la barra.
 
 Lo que cambia por marcas:

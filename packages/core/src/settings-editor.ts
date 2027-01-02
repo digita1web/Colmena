@@ -9,6 +9,7 @@
  * compaction threshold and connectors keep their own writers (permission-settings.ts,
  * writeModelConfigSelection, writeContextSettingsSelection, mcp/connector-catalog.ts).
  */
+import { parsePrivacyProxy } from "./common/network-dispatcher";
 import { DEFAULT_HISTORY_SETTINGS } from "./common/message-history";
 import { DEFAULT_LANGUAGE } from "./common/i18n";
 import { DEFAULT_QUALITY_GATE } from "./common/quality-gate";
@@ -25,7 +26,7 @@ import {
   type ResolvedDeepcodingSettings,
 } from "./settings";
 
-export type SettingsSection = "model" | "quality" | "sandbox" | "general";
+export type SettingsSection = "model" | "quality" | "sandbox" | "general" | "privacy";
 
 export type SettingField = {
   id: string;
@@ -94,8 +95,9 @@ export const SETTING_FIELDS: readonly SettingField[] = [
   },
   { id: "allowWrite", section: "sandbox", path: ["sandbox", "allowWrite"], kind: "lines" },
   { id: "allowRead", section: "sandbox", path: ["sandbox", "allowRead"], kind: "lines" },
-  { id: "privacy", section: "sandbox", path: ["privacy", "enabled"], kind: "boolean", noRecommendation: true },
-  { id: "privacyTerms", section: "sandbox", path: ["privacy", "terms"], kind: "lines" },
+  { id: "privacy", section: "privacy", path: ["privacy", "enabled"], kind: "boolean", noRecommendation: true },
+  { id: "privacyTerms", section: "privacy", path: ["privacy", "terms"], kind: "lines" },
+  { id: "privacyProxy", section: "privacy", path: ["privacy", "proxy"], kind: "text", noRecommendation: true },
 
   { id: "language", section: "general", path: ["language"], kind: "select", options: ["es", "en"] },
   { id: "toolOutputPruning", section: "general", path: ["toolOutputPruning"], kind: "boolean" },
@@ -222,6 +224,8 @@ export function writeUserSetting(
   const field = SETTING_FIELDS.find((item) => item.id === id);
   if (!field) throw new Error(`Unknown setting: ${id}`);
   let next: unknown = value === null ? null : validateSettingValue(field, value);
+  // A proxy address that cannot be used is refused here, before privacy mode would block on it.
+  if (id === "privacyProxy" && typeof next === "string" && next) next = parsePrivacyProxy(next).url;
   // Empty text or an empty list means "not set": the default applies.
   if (next === "" || (Array.isArray(next) && next.length === 0)) next = null;
   const settings = readEditableSettings(settingsPath);

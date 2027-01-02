@@ -14,6 +14,12 @@ import {
   PERMISSION_SCOPES,
   SETTING_FIELDS,
   addConnectorToUserSettings,
+  detectTorPort,
+  detectedIdentity,
+  parsePrivacyProxy,
+  previewPrivacy,
+  probeExitAddress,
+  torInstall,
   getPermissionScopeSelection,
   getProjectSettingsPath,
   getUserSettingsPath,
@@ -52,12 +58,23 @@ export type SettingsPageDeps = {
     remove: (name: string) => boolean;
   };
   version: string;
+  /** A terminal with `command` typed in and not run: the user reads it and presses Enter. */
+  openTerminal: (command: string) => void;
+  openExternal: (url: string) => void;
 };
+
+/** The guide for privacy mode, written for someone who does not program. */
+const PRIVACY_GUIDE_URL = "https://github.com/digita1web/Colmena/blob/main/docs/guia-modo-privado.md";
 
 const SELECTIONS: readonly PermissionScopeSelection[] = ["default", "allow", "ask", "deny"];
 
 export class SettingsPageController {
   constructor(private readonly deps: SettingsPageDeps) {}
+
+  /** Whether Tor answers here, checked when the page opens and on request. */
+  private tor: { port: number | null; checked: boolean } = { port: null, checked: false };
+  /** The last connection test: the address the provider sees. */
+  private exit: { ip: string; tor: boolean } | { failed: string } | null = null;
 
   /** Everything the page shows, read fresh each time. */
   state(): Record<string, unknown> {
@@ -105,6 +122,18 @@ export class SettingsPageController {
         autoCompactWindow: resolved.autoCompactWindow,
         pruning: resolved.toolOutputPruning !== false,
       },
+      privacy: {
+        enabled: resolved.privacy?.enabled === true,
+        terms: resolved.privacy?.terms ?? [],
+        proxy: resolved.privacy?.proxy ?? "",
+        identity: (() => {
+          const found = detectedIdentity();
+          return [found.home, ...found.terms];
+        })(),
+        tor: this.tor,
+        install: torInstall(),
+        exit: this.exit,
+      },
       connectors: {
         configured: Object.entries(resolved.mcpServers ?? {}).map(([name, config]) => {
           const status = statuses.get(name);
@@ -139,6 +168,9 @@ export class SettingsPageController {
     try {
       switch (message.action) {
         case "load":
+          this.refresh();
+          // Tor is looked for after the page is drawn, so opening it never waits on the network.
+          this.tor = { port: await detectTorPort(), checked: true };
           return this.refresh();
         case "back":
           return this.deps.backToChat();
@@ -243,6 +275,47 @@ export class SettingsPageController {
             setUserMcpServerApproval(String(message.name), approval);
           return this.refresh();
         }
+        case "privacyDetect":
+          this.tor = { port: await detectTorPort(), checked: true };
+          return this.refresh();
+        case "privacyUseTor": {
+          const port = this.tor.port ?? (await detectTorPort());
+          this.tor = { port, checked: true };
+          if (!port) return this.refresh();
+          writeUserSetting("privacyProxy", `socks5://127.0.0.1:${port}`);
+          writeUserSetting("privacy", true);
+          this.exit = null;
+          return this.refresh();
+        }
+        case "privacyProxy": {
+          const value = typeof message.value === "string" ? message.value.trim() : "";
+          if (value) parsePrivacyProxy(value);
+          writeUserSetting("privacyProxy", value || null);
+          this.exit = null;
+          return this.refresh();
+        }
+        case "privacyTest": {
+          const proxy = this.deps.resolveSettings().privacy?.proxy;
+          if (!proxy) return this.refresh();
+          const result = await probeExitAddress(proxy);
+          this.exit = result.outcome === "ok" ? { ip: result.ip, tor: result.tor } : { failed: result.detail };
+          return this.refresh();
+        }
+        case "privacyInstallTor": {
+          const install = torInstall();
+          if (install.kind === "command") this.deps.openTerminal(install.command);
+          else this.deps.openExternal(install.url);
+          return this.refresh();
+        }
+        case "privacyPreview": {
+          const text = typeof message.text === "string" ? message.text.slice(0, 2000) : "";
+          const terms = this.deps.resolveSettings().privacy?.terms ?? [];
+          this.deps.post({ type: "privacyPreview", masked: previewPrivacy(text, terms) });
+          return;
+        }
+        case "privacyGuide":
+          this.deps.openExternal(PRIVACY_GUIDE_URL);
+          return;
         default:
           return;
       }

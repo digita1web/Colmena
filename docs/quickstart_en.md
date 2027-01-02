@@ -200,7 +200,7 @@ For a job that splits into independent parts, ask the agent to use subagents: ea
 
 ## Privacy mode
 
-If you do not want your personal data to leave your computer, type `/privacidad` or set `"privacy": { "enabled": true }` in your settings. Before each request, Colmena swaps your user name, folder, name, emails and keys for placeholders, and turns them back into the real values on your computer. It works with the API and with a local model. What it hides and what it cannot: [privacy_en.md](privacy_en.md#privacy-mode).
+If you do not want your personal data to leave your computer, type `/privacidad` or set `"privacy": { "enabled": true }` in your settings. Before each request, Colmena swaps your user name, folder, name, emails and keys for placeholders, and turns them back into the real values on your computer. It works with the API and with a local model. In VS Code you can also set it up from the gear, Privacy section, including hiding your IP address with Tor. Step by step in the [privacy mode guide](privacy-mode-guide_en.md); what it hides and what it cannot, in [privacy_en.md](privacy_en.md#privacy-mode).
 
 ## Notifications when it finishes
 

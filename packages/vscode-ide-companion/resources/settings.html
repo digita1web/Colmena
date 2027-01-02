@@ -33,7 +33,7 @@
     <script nonce="{{nonce}}">
       const vscode = acquireVsCodeApi();
       const I18N = {{i18nJson}};
-      const SECTIONS = ["model", "permissions", "quality", "sandbox", "connectors", "general", "about"];
+      const SECTIONS = ["model", "permissions", "quality", "sandbox", "privacy", "connectors", "general", "about"];
       const saved = vscode.getState() || {};
       let section = SECTIONS.includes(saved.section) ? saved.section : "model";
       let query = "";
@@ -389,11 +389,140 @@
         ];
       }
 
+      /**
+       * Privacy mode, guided for someone who does not program: turn it on, see what hides on its own,
+       * add names, hide the address with Tor in a few clicks (found when it runs, installed from a
+       * terminal the page opens), test the connection, and preview what the model would receive.
+       */
+      let previewText = "";
+      let previewOut = "";
+      let ipChoice = null;
+      function privacySection() {
+        const p = state.privacy;
+        const rows = [el("div", { class: "settings-note", text: S("privacyIntro") }), field("privacy")];
+        const identity = el("div", { class: "chips" }, p.identity.map((term) => el("span", { class: "chip", text: term })));
+        rows.push(row(S("privacyIdentity"), S("privacyIdentityHelp"), identity, { keywords: "privacy identidad usuario", tip: tip("tip_privacyIdentity") }));
+        rows.push(field("privacyTerms"));
+
+        // Hiding the address: none, Tor or a proxy of the user's own.
+        const mode = ipChoice || (!p.proxy ? "none" : /^socks5:\/\/127\.0\.0\.1:(9050|9150)$/.test(p.proxy) ? "tor" : "custom");
+        const radios = el(
+          "div",
+          { class: "radios", role: "radiogroup", "aria-label": S("privacyIp") },
+          ["none", "tor", "custom"].map((value) => {
+            const input = el("input", {
+              type: "radio",
+              name: "privacy-ip",
+              value,
+              onchange: () => {
+                ipChoice = value;
+                if (value === "none") {
+                  ipChoice = null;
+                  send("privacyProxy", { value: null });
+                } else render();
+              },
+            });
+            input.checked = value === mode;
+            return el("label", { class: "radio" }, [input, el("span", { text: S("privacyIp_" + value) })]);
+          })
+        );
+        rows.push(row(S("privacyIp"), S("privacyIpHelp"), radios, { keywords: "ip tor proxy vpn", tip: tip("tip_privacyIp") }));
+
+        if (mode === "tor") {
+          const card = [];
+          if (p.tor.port) {
+            card.push(el("div", { class: "ok-line", text: "✅ " + S("privacyTorFound", { port: p.tor.port }) }));
+            const using = p.proxy === "socks5://127.0.0.1:" + p.tor.port;
+            card.push(
+              el("div", { class: "control" }, [
+                using
+                  ? el("span", { class: "badge-ok", text: S("privacyTorInUse") })
+                  : el("button", { type: "button", class: "action primary", text: S("privacyUseTor"), onclick: () => send("privacyUseTor") }),
+              ])
+            );
+          } else {
+            card.push(el("div", { class: "help", text: p.tor.checked ? "❌ " + S("privacyTorMissing") : S("privacyTorLooking") }));
+            const steps = el("ol", { class: "steps" });
+            if (p.install.kind === "command") {
+              steps.appendChild(el("li", {}, [el("span", { text: S("privacyStepInstall", { system: p.install.system }) }), el("code", { text: p.install.command })]));
+              steps.appendChild(el("li", { text: S("privacyStepPassword") }));
+            } else {
+              steps.appendChild(el("li", { text: S("privacyStepDownload") }));
+              steps.appendChild(el("li", { text: S("privacyStepOpenBrowser") }));
+            }
+            steps.appendChild(el("li", { text: S("privacyStepCheck") }));
+            card.push(steps);
+            card.push(
+              el("div", { class: "control" }, [
+                el("button", {
+                  type: "button",
+                  class: "action primary",
+                  text: p.install.kind === "command" ? S("privacyInstallTerminal") : S("privacyInstallDownload"),
+                  onclick: () => send("privacyInstallTor"),
+                }),
+                el("button", { type: "button", class: "action", text: S("privacyCheckAgain"), onclick: () => send("privacyDetect") }),
+              ])
+            );
+          }
+          card.push(el("div", { class: "risk", text: "⚠ " + S("privacyTorSlow") }));
+          const node = el("div", { class: "privacy-card" }, card);
+          node.dataset.search = "tor ip privacy".toLowerCase();
+          rows.push(node);
+        }
+        if (mode === "custom") {
+          const input = el("input", {
+            type: "text",
+            "aria-label": S("privacyProxy"),
+            placeholder: "socks5://127.0.0.1:1080",
+            onchange: (event) => send("privacyProxy", { value: event.target.value }),
+          });
+          input.value = p.proxy;
+          rows.push(row(S("privacyProxy"), S("privacyProxyHelp"), input, { keywords: "proxy socks http", tip: tip("tip_privacyProxy") }));
+        }
+        if (p.proxy) {
+          const result = !p.exit
+            ? null
+            : p.exit.failed
+              ? el("div", { class: "risk", text: "❌ " + S("privacyExitFailed", { reason: p.exit.failed }) })
+              : el("div", { class: p.exit.tor ? "ok-line" : "risk", text: (p.exit.tor ? "✅ " : "⚠ ") + S(p.exit.tor ? "privacyExitTor" : "privacyExitOther", { ip: p.exit.ip }) });
+          rows.push(
+            row(
+              S("privacyTest"),
+              S("privacyTestHelp"),
+              el("div", {}, [el("button", { type: "button", class: "action", text: S("privacyTestButton"), onclick: () => send("privacyTest") }), result]),
+              { keywords: "test ip conexión" }
+            )
+          );
+        }
+
+        // What the model would receive: the same masking, on a sentence the user writes.
+        const input = el("textarea", {
+          "aria-label": S("privacyPreview"),
+          placeholder: S("privacyPreviewPlaceholder"),
+          oninput: (event) => {
+            previewText = event.target.value;
+            clearTimeout(privacySection.timer);
+            privacySection.timer = setTimeout(() => vscode.postMessage({ type: "settings", action: "privacyPreview", text: previewText }), 250);
+          },
+        });
+        input.value = previewText;
+        const output = el("pre", { class: "preview", id: "privacyPreviewOut", text: previewOut || S("privacyPreviewEmpty") });
+        rows.push(row(S("privacyPreview"), S("privacyPreviewHelp"), el("div", { class: "preview-box" }, [input, output]), { keywords: "preview vista previa" }));
+        rows.push(
+          el("div", { class: "control" }, [
+            el("button", { type: "button", class: "action", text: S("openFile"), onclick: () => send("openFile", { which: "user" }) }),
+            el("button", { type: "button", class: "action", text: S("privacyGuide"), onclick: () => send("privacyGuide") }),
+          ])
+        );
+        return rows;
+      }
+
       const builders = {
         model: modelSection,
         permissions: permissionsSection,
         quality: () => fieldsOf("quality"),
         sandbox: () => fieldsOf("sandbox"),
+        privacy: privacySection,
         connectors: connectorsSection,
         general: generalSection,
         about: aboutSection,
@@ -441,6 +570,12 @@
       });
       window.addEventListener("message", (event) => {
         const message = event.data;
+        if (message && message.type === "privacyPreview") {
+          previewOut = message.masked || "";
+          const out = document.getElementById("privacyPreviewOut");
+          if (out) out.textContent = previewOut || S("privacyPreviewEmpty");
+          return;
+        }
         if (!message || message.type !== "settingsState") return;
         state = message.state;
         render();

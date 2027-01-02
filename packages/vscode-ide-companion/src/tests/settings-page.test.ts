@@ -110,10 +110,12 @@ function setup(t: TestContext) {
       remove: (name) => (calls.push(`remove ${name}`), true),
     },
     version: "9.9.9",
+    openTerminal: (command) => void calls.push(`terminal:${command}`),
+    openExternal: (url) => void calls.push(`external:${url}`),
   });
   const user = () => JSON.parse(fs.readFileSync(userFile, "utf8"));
   const last = () => posted[posted.length - 1] as { state: any; notice?: { text: string; error?: boolean } };
-  return { controller, user, last, calls, userFile };
+  return { controller, user, last, calls, userFile, posted };
 }
 
 test("the state lists the sections' values, and each change is saved at once to the user's settings", async (t) => {
@@ -283,4 +285,32 @@ test("the page draws the recommended badge, the explanation on hover and the war
   assert.match(sandbox, /Recommended: on/);
   const permissions = show("permissions");
   assert.match(permissions, new RegExp(t("settingsPage.scopehelp_write-out-cwd").slice(0, 25)));
+});
+
+test("privacy: a proxy is saved in its plain form, a bad one is refused, the preview masks, install and guide open", async (t) => {
+  const s = setup(t);
+  await s.controller.handle({ action: "privacyProxy", value: "socks5h://127.0.0.1:9050" });
+  assert.equal(s.user().privacy.proxy, "socks5://127.0.0.1:9050");
+  await s.controller.handle({ action: "privacyProxy", value: "127.0.0.1:9050" });
+  assert.equal(s.last().notice?.error, true, "a bad address is refused");
+  assert.equal(s.user().privacy.proxy, "socks5://127.0.0.1:9050", "the good one stays");
+
+  await s.controller.handle({ action: "privacyPreview", text: "Escríbeme a ana@cliente.co" });
+  const preview = s.posted.find((message) => message.type === "privacyPreview") as { masked: string } | undefined;
+  assert.ok(preview && !preview.masked.includes("ana@cliente.co") && preview.masked.includes("<EMAIL_ADDRESS_"));
+
+  await s.controller.handle({ action: "privacyInstallTor" });
+  assert.ok(
+    s.calls.some((call) => call.startsWith("terminal:") || call.startsWith("external:https://www.torproject.org"))
+  );
+  await s.controller.handle({ action: "privacyGuide" });
+  assert.ok(s.calls.some((call) => call.endsWith("docs/guia-modo-privado.md")));
+
+  await s.controller.handle({ action: "privacyDetect" });
+  const state = s.last().state;
+  assert.equal(state.privacy.tor.checked, true);
+  assert.ok(
+    Array.isArray(state.privacy.identity) && state.privacy.identity.length >= 1,
+    "what is hidden on its own is shown"
+  );
 });

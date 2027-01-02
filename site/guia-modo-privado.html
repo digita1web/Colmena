@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Guía del modo privado de Colmena</title>
+<meta name="description" content="Paso a paso, con clics: encender el modo privado de Colmena para que tus datos personales no salgan de tu equipo, y esconder tu IP con Tor.">
+<link rel="canonical" href="https://digita1web.github.io/Colmena/guia-modo-privado.html">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#F5A30B">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="legal.css">
+</head>
+<body>
+
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="./"><img src="favicon.svg" alt="" width="34" height="34">Colmena</a>
+    <nav aria-label="Legal">
+      <a href="privacidad.html">Privacidad</a>
+      <a href="terminos.html">Términos</a>
+      <a href="guia-modo-privado.html" aria-current="page">Guía</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+<h1>Guía del modo privado</h1>
+<p class="date">Vigente desde la 0.9.9.</p>
+<p class="lede">Esta guía es para cualquier persona, sepa o no programar. Con el modo privado, tus datos personales no salen de tu equipo cuando Colmena le escribe al modelo de IA, y si quieres, tampoco tu dirección IP. Todo se hace con clics.</p>
+<h2 id="que-hace-el-modo-privado">Qué hace el modo privado</h2>
+<p>Cada vez que le pides algo a Colmena, ella le manda al modelo tu pedido, los archivos que lee y lo que muestran los comandos. Con el modo privado encendido, antes de que eso salga de tu equipo, Colmena cambia tus datos por marcas. Por ejemplo, "mi correo es ana@empresa.co" le llega al modelo como "mi correo es &lt;EMAIL_ADDRESS_3fa9c1d2e0&gt;". Cuando el modelo responde, Colmena pone otra vez los datos reales, así que tú ves todo normal y los archivos quedan con los valores correctos.</p>
+<p>Se esconden solos tu usuario, tu carpeta personal, el nombre de tu equipo, tu nombre y tu correo, y también los correos, teléfonos, tarjetas, IP y claves que aparezcan. Tú puedes agregar más, como el nombre de tu empresa o de tus clientes.</p>
+<h2 id="encenderlo-en-vs-code">Encenderlo en VS Code</h2>
+<ul>
+  <li>Abre el panel de Colmena y toca el engranaje de arriba.</li>
+  <li>Entra a la sección <strong>Privacidad</strong>.</li>
+  <li>Marca <strong>Modo privado</strong>. Desde ese momento ves 🛡️ junto al nombre del modelo.</li>
+  <li>En <strong>Esto se esconde solo</strong> ves lo que Colmena encontró de ti.</li>
+  <li>En <strong>Términos que también se esconden</strong> escribe, uno por línea, los nombres que quieras proteger.</li>
+  <li>En <strong>Qué ve el modelo</strong> escribe una frase con tus datos y mira cómo le llegaría al modelo.</li>
+</ul>
+<h2 id="encenderlo-en-la-terminal">Encenderlo en la terminal</h2>
+<ul>
+  <li>Escribe <code>/privacidad</code> y presiona Enter.</li>
+  <li>Con las flechas elige <strong>Modo privado</strong> y presiona Enter. Verás 🛡️ en la barra de abajo.</li>
+</ul>
+<h2 id="esconder-tu-ip-con-tor">Esconder tu IP con Tor</h2>
+<p>El modo privado esconde tus datos, pero el proveedor del modelo igual ve la dirección IP desde la que llegan los pedidos. Tor es un programa gratuito que hace que tus pedidos salgan por otra dirección, que cambia y que nadie puede unir contigo.</p>
+<p>En VS Code:</p>
+<ul>
+  <li>En la sección <strong>Privacidad</strong>, en <strong>Esconder mi IP</strong>, elige <strong>Tor</strong>.</li>
+  <li>Si Tor ya está corriendo en tu equipo, aparece "Tor está corriendo" y un botón <strong>Usar Tor</strong>. Tócalo y listo.</li>
+  <li>Si no está, toca <strong>Instalar Tor</strong>. En Linux y macOS se abre una terminal con el comando ya escrito: presiona Enter y escribe tu contraseña. En Windows se abre la página para descargar el Navegador Tor: instálalo, ábrelo y déjalo abierto.</li>
+  <li>Vuelve a Colmena y toca <strong>Comprobar de nuevo</strong>, y después <strong>Usar Tor</strong>.</li>
+  <li>Toca <strong>Probar</strong> en <strong>Probar mi conexión</strong>. Debe decir "Sales por ..., una salida de Tor". Desde ahí ves 🛡️🧅 junto al modelo.</li>
+</ul>
+<p>En la terminal, escribe <code>/privacidad</code> y elige <strong>Esconder mi IP con Tor</strong>. Si Tor no está instalado, Colmena te dice el comando exacto para tu sistema. Después elige <strong>Probar mi conexión</strong>.</p>
+<h2 id="cuanto-pesa-tor">Cuánto pesa Tor</h2>
+<p>Tor ocupa unos 30 MB en disco y usa entre 30 y 80 MB de memoria, muy poco para cualquier equipo actual. Si quieres ponerle un límite en Linux, en una terminal escribe <code>sudo systemctl edit tor@default</code>, pega estas líneas, guarda con Ctrl+X, S y Enter, y reinícialo con <code>sudo systemctl restart tor@default</code>:</p>
+<pre><code>[Service]
+MemoryMax=150M
+CPUQuota=20%</code></pre>
+<p>Si no lo usas seguido, <code>sudo systemctl disable --now tor</code> lo apaga y evita que arranque solo, y <code>sudo systemctl start tor</code> lo vuelve a prender.</p>
+<h2 id="usar-otro-proxy-o-una-vpn">Usar otro proxy o una VPN</h2>
+<p>Si tienes un proxy propio, en <strong>Esconder mi IP</strong> elige <strong>Proxy propio</strong> y pega su dirección, por ejemplo <code>socks5://127.0.0.1:1080</code>. Una VPN funciona sin configurar nada en Colmena, porque protege todo tu equipo.</p>
+<h2 id="comprobar-que-funciona">Comprobar que funciona</h2>
+<ul>
+  <li>En VS Code, <strong>Probar mi conexión</strong> en la sección Privacidad.</li>
+  <li>En la terminal, <code>/privacidad</code> y <strong>Probar mi conexión</strong>, o <code>colmena --doctor</code>.</li>
+</ul>
+<h2 id="lo-que-el-modo-privado-no-puede-esconder">Lo que el modo privado no puede esconder</h2>
+<ul>
+  <li>Tu cuenta: la clave de la API está a tu nombre, así que el proveedor sabe qué cuenta hace los pedidos, aunque no sepa desde dónde.</li>
+  <li>El código de tu proyecto: el agente necesita leerlo para trabajar. Se esconden tus datos personales y tus claves, no la lógica del programa.</li>
+  <li>Lo que ya se envió antes de encenderlo.</li>
+  <li>Con Tor, los pedidos tardan un poco más.</li>
+</ul>
+<p>Si quieres que nada salga de tu equipo, usa un modelo que corra en tu propio computador.</p>
+<h2 id="si-algo-no-funciona">Si algo no funciona</h2>
+<ul>
+  <li>Si la prueba dice que el proxy no respondió, revisa que Tor esté corriendo: en Linux, <code>systemctl status tor@default</code> debe decir <code>active (running)</code>. Mientras el proxy no funcione, Colmena no manda nada: nunca sale un pedido directo por error.</li>
+  <li>Si no ves la sección Privacidad, actualiza la extensión de Colmena a la 0.9.9 o más nueva.</li>
+</ul>
+<p>Más detalles técnicos en <a href="privacidad.html#modo-privado">privacidad</a>.</p>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Colmena · Licencia Apache 2.0</p>
+    <ul>
+      <li><a href="./">Inicio</a></li>
+      <li><a href="privacidad.html">Privacidad</a></li>
+      <li><a href="https://github.com/digita1web/Colmena">Código en GitHub</a></li>
+      <li><a href="https://github.com/digita1web/Colmena/issues">Reportar un problema</a></li>
+    </ul>
+  </div>
+</footer>
+</body>
+</html>

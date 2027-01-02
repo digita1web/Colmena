@@ -18,6 +18,14 @@ const PAGES = [
     other: ["terminos", "Términos"],
   },
   {
+    slug: "guia-modo-privado",
+    source: "docs/guia-modo-privado.md",
+    title: "Guía del modo privado de Colmena",
+    description:
+      "Paso a paso, con clics: encender el modo privado de Colmena para que tus datos personales no salgan de tu equipo, y esconder tu IP con Tor.",
+    other: ["privacidad", "Privacidad"],
+  },
+  {
     slug: "terminos",
     source: "docs/terminos.md",
     title: "Términos de uso de Colmena",
@@ -29,6 +37,7 @@ const PAGES = [
 const LINKS = {
   "terminos.md": "terminos.html",
   "privacidad.md": "privacidad.html",
+  "guia-modo-privado.md": "guia-modo-privado.html",
   "../LICENSE": "https://github.com/digita1web/Colmena/blob/main/LICENSE",
   "../NOTICE": "https://github.com/digita1web/Colmena/blob/main/NOTICE",
 };
@@ -47,7 +56,7 @@ function inline(text) {
     .split(/(`[^`]+`)/)
     .map((part) => {
       if (part.startsWith("`") && part.endsWith("`")) return `<code>${escape(part.slice(1, -1))}</code>`;
-      let html = escape(part);
+      let html = escape(part).replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
       html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, href) => {
         const [file, anchor] = href.split("#");
         const target = LINKS[file] ?? file;
@@ -76,12 +85,28 @@ function render(markdown) {
     if (list) body.push(`<ul>\n${list.map((item) => `  <li>${inline(item)}</li>`).join("\n")}\n</ul>`);
     list = null;
   };
+  let fence = null;
   for (const line of markdown.trim().split("\n")) {
+    if (line.startsWith("```")) {
+      if (fence === null) {
+        flushParagraph();
+        flushList();
+        fence = [];
+      } else {
+        body.push(`<pre><code>${escape(fence.join("\n"))}</code></pre>`);
+        fence = null;
+      }
+      continue;
+    }
+    if (fence !== null) {
+      fence.push(line);
+      continue;
+    }
     if (line.startsWith("# ")) {
       heading = line.slice(2);
       continue;
     }
-    if (!date && /^Vigente/.test(line)) {
+    if (!date && /^(Vigente|Available since)/.test(line)) {
       date = line;
       continue;
     }
@@ -144,6 +169,7 @@ for (const page of PAGES) {
     <nav aria-label="Legal">
       <a href="privacidad.html"${current("privacidad")}>Privacidad</a>
       <a href="terminos.html"${current("terminos")}>Términos</a>
+      <a href="guia-modo-privado.html"${current("guia-modo-privado")}>Guía</a>
     </nav>
   </div>
 </header>
