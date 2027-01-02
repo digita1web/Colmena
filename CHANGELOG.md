@@ -8,8 +8,15 @@
 - **Privacidad con clics**: una sección nueva en el engranaje de VS Code enciende el modo privado, muestra qué se esconde solo, encuentra Tor si está corriendo y lo usa con un botón, abre una terminal con el comando que lo instala si no está, prueba por qué IP sales y tiene una vista previa de lo que recibiría el modelo. En la terminal, `/privacidad` abre un menú con lo mismo. La barra muestra 🛡️, y 🛡️🧅 cuando la IP va escondida. Una [guía paso a paso](docs/guia-modo-privado.md) lo explica para quien no programa.
 - **Tu IP, escondida**: con `privacy.proxy` (por ejemplo Tor, `socks5://127.0.0.1:9050`) todo lo que Colmena conecta sale por ese proxy, con el DNS resuelto por el proxy y un circuito de Tor propio. Si el proxy no responde, no sale nada. Solo tu configuración personal puede elegirlo, y `colmena --doctor` muestra por qué IP sales.
 
+### Notas para actualizar
+
+- El modo privado viene apagado: nada cambia hasta que lo enciendes. Con él encendido se apagan la búsqueda web de DeepSeek, la subida de archivos, el aviso de versiones nuevas y el envío de imágenes, porque saldrían sin enmascarar.
+- `privacy.proxy` solo se toma de tu configuración personal o de `COLMENA_PRIVACY_PROXY`, nunca de un proyecto. Si el proxy no responde, Colmena no manda nada hasta que vuelva.
+- La página de ajustes de VS Code suma la sección Privacidad, y `/privacidad` es un comando nuevo de la terminal.
+
 ### Mejoras
 
+- El botón de parar se probó en cada momento de un turno (comando corriendo, modelo pensando, subagente en segundo plano, pregunta de permiso, subagente que edita esperando permiso y revisión automática), con pruebas que quedan para que no vuelva a fallar.
 - Armar cada comando aislado recorre el proyecto una sola vez en vez de dos: en un proyecto mediano, unos 100 ms menos por comando.
 
 ### Documentación y web
@@ -28,6 +35,10 @@
 - Si Colmena se cortaba a mitad de guardar un mensaje (cierre forzado o apagón), el mensaje siguiente se pegaba a la línea rota y se perdía sin aviso. Ahora empieza en una línea propia; lo mismo vale para el registro de consumo.
 - Algunos avisos salían en inglés aunque la interfaz estuviera en español: "Interrupted." al detener, "Request failed" cuando fallaba un pedido, los de compactación, el de conversación demasiado grande y el de historial no guardado.
 - Con la carpeta personal como proyecto, los comandos aislados fallaban con `bwrap: Exceeded maximum number of arguments 9000`: el aislamiento montaba cada `.git` y `.vscode` que encontraba dentro de ella. Como esa carpeta no se muestra dentro del aislamiento, ya no se monta nada de su contenido.
+
+### Créditos
+
+Las reglas que encuentran datos privados y el enmascarado con marcas estables vienen de redact (MIT), el diseño del modo privado sigue al de Lumo Code de Proton, el túnel SOCKS5 es el de undici (MIT) y el aislamiento de circuitos sigue el manual de Tor (ver [NOTICE](NOTICE) y `docs/investigacion/modo-privado.md`).
 
 ## 0.9.8 (29 de diciembre de 2026)
 
