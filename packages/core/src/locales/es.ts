@@ -635,6 +635,14 @@ export const es: Messages = {
       "Cargado con {{tokens}} tokens: el servidor cortaría las instrucciones de Colmena. Dale al menos 16.384:",
     localLoading: "Cargando {{model}} para ver con cuánto contexto trabaja...",
     localSaved: "Listo: Colmena usa {{model}} en tu equipo.",
+    localOllamaStopped: "Ollama está instalado, pero apagado.",
+    localOllamaStart: "Encender Ollama",
+    localOllamaStop: "Apagar Ollama",
+    localPowerSudo:
+      "Abrí una terminal abajo con el comando. Pulsa Enter y escribe la contraseña de tu equipo (no se ve mientras la escribes). Esta página se actualiza sola.",
+    localPowerTyped: "Abrí una terminal abajo con el comando. Pulsa Enter; esta página se actualiza sola.",
+    localOllamaOn: "Ollama está encendido.",
+    localOllamaOff: "Ollama está apagado.",
     section_privacy: "Privacidad",
     privacyIntro:
       "Tus datos personales no salen de tu equipo: antes de cada pedido se cambian por marcas, y vuelven a ser los reales aquí. Funciona con la API y con un modelo local.",

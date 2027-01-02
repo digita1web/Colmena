@@ -16,11 +16,14 @@ import {
   addConnectorToUserSettings,
   contextFix,
   detectLocalServers,
+  findOllama,
   isLocalBaseUrl,
   loadOllamaModel,
   localModelProblems,
+  ollamaPowerCommand,
   writeLocalConnection,
   type LocalServer,
+  type OllamaInstall,
   detectTorPort,
   detectedIdentity,
   parsePrivacyProxy,
@@ -66,10 +69,12 @@ export type SettingsPageDeps = {
   };
   version: string;
   /** A terminal with `command` typed in and not run: the user reads it and presses Enter. */
-  openTerminal: (command: string) => void;
+  openTerminal: (command: string, name?: string) => void;
   openExternal: (url: string) => void;
   /** A page message in the interface language (settingsPage.<key>). */
   text: (key: string, params?: Record<string, string | number>) => string;
+  /** For tests: how local servers and an installed Ollama are found, and how often a start is checked. */
+  local?: { detect?: () => Promise<LocalServer[]>; findOllama?: () => OllamaInstall; pollMs?: number };
 };
 
 /** The guide for privacy mode, written for someone who does not program. */
@@ -84,6 +89,10 @@ export class SettingsPageController {
   private tor: { port: number | null; checked: boolean } = { port: null, checked: false };
   /** Local model servers found on request: null until the user looks. */
   private local: LocalServer[] | null = null;
+  /** Whether Ollama is installed, read with each search: a stopped Ollama gets a button to start it. */
+  private ollama: OllamaInstall | null = null;
+  /** The running check after a start or stop; a newer one replaces it. */
+  private powerWatch = 0;
   /** The last connection test: the address the provider sees. */
   private exit: { ip: string; tor: boolean } | { failed: string } | null = null;
 
@@ -135,6 +144,10 @@ export class SettingsPageController {
         pruning: resolved.toolOutputPruning !== false,
       },
       local: this.local && {
+        ollama: {
+          installed: this.ollama?.installed === true,
+          running: this.local.some((server) => server.kind === "ollama"),
+        },
         servers: this.local.map((server) => ({
           kind: server.kind,
           baseURL: server.baseURL,
@@ -181,6 +194,30 @@ export class SettingsPageController {
         })),
       },
     };
+  }
+
+  private detectLocal(): Promise<LocalServer[]> {
+    return (this.deps.local?.detect ?? detectLocalServers)();
+  }
+
+  /**
+   * After the start or stop command is typed in, checks every two seconds for a minute and a half
+   * whether Ollama answers, and shows the new state once it does (or stops answering).
+   */
+  private async watchOllama(running: boolean): Promise<void> {
+    const id = ++this.powerWatch;
+    const pollMs = this.deps.local?.pollMs ?? 2000;
+    for (let attempt = 0; attempt < 45; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, pollMs));
+      if (id !== this.powerWatch) return;
+      const servers = await this.detectLocal();
+      if (id !== this.powerWatch) return;
+      if (servers.some((server) => server.kind === "ollama") === running) {
+        this.local = servers;
+        this.refresh({ text: this.deps.text(running ? "localOllamaOn" : "localOllamaOff") });
+        return;
+      }
+    }
   }
 
   private refresh(notice?: { text: string; error?: boolean }): void {
@@ -300,8 +337,21 @@ export class SettingsPageController {
           return this.refresh();
         }
         case "localDetect":
-          this.local = await detectLocalServers();
+          this.local = await this.detectLocal();
+          this.ollama = (this.deps.local?.findOllama ?? findOllama)();
           return this.refresh();
+        case "localOllamaPower": {
+          const start = message.value === "start";
+          const install = this.ollama ?? (this.deps.local?.findOllama ?? findOllama)();
+          if (start && !install.installed) return this.refresh();
+          const command = ollamaPowerCommand(start ? "start" : "stop", install);
+          this.deps.openTerminal(command, "Colmena: Ollama");
+          this.refresh({
+            text: this.deps.text(command.startsWith("sudo ") ? "localPowerSudo" : "localPowerTyped"),
+          });
+          void this.watchOllama(start);
+          return;
+        }
         case "localUse": {
           const server = (this.local ?? []).find((item) => item.baseURL === message.baseURL);
           const model = server?.models.find((item) => item.name === message.model);

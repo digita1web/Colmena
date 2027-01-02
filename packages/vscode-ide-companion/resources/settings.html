@@ -298,6 +298,23 @@
         ]);
         rows.push(row(S("localTitle"), S("localHelp"), header, { keywords: "local ollama lm studio offline", tip: tip("tip_local") }));
         if (!local) return rows;
+        const power = (value) =>
+          el("button", {
+            type: "button",
+            class: value === "start" ? "action primary" : "action",
+            text: S(value === "start" ? "localOllamaStart" : "localOllamaStop"),
+            onclick: () => send("localOllamaPower", { value }),
+          });
+        // Installed but stopped: one click starts it, instead of steps to install it again.
+        if (local.ollama && local.ollama.installed && !local.ollama.running) {
+          const node = el("div", { class: "privacy-card" }, [
+            line("warning", S("localOllamaStopped")),
+            el("div", { class: "control" }, [power("start")]),
+          ]);
+          node.dataset.search = "local ollama encender start";
+          rows.push(node);
+        }
+        if (local.servers.length === 0 && local.ollama && local.ollama.installed) return rows;
         if (local.servers.length === 0) {
           const steps = el("ol", { class: "steps" }, [
             el("li", {}, [el("span", { text: S("localStepOllama") }), el("code", { text: "ollama pull qwen2.5-coder:7b" })]),
@@ -340,7 +357,10 @@
                   ...warnings,
                 ]);
               });
-          const node = el("div", { class: "privacy-card" }, [line("ok", S("localFound", { server: name })), ...items]);
+          const found = server.kind === "ollama"
+            ? el("div", { class: "control" }, [line("ok", S("localFound", { server: name }), "span"), power("stop")])
+            : line("ok", S("localFound", { server: name }));
+          const node = el("div", { class: "privacy-card" }, [found, ...items]);
           node.dataset.search = "local ollama lm studio " + server.models.map((model) => model.name).join(" ");
           rows.push(node);
         }

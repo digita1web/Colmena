@@ -630,6 +630,14 @@ export const en = {
     localSmall: "Loaded with {{tokens}} tokens: the server would cut Colmena's instructions. Give it at least 16,384:",
     localLoading: "Loading {{model}} to see the context it works with...",
     localSaved: "Done: Colmena uses {{model}} on your computer.",
+    localOllamaStopped: "Ollama is installed, but stopped.",
+    localOllamaStart: "Start Ollama",
+    localOllamaStop: "Stop Ollama",
+    localPowerSudo:
+      "A terminal opened below with the command. Press Enter and type your computer's password (it does not show as you type). This page updates on its own.",
+    localPowerTyped: "A terminal opened below with the command. Press Enter; this page updates on its own.",
+    localOllamaOn: "Ollama is running.",
+    localOllamaOff: "Ollama is stopped.",
     section_privacy: "Privacy",
     privacyIntro:
       "Your personal data stays on your computer: before each request it is swapped for placeholders, and turned back into the real values here. It works with the API and with a local model.",

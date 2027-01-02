@@ -22,13 +22,19 @@ test("--model and --effort hold for this run only, through the variables setting
   assert.equal(parsed.effort, "low");
 });
 
-const setup = async (servers: any[], requested = "", loaded: number | null = null) => {
+const setup = async (
+  servers: any[],
+  requested = "",
+  loaded: number | null = null,
+  installed = { installed: false, service: false }
+) => {
   const out: string[] = [];
   const writes: any[] = [];
   const code = await runLocalSetup(requested, {
     detect: async () => servers,
     load: async () => loaded,
     write: (connection) => void writes.push(connection),
+    findOllama: () => installed,
     out: (text) => void out.push(text),
   });
   return { code, text: out.join(""), writes };
@@ -40,6 +46,14 @@ test("no local server: it says how to install one and saves nothing", async () =
   assert.equal(s.code, 1);
   assert.match(s.text, /ollama\.com\/download/);
   assert.match(s.text, /lmstudio\.ai/);
+  assert.equal(s.writes.length, 0);
+});
+
+test("Ollama installed but stopped: it says how to start it instead of how to install it", async () => {
+  const s = await setup([], "", null, { installed: true, service: true });
+  assert.equal(s.code, 1);
+  assert.match(s.text, /instalado, pero apagado/);
+  assert.doesNotMatch(s.text, /ollama\.com\/download/);
   assert.equal(s.writes.length, 0);
 });
 

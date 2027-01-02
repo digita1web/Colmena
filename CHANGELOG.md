@@ -19,6 +19,7 @@
 
 ### Mejoras
 
+- Si Ollama está instalado pero apagado, Colmena lo dice en vez de pedir que lo instales, y el engranaje trae un botón para encenderlo y otro para apagarlo: abre una terminal con el comando listo (en Linux, `sudo systemctl start ollama`) y la página se actualiza sola cuando Ollama responde. `colmena --local` muestra el mismo comando.
 - La verificación también cubre proyectos compilados: Maven y Gradle (con `./mvnw` o `./gradlew` si el proyecto los trae), CMake con pruebas (`ctest`), un Makefile con objetivo `test` o `check`, y .NET (`dotnet test`). Reconoce las pruebas de Java, C, C++, C# y F# por su nombre o carpeta, y acepta `mvn verify` o `./gradlew check` como si fueran la prueba. Los subagentes de revisión pueden correrlas, solo con sus objetivos de prueba y sin opciones que apunten fuera del proyecto.
 - El botón de parar se probó en cada momento de un turno (comando corriendo, modelo pensando, subagente en segundo plano, pregunta de permiso, subagente que edita esperando permiso y revisión automática), con pruebas que quedan para que no vuelva a fallar.
 - Después de una revisión que pidió el agente, la revisión automática solo mira lo que cambió desde entonces, y no corre si fueron solo pruebas o poca cosa. En el banco, repetirla entera después de tocar dos pruebas tardó 11 minutos y duplicó el costo.

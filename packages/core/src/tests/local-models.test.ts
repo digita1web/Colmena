@@ -8,6 +8,8 @@ import type { AddressInfo } from "node:net";
 import {
   detectLocalServers,
   isLocalBaseUrl,
+  findOllama,
+  ollamaPowerCommand,
   loadOllamaModel,
   localModelProblems,
   writeLocalConnection,
@@ -120,4 +122,29 @@ test("this computer's addresses are local, and DeepSeek's fields are not sent to
   assert.equal(isLocalBaseUrl("http://127.0.0.1.evil.com"), false);
   assert.equal(detectReasoningDialect("http://127.0.0.1.evil.com"), "deepseek");
   assert.equal(detectReasoningDialect("https://api.deepseek.com"), "deepseek");
+});
+
+test("a stopped Ollama is told apart from a missing one, with the command that starts it on each system", () => {
+  const files =
+    (...present: string[]) =>
+    (file: string) =>
+      present.includes(file);
+  const service = findOllama("linux", { PATH: "/usr/bin" }, files("/etc/systemd/system/ollama.service"));
+  assert.deepEqual(service, { installed: true, service: true });
+  assert.equal(ollamaPowerCommand("start", service, "linux"), "sudo systemctl start ollama");
+  assert.equal(ollamaPowerCommand("stop", service, "linux"), "sudo systemctl stop ollama");
+  const binary = findOllama("linux", { PATH: "/usr/bin:/home/u/bin" }, files("/home/u/bin/ollama"));
+  assert.deepEqual(binary, { installed: true, service: false });
+  assert.equal(ollamaPowerCommand("start", binary, "linux"), "ollama serve");
+  assert.deepEqual(findOllama("linux", { PATH: "/usr/bin" }, files()), { installed: false, service: false });
+  assert.equal(findOllama("darwin", { PATH: "" }, files("/Applications/Ollama.app")).installed, true);
+  assert.equal(ollamaPowerCommand("start", binary, "darwin"), "open -a Ollama");
+  const windows = findOllama(
+    "win32",
+    { LOCALAPPDATA: "C:\\Users\\u\\AppData\\Local" },
+    files("C:\\Users\\u\\AppData\\Local\\Programs\\Ollama\\ollama app.exe")
+  );
+  assert.equal(windows.installed, true);
+  assert.match(ollamaPowerCommand("start", windows, "win32"), /^Start-Process .*ollama app\.exe"$/);
+  assert.match(ollamaPowerCommand("stop", windows, "win32"), /^Stop-Process/);
 });

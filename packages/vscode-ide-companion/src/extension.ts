@@ -716,9 +716,9 @@ export class ColmenaViewProvider implements vscode.WebviewViewProvider {
         remove: (name) => this.sessionManager.removeMcpServer(name),
       },
       version: String(this.context.extension.packageJSON.version ?? ""),
-      openTerminal: (command) => {
+      openTerminal: (command, name) => {
         // Typed in, not run: the user sees the command and runs it with their own password.
-        const terminal = vscode.window.createTerminal({ name: "Colmena: Tor" });
+        const terminal = vscode.window.createTerminal({ name: name ?? "Colmena: Tor" });
         terminal.show();
         terminal.sendText(command, false);
       },

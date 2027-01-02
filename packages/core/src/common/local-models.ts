@@ -1,3 +1,5 @@
+import fs from "fs";
+import path from "path";
 import { isIPv4 } from "net";
 /**
  * Models that run on this computer, through Ollama or LM Studio: nothing leaves it. Colmena finds
@@ -166,6 +168,56 @@ export function localModelProblems(model: LocalModel): LocalProblem[] {
   if (model.loadedContext === null) problems.push("context-unknown");
   else if (model.loadedContext < MIN_LOCAL_CONTEXT) problems.push("context-small");
   return problems;
+}
+
+export type OllamaInstall = {
+  /** Ollama is on this computer, running or not. */
+  installed: boolean;
+  /** Linux: it runs as a system service, started and stopped with systemctl. */
+  service: boolean;
+};
+
+const OLLAMA_SERVICE_FILES = [
+  "/etc/systemd/system/ollama.service",
+  "/usr/lib/systemd/system/ollama.service",
+  "/lib/systemd/system/ollama.service",
+];
+
+/** Whether Ollama is installed, so a stopped Ollama is told apart from a missing one. */
+export function findOllama(
+  platform: NodeJS.Platform = process.platform,
+  env: NodeJS.ProcessEnv = process.env,
+  exists: (file: string) => boolean = fs.existsSync
+): OllamaInstall {
+  if (platform === "win32") {
+    const app = env.LOCALAPPDATA ? path.win32.join(env.LOCALAPPDATA, "Programs", "Ollama", "ollama app.exe") : "";
+    return { installed: Boolean(app) && exists(app), service: false };
+  }
+  const onPath = (env.PATH ?? "")
+    .split(path.delimiter)
+    .filter(Boolean)
+    .some((dir) => exists(path.join(dir, "ollama")));
+  if (platform === "darwin") return { installed: onPath || exists("/Applications/Ollama.app"), service: false };
+  const service = OLLAMA_SERVICE_FILES.some((file) => exists(file));
+  return { installed: service || onPath, service };
+}
+
+/**
+ * The command that starts or stops Ollama on this system. It is typed into a terminal for the user
+ * to run, never run by Colmena: a system service asks for the user's own password.
+ */
+export function ollamaPowerCommand(
+  action: "start" | "stop",
+  install: OllamaInstall,
+  platform: NodeJS.Platform = process.platform
+): string {
+  if (platform === "win32")
+    return action === "start"
+      ? `Start-Process "$env:LOCALAPPDATA\\Programs\\Ollama\\ollama app.exe"`
+      : `Stop-Process -Name "ollama app","ollama" -ErrorAction SilentlyContinue`;
+  if (platform === "darwin") return action === "start" ? "open -a Ollama" : `osascript -e 'quit app "Ollama"'`;
+  if (install.service) return `sudo systemctl ${action} ollama`;
+  return action === "start" ? "ollama serve" : "pkill -x ollama";
 }
 
 /** How to give the model more context, for each server. */

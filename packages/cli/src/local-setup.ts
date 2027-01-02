@@ -1,7 +1,9 @@
 import {
   contextFix,
   detectLocalServers,
+  findOllama,
   loadOllamaModel,
+  ollamaPowerCommand,
   localModelProblems,
   writeLocalConnection,
   type LocalModel,
@@ -22,12 +24,23 @@ export async function runLocalSetup(
     detect?: typeof detectLocalServers;
     load?: typeof loadOllamaModel;
     write?: typeof writeLocalConnection;
+    findOllama?: typeof findOllama;
     out?: (text: string) => void;
   } = {}
 ): Promise<number> {
   const out = deps.out ?? ((text: string) => process.stdout.write(text));
   const servers = await (deps.detect ?? detectLocalServers)();
   if (servers.length === 0) {
+    const ollama = (deps.findOllama ?? findOllama)();
+    if (ollama.installed) {
+      out(
+        "Ollama está instalado, pero apagado.\n\n" +
+          `Enciéndelo con:  ${ollamaPowerCommand("start", ollama)}\n` +
+          "y vuelve a correr colmena --local. Para apagarlo después: " +
+          `${ollamaPowerCommand("stop", ollama)}\n`
+      );
+      return 1;
+    }
     out(
       "No encontré ningún modelo local corriendo en tu equipo.\n\n" +
         "Instala uno de estos y vuelve a correr colmena --local:\n" +

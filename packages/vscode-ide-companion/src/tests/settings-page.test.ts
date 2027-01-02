@@ -335,3 +335,28 @@ test("local models: found on request, used with one click, and only the two know
     assert.equal(s.user().env.MODEL, ollama.models[0].name);
   }
 });
+
+test("a stopped Ollama gets a start button: the command is typed in a terminal and the page updates when it answers", async (t) => {
+  const s = setup(t);
+  let running = false;
+  const ollama = { kind: "ollama", baseURL: "http://127.0.0.1:11434/v1", models: [] };
+  (s.controller as any).deps.local = {
+    detect: async () => (running ? [ollama] : []),
+    findOllama: () => ({ installed: true, service: true }),
+    pollMs: 5,
+  };
+  await s.controller.handle({ action: "localDetect" });
+  assert.deepEqual(s.last().state.local.ollama, { installed: true, running: false });
+  await s.controller.handle({ action: "localOllamaPower", value: "start" });
+  assert.ok(s.calls.includes("terminal:sudo systemctl start ollama"));
+  assert.equal(s.last().notice?.text, "localPowerSudo");
+  running = true;
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.deepEqual(s.last().state.local.ollama, { installed: true, running: true });
+  assert.equal(s.last().notice?.text, "localOllamaOn");
+  await s.controller.handle({ action: "localOllamaPower", value: "stop" });
+  assert.ok(s.calls.includes("terminal:sudo systemctl stop ollama"));
+  running = false;
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal(s.last().state.local.ollama.running, false);
+});
