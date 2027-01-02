@@ -40,6 +40,7 @@ test("buildSlashCommands prefixes skills before built-ins", () => {
     "mcp",
     "conectores",
     "raw",
+    "privacidad",
     "exit",
   ]);
 });

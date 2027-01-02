@@ -2,9 +2,32 @@
 
 ## 0.9.9 (sin publicar)
 
+### Destacado
+
+- **Modo privado**: con `"privacy": { "enabled": true }` (o `COLMENA_PRIVACY=1`), antes de que un pedido salga de tu equipo Colmena cambia tus datos personales por marcas: tu usuario, tu carpeta personal, el nombre del equipo, tu nombre real, tu nombre y correo de git, los términos que agregues y los correos, teléfonos, tarjetas, IP y claves que encuentre. La respuesta vuelve con los valores reales antes de mostrarse o ejecutarse. Sirve igual con un modelo en la nube o uno local, no rompe la caché de DeepSeek y, si algo falla, el pedido no sale. Un proyecto puede encenderlo pero no apagarlo.
+- **Privacidad con clics**: una sección nueva en el engranaje de VS Code enciende el modo privado, muestra qué se esconde solo, encuentra Tor si está corriendo y lo usa con un botón, abre una terminal con el comando que lo instala si no está, prueba por qué IP sales y tiene una vista previa de lo que recibiría el modelo. En la terminal, `/privacidad` abre un menú con lo mismo. La barra muestra 🛡️, y 🛡️🧅 cuando la IP va escondida. Una [guía paso a paso](docs/guia-modo-privado.md) lo explica para quien no programa.
+- **Modelos en tu equipo**: `colmena --local` encuentra Ollama o LM Studio, elige un modelo que sepa usar herramientas y guarda la conexión; en VS Code, el engranaje lo hace con un clic. Colmena avisa cuando el modelo no sabe usar herramientas o cuando está cargado con menos contexto del que ocupan sus instrucciones (Ollama usa 4096 tokens por defecto y cortaría cada pedido sin avisar), y dice cómo arreglarlo. Los pedidos a tu equipo van directo, aunque haya un proxy o Tor.
+- **Tus skills de Claude Code, tal cual**: Colmena lee también `.claude/skills` del proyecto y `~/.claude/skills`, como ya hacía con los agentes de `.claude/agents`. Si dos skills se llaman igual, ganan las de las carpetas de Colmena.
+- **`--model` y `--effort`**: eligen el modelo y cuánto piensa solo para esa ejecución, también con `-x`, sin cambiar tu configuración guardada.
+- **Tu IP, escondida**: con `privacy.proxy` (por ejemplo Tor, `socks5://127.0.0.1:9050`) todo lo que Colmena conecta sale por ese proxy, con el DNS resuelto por el proxy y un circuito de Tor propio. Si el proxy no responde, no sale nada. Solo tu configuración personal puede elegirlo, y `colmena --doctor` muestra por qué IP sales.
+
+### Notas para actualizar
+
+- El modo privado viene apagado: nada cambia hasta que lo enciendes. Con él encendido se apagan la búsqueda web de DeepSeek, la subida de archivos, el aviso de versiones nuevas y el envío de imágenes, porque saldrían sin enmascarar.
+- `privacy.proxy` solo se toma de tu configuración personal o de `COLMENA_PRIVACY_PROXY`, nunca de un proyecto. Si el proxy no responde, Colmena no manda nada hasta que vuelva.
+- La página de ajustes de VS Code suma la sección Privacidad, y `/privacidad` es un comando nuevo de la terminal.
+
 ### Mejoras
 
+- Si Ollama está instalado pero apagado, Colmena lo dice en vez de pedir que lo instales, y el engranaje trae un botón para encenderlo y otro para apagarlo: abre una terminal con el comando listo (en Linux, `sudo systemctl start ollama`) y la página se actualiza sola cuando Ollama responde. `colmena --local` muestra el mismo comando.
+- La verificación también cubre proyectos compilados: Maven y Gradle (con `./mvnw` o `./gradlew` si el proyecto los trae), CMake con pruebas (`ctest`), un Makefile con objetivo `test` o `check`, y .NET (`dotnet test`). Reconoce las pruebas de Java, C, C++, C# y F# por su nombre o carpeta, y acepta `mvn verify` o `./gradlew check` como si fueran la prueba. Los subagentes de revisión pueden correrlas, solo con sus objetivos de prueba y sin opciones que apunten fuera del proyecto.
+- El botón de parar se probó en cada momento de un turno (comando corriendo, modelo pensando, subagente en segundo plano, pregunta de permiso, subagente que edita esperando permiso y revisión automática), con pruebas que quedan para que no vuelva a fallar.
+- Después de una revisión que pidió el agente, la revisión automática solo mira lo que cambió desde entonces, y no corre si fueron solo pruebas o poca cosa. En el banco, repetirla entera después de tocar dos pruebas tardó 11 minutos y duplicó el costo.
 - Armar cada comando aislado recorre el proyecto una sola vez en vez de dos: en un proyecto mediano, unos 100 ms menos por comando.
+
+### Documentación y web
+
+- La documentación dice con claridad que `/undo` devuelve lo que el agente cambió con sus herramientas de escribir y editar (también por un subagente que edita), pero no lo que cambiaron los comandos que corrió, como `sed -i` o `rm`.
 
 ### Correcciones
 
@@ -13,9 +36,18 @@
 - Con más de 50 agentes personalizados, Colmena descartaba en silencio los que sobraban, y descartaba justo los del proyecto y los de `.colmena/agents`: instalar una colección grande en `~/.claude/agents` los escondía. Ahora tienen prioridad los más específicos y Colmena avisa cuáles quedaron fuera.
 - En la página de ajustes de VS Code, un ajuste que un proyecto sin tu confianza intentaba aflojar (por ejemplo, apagar el aislamiento) aparecía como "el proyecto define otro valor y ese es el que se aplica", aunque Colmena lo ignoraba y seguía el tuyo.
 - `colmena --doctor` mostraba `telemetryEnabled: true` por defecto. La opción nunca hizo nada (Colmena no envía reportes de uso), pero el diagnóstico sugería lo contrario. Ahora dice `false`.
+- Los scripts que traen las skills de tu carpeta personal (`~/.agents/skills`, `~/.claude/skills`, `~/.colmena/skills`) no existían dentro del aislamiento, porque esconde toda la carpeta personal: una skill que corría su propio script fallaba. Ahora esas carpetas se ven en solo lectura, y el resto de `~/.claude` y `~/.colmena`, con sus credenciales, sigue escondido.
+- Con la revisión de calidad encendida y aislop sin instalar, la revisión se apagaba sin avisar durante el trabajo (solo lo decía `colmena --doctor`). Ahora Colmena lo avisa una vez por sesión, con el comando para instalarlo.
+- Cuando el modelo respondía vacío, `colmena -x` imprimía una línea en blanco y terminaba como si todo hubiera salido bien. Ahora explica qué pasó y termina con error.
 - Sin clave de API, `colmena -x` respondía "API key not found", en inglés y sin decir qué hacer. Ahora explica en español cómo pegarla, conectarse con OpenRouter o dónde se crea una clave de DeepSeek.
 - En `colmena --help` quedaban en inglés "Options:", "Show help", "Show version number" y "[default: false]".
+- Si Colmena se cortaba a mitad de guardar un mensaje (cierre forzado o apagón), el mensaje siguiente se pegaba a la línea rota y se perdía sin aviso. Ahora empieza en una línea propia; lo mismo vale para el registro de consumo.
+- Algunos avisos salían en inglés aunque la interfaz estuviera en español: "Interrupted." al detener, "Request failed" cuando fallaba un pedido, los de compactación, el de conversación demasiado grande y el de historial no guardado.
 - Con la carpeta personal como proyecto, los comandos aislados fallaban con `bwrap: Exceeded maximum number of arguments 9000`: el aislamiento montaba cada `.git` y `.vscode` que encontraba dentro de ella. Como esa carpeta no se muestra dentro del aislamiento, ya no se monta nada de su contenido.
+
+### Créditos
+
+Las reglas que encuentran datos privados y el enmascarado con marcas estables vienen de redact (MIT), el diseño del modo privado sigue al de Lumo Code de Proton, el túnel SOCKS5 es el de undici (MIT) y el aislamiento de circuitos sigue el manual de Tor (ver [NOTICE](NOTICE) y `docs/investigacion/modo-privado.md`).
 
 ## 0.9.8 (29 de diciembre de 2026)
 

@@ -80,6 +80,7 @@ import {
 } from "colmena-core";
 import ExperimentalDropdown from "../components/ExperimentalDropdown";
 import SettingsDropdown, { type SettingsDropdownConfig } from "../components/SettingsDropdown";
+import PrivacyDropdown from "../components/PrivacyDropdown";
 import PermissionsDropdown from "../components/PermissionsDropdown";
 import { FileMentionMenu, ModelsDropdown, RawModelDropdown, SkillsDropdown } from "../components";
 import { RawMode } from "../contexts";
@@ -243,6 +244,7 @@ export const PromptInput = React.memo(function PromptInput({
   const [openRawModelDropdown, setOpenRawModelDropdown] = useState(false);
   const [showExperimentalDropdown, setShowExperimentalDropdown] = useState(false);
   const [showSettingsDropdown, setShowSettingsDropdown] = useState(false);
+  const [showPrivacyDropdown, setShowPrivacyDropdown] = useState(false);
   const [showModelDropdown, setShowModelDropdown] = useState(false);
   const [permissionEdit, setPermissionEdit] = useState<PermissionSettingsEdit | null>(null);
   const [fileMentionItems, setFileMentionItems] = useState<FileMentionItem[]>(() => scanFileMentionItems(projectRoot));
@@ -284,6 +286,7 @@ export const PromptInput = React.memo(function PromptInput({
     !showModelDropdown &&
     !showExperimentalDropdown &&
     !showSettingsDropdown &&
+    !showPrivacyDropdown &&
     !permissionEdit &&
     !openRawModelDropdown &&
     fileMentionToken !== null &&
@@ -297,6 +300,7 @@ export const PromptInput = React.memo(function PromptInput({
       showModelDropdown ||
       showExperimentalDropdown ||
       showSettingsDropdown ||
+      showPrivacyDropdown ||
       permissionEdit ||
       openRawModelDropdown ||
       showFileMentionMenu
@@ -310,6 +314,7 @@ export const PromptInput = React.memo(function PromptInput({
       showModelDropdown,
       showExperimentalDropdown,
       showSettingsDropdown,
+      showPrivacyDropdown,
       permissionEdit,
       openRawModelDropdown,
       showFileMentionMenu,
@@ -347,6 +352,7 @@ export const PromptInput = React.memo(function PromptInput({
     showModelDropdown ||
     showExperimentalDropdown ||
     showSettingsDropdown ||
+    showPrivacyDropdown ||
     Boolean(permissionEdit) ||
     showFileMentionMenu;
   const canShowShortcuts = terminalActive && emptyPrompt && !editingQueuedMessage && !search && !menuOpen;
@@ -487,7 +493,7 @@ export const PromptInput = React.memo(function PromptInput({
       // Wait for the new draft to render before normal submission sees those keys.
       if (search) return;
 
-      if (permissionEdit || showExperimentalDropdown || showSettingsDropdown) {
+      if (permissionEdit || showExperimentalDropdown || showSettingsDropdown || showPrivacyDropdown) {
         return;
       }
 
@@ -953,6 +959,12 @@ export const PromptInput = React.memo(function PromptInput({
       setShowExperimentalDropdown(true);
       return;
     }
+    if (item.kind === "privacy") {
+      clearSlashToken();
+      setShowSkillsDropdown(false);
+      setShowPrivacyDropdown(true);
+      return;
+    }
     if (item.kind === "settings") {
       clearSlashToken();
       setShowSkillsDropdown(false);
@@ -1209,6 +1221,13 @@ export const PromptInput = React.memo(function PromptInput({
         width={screenWidth}
         onClose={() => setShowExperimentalDropdown(false)}
         onSave={onReasoningSummaryChange}
+        onStatusMessage={setStatusMessage}
+      />
+      <PrivacyDropdown
+        projectRoot={projectRoot}
+        open={showPrivacyDropdown}
+        width={screenWidth}
+        onClose={() => setShowPrivacyDropdown(false)}
         onStatusMessage={setStatusMessage}
       />
       {settingsConfig && onContextSettingsChange ? (

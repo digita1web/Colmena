@@ -155,6 +155,11 @@ export type DeepcodingSettings = {
   verificationGate?: VerificationGateConfig;
   /** Run the agent's shell commands in a sandbox (Linux, bubblewrap). */
   sandbox?: SandboxConfig;
+  /**
+   * Privacy mode: personal data is masked before each request leaves the computer. A project may turn
+   * it on but not off; `terms` adds names to hide (a company, clients).
+   */
+  privacy?: { enabled?: boolean; terms?: string[]; proxy?: string };
   /** Save a quality report after each task that changed files. */
   qualityReport?: QualityReportConfig;
   /** Read-only subagents the agent can start to review or explore. */
@@ -203,6 +208,7 @@ export type ResolvedDeepcodingSettings = {
   qualityGate?: ResolvedQualityGate;
   verificationGate?: ResolvedVerificationGate;
   sandbox?: ResolvedSandbox;
+  privacy?: ResolvedPrivacy;
   qualityReport?: ResolvedQualityReport;
   subagents?: ResolvedSubagents;
   multimodal: MultimodalMode;
@@ -1241,6 +1247,12 @@ export function resolveSettingsSources(
     qualityGate: resolveQualityGate(userSettings?.qualityGate, projectSettings?.qualityGate),
     verificationGate: resolveVerificationGate(userSettings?.verificationGate, projectSettings?.verificationGate),
     sandbox: resolveSandbox(userSettings?.sandbox, projectSettings?.sandbox),
+    privacy: resolvePrivacy(
+      userSettings?.privacy,
+      projectSettings?.privacy,
+      systemEnv.PRIVACY,
+      systemEnv.PRIVACY_PROXY
+    ),
     qualityReport: resolveQualityReport(userSettings?.qualityReport, projectSettings?.qualityReport),
     subagents: resolveSubagents(userSettings?.subagents, projectSettings?.subagents),
     ...(pricing ? { pricing } : {}),
@@ -1264,6 +1276,33 @@ export function resolveSettingsSources(
     statusline: mergeStatusLine(userSettings, projectSettings),
     hooks: mergeHooksConfigs(parseHooksConfig(userSettings?.hooks), parseHooksConfig(projectSettings?.hooks)),
     history: resolveHistorySettings(userSettings?.history, projectSettings?.history),
+  };
+}
+
+export type ResolvedPrivacy = { enabled: boolean; terms: string[]; proxy?: string };
+
+/**
+ * On when the user, the project or COLMENA_PRIVACY turns it on: a project may add protection, never
+ * take it away. The terms of both are hidden.
+ */
+export function resolvePrivacy(user: unknown, project: unknown, envValue?: string, envProxy?: string): ResolvedPrivacy {
+  const read = (value: unknown) =>
+    typeof value === "object" && value !== null
+      ? (value as { enabled?: unknown; terms?: unknown; proxy?: unknown })
+      : {};
+  const u = read(user);
+  const p = read(project);
+  const terms = [u.terms, p.terms]
+    .flatMap((list) => (Array.isArray(list) ? list : []))
+    .filter((term): term is string => typeof term === "string" && term.trim().length > 0)
+    .map((term) => term.trim());
+  const env = envValue === undefined ? undefined : parseBoolean(envValue);
+  // The proxy comes from the user only: a project could otherwise send the user's traffic anywhere.
+  const proxy = (typeof u.proxy === "string" && u.proxy.trim()) || envProxy?.trim() || undefined;
+  return {
+    enabled: env === true || u.enabled === true || p.enabled === true,
+    terms: [...new Set(terms)],
+    ...(proxy ? { proxy } : {}),
   };
 }
 

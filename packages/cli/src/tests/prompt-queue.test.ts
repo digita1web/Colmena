@@ -183,6 +183,7 @@ test("busy commands are exactly the supported whitelist; forbidden direct input 
       "mcp",
       "model",
       "permissions",
+      "privacy",
       "raw",
       "settings",
       "skills",

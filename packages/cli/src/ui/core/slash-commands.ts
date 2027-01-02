@@ -15,6 +15,7 @@ export function isBusyCommandAllowed(kind: SlashCommandKind): boolean {
     "undo",
     "usage",
     "context",
+    "privacy",
     "exit",
   ].includes(kind);
 }

@@ -10,6 +10,8 @@ export type CreateOpenAIClient = {
 
 export type OpenAIClientResult = {
   client: OpenAI | null;
+  /** Privacy mode is on: the client masks what it sends, and nothing may go out around it. */
+  privacy?: boolean;
   apiKey?: string;
   model: string;
   baseURL?: string;

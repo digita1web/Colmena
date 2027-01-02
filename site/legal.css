@@ -80,3 +80,6 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
 footer ul { display: flex; flex-wrap: wrap; gap: 1.2rem; list-style: none; margin: 0; padding: 0; }
 footer li { margin: 0; }
 footer a { color: inherit; }
+
+pre { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 0.8rem 1rem; overflow-x: auto; }
+pre code { background: none; padding: 0; }

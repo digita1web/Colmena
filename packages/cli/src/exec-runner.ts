@@ -164,7 +164,13 @@ export async function runExecMode(
       }
       deps.writeStdoutLine(formatSessionMessageJson(result.message));
     } else {
-      deps.writeStdoutLine(session.assistantReply ?? "");
+      // A reply with nothing in it (a model too small for the agent's instructions, or one that
+      // stopped at once) is said so, not printed as an empty line that looks like success.
+      if (!session.assistantReply?.trim()) {
+        deps.writeStderrLine(t("cliMessages.execEmptyAnswer"));
+        return 1;
+      }
+      deps.writeStdoutLine(session.assistantReply);
     }
     return 0;
   } catch (error) {

@@ -63,6 +63,8 @@ Los campos principales:
 
 ¿Quieres usar Claude, GPT o Gemini? Colmena también trabaja con [OpenRouter](https://openrouter.ai), que da acceso a muchos modelos con una sola clave. En VS Code, elige OpenRouter en la pantalla de la clave (o con el comando "Colmena: Configurar proveedor y modelo") y toca "Conectar con OpenRouter": se abre el navegador, inicias sesión y la clave llega sola. En la terminal, escribe `colmena --openrouter`. El detalle está en [configuration.md](configuration.md#otros-modelos-claude-gpt-y-gemini-con-openrouter).
 
+¿Prefieres que nada salga de tu equipo? Con Ollama o LM Studio abiertos, escribe `colmena --local`, o en VS Code usa el engranaje, sección Modelo, "Buscar modelos locales". Colmena avisa si el modelo no sabe usar herramientas o si su contexto es muy chico. Detalles en [configuration.md](configuration.md#modelos-en-tu-equipo-ollama-y-lm-studio).
+
 Un proyecto puede tener su propio `.colmena/settings.json` para cambiar el modelo, los permisos o los servidores MCP solo en ese proyecto. Todas las opciones están en [configuration.md](configuration.md).
 
 ## Empezar
@@ -80,6 +82,12 @@ Para arrancar con un pedido ya escrito:
 
 ```bash
 colmena -p "Resume este proyecto"
+```
+
+Para usar otro modelo o que piense más solo esta vez, sin cambiar tu configuración, agrega `--model` (o `-m`) y `--effort` (`off`, `low`, `high` o `max`). Sirve también con `-x`, que corre un pedido sin abrir la interfaz:
+
+```bash
+colmena -x -p "Revisa este cambio" -m deepseek-v4-pro --effort max
 ```
 
 ## Primeros pedidos
@@ -142,8 +150,9 @@ Escribe `/` en el cuadro de texto para abrir el menú de comandos.
 | `/mcp` | Muestra los servidores MCP y sus herramientas, y permite iniciar sesión |
 | `/conectores` | Agrega conectores oficiales: GitHub, Supabase, Cloudflare y más |
 | `/copy` | Copia la última respuesta al portapapeles |
-| `/undo` | Devuelve el código, la conversación o los dos a un punto anterior |
+| `/undo` | Devuelve el código, la conversación o los dos a un punto anterior (no deshace lo que cambiaron los comandos) |
 | `/raw` | Cambia el modo de visualización |
+| `/privacidad` | Enciende o apaga el modo privado: tus datos personales no salen de tu equipo |
 | `/exit` | Sale de Colmena |
 
 ## Instrucciones del proyecto
@@ -196,6 +205,10 @@ Además de los subagentes que trae Colmena, puedes escribir los tuyos: un archiv
 ## Subagentes que editan
 
 Para un trabajo que se reparte en partes independientes, pídele al agente que use subagentes: cada uno hace su parte en paralelo, en su propia copia del proyecto, y Colmena junta los cambios al final. Las preguntas de permiso de un subagente te llegan con su nombre. Detalles en [calidad.md](calidad.md#subagentes-que-editan-work).
+
+## Modo privado
+
+Si no quieres que tus datos personales salgan de tu equipo, escribe `/privacidad` o pon `"privacy": { "enabled": true }` en tu configuración. Antes de cada pedido, Colmena cambia tu usuario, tu carpeta, tu nombre, tus correos y tus claves por marcas, y los devuelve a lo real en tu equipo. Sirve con la API y con un modelo local. En VS Code también se configura desde el engranaje, sección Privacidad, incluido esconder tu IP con Tor. Paso a paso en la [guía del modo privado](guia-modo-privado.md); qué esconde y qué no, en [privacidad.md](privacidad.md#modo-privado).
 
 ## Avisos al terminar
 

@@ -62,6 +62,7 @@ These are all the top-level fields, followed by the ones that go inside `env`:
 | `qualityGate` | object | Static and security review of the lines the agent changed, at the end of each turn (see [quality_en.md](./quality_en.md)) |
 | `verificationGate` | object | Requires the project's checks to pass after the agent edits code, and with `checkOnEdit` checks the types of each TypeScript file right after it is edited (see [quality_en.md](./quality_en.md)) |
 | `sandbox` | object | Sandbox for the agent's commands on Linux and macOS: `enabled` (default `true`), `allowWrite` and `allowRead` to add folders or files, and `allowLocalhost` (macOS, default `false`) to let commands without the network reach `localhost`; user settings only (see [permission_en.md](./permission_en.md#command-sandbox)) |
+| `privacy` | object | Privacy mode: `enabled` (default `false`) swaps your personal data for placeholders before a request leaves your computer, `terms` adds names to hide, and `proxy` (from your personal settings only) sends everything through a SOCKS5 proxy such as Tor or an HTTP one, to hide your IP address. A project may turn it on but not off; `COLMENA_PRIVACY=1` turns it on too (see [privacy_en.md](./privacy_en.md#privacy-mode)) |
 | `qualityReport` | object | Saves a quality report when each task that changed files ends (see [quality_en.md](./quality_en.md)) |
 | `subagents` | object | Subagents to review, plan, debug or explore, read-only, and to edit (`work`, since 0.9.8): `enabled`, `reviewModel`, `planModel`, `debugModel`, `exploreModel`, `autoReview` (`enabled`, `minFiles`, `minLines`) to review large changes on their own, `autoDebug` for a check that keeps failing and `autoPlan` to ask for a plan before a large task (off by default). Custom subagents do not go here: they are files in `.colmena/agents/` (see [quality_en.md](./quality_en.md#custom-subagents)) |
 
@@ -158,6 +159,31 @@ Some things are still DeepSeek only: DeepSeek's web search and its Files API for
 You can also point `BASE_URL` straight at OpenAI (`https://api.openai.com/v1`) or Gemini (`https://generativelanguage.googleapis.com/v1beta/openai/`), with each one's key. In that case Colmena does not send them DeepSeek's fields, which those services reject, and `reasoningEffort` is translated to `low` or `high`. Those services do not report the cost, so `/consumo` only computes it if you put their prices in `pricing`.
 
 For now every subagent shares the address and the key. With OpenRouter that does not limit the choice of models; a different provider per subagent is planned for a future version.
+
+#### Models on your computer: Ollama and LM Studio
+
+With a model that runs on your own computer, nothing leaves it and you pay nothing per request. In the terminal, with Ollama or LM Studio open, type:
+
+```bash
+colmena --local
+```
+
+Colmena looks for them (Ollama on port 11434, LM Studio on 1234), picks a model that can call tools, loads it to see the context it works with and saves the connection in your personal settings. `colmena --local qwen2.5-coder:7b` picks a particular one. In VS Code, the same from the gear, Model section, "Look for local models". It ends up like this:
+
+```json
+{
+  "env": { "BASE_URL": "http://127.0.0.1:11434/v1", "API_KEY": "local", "MODEL": "qwen2.5-coder:7b" },
+  "thinkingEnabled": false,
+  "contextWindow": 32768
+}
+```
+
+Two things decide whether a local model works as an agent, and Colmena warns about both:
+
+- That it can call tools. Without them it can chat, but not read, edit or run commands.
+- The context it is loaded with. Colmena's instructions and tools take about 10,000 tokens, and Ollama loads models with 4096 by default: it would cut the start of every request without a word. Give it at least 16,384 with `OLLAMA_CONTEXT_LENGTH=32768 ollama serve` (or with `sudo systemctl edit ollama` and `Environment=OLLAMA_CONTEXT_LENGTH=32768` when it runs as a service). In LM Studio, raise the "Context Length" when loading the model.
+
+Coding models from about 7B (for example `qwen2.5-coder:7b`) work as an agent; smaller ones tend to answer with nothing under instructions this long. Without a graphics card, a 7B model can take several minutes per answer. Requests to your computer go straight there, even with a proxy or privacy mode's Tor turned on. `colmena --doctor` also tests the connection to the local model.
 
 #### `experimental`: experimental features
 
@@ -304,6 +330,19 @@ How to use MCP in detail: [mcp_en.md](mcp_en.md).
 #### `debugLogEnabled`: debug log
 
 With `true` a detailed log is saved (default `false`), useful to investigate problems with the API or the tools.
+
+#### `privacy`: privacy mode
+
+```json
+{
+  "privacy": {
+    "enabled": true,
+    "terms": ["My Company Ltd", "Important Client"]
+  }
+}
+```
+
+With `enabled` set to `true`, your personal data is swapped for placeholders before each request to the model, and turned back into the real values on your computer. In the terminal, `/privacidad` turns it on or off; in VS Code, the gear's settings. What it hides and what it cannot is in [privacy_en.md](./privacy_en.md#privacy-mode).
 
 #### `telemetryEnabled`: no usage reports
 

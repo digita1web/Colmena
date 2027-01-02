@@ -6,7 +6,7 @@
 import { readRegularFile } from "./safe-read";
 import { spawnSync } from "child_process";
 import { join } from "path";
-import { needsVerification } from "./verification-gate";
+import { isTestFile, needsVerification } from "./verification-gate";
 import { resolveExecutable } from "./executable";
 import { buildFileDiff } from "./file-utils";
 
@@ -28,6 +28,22 @@ export function changeSize(lines: ReadonlyMap<string, number>): { files: number;
 
 export function isLargeChange(size: { files: number; lines: number }, settings: AutoReviewSettings): boolean {
   return size.files >= settings.minFiles || size.lines >= settings.minLines;
+}
+
+/**
+ * What is left to review after a review already ran: only the files edited since. Tests alone need
+ * no second review (the project's checks already ran them), and neither does a change that is small
+ * on its own. Returns the lines to review, or null to skip. Measured in the bench of 29 December
+ * (bench/results/2026-12-29-work-repetida): a full second review after two test edits took 11
+ * minutes and doubled the task's cost.
+ */
+export function linesToReviewAfterReview(
+  lines: ReadonlyMap<string, number>,
+  editedSinceReview: ReadonlySet<string>,
+  settings: AutoReviewSettings
+): Map<string, number> | null {
+  const since = new Map([...lines].filter(([file]) => editedSinceReview.has(file) && !isTestFile(file)));
+  return isLargeChange(changeSize(since), settings) ? since : null;
 }
 
 const MAX_FILES_IN_PROMPT = 30;

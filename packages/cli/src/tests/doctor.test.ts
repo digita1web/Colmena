@@ -242,3 +242,37 @@ test("the doctor lists MCP connectors with their key, sign-in and approval, with
   assert.match(ready[0]?.detail ?? "", /Key from GITHUB_TOKEN/);
   assert.equal(inspectMcpServers({}, store, {})[0]?.status, "SKIP");
 });
+
+test("in privacy mode the doctor shows the exit address, and stops before probing when the proxy fails", async (t) => {
+  const f = fixture(t);
+  const { setPrivacyProxy } = await import("colmena-core/common/network-dispatcher");
+  t.after(() => setPrivacyProxy(null));
+  f.write(".colmena/settings.json", {
+    model: "deepseek-flash",
+    env: { API_KEY: "secret", BASE_URL: "https://api.example/v1" },
+    privacy: { enabled: true, proxy: "socks5://127.0.0.1:9050" },
+  });
+  let probed = 0;
+  const probe = async () => {
+    probed += 1;
+    return { outcome: "available" as const, httpStatus: 200, modelListed: true, detail: "ok" };
+  };
+  const tor = await inspectApi(inspectSettings(f), probe, async () => ({
+    outcome: "ok",
+    ip: "185.220.101.1",
+    tor: true,
+  }));
+  assert.ok(tor.some((check) => check.status === "PASS" && check.detail.includes("185.220.101.1")));
+  assert.equal(probed, 1);
+  const down = await inspectApi(inspectSettings(f), probe, async () => ({ outcome: "failed", detail: "refused" }));
+  assert.ok(down.some((check) => check.status === "FAIL" && check.detail.includes("refused")));
+  assert.equal(probed, 1, "the API was probed although the proxy failed");
+
+  f.write(".colmena/settings.json", {
+    model: "deepseek-flash",
+    env: { API_KEY: "secret", BASE_URL: "https://api.example/v1" },
+    privacy: { enabled: true },
+  });
+  const bare = await inspectApi(inspectSettings(f), probe, async () => ({ outcome: "ok", ip: "x", tor: true }));
+  assert.ok(bare.some((check) => check.status === "WARN" && /IP/.test(check.detail)));
+});

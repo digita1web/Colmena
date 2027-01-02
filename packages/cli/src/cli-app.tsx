@@ -178,7 +178,14 @@ export async function runCliApp(parsed: ParsedCliArgs, packageInfo: PackageJson)
     });
   }
 
-  void checkForNpmUpdate(packageInfo);
+  // In privacy mode nothing goes out but the masked requests to the model, not even the version check.
+  let privacy = false;
+  try {
+    privacy = resolveCurrentSettings(projectRoot, settingsFile).privacy?.enabled === true;
+  } catch {
+    privacy = false;
+  }
+  if (!privacy) void checkForNpmUpdate(packageInfo);
 
   startApp();
 }

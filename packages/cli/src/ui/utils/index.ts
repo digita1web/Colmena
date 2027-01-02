@@ -142,11 +142,15 @@ export function buildStatusLine(
   entry: SessionEntry,
   settings: Pick<ModelConfigSelection, "model" | "thinkingEnabled" | "reasoningEffort"> & {
     contextWindow: number;
+    privacy?: { enabled: boolean; proxy?: string };
   },
   /** Pre-formatted usage suffix (cache rate and cost), shown after the model. */
   usage?: string | null
 ): string {
   const parts: string[] = [];
+  // Always in sight while it is on, as Lumo Code does.
+  if (settings.privacy?.enabled)
+    parts.push(t(settings.privacy.proxy ? "statusLine.privacyProxy" : "statusLine.privacy"));
   parts.push(t("statusLine.status", { status: translateStatusValue(entry.status) }));
   if (typeof entry.activeTokens === "number" && entry.activeTokens > 0) {
     parts.push(formatContextUsage(entry.activeTokens, settings.contextWindow));

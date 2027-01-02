@@ -62,6 +62,7 @@ Estos son todos los campos de primer nivel, seguidos de los que van dentro de `e
 | `qualityGate` | objeto | Revisión estática y de seguridad de las líneas que cambió el agente, al final de cada turno (ver [calidad.md](./calidad.md)) |
 | `verificationGate` | objeto | Exige que pasen las comprobaciones del proyecto después de que el agente edita código, y con `checkOnEdit` revisa los tipos de cada archivo TypeScript justo después de editarlo (ver [calidad.md](./calidad.md)) |
 | `sandbox` | objeto | Aislamiento de los comandos del agente en Linux y macOS: `enabled` (por defecto `true`), `allowWrite` y `allowRead` para sumar carpetas o archivos, y `allowLocalhost` (macOS, por defecto `false`) para que los comandos sin red alcancen `localhost`; solo desde tu configuración personal (ver [permission.md](./permission.md#aislamiento-de-comandos)) |
+| `privacy` | objeto | Modo privado: `enabled` (por defecto `false`) cambia tus datos personales por marcas antes de que un pedido salga de tu equipo, `terms` suma nombres a esconder y `proxy` (solo desde tu configuración personal) hace salir todo por un proxy SOCKS5 como Tor o uno HTTP, para esconder tu IP. Un proyecto puede encenderlo pero no apagarlo; también se enciende con `COLMENA_PRIVACY=1` (ver [privacidad.md](./privacidad.md#modo-privado)) |
 | `qualityReport` | objeto | Guarda un informe de calidad al terminar cada tarea que cambió archivos (ver [calidad.md](./calidad.md)) |
 | `subagents` | objeto | Subagentes para revisar, planear, depurar o explorar, de solo lectura, y para editar (`work`, desde la 0.9.8): `enabled`, `reviewModel`, `planModel`, `debugModel`, `exploreModel`, `autoReview` (`enabled`, `minFiles`, `minLines`) para revisar solos los cambios grandes, `autoDebug` para una comprobación que sigue fallando y `autoPlan` para pedir un plan antes de una tarea grande (apagado por defecto). Los subagentes personalizados no van aquí: son archivos en `.colmena/agents/` (ver [calidad.md](./calidad.md#subagentes-personalizados)) |
 
@@ -158,6 +159,31 @@ Algunas cosas siguen siendo solo de DeepSeek: la búsqueda web de DeepSeek y su 
 También puedes apuntar `BASE_URL` directo a OpenAI (`https://api.openai.com/v1`) o a Gemini (`https://generativelanguage.googleapis.com/v1beta/openai/`), con la clave de cada uno. En ese caso Colmena no les manda los campos de DeepSeek, que esos servicios rechazan, y `reasoningEffort` se traduce a `low` o `high`. Esos servicios no informan el costo, así que `/consumo` lo calcula solo si pones sus precios en `pricing`.
 
 Por ahora todos los subagentes comparten la dirección y la clave. Con OpenRouter eso no limita la elección de modelos; tener un proveedor distinto por subagente queda para una versión futura.
+
+#### Modelos en tu equipo: Ollama y LM Studio
+
+Con un modelo que corre en tu propio equipo, nada sale de él y no pagas por pedido. En la terminal, con Ollama o LM Studio abiertos, escribe:
+
+```bash
+colmena --local
+```
+
+Colmena los busca (Ollama en el puerto 11434, LM Studio en el 1234), elige un modelo que sepa usar herramientas, lo carga para ver con cuánto contexto trabaja y guarda la conexión en tu configuración personal. `colmena --local qwen2.5-coder:7b` elige uno en particular. En VS Code, lo mismo desde el engranaje, sección Modelo, "Buscar modelos locales". Queda así:
+
+```json
+{
+  "env": { "BASE_URL": "http://127.0.0.1:11434/v1", "API_KEY": "local", "MODEL": "qwen2.5-coder:7b" },
+  "thinkingEnabled": false,
+  "contextWindow": 32768
+}
+```
+
+Dos cosas deciden si un modelo local sirve como agente, y Colmena avisa de las dos:
+
+- Que sepa usar herramientas. Sin ellas puede conversar, pero no leer, editar ni correr comandos.
+- El contexto con el que está cargado. Las instrucciones y herramientas de Colmena ocupan unos 10.000 tokens, y Ollama carga los modelos con 4096 por defecto: cortaría el comienzo de cada pedido sin avisar. Dale al menos 16.384 con `OLLAMA_CONTEXT_LENGTH=32768 ollama serve` (o con `sudo systemctl edit ollama` y `Environment=OLLAMA_CONTEXT_LENGTH=32768` si corre como servicio). En LM Studio, al cargar el modelo, sube el "Context Length".
+
+Los modelos de programación desde unos 7B (por ejemplo `qwen2.5-coder:7b`) funcionan como agente; los más chicos suelen responder vacío con instrucciones tan largas. Sin tarjeta de video, un modelo de 7B puede tardar varios minutos por respuesta. Los pedidos a tu equipo van directo, aunque tengas un proxy o el modo privado con Tor encendidos. `colmena --doctor` también prueba la conexión con el modelo local.
 
 #### `experimental`: funciones experimentales
 
@@ -304,6 +330,19 @@ Cómo usar MCP en detalle: [mcp.md](mcp.md).
 #### `debugLogEnabled`: registro de depuración
 
 Con `true` se guarda un registro detallado (por defecto `false`), útil para investigar problemas con la API o con las herramientas.
+
+#### `privacy`: modo privado
+
+```json
+{
+  "privacy": {
+    "enabled": true,
+    "terms": ["Mi Empresa SAS", "Cliente Importante"]
+  }
+}
+```
+
+Con `enabled` en `true`, tus datos personales se cambian por marcas antes de cada pedido al modelo, y vuelven a ser los reales en tu equipo. En la terminal, `/privacidad` lo enciende o lo apaga; en VS Code, los ajustes del engranaje. Qué esconde y qué no está en [privacidad.md](./privacidad.md#modo-privado).
 
 #### `telemetryEnabled`: sin reportes de uso
 

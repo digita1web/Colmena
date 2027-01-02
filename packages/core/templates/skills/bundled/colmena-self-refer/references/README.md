@@ -90,6 +90,10 @@ Para compilar desde el código, ver [Desarrollo](#desarrollo).
 
 **Subagentes que editan, en paralelo.** Para un trabajo que se reparte en partes independientes, el agente le da cada parte a un subagente que la hace él mismo, con tus permisos, el aislamiento y las mismas revisiones de calidad. En segundo plano, cada uno trabaja en su propia copia del proyecto y Colmena junta los cambios al final; si dos tocaron las mismas líneas, no aplica nada y te avisa. Cuando un subagente necesita permiso, la pregunta te llega con su nombre. Desde la 0.9.8.
 
+**Modelos en tu equipo.** `colmena --local` (o el engranaje de VS Code) encuentra Ollama o LM Studio y usa su modelo: nada sale de tu equipo y no pagas por pedido. Colmena avisa si el modelo no sabe usar herramientas o si su contexto no alcanza para sus instrucciones, un problema que con Ollama pasa por defecto y nadie avisa. Desde la 0.9.9.
+
+**Modo privado.** Con `/privacidad`, antes de que un pedido salga de tu equipo Colmena cambia tus datos personales por marcas: tu usuario, tu carpeta, tu nombre, tus correos, tus claves y los términos que agregues. La respuesta vuelve con lo real antes de mostrarse o ejecutarse. Sirve igual con la API que con un modelo local, y no rompe la caché de DeepSeek. También puede esconder tu IP con Tor, configurado con clics desde el engranaje. Paso a paso en la [guía del modo privado](docs/guia-modo-privado.md). Desde la 0.9.9.
+
 **Ajustes en VS Code sin editar archivos.** El engranaje del panel abre una página con el modelo, los permisos, la calidad, el aislamiento, los conectores y más. Cada ajuste dice cuál es el valor recomendado y qué activa, y las opciones que bajan la protección muestran una advertencia. Desde la 0.9.8.
 
 **Corrige los fallos conocidos de DeepSeek.** Frena los bucles en que a veces cae en sesiones largas, rescata las llamadas a herramientas que escribe como texto y no reenvía las mal formadas, que romperían la conversación. Desde la 0.9.7.
@@ -134,7 +138,7 @@ La guía completa está en [docs/mcp.md](docs/mcp.md).
 | `/conectores` | Agrega conectores: GitHub, Supabase, Cloudflare y más |
 | `/mcp` | Servidores MCP: estado, herramientas e inicio de sesión |
 | `/new`, `/resume`, `/fork` | Conversación nueva, retomar una anterior o copiar la actual |
-| `/undo` | Devuelve el código, la conversación o los dos a un punto anterior |
+| `/undo` | Devuelve el código, la conversación o los dos a un punto anterior (no deshace lo que cambiaron los comandos) |
 
 Escribe `/` dentro de Colmena para ver todos.
 
@@ -155,6 +159,8 @@ Escribe `/` dentro de Colmena para ver todos.
 | Subagentes personalizados | [Revisores y exploradores con tus instrucciones](docs/calidad.md#subagentes-personalizados) |
 | Arquitectura | [Cómo está hecha](docs/architecture.md) |
 | Hoja de ruta | [Lo que viene](docs/hoja-de-ruta.md) |
+| Privacidad | [Qué pasa con tus datos](docs/privacidad.md) |
+| Términos | [Términos de uso](docs/terminos.md) |
 
 La documentación también está en inglés: cada archivo tiene su versión `_en.md`.
 
@@ -179,4 +185,4 @@ Si encuentras un error o tienes una idea, abre un [issue](https://github.com/dig
 
 ## Licencia
 
-Colmena se distribuye bajo la [licencia Apache 2.0](LICENSE). Las versiones publicadas hasta el 24 de diciembre de 2026 (commit `f954efa`) siguen disponibles bajo MIT. Parte del código viene de [Deep Code](https://github.com/lessweb/deepcode-cli) y conserva su aviso MIT; ese aviso, las licencias de las skills de terceros y las de las librerías incluidas están en [NOTICE](NOTICE). El nombre y el logo de Colmena no se licencian con el código.
+Colmena se distribuye bajo la [licencia Apache 2.0](LICENSE). Las versiones publicadas hasta el 24 de diciembre de 2026 (commit `f954efa`) siguen disponibles bajo MIT. Parte del código viene de [Deep Code](https://github.com/lessweb/deepcode-cli) y conserva su aviso MIT; ese aviso, las licencias de las skills de terceros y las de las librerías incluidas están en [NOTICE](NOTICE). El nombre y el logo de Colmena no se licencian con el código. Ver también los [términos de uso](docs/terminos.md) y la [privacidad](docs/privacidad.md).

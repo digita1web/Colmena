@@ -32,6 +32,18 @@ const POLICY: SeatbeltPolicy = {
   socketDirs: ["/Users/ana/dev/app"],
 };
 
+test("the user's skill folders are readable after the credentials are hidden, and never writable", () => {
+  const profile = buildSeatbeltProfile({
+    ...POLICY,
+    neverVisible: [...POLICY.neverVisible, "/Users/ana/.claude"],
+    skillFolders: ["/Users/ana/.claude/skills"],
+  });
+  const deny = profile.indexOf('(deny file-read*\n  (subpath "/Users/ana/.ssh"');
+  const allow = profile.indexOf('(allow file-read*\n  (subpath "/Users/ana/.claude/skills")');
+  assert.ok(deny !== -1 && allow > deny, "the skills rule comes after the one that hides ~/.claude");
+  assert.equal(profile.includes('(allow file-write*\n  (subpath "/Users/ana/.claude/skills")'), false);
+});
+
 test("the profile denies before it allows, and denies credentials and protected names last", () => {
   const profile = buildSeatbeltProfile(POLICY);
   const at = (text: string) => {

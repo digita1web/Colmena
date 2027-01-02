@@ -40,6 +40,8 @@ export type SeatbeltPolicy = {
   readable: string[];
   /** ...and never these, whatever comes before. */
   neverVisible: string[];
+  /** ...except the user's skill folders inside them, read-only, so a skill's own scripts run. */
+  skillFolders?: string[];
   /**
    * Regular expressions that stay read-only unless the path also matches `except`: protected names
    * at any depth of the project, except inside node_modules.
@@ -161,6 +163,7 @@ export function buildSeatbeltProfile(policy: SeatbeltPolicy): string {
   // Folders can still be looked up on the way to an allowed path (the shell checks each one).
   lines.push("(allow file-read-metadata (vnode-type DIRECTORY))");
   lines.push(...rule("deny", "file-read*", subpaths(policy.neverVisible)));
+  lines.push(...rule("allow", "file-read*", subpaths(policy.skillFolders ?? [])));
 
   // Writing.
   lines.push("(deny file-write*)");

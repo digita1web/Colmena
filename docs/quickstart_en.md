@@ -63,6 +63,8 @@ The main fields:
 
 Want to use Claude, GPT or Gemini? Colmena also works with [OpenRouter](https://openrouter.ai), which gives you many models with a single key. In VS Code, choose OpenRouter on the key screen (or with the "Colmena: Configurar proveedor y modelo" command) and press "Connect with OpenRouter": the browser opens, you sign in and the key arrives on its own. In the terminal, type `colmena --openrouter`. Details in [configuration_en.md](configuration_en.md#other-models-claude-gpt-and-gemini-through-openrouter).
 
+Would you rather nothing left your computer? With Ollama or LM Studio open, type `colmena --local`, or in VS Code use the gear, Model section, "Look for local models". Colmena warns when the model cannot call tools or its context is too small. Details in [configuration_en.md](configuration_en.md#models-on-your-computer-ollama-and-lm-studio).
+
 A project can have its own `.colmena/settings.json` to change the model, the permissions or the MCP servers for that project only. Every option is in [configuration_en.md](configuration_en.md).
 
 ## Start
@@ -80,6 +82,12 @@ To start with a request already written:
 
 ```bash
 colmena -p "Summarize this project"
+```
+
+To use another model or make it think more just this once, without changing your settings, add `--model` (or `-m`) and `--effort` (`off`, `low`, `high` or `max`). It works with `-x` too, which runs one request without opening the interface:
+
+```bash
+colmena -x -p "Review this change" -m deepseek-v4-pro --effort max
 ```
 
 ## First requests
@@ -142,8 +150,9 @@ Type `/` in the text box to open the command menu. The interface is in Spanish b
 | `/mcp` | Shows the MCP servers and their tools, and lets you sign in |
 | `/conectores` | Adds official connectors: GitHub, Supabase, Cloudflare and more |
 | `/copy` | Copies the last answer to the clipboard |
-| `/undo` | Takes the code, the conversation or both back to an earlier point |
+| `/undo` | Takes the code, the conversation or both back to an earlier point (not what commands changed) |
 | `/raw` | Changes the display mode |
+| `/privacidad` | Turns privacy mode on or off: your personal data stays on your computer |
 | `/exit` | Quits Colmena |
 
 ## Project instructions
@@ -196,6 +205,10 @@ Besides the subagents Colmena ships, you can write your own: a Markdown file in 
 ## Subagents that edit
 
 For a job that splits into independent parts, ask the agent to use subagents: each one does its part in parallel, in its own copy of the project, and Colmena merges the changes at the end. A subagent's permission requests reach you with its name. Details in [quality_en.md](quality_en.md#subagents-that-edit-work).
+
+## Privacy mode
+
+If you do not want your personal data to leave your computer, type `/privacidad` or set `"privacy": { "enabled": true }` in your settings. Before each request, Colmena swaps your user name, folder, name, emails and keys for placeholders, and turns them back into the real values on your computer. It works with the API and with a local model. In VS Code you can also set it up from the gear, Privacy section, including hiding your IP address with Tor. Step by step in the [privacy mode guide](privacy-mode-guide_en.md); what it hides and what it cannot, in [privacy_en.md](privacy_en.md#privacy-mode).
 
 ## Notifications when it finishes
 

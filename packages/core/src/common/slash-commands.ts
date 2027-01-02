@@ -22,6 +22,7 @@ export type SlashCommandKind =
   | "mcp"
   | "connectors"
   | "raw"
+  | "privacy"
   | "exit";
 
 export type SlashCommandItem = {
@@ -68,6 +69,7 @@ export const BUILTIN_SLASH_COMMANDS: SlashCommandItem[] = [
   command("mcp", "mcp", "/mcp"),
   command("connectors", "conectores", "/conectores"),
   command("raw", "raw", "/raw", ["lite", "normal", "raw-scrollback"]),
+  command("privacy", "privacidad", "/privacidad"),
   command("exit", "exit", "/exit"),
 ];
 

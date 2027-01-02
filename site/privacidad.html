@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Privacidad de Colmena</title>
-<meta name="description" content="Qué pasa con tus datos cuando usas Colmena: no tiene servidores, ni cuentas, ni telemetría. Tu código solo va al proveedor de modelos que eliges.">
+<meta name="description" content="Qué pasa con tus datos cuando usas Colmena: no tiene servidores, ni cuentas, ni telemetría, y su modo privado cambia tus datos personales por marcas antes de que salgan de tu equipo.">
 <link rel="canonical" href="https://digita1web.github.io/Colmena/privacidad.html">
 <meta name="robots" content="index, follow">
 <meta name="theme-color" content="#F5A30B">
@@ -24,6 +24,7 @@
     <nav aria-label="Legal">
       <a href="privacidad.html" aria-current="page">Privacidad</a>
       <a href="terminos.html">Términos</a>
+      <a href="guia-modo-privado.html">Guía</a>
     </nav>
   </div>
 </header>
@@ -32,7 +33,7 @@
 <h1>Privacidad</h1>
 <p class="date">Vigente desde el 29 de diciembre de 2026.</p>
 <p class="lede">Esta página cuenta qué pasa con tus datos cuando usas Colmena: el comando <code>colmena</code>, la extensión de VS Code y la página web. En corto: Colmena no tiene servidores, no tiene cuentas y no envía reportes de uso. Nadie del proyecto recibe tu código, tus mensajes ni tus claves.</p>
-<h2>Adónde van tus datos</h2>
+<h2 id="adonde-van-tus-datos">Adónde van tus datos</h2>
 <p>Colmena corre en tu equipo. Solo manda datos afuera en estos casos, y siempre al servicio que corresponde, nunca a nosotros:</p>
 <ul>
   <li>Al proveedor del modelo que configuraste. Es DeepSeek por defecto, u OpenRouter u otro compatible si cambias <code>BASE_URL</code>. Cada petición lleva lo que escribes, los fragmentos de archivos que el agente lee, la salida de los comandos que corre y las imágenes o archivos que adjuntas. Sin eso el modelo no puede trabajar.</li>
@@ -41,7 +42,7 @@
   <li>A npm. El comando instalado desde npm pregunta al registro de npm si hay una versión nueva. La extensión de VS Code baja de ahí la biblioteca de imágenes <code>sharp</code> cuando le hace falta. npm ve tu IP, como en cualquier descarga.</li>
   <li>A lo que tú ejecutes. Los comandos, hooks y scripts de notificación que corre el agente pueden conectarse a donde estén programados para hacerlo, dentro de lo que permitan el aislamiento y tus permisos.</li>
 </ul>
-<h2>Lo que queda en tu equipo</h2>
+<h2 id="lo-que-queda-en-tu-equipo">Lo que queda en tu equipo</h2>
 <p>Todo esto vive en la carpeta <code>~/.colmena</code> y se borra con ella, salvo las credenciales que quedan en el llavero del sistema:</p>
 <ul>
   <li><code>settings.json</code>, con tu configuración y tu clave de la API.</li>
@@ -51,13 +52,49 @@
   <li>Archivos pequeños de estado, como <code>files-api-cache.json</code> y <code>update-check.json</code>.</li>
 </ul>
 <p>Tu clave de la API solo se manda al proveedor que configuraste. El aislamiento esconde tus claves de los comandos que corre el agente.</p>
-<h2>Lo que Colmena no hace</h2>
+<h2 id="lo-que-colmena-no-hace">Lo que Colmena no hace</h2>
 <ul>
   <li>No envía reportes de uso, de errores ni de rendimiento. La opción <code>telemetryEnabled</code> existe solo para que las configuraciones viejas sigan siendo válidas, y no tiene efecto.</li>
   <li>No tiene cuentas, ni cookies, ni identificadores de tu equipo.</li>
   <li>No vende datos ni los usa para entrenar modelos, porque no los recibe.</li>
 </ul>
-<h2>Tu proveedor de modelos</h2>
+<h2 id="modo-privado">Modo privado</h2>
+<p>Si prefieres ir paso a paso y con clics, sigue la <a href="guia-modo-privado.html">guía del modo privado</a>.</p>
+<p>Con el modo privado encendido, tus datos personales no salen de tu equipo: antes de cada pedido al modelo, Colmena los cambia por marcas, y cuando vuelve la respuesta pone los valores reales antes de mostrarla o de ejecutar algo. Sirve igual con DeepSeek, con OpenRouter o con un modelo que corre en tu equipo. Se enciende con <code>"privacy": { "enabled": true }</code> en tu configuración, con <code>/privacidad</code> en la terminal, desde los ajustes de VS Code o con <code>COLMENA_PRIVACY=1</code>. Mientras está encendido ves 🛡️ en la barra.</p>
+<p>Lo que cambia por marcas:</p>
+<ul>
+  <li>Tu identidad: tu usuario, tu carpeta personal (pasa a ser una genérica, como <code>/home/usuario</code>, para que las rutas sigan funcionando), el nombre de tu equipo, tu nombre real y tu nombre y correo de git.</li>
+  <li>Los términos que agregues en <code>terms</code>, como tu empresa o tus clientes.</li>
+  <li>Lo que aparezca en lo que escribes, en los archivos y en las salidas de los comandos: correos, teléfonos, tarjetas, IBAN, direcciones IP, claves de API, tokens, llaves privadas y contraseñas escritas junto a su nombre.</li>
+</ul>
+<p>El contexto del equipo deja de llevar la versión exacta del sistema, y se apagan la búsqueda web de DeepSeek, la subida de archivos y el aviso de versiones nuevas. Las imágenes no se mandan. Si algo falla al enmascarar, el pedido no sale. La misma información da siempre la misma marca, así que la caché de DeepSeek sigue funcionando y no sube el costo. Tu historial local guarda los valores reales.</p>
+<p>### Esconder tu IP</p>
+<p>Con el modo privado, el proveedor no recibe tus datos personales, pero sí ve la IP desde la que llega cada pedido. Para esconderla, haz que Colmena salga por otro equipo con <code>privacy.proxy</code> en tu configuración personal:</p>
+<pre><code>{
+  "privacy": {
+    "enabled": true,
+    "proxy": "socks5://127.0.0.1:9050"
+  }
+}</code></pre>
+<ul>
+  <li>Con Tor instalado y corriendo, <code>socks5://127.0.0.1:9050</code> (o <code>9150</code> con el navegador Tor) hace que el proveedor vea una salida de Tor. Colmena manda a Tor el nombre del servidor, no una dirección resuelta en tu equipo, así que la búsqueda DNS tampoco sale directo. Cada vez que abres Colmena usa un usuario SOCKS propio, y Tor la pone en circuitos aparte de tus otros programas.</li>
+  <li>También sirve un proxy <code>http://</code> o <code>https://</code>, o un proxy SOCKS5 tuyo con usuario y contraseña en la dirección.</li>
+  <li>Todo lo que Colmena conecta pasa por ahí: el modelo, los conectores y el diagnóstico. Si el proxy no responde, no sale nada: Colmena nunca manda un pedido directo por error.</li>
+  <li>Solo tu configuración personal (o la variable <code>COLMENA_PRIVACY_PROXY</code>) elige el proxy. Un proyecto no puede, porque podría mandar tu tráfico a un servidor suyo.</li>
+  <li><code>colmena --doctor</code> muestra por qué IP sales y si es una salida de Tor.</li>
+  <li>Los comandos que corre el agente (git, npm) no pasan por el proxy: son programas tuyos con su propia red.</li>
+  <li>Los conectores que ya estaban conectados antes de encender el proxy siguen por su conexión hasta que reinicias Colmena.</li>
+</ul>
+<p>Con un proxy, el proveedor ya no ve tu IP, pero tu cuenta sigue siendo tuya: la clave está a tu nombre. Con Tor, además, los pedidos van más lentos, y algunos proveedores bloquean las salidas de Tor. Con un modelo local no sale nada.</p>
+<p>Lo que el modo privado no puede esconder:</p>
+<ul>
+  <li>El proveedor sabe qué cuenta paga la clave. La IP se esconde con <code>privacy.proxy</code>, como se explica arriba, o con una VPN.</li>
+  <li>El código de tu proyecto sí se manda, porque sin él el agente no puede trabajar. Se esconden tus datos personales y tus secretos, no la lógica.</li>
+  <li>El modelo puede deducir cosas por el contexto: las marcas bajan mucho el riesgo, pero no lo eliminan.</li>
+  <li>Los conectores reciben los valores reales, porque son servicios tuyos.</li>
+  <li>Lo que ya se envió antes de encenderlo quedó enviado.</li>
+</ul>
+<h2 id="tu-proveedor-de-modelos">Tu proveedor de modelos</h2>
 <p>Lo que mandas al modelo queda bajo la política de privacidad de tu proveedor, no bajo esta. Léela antes de elegirlo, sobre todo si trabajas con código de otros o con datos personales.</p>
 <ul>
   <li>DeepSeek: según su <a href="https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html">política de privacidad</a>, guarda y procesa los datos en la República Popular China. Puede usarlos para mejorar sus servicios, y ofrece cómo oponerse.</li>
@@ -65,14 +102,14 @@
   <li>Otro proveedor compatible: el que configures, con su política.</li>
 </ul>
 <p>Algunos proveedores usan lo que les mandas para entrenar sus modelos, salvo que te opongas. Si tu código no puede salir de tu equipo, usa un modelo local con un <code>BASE_URL</code> compatible.</p>
-<h2>Las tiendas y la web</h2>
+<h2 id="las-tiendas-y-la-web">Las tiendas y la web</h2>
 <p>npm, el Marketplace de VS Code y Open VSX tienen sus propias políticas. VS Code tiene su propia telemetría, que es de Microsoft y se configura en VS Code.</p>
 <p>La página <a href="https://digita1web.github.io/Colmena/">digita1web.github.io/Colmena/</a> es estática y está alojada en GitHub Pages. No usa cookies ni analítica. GitHub registra las visitas como cualquier servidor, y las fuentes se cargan desde Google Fonts, así que GitHub y Google ven tu IP.</p>
-<h2>Borrar tus datos</h2>
+<h2 id="borrar-tus-datos">Borrar tus datos</h2>
 <p>Para borrar lo que Colmena guardó, borra la carpeta <code>~/.colmena</code>. Si un proyecto tiene una carpeta <code>.colmena</code>, bórrala también. Las credenciales de los conectores se borran antes desde <code>/mcp</code> o desde los ajustes de VS Code, o a mano en el llavero del sistema. Si quieres borrar lo que mandaste a tu proveedor de modelos, pídeselo a él según su política.</p>
-<h2>Cambios</h2>
+<h2 id="cambios">Cambios</h2>
 <p>Si Colmena empieza a manejar datos de otra forma, esta página cambia antes, en la misma versión, y el cambio queda anotado en el <code>CHANGELOG.md</code>. La fecha de arriba dice cuándo cambió por última vez, y el historial del repositorio guarda todas las versiones.</p>
-<h2>Contacto</h2>
+<h2 id="contacto">Contacto</h2>
 <p>Para preguntas, abre un issue en <a href="https://github.com/digita1web/Colmena/issues">github.com/digita1web/Colmena/issues</a>. No pegues claves ni datos personales en un issue, porque es público.</p>
 <p>Ver también los <a href="terminos.html">términos de uso</a>.</p>
 </main>

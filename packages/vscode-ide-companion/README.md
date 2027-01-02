@@ -13,7 +13,7 @@ El chat vive en la barra lateral, en el ícono de la abeja, y comparte configura
 - **Comprueba antes de decir "listo".** Cuando el agente edita código, no puede cerrar el turno hasta que pasan las pruebas, el lint y los tipos de tu proyecto después de su último cambio. Si cambió código sin ninguna prueba, le pide una.
 - **Revisa la seguridad de cada cambio.** Detiene claves escritas en el código, comandos de terminal armados con texto variable y dependencias con vulnerabilidades conocidas.
 - **Un segundo par de ojos.** Los cambios grandes los revisa otro agente con `deepseek-v4-pro`, que no vio la conversación. El mismo modelo planea las tareas grandes y busca la causa de una prueba que sigue fallando.
-- **Otros modelos.** Con OpenRouter trabaja con Claude, GPT, Gemini y muchos más, y cada subagente puede usar uno distinto. El engranaje de la barra del panel abre el proveedor y el modelo: inicias sesión en el navegador y la clave llega sola.
+- **Otros modelos.** Con OpenRouter trabaja con Claude, GPT, Gemini y muchos más, y cada subagente puede usar uno distinto. En el engranaje, "Cambiar proveedor o clave": inicias sesión en el navegador y la clave llega sola.
 - **Comandos aislados.** En Linux y macOS, cada comando del agente corre aislado: solo escribe en el proyecto, no ve los archivos de claves de tu carpeta personal y no tiene internet salvo que lo pida. Salir del aislamiento siempre te pregunta.
 - **Proyectos ajenos sin sorpresas.** Un repositorio clonado no arranca programas ni afloja protecciones hasta que confíes en él.
 - **Hooks y subagentes a tu medida.** Comandos tuyos que corren solos en cada paso, como formatear lo que el agente edita o frenar un comando peligroso, y revisores con tus propias instrucciones y modelo en `.colmena/agents/`. En el formato de Claude Code.
@@ -24,6 +24,8 @@ El chat vive en la barra lateral, en el ícono de la abeja, y comparte configura
 - **Corrige los fallos de DeepSeek.** Frena los bucles, rescata las llamadas que escribe como texto y no reenvía las mal formadas.
 - **Subagentes que editan.** Para un trabajo que se reparte en partes independientes, varios subagentes trabajan en paralelo, cada uno en su propia copia del proyecto, y Colmena junta los cambios. Sus preguntas de permiso te llegan con su nombre.
 - **Ajustes en el engranaje.** Modelo, permisos, calidad, aislamiento, conectores y más, sin editar archivos: cada ajuste dice el valor recomendado y qué activa, y las opciones riesgosas avisan.
+- **Modelos en tu equipo.** En el engranaje, sección Modelo, "Buscar modelos locales" encuentra Ollama o LM Studio y usa su modelo con un clic: nada sale de tu equipo. Avisa si el modelo no sabe usar herramientas o si su contexto no alcanza, y dice cómo arreglarlo.
+- **Modo privado, con clics.** En el engranaje, sección Privacidad: tus datos personales se cambian por marcas antes de salir de tu equipo y vuelven a ser los reales aquí. Ves qué se esconde solo, agregas tus propios términos y tienes una vista previa de lo que recibe el modelo. Para esconder también tu IP, Colmena encuentra Tor si está corriendo y lo usa con un botón, o abre una terminal con el comando que lo instala. Verás 🛡️ junto al modelo, y 🛡️🧅 cuando la IP va escondida.
 - **Privada.** No envía reportes de uso ni usa servicios de terceros: tu código solo va al modelo que configuras.
 
 ## Para empezar
@@ -47,7 +49,7 @@ La interfaz está en español. Para usarla en inglés, agrega `"language": "en"`
 
 ## Conectores
 
-Los conectores se agregan desde la terminal con `colmena` y el comando `/conectores`, y la extensión los usa con la misma configuración. Los que piden iniciar sesión se autorizan una vez desde la terminal (`/mcp`), y la extensión reutiliza esa sesión.
+Los conectores se agregan, conectan y quitan desde el engranaje, sección Conectores, o en la terminal con `/conectores`. Los dos usan la misma configuración, y los que piden iniciar sesión abren el navegador una vez.
 
 ## Más información
 

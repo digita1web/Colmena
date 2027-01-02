@@ -74,7 +74,7 @@ Para compilar desde el código, ver [Desarrollo](#desarrollo).
 
 ## Qué la hace distinta
 
-**No da por terminado lo que no comprobó.** Cuando el agente edita código, no puede cerrar el turno hasta que las comprobaciones del proyecto pasen después de su último cambio; Colmena las detecta solas en `package.json`, pytest, ruff, cargo y go. Si el código cambió sin ninguna prueba, le pide una.
+**No da por terminado lo que no comprobó.** Cuando el agente edita código, no puede cerrar el turno hasta que las comprobaciones del proyecto pasen después de su último cambio; Colmena las detecta solas en `package.json`, pytest, ruff, cargo, go, Maven, Gradle, CMake, make y .NET. Si el código cambió sin ninguna prueba, le pide una.
 
 **Revisa la seguridad de cada cambio.** Busca claves escritas en el código, comandos de terminal armados con texto variable en seis lenguajes y dependencias con vulnerabilidades conocidas, y obliga al agente a corregirlos.
 
@@ -89,6 +89,10 @@ Para compilar desde el código, ver [Desarrollo](#desarrollo).
 **Hooks y subagentes a tu medida.** Los hooks corren comandos tuyos en momentos fijos, por ejemplo formatear cada archivo que el agente edita o frenar un comando peligroso antes de que corra. Los subagentes personalizados son revisores o exploradores con tus propias instrucciones y su modelo, en `.colmena/agents/`. Los dos usan el formato de Claude Code. Desde la 0.9.6.
 
 **Subagentes que editan, en paralelo.** Para un trabajo que se reparte en partes independientes, el agente le da cada parte a un subagente que la hace él mismo, con tus permisos, el aislamiento y las mismas revisiones de calidad. En segundo plano, cada uno trabaja en su propia copia del proyecto y Colmena junta los cambios al final; si dos tocaron las mismas líneas, no aplica nada y te avisa. Cuando un subagente necesita permiso, la pregunta te llega con su nombre. Desde la 0.9.8.
+
+**Modelos en tu equipo.** `colmena --local` (o el engranaje de VS Code) encuentra Ollama o LM Studio y usa su modelo: nada sale de tu equipo y no pagas por pedido. Colmena avisa si el modelo no sabe usar herramientas o si su contexto no alcanza para sus instrucciones, un problema que con Ollama pasa por defecto y nadie avisa. Desde la 0.9.9.
+
+**Modo privado.** Con `/privacidad`, antes de que un pedido salga de tu equipo Colmena cambia tus datos personales por marcas: tu usuario, tu carpeta, tu nombre, tus correos, tus claves y los términos que agregues. La respuesta vuelve con lo real antes de mostrarse o ejecutarse. Sirve igual con la API que con un modelo local, y no rompe la caché de DeepSeek. También puede esconder tu IP con Tor, configurado con clics desde el engranaje. Paso a paso en la [guía del modo privado](docs/guia-modo-privado.md). Desde la 0.9.9.
 
 **Ajustes en VS Code sin editar archivos.** El engranaje del panel abre una página con el modelo, los permisos, la calidad, el aislamiento, los conectores y más. Cada ajuste dice cuál es el valor recomendado y qué activa, y las opciones que bajan la protección muestran una advertencia. Desde la 0.9.8.
 
@@ -134,7 +138,7 @@ La guía completa está en [docs/mcp.md](docs/mcp.md).
 | `/conectores` | Agrega conectores: GitHub, Supabase, Cloudflare y más |
 | `/mcp` | Servidores MCP: estado, herramientas e inicio de sesión |
 | `/new`, `/resume`, `/fork` | Conversación nueva, retomar una anterior o copiar la actual |
-| `/undo` | Devuelve el código, la conversación o los dos a un punto anterior |
+| `/undo` | Devuelve el código, la conversación o los dos a un punto anterior (no deshace lo que cambiaron los comandos) |
 
 Escribe `/` dentro de Colmena para ver todos.
 

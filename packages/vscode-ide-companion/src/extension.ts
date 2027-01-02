@@ -657,6 +657,8 @@ export class ColmenaViewProvider implements vscode.WebviewViewProvider {
     usage: unknown | null;
     costUsd: number | null;
     startedAt: string | null;
+    privacy: boolean;
+    privacyProxy: boolean;
   } {
     const settings = this.resolveCurrentSettings();
     // Session cost and start time for the composer; missing usage data is not an error.
@@ -681,6 +683,8 @@ export class ColmenaViewProvider implements vscode.WebviewViewProvider {
       usage: session?.usage ?? null,
       costUsd,
       startedAt,
+      privacy: settings.privacy?.enabled === true,
+      privacyProxy: settings.privacy?.enabled === true && Boolean(settings.privacy?.proxy),
     };
   }
 
@@ -712,6 +716,14 @@ export class ColmenaViewProvider implements vscode.WebviewViewProvider {
         remove: (name) => this.sessionManager.removeMcpServer(name),
       },
       version: String(this.context.extension.packageJSON.version ?? ""),
+      openTerminal: (command, name) => {
+        // Typed in, not run: the user sees the command and runs it with their own password.
+        const terminal = vscode.window.createTerminal({ name: name ?? "Colmena: Tor" });
+        terminal.show();
+        terminal.sendText(command, false);
+      },
+      openExternal: (url) => void vscode.env.openExternal(vscode.Uri.parse(url)),
+      text: (key, params) => t(`settingsPage.${key}` as MessageKey, params),
     });
     return this.settingsController;
   }

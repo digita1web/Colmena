@@ -188,6 +188,239 @@
 [hidden] {
   display: none !important;
 }
+
+/* Layout: a heading per section, settings grouped in cards, switches for on and off. */
+.settings-nav button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 1px 6px;
+  border-radius: 4px;
+}
+.settings-nav button:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+.nav-icon {
+  opacity: 0.85;
+}
+.settings-nav button[aria-current="true"] .nav-icon {
+  opacity: 1;
+}
+.section-head {
+  margin: 8px 0 14px;
+}
+.section-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.35em;
+  font-weight: 600;
+  margin: 0 0 4px;
+}
+.section-head p {
+  margin: 0;
+  color: var(--vscode-descriptionForeground);
+  max-width: 60ch;
+}
+.card {
+  margin: 0 0 16px;
+  padding: 4px 16px;
+  border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border, rgba(128, 128, 128, 0.25)));
+  border-radius: 8px;
+  background: var(--vscode-sideBar-background, transparent);
+}
+.card-title {
+  margin: 10px 0 2px;
+  font-size: 0.8em;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--vscode-descriptionForeground);
+}
+.card > .settings-row:last-child,
+.card > .connector:last-child {
+  border-bottom: none;
+}
+.settings-row {
+  padding: 12px 0;
+}
+.settings-row label.title {
+  font-size: 1.02em;
+}
+.card .privacy-card {
+  border-left-width: 3px;
+  background: var(--vscode-editor-background, transparent);
+}
+.settings-foot {
+  margin: 8px 0 0;
+  font-size: 0.9em;
+  color: var(--vscode-descriptionForeground);
+}
+
+/* A switch beside its title: text on the left, the switch on the right, the rest below. */
+.settings-row.inline {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 16px;
+  align-items: center;
+}
+.settings-row.inline > label.title,
+.settings-row.inline > .help {
+  grid-column: 1;
+}
+.settings-row.inline > .control {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+.settings-row.inline > .recommend,
+.settings-row.inline > .risk,
+.settings-row.inline > .project-note {
+  grid-column: 1 / -1;
+}
+.risk code {
+  display: block;
+  margin-top: 4px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: var(--vscode-textCodeBlock-background);
+  color: var(--vscode-foreground);
+  user-select: all;
+  white-space: pre-wrap;
+}
+.control.actions {
+  padding: 12px 0;
+}
+
+/* Where the model comes from: three tiles. */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 8px 0 12px;
+}
+.tile {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  text-align: left;
+  padding: 12px;
+  border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border, rgba(128, 128, 128, 0.3)));
+  border-radius: 8px;
+  background: var(--vscode-editor-background, transparent);
+  color: var(--vscode-foreground);
+  font: inherit;
+  cursor: pointer;
+}
+.tile:hover {
+  border-color: var(--vscode-focusBorder);
+}
+.tile.active {
+  border: 2px solid var(--vscode-focusBorder);
+  padding: 11px;
+}
+/* Codicons, in the text color: the theme decides. */
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  line-height: 0;
+}
+.icon svg {
+  width: 16px;
+  height: 16px;
+}
+.tile-icon svg {
+  width: 24px;
+  height: 24px;
+}
+.tile-icon {
+  color: var(--vscode-textLink-foreground);
+}
+.tile.active .tile-icon {
+  color: var(--vscode-focusBorder);
+}
+.section-icon svg {
+  width: 20px;
+  height: 20px;
+}
+.section-icon {
+  color: var(--vscode-textLink-foreground);
+}
+.ok-line,
+.risk {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ok-line > .icon,
+.risk > .icon {
+  margin-top: 1px;
+}
+.ok-line > span:not(.icon),
+.risk > span:not(.icon) {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.risk > code {
+  flex-basis: 100%;
+}
+.error-line {
+  color: var(--vscode-errorForeground);
+}
+.info {
+  vertical-align: middle;
+}
+.info svg {
+  width: 14px;
+  height: 14px;
+}
+.tile-title {
+  font-weight: 600;
+}
+.tile-help {
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.92em;
+}
+
+/* On and off as a switch, as in most settings pages. */
+.settings-page input[type="checkbox"] {
+  appearance: none;
+  width: 34px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, var(--vscode-panel-border, rgba(128, 128, 128, 0.45)));
+  position: relative;
+  cursor: pointer;
+  flex: none;
+  margin: 0;
+}
+.settings-page input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--vscode-descriptionForeground);
+  transition: left 0.15s;
+}
+.settings-page input[type="checkbox"]:checked {
+  background: var(--vscode-button-background);
+  border-color: var(--vscode-button-background);
+}
+.settings-page input[type="checkbox"]:checked::after {
+  left: 18px;
+  background: var(--vscode-button-foreground);
+}
+.settings-page input[type="checkbox"]:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 2px;
+}
 @media (max-width: 420px) {
   .settings-body {
     flex-direction: column;
@@ -200,4 +433,54 @@
     min-width: 0;
     padding: 0;
   }
+  .settings-nav button {
+    flex: none;
+  }
+  .card {
+    padding: 4px 12px;
+  }
+}
+
+/* Privacy section */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--vscode-badge-background);
+  color: var(--vscode-badge-foreground);
+  font-family: var(--vscode-editor-font-family);
+  font-size: 0.9em;
+}
+.radios { display: flex; flex-wrap: wrap; gap: 14px; }
+.radio { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.privacy-card {
+  margin: 4px 0 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--vscode-panel-border);
+  border-left: 3px solid var(--vscode-focusBorder);
+  border-radius: 6px;
+  display: grid;
+  gap: 8px;
+}
+.ok-line { color: var(--vscode-testing-iconPassed, #3fb950); }
+.steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.steps code {
+  display: block;
+  margin-top: 4px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: var(--vscode-textCodeBlock-background);
+  user-select: all;
+}
+.preview-box { display: grid; gap: 6px; width: 100%; }
+.preview-box textarea { min-height: 54px; }
+.preview {
+  margin: 0;
+  padding: 8px;
+  min-height: 40px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  border-radius: 4px;
+  background: var(--vscode-textCodeBlock-background);
+  font-family: var(--vscode-editor-font-family);
 }

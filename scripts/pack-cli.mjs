@@ -52,6 +52,8 @@ export function prepareCliDist() {
       "gemini",
       "mcp",
       "subagents",
+      "privacy",
+      "tor",
       "vscode",
       "espanol",
       "spanish",

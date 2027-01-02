@@ -23,9 +23,13 @@ Colmena scans skills in the following order. If multiple skills resolve to the s
 | -------- | ------- | --------------------- | ------- |
 | 1        | Project | `./.colmena/skills/` | Native Colmena project skills |
 | 2        | Project | `./.agents/skills/`   | Project skills shared with other agent clients |
-| 3        | User    | `~/.colmena/skills/` | Native Colmena user skills |
-| 4        | User    | `~/.agents/skills/`   | User skills shared with other agent clients |
-| 5        | Global  | `built-in`            | Skills bundled with Colmena |
+| 3        | Project | `./.claude/skills/`   | Project skills written for Claude Code |
+| 4        | User    | `~/.colmena/skills/` | Native Colmena user skills |
+| 5        | User    | `~/.agents/skills/`   | User skills shared with other agent clients |
+| 6        | User    | `~/.claude/skills/`   | Your Claude Code skills |
+| 7        | Global  | `built-in`            | Skills bundled with Colmena |
+
+If you come from Claude Code, your skills work as they are, without moving them. When two skills share a name, the one higher in the table wins. Scripts shipped by the skills in your home folder can run inside the sandbox: those folders are visible read-only, while the rest of `~/.claude` and `~/.colmena` stays hidden, since credentials live there.
 
 Example structure:
 

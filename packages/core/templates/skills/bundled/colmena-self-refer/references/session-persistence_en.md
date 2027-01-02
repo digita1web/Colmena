@@ -63,7 +63,7 @@ Colmena stores code checkpoints in `file-history/.git`. This repository is only 
 - Before and after tool-based file mutations, Colmena records the relevant file state as needed.
 - `checkpointHash` on user messages links a conversation position to a code state.
 
-Checkpoints only cover files Colmena has tracked. Unrelated files are not arbitrarily rewritten by `/undo`.
+Checkpoints cover what the agent changed with its write and edit tools, also through a subagent that edits. They do not cover what the commands it ran changed, such as `sed -i`, `rm`, a formatter or a package install: `/undo` does not take that back, and git is the way to do it. Unrelated files are not rewritten by `/undo`.
 
 ## Session Lifecycle
 

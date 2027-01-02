@@ -168,6 +168,8 @@ import { findSecrets, maskSecrets, mergeFindings } from "./common/secret-scan";
 import { findShellInjection } from "./common/injection-scan";
 import { isReadOnlyCommand } from "./common/read-only-commands";
 import { WorkspaceGuard, isGuardableRoot, type GuardChange } from "./common/workspace-guard";
+import { appendJsonLine } from "./common/append-line";
+import { applyPrivacyNetwork, withPrivacy } from "./common/privacy";
 import {
   buildAutoReviewPrompt,
   changeSize,
@@ -175,6 +177,7 @@ import {
   reviewDiffSection,
   formatAutoReviewFeedback,
   isLargeChange,
+  linesToReviewAfterReview,
   reviewVerdict,
 } from "./common/auto-review";
 import {
@@ -620,6 +623,7 @@ export type SessionManagerOptions = {
     qualityGate?: ResolvedQualityGate;
     verificationGate?: ResolvedVerificationGate;
     sandbox?: ResolvedSandbox;
+    privacy?: { enabled: boolean; terms: string[] };
     qualityReport?: ResolvedQualityReport;
     subagents?: ResolvedSubagents;
     webSearchTool?: string;
@@ -717,6 +721,7 @@ export class SessionManager {
     qualityGate?: ResolvedQualityGate;
     verificationGate?: ResolvedVerificationGate;
     sandbox?: ResolvedSandbox;
+    privacy?: { enabled: boolean; terms: string[] };
     qualityReport?: ResolvedQualityReport;
     subagents?: ResolvedSubagents;
     webSearchTool?: string;
@@ -796,7 +801,14 @@ export class SessionManager {
 
   constructor(options: SessionManagerOptions) {
     this.projectRoot = options.projectRoot;
-    this.createOpenAIClient = options.createOpenAIClient;
+    // Privacy mode masks what each client sends; off, the factory's clients are used as they are.
+    this.createOpenAIClient = withPrivacy(options.createOpenAIClient, () => this.getResolvedSettings().privacy);
+    // The proxy goes in place before anything connects (MCP servers start right after this).
+    try {
+      applyPrivacyNetwork(options.getResolvedSettings().privacy);
+    } catch {
+      // Settings that cannot be read yet: the first request applies it.
+    }
     this.getResolvedSettings = options.getResolvedSettings;
     this.onAssistantMessage = options.onAssistantMessage;
     this.onUserMessage = options.onUserMessage;
@@ -945,7 +957,15 @@ export class SessionManager {
   /** Per task: changed lines per file, edits so far, the edit count at the last review, and outcomes. */
   private readonly reviewStates = new Map<
     string,
-    { lines: Map<string, number>; edits: number; reviewedAtEdit: number; autoDone: boolean; checksFailed: boolean }
+    {
+      lines: Map<string, number>;
+      edits: number;
+      /** The file of each edit, in order: what changed after a review is editLog.slice(reviewedAtEdit). */
+      editLog: string[];
+      reviewedAtEdit: number;
+      autoDone: boolean;
+      checksFailed: boolean;
+    }
   >();
   private readonly storageDir?: string;
   private readonly isSubagent: boolean;
@@ -1065,7 +1085,8 @@ export class SessionManager {
   } {
     const settings = this.getResolvedSettings();
     return {
-      enabled: settings.filesApiEnabled === true,
+      // Files go to DeepSeek as they are, outside the masking: never in privacy mode.
+      enabled: settings.filesApiEnabled === true && settings.privacy?.enabled !== true,
       maxRequestFilesBytes: settings.maxRequestFilesBytes ?? DEFAULT_MAX_REQUEST_FILES_BYTES,
       policy: {
         timeoutMs: settings.filesApiTimeoutMs ?? DEFAULT_FILES_API_TIMEOUT_MS,
@@ -1171,7 +1192,7 @@ export class SessionManager {
         const errorMessage = describeLlmError(error);
         if (sessionId) {
           this.onAssistantMessage(
-            this.buildAssistantMessage(sessionId, `Request failed: ${errorMessage}`, null),
+            this.buildAssistantMessage(sessionId, t("sessionNotice.requestFailed", { error: errorMessage }), null),
             false
           );
         }
@@ -1589,8 +1610,12 @@ ${agentInstructions}
         displayRoot: `${getProjectConfigDisplayDir(this.projectRoot)}/skills`,
       },
       { root: path.join(this.projectRoot, ".agents", "skills"), displayRoot: "./.agents/skills" },
+      // Claude Code's folders, read as they are, as custom agents already are: someone coming from
+      // Claude Code finds their skills without moving them. Colmena's own folders win on a name clash.
+      { root: path.join(this.projectRoot, ".claude", "skills"), displayRoot: "./.claude/skills" },
       { root: path.join(getUserConfigDir(homeDir), "skills"), displayRoot: `${USER_CONFIG_DISPLAY_DIR}/skills` },
       { root: path.join(homeDir, ".agents", "skills"), displayRoot: "~/.agents/skills" },
+      { root: path.join(homeDir, ".claude", "skills"), displayRoot: "~/.claude/skills" },
       { root: this.getBundledSkillsRoot(), displayRoot: "bundled:" },
     ];
   }
@@ -2016,7 +2041,11 @@ ${agentInstructions}
     void this.activateSession(sessionId).catch((error: unknown) => {
       if (!this.isAbortLikeError(error))
         this.onAssistantMessage(
-          this.buildAssistantMessage(sessionId, `Request failed: ${describeLlmError(error)}`, null),
+          this.buildAssistantMessage(
+            sessionId,
+            t("sessionNotice.requestFailed", { error: describeLlmError(error) }),
+            null
+          ),
           false
         );
     });
@@ -2083,6 +2112,7 @@ ${agentInstructions}
     this.reviewStates.set(sessionId, {
       lines: new Map(),
       edits: 0,
+      editLog: [],
       reviewedAtEdit: -1,
       autoDone: false,
       checksFailed: false,
@@ -2391,7 +2421,8 @@ ${agentInstructions}
       getRuntimeContext(
         this.projectRoot,
         promptToolOptions.model,
-        this.getResolvedSettings().permissions?.addWorkingDirs
+        this.getResolvedSettings().permissions?.addWorkingDirs,
+        { privacy: this.getResolvedSettings().privacy?.enabled === true }
       )
     );
     this.appendSessionMessage(sessionId, runtimeContextMessage);
@@ -2950,7 +2981,11 @@ ${agentInstructions}
       this.recordSessionFailure(sessionId, error, sessionController.signal);
       if (!this.isAbortLikeError(error) && !sessionController.signal.aborted)
         this.onAssistantMessage(
-          this.buildAssistantMessage(sessionId, `Request failed: ${describeLlmError(error)}`, null),
+          this.buildAssistantMessage(
+            sessionId,
+            t("sessionNotice.requestFailed", { error: describeLlmError(error) }),
+            null
+          ),
           false
         );
     } finally {
@@ -3084,7 +3119,7 @@ ${agentInstructions}
       while (needsCompaction() && compactAttempts < 2) {
         const attempt = compactAttempts++;
         if (attempt === 0) {
-          const notice = this.buildAssistantMessage(sessionId, "The conversation is getting long, compacting...", null);
+          const notice = this.buildAssistantMessage(sessionId, t("sessionNotice.compactingLong"), null);
           notice.meta = { asThinking: true };
           this.onAssistantMessage(notice, false);
         }
@@ -3100,7 +3135,7 @@ ${agentInstructions}
         measurement = this.measureRequest(sessionId, context.messages, model);
       }
       if (needsCompaction()) {
-        throw new Error("The conversation is too large to compact safely. Shorten the input or start a new session.");
+        throw new Error(t("sessionNotice.tooLarge"));
       }
       try {
         const response = await this.sendPreparedCompletion(
@@ -3158,7 +3193,7 @@ ${agentInstructions}
     await this.getRuntime(sessionId)
       .run(async () => {
         try {
-          this.onAssistantMessage(this.buildAssistantMessage(sessionId, "Compacting conversation...", null), false);
+          this.onAssistantMessage(this.buildAssistantMessage(sessionId, t("sessionNotice.compacting"), null), false);
           changed = await this.compactSessionOnce(sessionId, compactionSignal, 0);
           if (changed)
             this.onAssistantMessage(this.buildUserMessage(sessionId, { text: "Conversation compacted." }), false);
@@ -3585,12 +3620,12 @@ ${agentInstructions}
       updateTime: now,
     }));
 
-    const contentParts = ["Interrupted."];
+    const contentParts = [t("sessionNotice.interrupted")];
     if (killedPids.length > 0) {
-      contentParts.push(`Killed processes: ${killedPids.join(", ")}.`);
+      contentParts.push(t("sessionNotice.killed", { pids: killedPids.join(", ") }));
     }
     if (failedPids.length > 0) {
-      contentParts.push(`Failed to kill processes: ${failedPids.join(", ")}.`);
+      contentParts.push(t("sessionNotice.killFailed", { pids: failedPids.join(", ") }));
     }
 
     this.onAssistantMessage(this.buildUserMessage(sessionId, { text: contentParts.join(" ") }), false);
@@ -4130,8 +4165,13 @@ ${agentInstructions}
         signal,
         sandbox: this.sandboxPolicy(),
       });
-      if (result.status === "unavailable") this.qualityCheckerUnavailable = true;
-      else if (result.status === "failed") {
+      if (result.status === "unavailable") {
+        // Said once per run: the gate is on but cannot review anything, and the user must not take
+        // a change for reviewed when it was not. Colmena's own checks (keys, injection) still run.
+        if (!this.qualityCheckerUnavailable && !this.isSubagent)
+          this.showQualityNotice(sessionId, t("qualityGate.unavailable", { command: settings.command }), true);
+        this.qualityCheckerUnavailable = true;
+      } else if (result.status === "failed") {
         if (signal.aborted) return endCycle();
         this.showQualityNotice(sessionId, t("qualityGate.failed", { reason: result.reason }));
         if (evidence) evidence.staticReview.status = "failed";
@@ -4814,7 +4854,14 @@ ${agentInstructions}
     const settings = this.getResolvedSettings();
     const config = settings.subagents ?? DEFAULT_SUBAGENTS;
     if (!config.enabled || !config.autoReview.enabled) return false;
-    const size = changeSize(state.lines);
+    // After a review the agent asked for, only what changed since is reviewed, and not at all when
+    // that is only tests or a small change.
+    const lines =
+      state.reviewedAtEdit >= 0
+        ? linesToReviewAfterReview(state.lines, new Set(state.editLog.slice(state.reviewedAtEdit)), config.autoReview)
+        : state.lines;
+    if (!lines) return false;
+    const size = changeSize(lines);
     if (!isLargeChange(size, config.autoReview)) return false;
 
     state.autoDone = true;
@@ -4824,7 +4871,7 @@ ${agentInstructions}
     const result = await this.runSubagent(sessionId, {
       mode: "review",
       description: "automatic review",
-      prompt: buildAutoReviewPrompt(request, state.lines),
+      prompt: buildAutoReviewPrompt(request, lines),
     });
     if (!result.ok || !result.output) {
       this.showQualityNotice(sessionId, t("autoReview.failed", { reason: result.error ?? "no answer" }));
@@ -4862,7 +4909,10 @@ ${agentInstructions}
     if (!relativePath || /^\.\.(?:[\\/]|$)/.test(relativePath) || path.isAbsolute(relativePath)) return;
     evidence.files[relativePath.split(path.sep).join("/")] ??= { created: !fs.existsSync(absolutePath) };
     const reviewState = this.reviewStates.get(sessionId);
-    if (reviewState) reviewState.edits += 1;
+    if (reviewState) {
+      reviewState.edits += 1;
+      reviewState.editLog.push(relativePath.split(path.sep).join("/"));
+    }
   }
 
   private recordVerificationEvidence(
@@ -5184,14 +5234,14 @@ ${agentInstructions}
         this.getResolvedSettings().history
       );
     } catch {
-      this.addSessionSystemMessage(message.sessionId, "Could not save prompt history.", true);
+      this.addSessionSystemMessage(message.sessionId, t("sessionNotice.historySaveFailed"), true);
     }
   }
 
   private appendSessionMessage(sessionId: string, message: SessionMessage): void {
     this.ensureProjectDir();
     const messagePath = this.getSessionMessagesPath(sessionId);
-    fs.appendFileSync(messagePath, `${JSON.stringify(message)}\n`, { encoding: "utf8", mode: 0o600 });
+    appendJsonLine(messagePath, message);
   }
 
   private saveSessionMessages(sessionId: string, messages: SessionMessage[]): void {

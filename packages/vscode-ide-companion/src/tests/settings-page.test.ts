@@ -110,10 +110,13 @@ function setup(t: TestContext) {
       remove: (name) => (calls.push(`remove ${name}`), true),
     },
     version: "9.9.9",
+    openTerminal: (command) => void calls.push(`terminal:${command}`),
+    openExternal: (url) => void calls.push(`external:${url}`),
+    text: (key) => key,
   });
   const user = () => JSON.parse(fs.readFileSync(userFile, "utf8"));
   const last = () => posted[posted.length - 1] as { state: any; notice?: { text: string; error?: boolean } };
-  return { controller, user, last, calls, userFile };
+  return { controller, user, last, calls, userFile, posted };
 }
 
 test("the state lists the sections' values, and each change is saved at once to the user's settings", async (t) => {
@@ -264,8 +267,9 @@ test("the page draws the recommended badge, the explanation on hover and the war
   assert.deepEqual(JSON.parse(JSON.stringify(dom.posted)), [{ type: "settings", action: "load" }]);
 
   const show = (section: string) => {
+    // Each section button carries an icon and its name; its title is the name alone.
     const button = dom.byId.nav!.children.find(
-      (node) => node.textContent === t(`settingsPage.section_${section}` as MessageKey)
+      (node) => node.title === t(`settingsPage.section_${section}` as MessageKey)
     );
     button!.listeners.click![0]!({});
     return dom.text(dom.byId.content!);
@@ -283,4 +287,76 @@ test("the page draws the recommended badge, the explanation on hover and the war
   assert.match(sandbox, /Recommended: on/);
   const permissions = show("permissions");
   assert.match(permissions, new RegExp(t("settingsPage.scopehelp_write-out-cwd").slice(0, 25)));
+});
+
+test("privacy: a proxy is saved in its plain form, a bad one is refused, the preview masks, install and guide open", async (t) => {
+  const s = setup(t);
+  await s.controller.handle({ action: "privacyProxy", value: "socks5h://127.0.0.1:9050" });
+  assert.equal(s.user().privacy.proxy, "socks5://127.0.0.1:9050");
+  await s.controller.handle({ action: "privacyProxy", value: "127.0.0.1:9050" });
+  assert.equal(s.last().notice?.error, true, "a bad address is refused");
+  assert.equal(s.user().privacy.proxy, "socks5://127.0.0.1:9050", "the good one stays");
+
+  await s.controller.handle({ action: "privacyPreview", text: "Escríbeme a ana@cliente.co" });
+  const preview = s.posted.find((message) => message.type === "privacyPreview") as { masked: string } | undefined;
+  assert.ok(preview && !preview.masked.includes("ana@cliente.co") && preview.masked.includes("<EMAIL_ADDRESS_"));
+
+  await s.controller.handle({ action: "privacyInstallTor" });
+  assert.ok(
+    s.calls.some((call) => call.startsWith("terminal:") || call.startsWith("external:https://www.torproject.org"))
+  );
+  await s.controller.handle({ action: "privacyGuide" });
+  assert.ok(s.calls.some((call) => call.endsWith("docs/guia-modo-privado.md")));
+
+  await s.controller.handle({ action: "privacyDetect" });
+  const state = s.last().state;
+  assert.equal(state.privacy.tor.checked, true);
+  assert.ok(
+    Array.isArray(state.privacy.identity) && state.privacy.identity.length >= 1,
+    "what is hidden on its own is shown"
+  );
+});
+
+test("local models: found on request, used with one click, and only the two known sites open", async (t) => {
+  const s = setup(t);
+  await s.controller.handle({ action: "localDetect" });
+  const state = s.last().state;
+  assert.ok(Array.isArray(state.local.servers), "the search result is in the state");
+  await s.controller.handle({ action: "openUrl", url: "https://evil.example" });
+  await s.controller.handle({ action: "openUrl", url: "https://ollama.com/download" });
+  assert.deepEqual(
+    s.calls.filter((call) => call.startsWith("external:")),
+    ["external:https://ollama.com/download"]
+  );
+  const ollama = state.local.servers.find((server: { kind: string }) => server.kind === "ollama");
+  if (ollama?.models.length) {
+    await s.controller.handle({ action: "localUse", baseURL: ollama.baseURL, model: ollama.models[0].name });
+    assert.equal(s.user().env.BASE_URL, ollama.baseURL);
+    assert.equal(s.user().env.MODEL, ollama.models[0].name);
+  }
+});
+
+test("a stopped Ollama gets a start button: the command is typed in a terminal and the page updates when it answers", async (t) => {
+  const s = setup(t);
+  let running = false;
+  const ollama = { kind: "ollama", baseURL: "http://127.0.0.1:11434/v1", models: [] };
+  (s.controller as any).deps.local = {
+    detect: async () => (running ? [ollama] : []),
+    findOllama: () => ({ installed: true, service: true }),
+    pollMs: 5,
+  };
+  await s.controller.handle({ action: "localDetect" });
+  assert.deepEqual(s.last().state.local.ollama, { installed: true, running: false });
+  await s.controller.handle({ action: "localOllamaPower", value: "start" });
+  assert.ok(s.calls.includes("terminal:sudo systemctl start ollama"));
+  assert.equal(s.last().notice?.text, "localPowerSudo");
+  running = true;
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.deepEqual(s.last().state.local.ollama, { installed: true, running: true });
+  assert.equal(s.last().notice?.text, "localOllamaOn");
+  await s.controller.handle({ action: "localOllamaPower", value: "stop" });
+  assert.ok(s.calls.includes("terminal:sudo systemctl stop ollama"));
+  running = false;
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal(s.last().state.local.ollama.running, false);
 });

@@ -65,7 +65,7 @@ Colmena guarda los puntos de control en `file-history/.git`. Es un historial int
 - Antes y después de que una herramienta cambie un archivo, guarda su estado si hace falta.
 - El `checkpointHash` de tus mensajes une un punto de la conversación con un estado del código.
 
-Los puntos de control cubren solo los archivos que Colmena siguió. `/undo` no toca archivos que no tienen que ver.
+Los puntos de control cubren lo que el agente cambió con sus herramientas de escribir y editar, también a través de un subagente que edita. No cubren lo que cambiaron los comandos que corrió, como `sed -i`, `rm`, un formateador o una instalación de paquetes: `/undo` no deshace eso, y para volver atrás hay que usar git. `/undo` no toca archivos que no tienen que ver.
 
 ## La vida de una sesión
 

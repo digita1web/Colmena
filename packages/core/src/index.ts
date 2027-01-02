@@ -265,3 +265,29 @@ export {
   type SettingValue,
   type SettingsSection,
 } from "./settings-editor";
+export {
+  detectTorPort,
+  detectedIdentity,
+  previewPrivacy,
+  torInstall,
+  TOR_PORTS,
+  type TorInstall,
+} from "./common/privacy/setup";
+export { probeExitAddress, type ExitProbe } from "./common/doctor-api";
+export { parsePrivacyProxy } from "./common/network-dispatcher";
+export {
+  LOCAL_API_KEY,
+  MIN_LOCAL_CONTEXT,
+  contextFix,
+  detectLocalServers,
+  findOllama,
+  isLocalBaseUrl,
+  loadOllamaModel,
+  ollamaPowerCommand,
+  localModelProblems,
+  writeLocalConnection,
+  type LocalModel,
+  type LocalServer,
+  type LocalServerKind,
+  type OllamaInstall,
+} from "./common/local-models";

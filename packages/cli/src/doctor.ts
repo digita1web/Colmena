@@ -5,7 +5,8 @@ import { spawnCheckerSync } from "colmena-core/common/quality-gate-runner";
 import { hasProxyEnv } from "colmena-core/common/network-dispatcher";
 import os from "node:os";
 import { inspectSettings, type DiagnosticCheck } from "colmena-core/settings-diagnostics";
-import { probeModels, type ModelsProbe } from "colmena-core/common/doctor-api";
+import { probeExitAddress, probeModels, type ModelsProbe } from "colmena-core/common/doctor-api";
+import { applyPrivacyNetwork } from "colmena-core/common/privacy";
 import {
   DEFAULT_VERIFICATION_GATE,
   detectVerificationChecks,
@@ -93,7 +94,8 @@ function effectiveSettingsChecks(inspection: SettingsInspection): DiagnosticChec
 
 export async function inspectApi(
   inspection: SettingsInspection,
-  probe: typeof probeModels = probeModels
+  probe: typeof probeModels = probeModels,
+  exitProbe: typeof probeExitAddress = probeExitAddress
 ): Promise<DiagnosticCheck[]> {
   const { settings } = inspection;
   if (!settings) return [{ status: "SKIP", name: t("doctor.apiChecks"), detail: t("doctor.fixConfigFirst") }];
@@ -111,6 +113,34 @@ export async function inspectApi(
         ? t("doctor.proxyUsed", { vars: proxyVariables.join(", ") })
         : t("doctor.proxyIgnored", { vars: proxyVariables.join(", ") }),
     });
+  }
+  // Privacy mode: the probes below go through its proxy, as Colmena's requests do, or not at all.
+  const privacy = settings.privacy;
+  if (privacy?.enabled) {
+    const networkError = applyPrivacyNetwork(privacy);
+    if (networkError) {
+      checks.push({ status: "FAIL", name: t("doctor.privacyExitName"), detail: networkError });
+      return checks;
+    }
+    if (!privacy.proxy) {
+      checks.push({ status: "WARN", name: t("doctor.privacyExitName"), detail: t("doctor.privacyNoProxy") });
+    } else {
+      const exit = await exitProbe(privacy.proxy);
+      checks.push(
+        exit.outcome === "ok"
+          ? {
+              status: exit.tor ? "PASS" : "WARN",
+              name: t("doctor.privacyExitName"),
+              detail: t(exit.tor ? "doctor.privacyExitTor" : "doctor.privacyExitOther", { ip: exit.ip }),
+            }
+          : {
+              status: "FAIL",
+              name: t("doctor.privacyExitName"),
+              detail: t("doctor.privacyExitFailed", { reason: exit.detail }),
+            }
+      );
+      if (exit.outcome !== "ok") return checks;
+    }
   }
   const regularURL = settings.baseURL;
   const validURL = (baseURL: string) => {

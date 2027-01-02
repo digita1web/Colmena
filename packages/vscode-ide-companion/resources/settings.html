@@ -33,7 +33,7 @@
     <script nonce="{{nonce}}">
       const vscode = acquireVsCodeApi();
       const I18N = {{i18nJson}};
-      const SECTIONS = ["model", "permissions", "quality", "sandbox", "connectors", "general", "about"];
+      const SECTIONS = ["model", "permissions", "quality", "sandbox", "privacy", "connectors", "general", "about"];
       const saved = vscode.getState() || {};
       let section = SECTIONS.includes(saved.section) ? saved.section : "model";
       let query = "";
@@ -62,6 +62,30 @@
         for (const child of children || []) if (child) node.appendChild(child);
         return node;
       }
+      /** Codicons (Microsoft, CC BY 4.0; see NOTICE), drawn inline in the theme's text color. */
+      const ICON_PATHS = {"model":[["path",{"d":"M5.46524 9.82962C5.62134 9.94037 5.80806 9.99974 5.99946 9.99948C6.19151 10.0003 6.37897 9.94082 6.53546 9.82948C6.69223 9.71378 6.81095 9.55398 6.87646 9.37048L7.22346 8.30348C7.3077 8.05191 7.44906 7.82327 7.63646 7.63548C7.82305 7.44851 8.05078 7.30776 8.30146 7.22448L9.38746 6.87148C9.56665 6.80759 9.72173 6.68989 9.83146 6.53448C9.94145 6.37908 10.0005 6.19337 10.0005 6.00298C10.0005 5.81259 9.94145 5.62689 9.83146 5.47148C9.71293 5.30613 9.54426 5.18339 9.35046 5.12148L8.28146 4.77548C8.02989 4.69238 7.80123 4.55163 7.61371 4.36447C7.4262 4.1773 7.28503 3.9489 7.20146 3.69748L6.84846 2.61348C6.78519 2.43423 6.66777 2.27908 6.51246 2.16948C6.35557 2.06133 6.16951 2.00342 5.97896 2.00342C5.78841 2.00342 5.60235 2.06133 5.44546 2.16948C5.28572 2.28196 5.16594 2.44237 5.10346 2.62748L4.74846 3.71748C4.66476 3.96155 4.52691 4.18351 4.34524 4.36673C4.16358 4.54996 3.9428 4.6897 3.69946 4.77548L2.61546 5.12648C2.43437 5.19048 2.27775 5.30937 2.16743 5.4666C2.05712 5.62383 1.99859 5.81155 2.00003 6.00361C2.00146 6.19568 2.06277 6.38251 2.17541 6.53808C2.28806 6.69364 2.44643 6.81019 2.62846 6.87148L3.69546 7.21848C3.94767 7.30297 4.17673 7.44506 4.36446 7.63348C4.41519 7.6837 4.46262 7.73715 4.50646 7.79348C4.62481 7.94615 4.71614 8.11797 4.77646 8.30148L5.12846 9.38148C5.19143 9.56222 5.30914 9.71886 5.46524 9.82962ZM4.00746 6.26448L3.15246 5.99948L4.01646 5.71848C4.41071 5.58184 4.76826 5.35637 5.06146 5.05948C5.35281 4.76039 5.57294 4.39943 5.70546 4.00348L5.97046 3.14448L6.25046 4.00648C6.38349 4.40638 6.60809 4.76969 6.90636 5.06744C7.20463 5.36519 7.56833 5.58915 7.96846 5.72148L8.84846 5.99048L7.98746 6.27048C7.58707 6.40272 7.22321 6.62691 6.92505 6.92507C6.62689 7.22324 6.4027 7.58709 6.27046 7.98748L6.00546 8.84448L5.72646 7.98548C5.63026 7.69329 5.48483 7.41968 5.29646 7.17648C5.22699 7.08766 5.15254 7.00286 5.07346 6.92248C4.7738 6.62366 4.4089 6.39842 4.00746 6.26448ZM10.5344 13.8515C10.6703 13.9477 10.8328 13.9994 10.9994 13.9995C11.1642 13.998 11.3245 13.9456 11.4584 13.8495C11.5979 13.751 11.7029 13.611 11.7584 13.4495L12.0064 12.6875C12.0595 12.529 12.1485 12.385 12.2664 12.2665C12.3837 12.148 12.5277 12.0592 12.6864 12.0075L13.4584 11.7555C13.6161 11.701 13.7528 11.5985 13.8494 11.4625C13.9227 11.3595 13.9706 11.2405 13.9891 11.1154C14.0076 10.9903 13.9962 10.8626 13.9558 10.7428C13.9154 10.623 13.8472 10.5144 13.7567 10.4261C13.6662 10.3377 13.5561 10.272 13.4354 10.2345L12.6714 9.98548C12.5132 9.93291 12.3695 9.8443 12.2514 9.72663C12.1334 9.60896 12.0444 9.46547 11.9914 9.30748L11.7394 8.53348C11.685 8.37623 11.5825 8.24011 11.4464 8.14448C11.3443 8.07153 11.2266 8.02359 11.1026 8.00453C10.9787 7.98547 10.8519 7.99582 10.7327 8.03475C10.6135 8.07369 10.5051 8.1401 10.4163 8.22865C10.3274 8.31719 10.2607 8.42538 10.2214 8.54448L9.97435 9.30648C9.92207 9.46413 9.83452 9.60777 9.71835 9.72648C9.60382 9.84272 9.46428 9.9313 9.31035 9.98548L8.53435 10.2385C8.41689 10.2793 8.31057 10.347 8.22382 10.4361C8.13708 10.5252 8.0723 10.6333 8.03464 10.7518C7.99698 10.8704 7.98746 10.996 8.00686 11.1189C8.02625 11.2417 8.07401 11.3583 8.14635 11.4595C8.24456 11.5993 8.38462 11.7044 8.54635 11.7595L9.30935 12.0065C9.46821 12.0599 9.61262 12.1492 9.73135 12.2675C9.84958 12.3857 9.93801 12.5304 9.98935 12.6895L10.2424 13.4635C10.2971 13.6199 10.3992 13.7555 10.5344 13.8515ZM9.62035 11.0585L9.44235 10.9995L9.62635 10.9355C9.92811 10.8305 10.2018 10.6578 10.4264 10.4305C10.6528 10.2015 10.8238 9.92374 10.9264 9.61848L10.9844 9.44048L11.0434 9.62148C11.1453 9.92819 11.3175 10.2069 11.5461 10.4353C11.7748 10.6638 12.0536 10.8357 12.3604 10.9375L12.5554 11.0005L12.3754 11.0595C12.068 11.1617 11.7888 11.3344 11.5601 11.5637C11.3314 11.7931 11.1596 12.0728 11.0584 12.3805L10.9994 12.5615L10.9414 12.3805C10.84 12.0721 10.6676 11.7919 10.4382 11.5623C10.2088 11.3326 9.92863 11.1601 9.62035 11.0585Z"}]],"permissions":[["path",{"d":"M12 5C12 5.552 11.552 6 11 6C10.448 6 10 5.552 10 5C10 4.448 10.448 4 11 4C11.552 4 12 4.448 12 5ZM15 5.5C15 7.981 12.981 10 10.5 10H9.186L8.389 10.775C8.349 10.814 8.302 10.846 8.251 10.87L8.072 10.953C8.006 10.983 7.934 10.999 7.861 10.999H7V12.292C7 12.425 6.947 12.552 6.854 12.646L6.647 12.853C6.553 12.947 6.426 12.999 6.293 12.999H5V14.292C5 14.424 4.947 14.551 4.854 14.645L4.648 14.852C4.554 14.946 4.426 14.999 4.294 14.999H2C1.448 14.997 1 14.548 1 13.998V12.405C1 12.142 1.106 11.884 1.293 11.698L6.19 6.801C6.064 6.381 6 5.945 6 5.5C6 3.019 8.019 1 10.5 1C12.981 1 15 3.019 15 5.5ZM14 5.5C14 3.57 12.43 2 10.5 2C8.57 2 7 3.57 7 5.5C7 5.933 7.078 6.355 7.231 6.755C7.301 6.94 7.257 7.148 7.118 7.288L2 12.406V13.999H4V12.5C4 12.224 4.224 12 4.5 12H6V10.5C6 10.224 6.224 10 6.5 10H7.752L8.634 9.142C8.728 9.051 8.853 9 8.983 9H10.501C12.431 9 14.001 7.43 14.001 5.5H14Z"}]],"quality":[["path",{"d":"M12.354 3.646C12.159 3.451 11.842 3.451 11.647 3.646L6.70798 8.585L7.41498 9.292L12.354 4.353C12.549 4.158 12.549 3.841 12.354 3.646ZM1.85398 8.146C1.65898 7.951 1.34198 7.951 1.14698 8.146C0.951982 8.341 0.951982 8.658 1.14698 8.853L4.14698 11.853C4.24498 11.951 4.37298 11.999 4.50098 11.999C4.62898 11.999 4.75698 11.95 4.85498 11.853L5.20898 11.499L4.50198 10.792L1.85598 8.146H1.85398ZM7.49998 12C7.37198 12 7.24398 11.951 7.14598 11.854L4.14598 8.854C3.95098 8.659 3.95098 8.342 4.14598 8.147C4.34098 7.952 4.65798 7.952 4.85298 8.147L7.49898 10.793L14.645 3.647C14.84 3.452 15.157 3.452 15.352 3.647C15.547 3.842 15.547 4.159 15.352 4.354L7.85198 11.854C7.75398 11.952 7.62598 12 7.49798 12H7.49998Z"}]],"sandbox":[["path",{"d":"M9.25 7.25C9.25 7.76258 8.94148 8.2031 8.5 8.39599V9.50358C8.5 9.77973 8.27614 10.0036 8 10.0036C7.72386 10.0036 7.5 9.77973 7.5 9.50358V8.39599C7.05852 8.2031 6.75 7.76258 6.75 7.25C6.75 6.55964 7.30964 6 8 6C8.69036 6 9.25 6.55964 9.25 7.25ZM7.14309 2.04175C6.78097 2.2883 6.21583 2.61563 5.42482 2.91681C4.6399 3.21566 3.90375 3.36204 3.36353 3.43333C3.09405 3.46889 2.87509 3.48554 2.72547 3.49331C2.6507 3.49719 2.5934 3.49885 2.55593 3.49954L2.50489 3.50003C2.37157 3.49872 2.24323 3.55072 2.14842 3.64449C2.05344 3.73841 2 3.86643 2 4V6.75508C2 9.40779 3.4013 11.8632 5.68525 13.2124L7.74707 14.4305C7.90399 14.5232 8.09891 14.5232 8.2558 14.4304L10.3162 13.2126C12.5993 11.8632 14 9.40823 14 6.7561V4C14 3.86598 13.9462 3.73757 13.8507 3.64358C13.7552 3.54964 13.626 3.49794 13.4921 3.50007L13.4421 3.49981C13.4048 3.49928 13.3478 3.49787 13.2735 3.49426C13.1246 3.48705 12.9066 3.47109 12.6384 3.43602C12.1006 3.36573 11.3679 3.21959 10.5869 2.91771C9.79733 2.61248 9.22913 2.28442 8.86335 2.03774C8.68039 1.91435 8.54795 1.81124 8.46371 1.74141C8.4256 1.70981 8.38768 1.6777 8.35191 1.64343C8.2576 1.55073 8.13037 1.49913 7.99807 1.50001C7.86585 1.50089 7.73916 1.55434 7.64611 1.64819L7.53744 1.74536C7.45475 1.81517 7.32423 1.91842 7.14309 2.04175ZM3 6.75508V4.47725C3.14066 4.46608 3.30705 4.44945 3.49436 4.42473C4.09055 4.34605 4.90577 4.18447 5.78065 3.85136C6.64943 3.52057 7.28362 3.15585 7.70588 2.86835C7.82102 2.78996 7.92034 2.71735 8.00434 2.65277C8.08878 2.71677 8.18861 2.78886 8.30421 2.86682C8.72757 3.15233 9.362 3.51631 10.2264 3.85045C11.0994 4.18794 11.9134 4.34976 12.5088 4.42759C12.6947 4.45189 12.86 4.46809 13 4.47888V6.7561C13 9.05461 11.7861 11.1822 9.80736 12.3518L8.00133 13.4192L6.19388 12.3515C4.21446 11.1821 3 9.0541 3 6.75508Z"}]],"privacy":[["path",{"d":"M8 9C8.55228 9 9 9.44771 9 10C9 10.5523 8.55228 11 8 11C7.44772 11 7 10.5523 7 10C7 9.44771 7.44772 9 8 9Z"}],["path",{"fill-rule":"evenodd","clip-rule":"evenodd","d":"M8 1C9.654 1 11 2.346 11 4V6H12C13.103 6 14 6.897 14 8V13C14 14.103 13.103 15 12 15H4C2.897 15 2 14.103 2 13V8C2 6.897 2.897 6 4 6H5V4C5 2.346 6.346 1 8 1ZM4 7C3.449 7 3 7.449 3 8V13C3 13.551 3.449 14 4 14H12C12.551 14 13 13.551 13 13V8C13 7.449 12.551 7 12 7H4ZM8 2C6.897 2 6 2.897 6 4V6H10V4C10 2.897 9.103 2 8 2Z"}]],"connectors":[["path",{"d":"M10.723 4H10V1.5C10 1.224 9.776 1 9.5 1C9.224 1 9 1.224 9 1.5V4H7V1.5C7 1.224 6.776 1 6.5 1C6.224 1 6 1.224 6 1.5V4H5.277C4.573 4 4 4.573 4 5.278V8C4 10.036 5.529 11.722 7.5 11.969V14.5C7.5 14.776 7.724 15 8 15C8.276 15 8.5 14.776 8.5 14.5V11.969C10.471 11.722 12 10.037 12 8V5.278C12 4.573 11.427 4 10.723 4ZM11 8C11 9.654 9.654 11 8 11C6.346 11 5 9.654 5 8V5.278C5 5.125 5.124 5 5.277 5H10.722C10.875 5 10.999 5.125 10.999 5.278V8H11Z"}]],"general":[["path",{"d":"M12 9C10.3425 9 9.00002 10.3425 9.00002 12C9.00002 13.6575 10.3425 15 12 15C13.6575 15 15 13.6575 15 12C15 10.3425 13.6575 9 12 9ZM12 13.5C11.172 13.5 10.5 12.828 10.5 12C10.5 11.172 11.172 10.5 12 10.5C12.828 10.5 13.5 11.172 13.5 12C13.5 12.828 12.828 13.5 12 13.5ZM21.8475 14.5725L19.9185 12.942C19.8675 12.8985 19.8195 12.8505 19.776 12.7995C19.332 12.279 19.3965 11.5005 19.9185 11.058L21.8475 9.4275C22.0395 9.2655 22.113 9.0045 22.0365 8.766C21.579 7.3545 20.823 6.06 19.8285 4.962C19.7085 4.83 19.5405 4.758 19.368 4.758C19.2975 4.758 19.227 4.77 19.1595 4.794L16.779 5.6415C16.716 5.664 16.65 5.682 16.584 5.694C16.509 5.7075 16.434 5.715 16.3605 5.715C15.7725 5.715 15.2505 5.298 15.141 4.701L14.6865 2.223C14.6415 1.977 14.451 1.782 14.205 1.7295C13.485 1.5765 12.7485 1.5 12.0015 1.5C11.2545 1.5 10.5165 1.578 9.79652 1.7295C9.55052 1.782 9.36002 1.977 9.31502 2.223L8.86202 4.701C8.85002 4.767 8.83202 4.8315 8.80952 4.8945C8.62802 5.4 8.15102 5.715 7.64102 5.715C7.50302 5.715 7.36202 5.691 7.22402 5.643L4.84352 4.7955C4.77602 4.7715 4.70402 4.7595 4.63502 4.7595C4.46252 4.7595 4.29452 4.8315 4.17452 4.9635C3.17852 6.0615 2.42402 7.356 1.96502 8.7675C1.88702 9.006 1.96202 9.267 2.15402 9.429L4.08302 11.0595C4.13402 11.103 4.18202 11.151 4.22552 11.202C4.66952 11.7225 4.60502 12.501 4.08302 12.9435L2.15402 14.574C1.96202 14.736 1.88852 14.997 1.96502 15.2355C2.42252 16.647 3.17852 17.9415 4.17452 19.0395C4.29452 19.1715 4.46252 19.2435 4.63502 19.2435C4.70552 19.2435 4.77602 19.2315 4.84352 19.2075L7.22402 18.36C7.28702 18.3375 7.35302 18.3195 7.41902 18.3075C7.49402 18.294 7.56902 18.288 7.64252 18.288C8.23052 18.288 8.75252 18.705 8.86202 19.302L9.31502 21.78C9.36002 22.026 9.55052 22.221 9.79652 22.2735C10.5165 22.4265 11.2545 22.503 12.0015 22.503C12.7485 22.503 13.4865 22.425 14.205 22.2735C14.451 22.221 14.6415 22.026 14.6865 21.78L15.141 19.302C15.153 19.236 15.171 19.1715 15.1935 19.1085C15.375 18.603 15.852 18.288 16.362 18.288C16.5 18.288 16.641 18.312 16.779 18.36L19.158 19.2075C19.227 19.2315 19.2975 19.2435 19.3665 19.2435C19.539 19.2435 19.707 19.1715 19.827 19.0395C20.823 17.9415 21.5775 16.647 22.035 15.2355C22.113 14.997 22.038 14.736 21.846 14.574L21.8475 14.5725ZM19.092 17.589L17.2815 16.944C16.9845 16.839 16.6755 16.785 16.362 16.785C15.2085 16.785 14.1705 17.514 13.782 18.5985C13.731 18.738 13.6935 18.882 13.6665 19.029L13.3215 20.9055C12.8865 20.9685 12.444 21 12.0015 21C11.559 21 11.1165 20.9685 10.68 20.904L10.3365 19.0275C10.098 17.727 8.96552 16.7835 7.64252 16.7835C7.48052 16.7835 7.31552 16.7985 7.14902 16.8285C7.00352 16.8555 6.86102 16.893 6.72002 16.9425L4.90952 17.5875C4.35752 16.896 3.91652 16.1385 3.59102 15.321L5.05202 14.0865C5.61152 13.614 5.95202 12.951 6.01202 12.222C6.07202 11.493 5.84252 10.785 5.36702 10.227C5.27102 10.1145 5.16452 10.008 5.05202 9.912L3.59102 8.6775C3.91652 7.86 4.35752 7.101 4.90952 6.411L6.72002 7.056C7.01702 7.161 7.32602 7.215 7.64102 7.215C8.79452 7.215 9.83252 6.486 10.221 5.4015C10.272 5.2605 10.3095 5.1165 10.3365 4.971L10.68 3.0945C11.1165 3.0315 11.559 2.9985 12.0015 2.9985C12.444 2.9985 12.8865 3.03 13.3215 3.093L13.665 4.9695C13.9035 6.27 15.036 7.2135 16.359 7.2135C16.521 7.2135 16.686 7.1985 16.851 7.1685C16.9965 7.1415 17.1405 7.104 17.2815 7.0545L19.092 6.4095C19.644 7.0995 20.085 7.8585 20.4105 8.676L18.951 9.9105C18.3915 10.383 18.0495 11.046 17.991 11.775C17.931 12.504 18.1605 13.2135 18.636 13.77C18.7335 13.884 18.8385 13.989 18.9525 14.085L20.4135 15.3195C20.088 16.137 19.647 16.896 19.095 17.586L19.092 17.589Z"}]],"about":[["path",{"d":"M8.49902 7.49998C8.49902 7.22384 8.27517 6.99998 7.99902 6.99998C7.72288 6.99998 7.49902 7.22384 7.49902 7.49998V10.5C7.49902 10.7761 7.72288 11 7.99902 11C8.27517 11 8.49902 10.7761 8.49902 10.5V7.49998ZM8.74807 5.50001C8.74807 5.91369 8.41271 6.24905 7.99903 6.24905C7.58535 6.24905 7.25 5.91369 7.25 5.50001C7.25 5.08633 7.58535 4.75098 7.99903 4.75098C8.41271 4.75098 8.74807 5.08633 8.74807 5.50001ZM8 1C4.13401 1 1 4.13401 1 8C1 11.866 4.13401 15 8 15C11.866 15 15 11.866 15 8C15 4.13401 11.866 1 8 1ZM2 8C2 4.68629 4.68629 2 8 2C11.3137 2 14 4.68629 14 8C14 11.3137 11.3137 14 8 14C4.68629 14 2 11.3137 2 8Z"}]],"deepseek":[["path",{"d":"M8 4C6.34315 4 5 5.34315 5 7C5 7.27614 4.77614 7.5 4.5 7.5H4.25C3.00736 7.5 2 8.50736 2 9.75C2 10.9926 3.00736 12 4.25 12H11.75C12.9926 12 14 10.9926 14 9.75C14 8.50736 12.9926 7.5 11.75 7.5H11.5C11.2239 7.5 11 7.27614 11 7C11 5.34315 9.65685 4 8 4ZM4.03004 6.50733C4.27283 4.53062 5.95767 3 8 3C10.0423 3 11.7272 4.53063 11.97 6.50733C13.6623 6.62043 15 8.029 15 9.75C15 11.5449 13.5449 13 11.75 13H4.25C2.45507 13 1 11.5449 1 9.75C1 8.029 2.33769 6.62043 4.03004 6.50733Z"}]],"openrouter":[["path",{"d":"M8 1C4.141 1 1 4.141 1 8C1 11.859 4.141 15 8 15C11.859 15 15 11.859 15 8C15 4.141 11.859 1 8 1ZM8 14C7.422 14 6.686 12.906 6.288 11H9.713C9.315 12.906 8.579 14 8.001 14H8ZM6.121 10C6.044 9.392 6 8.723 6 8C6 7.277 6.044 6.608 6.121 6H9.878C9.955 6.608 9.999 7.277 9.999 8C9.999 8.723 9.955 9.392 9.878 10H6.121ZM2 8C2 7.299 2.121 6.626 2.343 6H5.121C5.041 6.656 5 7.332 5 8C5 8.668 5.041 9.344 5.121 10H2.343C2.121 9.374 2 8.701 2 8ZM8 2C8.578 2 9.314 3.094 9.712 5H6.287C6.685 3.094 7.422 2 8 2ZM10.879 6H13.657C13.879 6.626 14 7.299 14 8C14 8.701 13.879 9.374 13.657 10H10.879C10.959 9.344 11 8.668 11 8C11 7.332 10.959 6.656 10.879 6ZM13.195 5H10.722C10.516 3.938 10.199 2.98 9.775 2.268C11.228 2.719 12.446 3.707 13.195 5ZM6.226 2.268C5.802 2.98 5.484 3.938 5.279 5H2.806C3.556 3.707 4.774 2.718 6.226 2.268ZM2.805 11H5.278C5.484 12.062 5.801 13.02 6.225 13.732C4.772 13.281 3.554 12.293 2.805 11ZM9.774 13.732C10.198 13.02 10.516 12.062 10.721 11H13.194C12.444 12.293 11.226 13.282 9.774 13.732Z"}]],"local":[["path",{"d":"M12 11.5C12 11.5989 11.9707 11.6956 11.9157 11.7778C11.8608 11.86 11.7827 11.9241 11.6913 11.9619C11.6 11.9998 11.4994 12.0097 11.4025 11.9904C11.3055 11.9711 11.2164 11.9235 11.1464 11.8536C11.0765 11.7836 11.0289 11.6945 11.0096 11.5975C10.9903 11.5006 11.0002 11.4 11.0381 11.3087C11.0759 11.2173 11.14 11.1392 11.2222 11.0843C11.3044 11.0293 11.4011 11 11.5 11C11.6326 11 11.7598 11.0527 11.8536 11.1464C11.9473 11.2402 12 11.3674 12 11.5ZM11.5 8C11.5989 8 11.6956 7.97068 11.7778 7.91573C11.86 7.86079 11.9241 7.7827 11.9619 7.69134C11.9998 7.59998 12.0097 7.49945 11.9904 7.40245C11.9711 7.30546 11.9235 7.21637 11.8536 7.14645C11.7836 7.07652 11.6945 7.0289 11.5975 7.00961C11.5006 6.99031 11.4 7.00022 11.3087 7.03806C11.2173 7.0759 11.1392 7.13999 11.0843 7.22221C11.0293 7.30444 11 7.40111 11 7.5C11 7.63261 11.0527 7.75979 11.1464 7.85355C11.2402 7.94732 11.3674 8 11.5 8ZM14 4.5C13.999 4.87026 13.86 5.22685 13.61 5.5C13.86 5.77315 13.999 6.12974 14 6.5V8.5C13.999 8.87026 13.86 9.22685 13.61 9.5C13.86 9.77315 13.999 10.1297 14 10.5V12.5C14 12.8978 13.842 13.2794 13.5607 13.5607C13.2794 13.842 12.8978 14 12.5 14H3.5C3.10218 14 2.72064 13.842 2.43934 13.5607C2.15804 13.2794 2 12.8978 2 12.5V10.5C2.00097 10.1297 2.14003 9.77315 2.39 9.5C2.14003 9.22685 2.00097 8.87026 2 8.5V6.5C2.00097 6.12974 2.14003 5.77315 2.39 5.5C2.14003 5.22685 2.00097 4.87026 2 4.5V2.5C2 2.10218 2.15804 1.72064 2.43934 1.43934C2.72064 1.15804 3.10218 1 3.5 1H12.5C12.8978 1 13.2794 1.15804 13.5607 1.43934C13.842 1.72064 14 2.10218 14 2.5V4.5ZM3 4.5C3 4.63261 3.05268 4.75979 3.14645 4.85355C3.24021 4.94732 3.36739 5 3.5 5H12.5C12.6326 5 12.7598 4.94732 12.8536 4.85355C12.9473 4.75979 13 4.63261 13 4.5V2.5C13 2.36739 12.9473 2.24021 12.8536 2.14645C12.7598 2.05268 12.6326 2 12.5 2H3.5C3.36739 2 3.24021 2.05268 3.14645 2.14645C3.05268 2.24021 3 2.36739 3 2.5V4.5ZM12.5 6H3.5C3.36739 6 3.24021 6.05268 3.14645 6.14645C3.05268 6.24021 3 6.36739 3 6.5V8.5C3 8.63261 3.05268 8.75979 3.14645 8.85355C3.24021 8.94732 3.36739 9 3.5 9H12.5C12.6326 9 12.7598 8.94732 12.8536 8.85355C12.9473 8.75979 13 8.63261 13 8.5V6.5C13 6.36739 12.9473 6.24021 12.8536 6.14645C12.7598 6.05268 12.6326 6 12.5 6ZM13 10.5C13 10.3674 12.9473 10.2402 12.8536 10.1464C12.7598 10.0527 12.6326 10 12.5 10H3.5C3.36739 10 3.24021 10.0527 3.14645 10.1464C3.05268 10.2402 3 10.3674 3 10.5V12.5C3 12.6326 3.05268 12.7598 3.14645 12.8536C3.24021 12.9473 3.36739 13 3.5 13H12.5C12.6326 13 12.7598 12.9473 12.8536 12.8536C12.9473 12.7598 13 12.6326 13 12.5V10.5ZM11.5 4C11.5989 4 11.6956 3.97068 11.7778 3.91573C11.86 3.86079 11.9241 3.7827 11.9619 3.69134C11.9998 3.59998 12.0097 3.49945 11.9904 3.40245C11.9711 3.30546 11.9235 3.21637 11.8536 3.14645C11.7836 3.07652 11.6945 3.0289 11.5975 3.00961C11.5006 2.99031 11.4 3.00022 11.3087 3.03806C11.2173 3.0759 11.1392 3.13999 11.0843 3.22221C11.0293 3.30444 11 3.40111 11 3.5C11 3.63261 11.0527 3.75979 11.1464 3.85355C11.2402 3.94732 11.3674 4 11.5 4Z"}]],"ok":[["path",{"d":"M8 1C4.14 1 1 4.14 1 8C1 11.86 4.14 15 8 15C11.86 15 15 11.86 15 8C15 4.14 11.86 1 8 1ZM11.354 6.354L7.354 10.354C7.256 10.452 7.128 10.5 7 10.5C6.872 10.5 6.744 10.451 6.646 10.354L4.646 8.354C4.451 8.159 4.451 7.842 4.646 7.647C4.841 7.452 5.158 7.452 5.353 7.647L6.999 9.293L10.645 5.647C10.84 5.452 11.157 5.452 11.352 5.647C11.547 5.842 11.547 6.159 11.352 6.354H11.354Z"}]],"error":[["path",{"d":"M8 1C4.14 1 1 4.14 1 8C1 11.86 4.14 15 8 15C11.86 15 15 11.86 15 8C15 4.14 11.86 1 8 1ZM8 14C4.691 14 2 11.309 2 8C2 4.691 4.691 2 8 2C11.309 2 14 4.691 14 8C14 11.309 11.309 14 8 14ZM10.854 5.854L8.708 8L10.854 10.146C11.049 10.341 11.049 10.658 10.854 10.853C10.756 10.951 10.628 10.999 10.5 10.999C10.372 10.999 10.244 10.95 10.146 10.853L8 8.707L5.854 10.853C5.756 10.951 5.628 10.999 5.5 10.999C5.372 10.999 5.244 10.95 5.146 10.853C4.951 10.658 4.951 10.341 5.146 10.146L7.292 8L5.146 5.854C4.951 5.659 4.951 5.342 5.146 5.147C5.341 4.952 5.658 4.952 5.853 5.147L7.999 7.293L10.145 5.147C10.34 4.952 10.657 4.952 10.852 5.147C11.047 5.342 11.047 5.659 10.852 5.854H10.854Z"}]],"warning":[["path",{"d":"M14.831 11.965L9.206 1.714C8.965 1.274 8.503 1 8 1C7.497 1 7.035 1.274 6.794 1.714L1.169 11.965C1.059 12.167 1 12.395 1 12.625C1 13.383 1.617 14 2.375 14H13.625C14.383 14 15 13.383 15 12.625C15 12.395 14.941 12.167 14.831 11.965ZM13.625 13H2.375C2.168 13 2 12.832 2 12.625C2 12.561 2.016 12.5 2.046 12.445L7.671 2.195C7.736 2.075 7.863 2 8 2C8.137 2 8.264 2.075 8.329 2.195L13.954 12.445C13.984 12.501 14 12.561 14 12.625C14 12.832 13.832 13 13.625 13ZM8.75 11.25C8.75 11.664 8.414 12 8 12C7.586 12 7.25 11.664 7.25 11.25C7.25 10.836 7.586 10.5 8 10.5C8.414 10.5 8.75 10.836 8.75 11.25ZM7.5 9V5.5C7.5 5.224 7.724 5 8 5C8.276 5 8.5 5.224 8.5 5.5V9C8.5 9.276 8.276 9.5 8 9.5C7.724 9.5 7.5 9.276 7.5 9Z"}]]};
+      /** Built element by element: nothing here is parsed as HTML. */
+      function icon(name, cls) {
+        const node = el("span", { class: "icon" + (cls ? " " + cls : ""), "aria-hidden": "true" });
+        const ns = "http://www.w3.org/2000/svg";
+        if (!document.createElementNS) return node;
+        const svg = document.createElementNS(ns, "svg");
+        svg.setAttribute("viewBox", "0 0 16 16");
+        svg.setAttribute("width", "16");
+        svg.setAttribute("height", "16");
+        svg.setAttribute("fill", "currentColor");
+        for (const [tag, attrs] of ICON_PATHS[name] || []) {
+          const part = document.createElementNS(ns, tag);
+          for (const [key, value] of Object.entries(attrs)) part.setAttribute(key, value);
+          svg.appendChild(part);
+        }
+        node.appendChild(svg);
+        return node;
+      }
+      /** A status line: an icon and its text (ok, warning or error). */
+      function line(kind, text, tag) {
+        return el(tag || "div", { class: kind === "ok" ? "ok-line" : kind === "error" ? "risk error-line" : "risk" }, [icon(kind), el("span", { text })]);
+      }
       function select(options, current, onChange, label, recommended) {
         const node = el("select", { "aria-label": label, onchange: (event) => onChange(event.target.value) });
         for (const [value, text] of options) {
@@ -86,7 +110,11 @@
       function row(title, help, control, options) {
         const opts = options || {};
         const label = el("label", { class: "title", text: title, title: opts.tip || undefined });
-        if (opts.tip) label.appendChild(el("span", { class: "info", text: "ⓘ", title: opts.tip, tabindex: "0", role: "note", "aria-label": S("info") + ": " + opts.tip }));
+        if (opts.tip) {
+          const info = el("span", { class: "info", title: opts.tip, tabindex: "0", role: "note", "aria-label": S("info") + ": " + opts.tip });
+          info.appendChild(icon("about"));
+          label.appendChild(info);
+        }
         const children = [label];
         if (help) children.push(el("div", { class: "help", text: help }));
         const controls = [control];
@@ -104,9 +132,11 @@
               ])
             );
         }
-        if (opts.risk) children.push(el("div", { class: "risk", text: "⚠ " + opts.risk }));
+        if (opts.risk) children.push(line("warning", opts.risk));
         if (opts.source === "project") children.push(el("div", { class: "project-note", text: S("fromProject") }));
-        const node = el("div", { class: "settings-row" }, children);
+        // On and off sit to the right of the title, as in most settings pages.
+        const inline = control && control.tagName === "INPUT" && control.type === "checkbox";
+        const node = el("div", { class: "settings-row" + (inline ? " inline" : "") }, children);
         node.dataset.search = [title, help || "", opts.tip || "", opts.keywords || ""].join(" ").toLowerCase();
         return node;
       }
@@ -144,7 +174,13 @@
           control = el("textarea", { "aria-label": title, onchange: (event) => set(event.target.value) });
           control.value = Array.isArray(item.value) ? item.value.join("\n") : "";
         } else {
-          control = el("input", { type: "text", "aria-label": title, onchange: (event) => set(event.target.value) });
+          control = el("input", {
+            type: "text",
+            "aria-label": title,
+            // A subagent's model left empty is the one Colmena picks: say so instead of showing a blank box.
+            placeholder: /Model$/.test(id) ? S("autoModel") : undefined,
+            onchange: (event) => set(event.target.value),
+          });
           control.value = typeof item.value === "string" ? item.value : "";
         }
         const hasRecommendation = item.recommended !== undefined && item.recommended !== null;
@@ -158,7 +194,7 @@
         const same = JSON.stringify(item.value) === JSON.stringify(item.recommended);
         return row(title, help, control, {
           source: item.source,
-          onReset: item.source === "user" && !hasRecommendation ? () => set(null) : undefined,
+          onReset: item.source === "user" && !hasRecommendation && item.kind !== "boolean" ? () => set(null) : undefined,
           keywords: id,
           tip: tip("tip_" + id),
           recommendedLabel,
@@ -171,17 +207,22 @@
 
       function modelSection() {
         const model = state.model;
-        const rows = [
-          row(
-            S("provider"),
-            "",
-            el("div", { class: "control" }, [
-              el("span", { text: model.openRouter ? S("providerOpenRouter") : S("providerDeepseek") }),
-              el("button", { type: "button", class: "action", text: S("providerButton"), onclick: () => send("provider") }),
-            ]),
-            { keywords: "api key clave deepseek openrouter" }
-          ),
-        ];
+        // Where the model comes from, as three tiles: the one in use is marked.
+        const current = model.local ? "local" : model.openRouter ? "openrouter" : "deepseek";
+        const tile = (id, onclick) =>
+          el("button", { type: "button", class: "tile" + (current === id ? " active" : ""), "aria-pressed": current === id ? "true" : "false", onclick }, [
+            icon(id, "tile-icon"),
+            el("span", { class: "tile-title", text: S("tile_" + id) }),
+            el("span", { class: "tile-help", text: S("tileHelp_" + id) }),
+            current === id ? el("span", { class: "badge-ok", text: S("tileActive") }) : null,
+          ]);
+        const tiles = el("div", { class: "tiles" }, [
+          tile("deepseek", () => send("provider")),
+          tile("openrouter", () => send("provider")),
+          tile("local", () => send("localDetect")),
+        ]);
+        tiles.dataset.search = "proveedor provider api key clave deepseek openrouter local ollama lm studio";
+        const rows = [el("h3", { text: S("providerTitle") }), tiles, ...localRows(), el("h3", { text: S("mainModel") })];
         const choose = el("button", { type: "button", class: "action", text: S("chooseModel"), onclick: () => send("chooseModel") });
         const modelControl = model.openRouter
           ? el("div", { class: "control" }, [el("span", { text: model.model }), choose])
@@ -239,6 +280,90 @@
         );
         rows.push(el("h3", { text: S("subagentModels") }), el("div", { class: "settings-note", text: S("subagentModelsHelp") }));
         for (const id of ["reviewModel", "planModel", "debugModel", "exploreModel", "temperature"]) rows.push(field(id));
+        return rows;
+      }
+
+      /**
+       * A model on this computer (Ollama or LM Studio): looked for on request, used with one click,
+       * with a warning when it cannot call tools or its context is too small for Colmena.
+       */
+      function localRows() {
+        const local = state.local;
+        const rows = [];
+        // Shown once the user looks (the "On your computer" tile), or while a local model is in use.
+        if (!local && !state.model.local) return rows;
+        const header = el("div", { class: "control" }, [
+          state.model.local ? line("ok", S("localInUse", { model: state.model.model }), "span") : null,
+          el("button", { type: "button", class: "action", text: local ? S("localSearchAgain") : S("localSearch"), onclick: () => send("localDetect") }),
+        ]);
+        rows.push(row(S("localTitle"), S("localHelp"), header, { keywords: "local ollama lm studio offline", tip: tip("tip_local") }));
+        if (!local) return rows;
+        const power = (value) =>
+          el("button", {
+            type: "button",
+            class: value === "start" ? "action primary" : "action",
+            text: S(value === "start" ? "localOllamaStart" : "localOllamaStop"),
+            onclick: () => send("localOllamaPower", { value }),
+          });
+        // Installed but stopped: one click starts it, instead of steps to install it again.
+        if (local.ollama && local.ollama.installed && !local.ollama.running) {
+          const node = el("div", { class: "privacy-card" }, [
+            line("warning", S("localOllamaStopped")),
+            el("div", { class: "control" }, [power("start")]),
+          ]);
+          node.dataset.search = "local ollama encender start";
+          rows.push(node);
+        }
+        if (local.servers.length === 0 && local.ollama && local.ollama.installed) return rows;
+        if (local.servers.length === 0) {
+          const steps = el("ol", { class: "steps" }, [
+            el("li", {}, [el("span", { text: S("localStepOllama") }), el("code", { text: "ollama pull qwen2.5-coder:7b" })]),
+            el("li", { text: S("localStepLmStudio") }),
+            el("li", { text: S("localStepAgain") }),
+          ]);
+          const node = el("div", { class: "privacy-card" }, [
+            line("error", S("localNone")),
+            steps,
+            el("div", { class: "control" }, [
+              el("button", { type: "button", class: "action", text: "Ollama", onclick: () => send("openUrl", { url: "https://ollama.com/download" }) }),
+              el("button", { type: "button", class: "action", text: "LM Studio", onclick: () => send("openUrl", { url: "https://lmstudio.ai" }) }),
+            ]),
+          ]);
+          node.dataset.search = "local ollama lm studio";
+          rows.push(node);
+          return rows;
+        }
+        for (const server of local.servers) {
+          const name = server.kind === "ollama" ? "Ollama" : "LM Studio";
+          const items = server.models.length === 0
+            ? [el("div", { class: "help", text: S("localNoModels", { server: name }) })]
+            : server.models.map((model) => {
+                const facts = [
+                  model.loadedContext ? S("localContext", { tokens: model.loadedContext.toLocaleString() }) : model.maxContext ? S("localMax", { tokens: model.maxContext.toLocaleString() }) : "",
+                  model.tools === true ? S("localTools") : "",
+                ].filter(Boolean).join(" · ");
+                const warnings = [];
+                if (model.problems.includes("no-tools")) warnings.push(line("warning", S("localNoTools")));
+                if (model.problems.includes("context-small"))
+                  warnings.push(el("div", { class: "risk" }, [icon("warning"), el("span", { text: S("localSmall", { tokens: model.loadedContext }) }), el("code", { text: server.fix })]));
+                return el("div", { class: "connector" }, [
+                  el("div", { class: "name", text: model.name }),
+                  el("div", { class: "meta", text: facts }),
+                  el("div", { class: "control" }, [
+                    model.inUse
+                      ? el("span", { class: "badge-ok", text: S("localUsing") })
+                      : el("button", { type: "button", class: "action primary", text: S("localUse"), onclick: () => send("localUse", { baseURL: server.baseURL, model: model.name }) }),
+                  ]),
+                  ...warnings,
+                ]);
+              });
+          const found = server.kind === "ollama"
+            ? el("div", { class: "control" }, [line("ok", S("localFound", { server: name }), "span"), power("stop")])
+            : line("ok", S("localFound", { server: name }));
+          const node = el("div", { class: "privacy-card" }, [found, ...items]);
+          node.dataset.search = "local ollama lm studio " + server.models.map((model) => model.name).join(" ");
+          rows.push(node);
+        }
         return rows;
       }
 
@@ -331,7 +456,7 @@
             }),
             server.fromUser ? null : el("div", { class: "meta", text: S("fromProjectConnector") }),
             el("div", { class: "control" }, controls),
-            server.approval === "never" ? el("div", { class: "risk", text: "⚠ " + S("risk_approval_never") }) : null,
+            server.approval === "never" ? line("warning", S("risk_approval_never")) : null,
           ]);
           node.dataset.search = (server.name + " connector conector mcp").toLowerCase();
           rows.push(node);
@@ -389,15 +514,191 @@
         ];
       }
 
+      /**
+       * Privacy mode, guided for someone who does not program: turn it on, see what hides on its own,
+       * add names, hide the address with Tor in a few clicks (found when it runs, installed from a
+       * terminal the page opens), test the connection, and preview what the model would receive.
+       */
+      let previewText = "";
+      let previewOut = "";
+      let ipChoice = null;
+      function privacySection() {
+        const p = state.privacy;
+        const rows = [el("h3", { text: S("privacyDataTitle") }), field("privacy")];
+        const identity = el("div", { class: "chips" }, p.identity.map((term) => el("span", { class: "chip", text: term })));
+        rows.push(row(S("privacyIdentity"), S("privacyIdentityHelp"), identity, { keywords: "privacy identidad usuario", tip: tip("tip_privacyIdentity") }));
+        rows.push(field("privacyTerms"));
+        // The preview goes here, at the end of "Your data"; it is built below.
+        const previewAt = rows.length;
+        rows.push(el("h3", { text: S("privacyIpTitle") }));
+
+        // Hiding the address: none, Tor or a proxy of the user's own.
+        const mode = ipChoice || (!p.proxy ? "none" : /^socks5:\/\/127\.0\.0\.1:(9050|9150)$/.test(p.proxy) ? "tor" : "custom");
+        const radios = el(
+          "div",
+          { class: "radios", role: "radiogroup", "aria-label": S("privacyIp") },
+          ["none", "tor", "custom"].map((value) => {
+            const input = el("input", {
+              type: "radio",
+              name: "privacy-ip",
+              value,
+              onchange: () => {
+                ipChoice = value;
+                if (value === "none") {
+                  ipChoice = null;
+                  send("privacyProxy", { value: null });
+                } else render();
+              },
+            });
+            input.checked = value === mode;
+            return el("label", { class: "radio" }, [input, el("span", { text: S("privacyIp_" + value) })]);
+          })
+        );
+        rows.push(row(S("privacyIp"), S("privacyIpHelp"), radios, { keywords: "ip tor proxy vpn", tip: tip("tip_privacyIp") }));
+
+        if (mode === "tor") {
+          const card = [];
+          if (p.tor.port) {
+            card.push(line("ok", S("privacyTorFound", { port: p.tor.port })));
+            const using = p.proxy === "socks5://127.0.0.1:" + p.tor.port;
+            card.push(
+              el("div", { class: "control" }, [
+                using
+                  ? el("span", { class: "badge-ok", text: S("privacyTorInUse") })
+                  : el("button", { type: "button", class: "action primary", text: S("privacyUseTor"), onclick: () => send("privacyUseTor") }),
+              ])
+            );
+          } else {
+            card.push(p.tor.checked ? line("error", S("privacyTorMissing")) : el("div", { class: "help", text: S("privacyTorLooking") }));
+            const steps = el("ol", { class: "steps" });
+            if (p.install.kind === "command") {
+              steps.appendChild(el("li", {}, [el("span", { text: S("privacyStepInstall", { system: p.install.system }) }), el("code", { text: p.install.command })]));
+              steps.appendChild(el("li", { text: S("privacyStepPassword") }));
+            } else {
+              steps.appendChild(el("li", { text: S("privacyStepDownload") }));
+              steps.appendChild(el("li", { text: S("privacyStepOpenBrowser") }));
+            }
+            steps.appendChild(el("li", { text: S("privacyStepCheck") }));
+            card.push(steps);
+            card.push(
+              el("div", { class: "control" }, [
+                el("button", {
+                  type: "button",
+                  class: "action primary",
+                  text: p.install.kind === "command" ? S("privacyInstallTerminal") : S("privacyInstallDownload"),
+                  onclick: () => send("privacyInstallTor"),
+                }),
+                el("button", { type: "button", class: "action", text: S("privacyCheckAgain"), onclick: () => send("privacyDetect") }),
+              ])
+            );
+          }
+          card.push(line("warning", S("privacyTorSlow")));
+          const node = el("div", { class: "privacy-card" }, card);
+          node.dataset.search = "tor ip privacy".toLowerCase();
+          rows.push(node);
+        }
+        if (mode === "custom") {
+          const input = el("input", {
+            type: "text",
+            "aria-label": S("privacyProxy"),
+            placeholder: "socks5://127.0.0.1:1080",
+            onchange: (event) => send("privacyProxy", { value: event.target.value }),
+          });
+          input.value = p.proxy;
+          rows.push(row(S("privacyProxy"), S("privacyProxyHelp"), input, { keywords: "proxy socks http", tip: tip("tip_privacyProxy") }));
+        }
+        if (p.proxy) {
+          const result = !p.exit
+            ? null
+            : p.exit.failed
+              ? line("error", S("privacyExitFailed", { reason: p.exit.failed }))
+              : line(p.exit.tor ? "ok" : "warning", S(p.exit.tor ? "privacyExitTor" : "privacyExitOther", { ip: p.exit.ip }));
+          rows.push(
+            row(
+              S("privacyTest"),
+              S("privacyTestHelp"),
+              el("div", {}, [el("button", { type: "button", class: "action", text: S("privacyTestButton"), onclick: () => send("privacyTest") }), result]),
+              { keywords: "test ip conexión" }
+            )
+          );
+        }
+
+        // What the model would receive: the same masking, on a sentence the user writes.
+        const input = el("textarea", {
+          "aria-label": S("privacyPreview"),
+          placeholder: S("privacyPreviewPlaceholder"),
+          oninput: (event) => {
+            previewText = event.target.value;
+            clearTimeout(privacySection.timer);
+            privacySection.timer = setTimeout(() => vscode.postMessage({ type: "settings", action: "privacyPreview", text: previewText }), 250);
+          },
+        });
+        input.value = previewText;
+        const output = el("pre", { class: "preview", id: "privacyPreviewOut", text: previewOut || S("privacyPreviewEmpty") });
+        rows.splice(previewAt, 0, row(S("privacyPreview"), S("privacyPreviewHelp"), el("div", { class: "preview-box" }, [input, output]), { keywords: "preview vista previa" }));
+        rows.push(
+          el("div", { class: "control actions" }, [
+            el("button", { type: "button", class: "action", text: S("openFile"), onclick: () => send("openFile", { which: "user" }) }),
+            el("button", { type: "button", class: "action", text: S("privacyGuide"), onclick: () => send("privacyGuide") }),
+          ])
+        );
+        return rows;
+      }
+
       const builders = {
         model: modelSection,
         permissions: permissionsSection,
-        quality: () => fieldsOf("quality"),
+        quality: () => {
+          const checks = ["qualityGate", "verificationGate", "requireTests", "checkOnEdit", "qualityReport"];
+          const rows = fieldsOf("quality");
+          const ids = state.fields.filter((item) => item.section === "quality").map((item) => item.id);
+          return [
+            el("h3", { text: S("groupChecks") }),
+            ...rows.filter((_, index) => checks.includes(ids[index])),
+            el("h3", { text: S("groupSubagents") }),
+            ...rows.filter((_, index) => !checks.includes(ids[index])),
+          ];
+        },
         sandbox: () => fieldsOf("sandbox"),
+        privacy: privacySection,
         connectors: connectorsSection,
         general: generalSection,
         about: aboutSection,
       };
+
+
+      /**
+       * A section's rows laid out in cards: each h3 opens a card with that title, and the rows before
+       * the first h3 go in a card of their own. Notes stay above, as part of the section's heading.
+       */
+      function cards(rows) {
+        const out = [];
+        let card = null;
+        let filled = false;
+        const close = () => {
+          if (card && filled) out.push(card);
+        };
+        for (const node of rows) {
+          if (node.tagName === "H3") {
+            close();
+            card = el("div", { class: "card" }, [el("div", { class: "card-title", text: node.textContent })]);
+            filled = false;
+            continue;
+          }
+          if (!card && String(node.className || "").split(" ").includes("settings-note")) {
+            out.push(node);
+            continue;
+          }
+          if (!card) {
+            card = el("div", { class: "card" });
+            filled = false;
+          }
+          card.appendChild(node);
+          filled = true;
+        }
+        close();
+        return out;
+      }
 
       function render() {
         if (!state) return;
@@ -406,7 +707,7 @@
           ...SECTIONS.map((name) =>
             el("button", {
               type: "button",
-              text: S("section_" + name),
+              title: S("section_" + name),
               "aria-current": !query && name === section ? "true" : "false",
               onclick: () => {
                 section = name;
@@ -415,7 +716,7 @@
                 vscode.setState({ section });
                 render();
               },
-            })
+            }, [icon(name, "nav-icon"), el("span", { class: "nav-label", text: S("section_" + name) })])
           )
         );
         const content = document.getElementById("content");
@@ -427,10 +728,16 @@
             ? rows.filter((node) => node.dataset && node.dataset.search && node.dataset.search.includes(query))
             : rows;
           if (visible.length === 0) continue;
-          blocks.push(el("h2", { text: S("section_" + name) }), ...visible);
+          blocks.push(
+            el("div", { class: "section-head" }, [
+              el("h2", {}, [icon(name, "section-icon"), el("span", { text: S("section_" + name) })]),
+              query ? null : el("p", { text: S("sectionDesc_" + name) }),
+            ]),
+            ...cards(visible)
+          );
         }
         if (query && blocks.length === 0) blocks.push(el("div", { class: "settings-note", text: S("noResults") }));
-        if (!query && section === "model") blocks.unshift(el("div", { class: "settings-note", text: S("savedWhere", { path: state.paths.user }) }));
+        if (!query) blocks.push(el("div", { class: "settings-foot", text: S("savedWhere", { path: state.paths.user }) }));
         content.replaceChildren(...blocks);
       }
 
@@ -441,6 +748,12 @@
       });
       window.addEventListener("message", (event) => {
         const message = event.data;
+        if (message && message.type === "privacyPreview") {
+          previewOut = message.masked || "";
+          const out = document.getElementById("privacyPreviewOut");
+          if (out) out.textContent = previewOut || S("privacyPreviewEmpty");
+          return;
+        }
         if (!message || message.type !== "settingsState") return;
         state = message.state;
         render();

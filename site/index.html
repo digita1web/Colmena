@@ -407,7 +407,7 @@ footer ul { display: flex; flex-wrap: wrap; gap: 1.2rem; list-style: none; margi
         <li>
           <span class="hex"></span>
           <h3>Pruebas, lint y tipos</h3>
-          <p>Encuentra las comprobaciones del proyecto en <code>package.json</code>, pytest, ruff, cargo y go. Mira los comandos que corre el agente y no lo deja terminar hasta que todas pasan después de su último cambio.</p>
+          <p>Encuentra las comprobaciones del proyecto en <code>package.json</code>, pytest, ruff, cargo, go, Maven, Gradle, CMake, make y .NET. Mira los comandos que corre el agente y no lo deja terminar hasta que todas pasan después de su último cambio.</p>
         </li>
         <li>
           <span class="hex"></span>
@@ -466,6 +466,16 @@ footer ul { display: flex; flex-wrap: wrap; gap: 1.2rem; list-style: none; margi
         </li>
         <li>
           <span class="hex"></span>
+          <h3>Modelos en tu equipo</h3>
+          <p>Con Ollama o LM Studio, <code>colmena --local</code> usa un modelo que corre en tu propio equipo: nada sale de él y no pagas por pedido. Colmena avisa si el modelo no sabe usar herramientas o si su contexto no alcanza. Desde la 0.9.9.</p>
+        </li>
+        <li>
+          <span class="hex"></span>
+          <h3>Modo privado</h3>
+          <p>Tus datos personales no salen de tu equipo: tu usuario, tu carpeta, tu nombre, tus correos y tus claves se cambian por marcas antes de cada pedido y vuelven a ser los reales aquí. Con Tor, el proveedor tampoco ve tu IP. Se configura con clics, y hay una <a href="guia-modo-privado.html">guía paso a paso</a>. Desde la 0.9.9.</p>
+        </li>
+        <li>
+          <span class="hex"></span>
           <h3>Conectores</h3>
           <p>Con <code>/conectores</code> se conecta a GitHub, Supabase, Cloudflare, Vercel, Sentry, Notion y otros servicios por el estándar MCP. Pide permiso antes de que un conector cambie algo en tu cuenta.</p>
         </li>
@@ -493,7 +503,7 @@ footer ul { display: flex; flex-wrap: wrap; gap: 1.2rem; list-style: none; margi
       <div>
         <h3>Tu código es tuyo</h3>
         <p>Colmena no envía reportes de uso. Tu código solo sale de tu equipo en las peticiones al modelo que tú configuras, con tu propia clave.</p>
-        <p>La búsqueda web usa la búsqueda oficial de DeepSeek, y Colmena respeta <code>HTTPS_PROXY</code> si trabajas detrás de un proxy.</p>
+        <p>Con el modo privado, ni siquiera tus datos personales llegan al modelo, y con Tor el proveedor tampoco ve tu IP. Detalles en <a href="privacidad.html">privacidad</a>.</p>
       </div>
     </div>
   </section>
@@ -578,6 +588,7 @@ footer ul { display: flex; flex-wrap: wrap; gap: 1.2rem; list-style: none; margi
       <li><a href="https://github.com/digita1web/Colmena/blob/main/CHANGELOG.md">Cambios</a></li>
       <li><a href="https://github.com/digita1web/Colmena/issues">Reportar un problema</a></li>
       <li><a href="privacidad.html">Privacidad</a></li>
+      <li><a href="guia-modo-privado.html">Guía del modo privado</a></li>
       <li><a href="terminos.html">Términos</a></li>
     </ul>
   </div>
