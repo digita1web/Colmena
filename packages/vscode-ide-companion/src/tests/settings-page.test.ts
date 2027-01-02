@@ -267,8 +267,9 @@ test("the page draws the recommended badge, the explanation on hover and the war
   assert.deepEqual(JSON.parse(JSON.stringify(dom.posted)), [{ type: "settings", action: "load" }]);
 
   const show = (section: string) => {
+    // Each section button carries an icon and its name; its title is the name alone.
     const button = dom.byId.nav!.children.find(
-      (node) => node.textContent === t(`settingsPage.section_${section}` as MessageKey)
+      (node) => node.title === t(`settingsPage.section_${section}` as MessageKey)
     );
     button!.listeners.click![0]!({});
     return dom.text(dom.byId.content!);

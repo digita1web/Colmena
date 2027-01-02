@@ -106,7 +106,9 @@
         }
         if (opts.risk) children.push(el("div", { class: "risk", text: "⚠ " + opts.risk }));
         if (opts.source === "project") children.push(el("div", { class: "project-note", text: S("fromProject") }));
-        const node = el("div", { class: "settings-row" }, children);
+        // On and off sit to the right of the title, as in most settings pages.
+        const inline = control && control.tagName === "INPUT" && control.type === "checkbox";
+        const node = el("div", { class: "settings-row" + (inline ? " inline" : "") }, children);
         node.dataset.search = [title, help || "", opts.tip || "", opts.keywords || ""].join(" ").toLowerCase();
         return node;
       }
@@ -144,7 +146,13 @@
           control = el("textarea", { "aria-label": title, onchange: (event) => set(event.target.value) });
           control.value = Array.isArray(item.value) ? item.value.join("\n") : "";
         } else {
-          control = el("input", { type: "text", "aria-label": title, onchange: (event) => set(event.target.value) });
+          control = el("input", {
+            type: "text",
+            "aria-label": title,
+            // A subagent's model left empty is the one Colmena picks: say so instead of showing a blank box.
+            placeholder: /Model$/.test(id) ? S("autoModel") : undefined,
+            onchange: (event) => set(event.target.value),
+          });
           control.value = typeof item.value === "string" ? item.value : "";
         }
         const hasRecommendation = item.recommended !== undefined && item.recommended !== null;
@@ -158,7 +166,7 @@
         const same = JSON.stringify(item.value) === JSON.stringify(item.recommended);
         return row(title, help, control, {
           source: item.source,
-          onReset: item.source === "user" && !hasRecommendation ? () => set(null) : undefined,
+          onReset: item.source === "user" && !hasRecommendation && item.kind !== "boolean" ? () => set(null) : undefined,
           keywords: id,
           tip: tip("tip_" + id),
           recommendedLabel,
@@ -171,17 +179,22 @@
 
       function modelSection() {
         const model = state.model;
-        const rows = [
-          row(
-            S("provider"),
-            "",
-            el("div", { class: "control" }, [
-              el("span", { text: model.openRouter ? S("providerOpenRouter") : S("providerDeepseek") }),
-              el("button", { type: "button", class: "action", text: S("providerButton"), onclick: () => send("provider") }),
-            ]),
-            { keywords: "api key clave deepseek openrouter" }
-          ),
-        ];
+        // Where the model comes from, as three tiles: the one in use is marked.
+        const current = model.local ? "local" : model.openRouter ? "openrouter" : "deepseek";
+        const tile = (id, onclick) =>
+          el("button", { type: "button", class: "tile" + (current === id ? " active" : ""), "aria-pressed": current === id ? "true" : "false", onclick }, [
+            el("span", { class: "tile-icon", text: { deepseek: "🐋", openrouter: "🌐", local: "💻" }[id] }),
+            el("span", { class: "tile-title", text: S("tile_" + id) }),
+            el("span", { class: "tile-help", text: S("tileHelp_" + id) }),
+            current === id ? el("span", { class: "badge-ok", text: S("tileActive") }) : null,
+          ]);
+        const tiles = el("div", { class: "tiles" }, [
+          tile("deepseek", () => send("provider")),
+          tile("openrouter", () => send("provider")),
+          tile("local", () => send("localDetect")),
+        ]);
+        tiles.dataset.search = "proveedor provider api key clave deepseek openrouter local ollama lm studio";
+        const rows = [el("h3", { text: S("providerTitle") }), tiles, ...localRows(), el("h3", { text: S("mainModel") })];
         const choose = el("button", { type: "button", class: "action", text: S("chooseModel"), onclick: () => send("chooseModel") });
         const modelControl = model.openRouter
           ? el("div", { class: "control" }, [el("span", { text: model.model }), choose])
@@ -194,7 +207,6 @@
               ),
             ]);
         rows.push(row(S("model"), S("modelHelp"), modelControl, { keywords: "model modelo", tip: tip("tip_model") }));
-        rows.push(...localRows());
         const effort = model.thinkingEnabled ? model.reasoningEffort : "off";
         const recommendedEffort = state.recommended.thinking;
         const effortLabels = { off: S("thinkingOff"), low: S("effort_low"), high: S("effort_high"), max: S("effort_max") };
@@ -250,10 +262,11 @@
       function localRows() {
         const local = state.local;
         const rows = [];
-        const search = el("button", { type: "button", class: "action", text: local ? S("localSearchAgain") : S("localSearch"), onclick: () => send("localDetect") });
-        const header = el("div", {}, [
-          state.model.local ? el("div", { class: "ok-line", text: "✅ " + S("localInUse", { model: state.model.model }) }) : null,
-          search,
+        // Shown once the user looks (the "On your computer" tile), or while a local model is in use.
+        if (!local && !state.model.local) return rows;
+        const header = el("div", { class: "control" }, [
+          state.model.local ? el("span", { class: "ok-line", text: "✅ " + S("localInUse", { model: state.model.model }) }) : null,
+          el("button", { type: "button", class: "action", text: local ? S("localSearchAgain") : S("localSearch"), onclick: () => send("localDetect") }),
         ]);
         rows.push(row(S("localTitle"), S("localHelp"), header, { keywords: "local ollama lm studio offline", tip: tip("tip_local") }));
         if (!local) return rows;
@@ -463,10 +476,13 @@
       let ipChoice = null;
       function privacySection() {
         const p = state.privacy;
-        const rows = [el("div", { class: "settings-note", text: S("privacyIntro") }), field("privacy")];
+        const rows = [el("h3", { text: S("privacyDataTitle") }), field("privacy")];
         const identity = el("div", { class: "chips" }, p.identity.map((term) => el("span", { class: "chip", text: term })));
         rows.push(row(S("privacyIdentity"), S("privacyIdentityHelp"), identity, { keywords: "privacy identidad usuario", tip: tip("tip_privacyIdentity") }));
         rows.push(field("privacyTerms"));
+        // The preview goes here, at the end of "Your data"; it is built below.
+        const previewAt = rows.length;
+        rows.push(el("h3", { text: S("privacyIpTitle") }));
 
         // Hiding the address: none, Tor or a proxy of the user's own.
         const mode = ipChoice || (!p.proxy ? "none" : /^socks5:\/\/127\.0\.0\.1:(9050|9150)$/.test(p.proxy) ? "tor" : "custom");
@@ -571,9 +587,9 @@
         });
         input.value = previewText;
         const output = el("pre", { class: "preview", id: "privacyPreviewOut", text: previewOut || S("privacyPreviewEmpty") });
-        rows.push(row(S("privacyPreview"), S("privacyPreviewHelp"), el("div", { class: "preview-box" }, [input, output]), { keywords: "preview vista previa" }));
+        rows.splice(previewAt, 0, row(S("privacyPreview"), S("privacyPreviewHelp"), el("div", { class: "preview-box" }, [input, output]), { keywords: "preview vista previa" }));
         rows.push(
-          el("div", { class: "control" }, [
+          el("div", { class: "control actions" }, [
             el("button", { type: "button", class: "action", text: S("openFile"), onclick: () => send("openFile", { which: "user" }) }),
             el("button", { type: "button", class: "action", text: S("privacyGuide"), onclick: () => send("privacyGuide") }),
           ])
@@ -584,13 +600,58 @@
       const builders = {
         model: modelSection,
         permissions: permissionsSection,
-        quality: () => fieldsOf("quality"),
+        quality: () => {
+          const checks = ["qualityGate", "verificationGate", "requireTests", "checkOnEdit", "qualityReport"];
+          const rows = fieldsOf("quality");
+          const ids = state.fields.filter((item) => item.section === "quality").map((item) => item.id);
+          return [
+            el("h3", { text: S("groupChecks") }),
+            ...rows.filter((_, index) => checks.includes(ids[index])),
+            el("h3", { text: S("groupSubagents") }),
+            ...rows.filter((_, index) => !checks.includes(ids[index])),
+          ];
+        },
         sandbox: () => fieldsOf("sandbox"),
         privacy: privacySection,
         connectors: connectorsSection,
         general: generalSection,
         about: aboutSection,
       };
+
+      const ICONS = { model: "✦", permissions: "🔑", quality: "✔", sandbox: "🧱", privacy: "🛡", connectors: "🔌", general: "⚙", about: "ℹ" };
+
+      /**
+       * A section's rows laid out in cards: each h3 opens a card with that title, and the rows before
+       * the first h3 go in a card of their own. Notes stay above, as part of the section's heading.
+       */
+      function cards(rows) {
+        const out = [];
+        let card = null;
+        let filled = false;
+        const close = () => {
+          if (card && filled) out.push(card);
+        };
+        for (const node of rows) {
+          if (node.tagName === "H3") {
+            close();
+            card = el("div", { class: "card" }, [el("div", { class: "card-title", text: node.textContent })]);
+            filled = false;
+            continue;
+          }
+          if (!card && String(node.className || "").split(" ").includes("settings-note")) {
+            out.push(node);
+            continue;
+          }
+          if (!card) {
+            card = el("div", { class: "card" });
+            filled = false;
+          }
+          card.appendChild(node);
+          filled = true;
+        }
+        close();
+        return out;
+      }
 
       function render() {
         if (!state) return;
@@ -599,7 +660,7 @@
           ...SECTIONS.map((name) =>
             el("button", {
               type: "button",
-              text: S("section_" + name),
+              title: S("section_" + name),
               "aria-current": !query && name === section ? "true" : "false",
               onclick: () => {
                 section = name;
@@ -608,7 +669,7 @@
                 vscode.setState({ section });
                 render();
               },
-            })
+            }, [el("span", { class: "nav-icon", text: ICONS[name], "aria-hidden": "true" }), el("span", { class: "nav-label", text: S("section_" + name) })])
           )
         );
         const content = document.getElementById("content");
@@ -620,10 +681,16 @@
             ? rows.filter((node) => node.dataset && node.dataset.search && node.dataset.search.includes(query))
             : rows;
           if (visible.length === 0) continue;
-          blocks.push(el("h2", { text: S("section_" + name) }), ...visible);
+          blocks.push(
+            el("div", { class: "section-head" }, [
+              el("h2", {}, [el("span", { class: "section-icon", text: ICONS[name], "aria-hidden": "true" }), el("span", { text: S("section_" + name) })]),
+              query ? null : el("p", { text: S("sectionDesc_" + name) }),
+            ]),
+            ...cards(visible)
+          );
         }
         if (query && blocks.length === 0) blocks.push(el("div", { class: "settings-note", text: S("noResults") }));
-        if (!query && section === "model") blocks.unshift(el("div", { class: "settings-note", text: S("savedWhere", { path: state.paths.user }) }));
+        if (!query) blocks.push(el("div", { class: "settings-foot", text: S("savedWhere", { path: state.paths.user }) }));
         content.replaceChildren(...blocks);
       }
 
