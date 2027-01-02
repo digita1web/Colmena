@@ -227,3 +227,46 @@ test("a project may turn privacy mode on but not off, and COLMENA_PRIVACY turns 
   assert.equal(resolvePrivacy({}, {}).enabled, false);
   assert.deepEqual(resolvePrivacy({ terms: ["Acme"] }, { terms: ["Cliente X", "Acme"] }).terms, ["Acme", "Cliente X"]);
 });
+
+test("tool descriptions are masked too, while names and schemas stay as they are", () => {
+  const masked = guard().maskRequest({
+    model: "m",
+    messages: [],
+    tools: [
+      {
+        type: "function",
+        function: {
+          name: "Agent",
+          description: "Agents: acme-reviewer reviews code for Acme SAS, contact mateo@ejemplo.co",
+          parameters: { type: "object", properties: { mode: { type: "string", enum: ["review", "work"] } } },
+        },
+      },
+    ],
+  });
+  const tools = JSON.stringify(masked.tools);
+  assert.equal(tools.includes("Acme SAS"), false);
+  assert.equal(tools.includes("mateo@ejemplo.co"), false);
+  assert.ok(tools.includes('"name":"Agent"'));
+  assert.ok(tools.includes('"enum":["review","work"]'));
+});
+
+test("the headers that describe the computer are removed from each request", async () => {
+  let options: any;
+  const client = {
+    chat: {
+      completions: {
+        create: async (_body: unknown, given: unknown) => {
+          options = given;
+          return { choices: [] };
+        },
+      },
+    },
+  };
+  await wrapClientWithPrivacy(client as any, guard()).chat.completions.create(
+    { model: "m", messages: [] } as any,
+    { signal: undefined, headers: { "X-Custom": "1" } } as any
+  );
+  assert.equal(options.headers["X-Stainless-OS"], null);
+  assert.equal(options.headers["X-Stainless-Runtime-Version"], null);
+  assert.equal(options.headers["X-Custom"], "1");
+});

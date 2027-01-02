@@ -9,6 +9,25 @@ import type { PrivacyGuard } from "./guard";
 
 const WRAPPED = Symbol.for("colmena.privacyWrapped");
 
+/**
+ * Headers the OpenAI library adds on its own to every request: the system, the processor and the
+ * Node version. They name no one, but help tell one computer from another; null removes each.
+ */
+const HIDDEN_HEADERS = {
+  "X-Stainless-OS": null,
+  "X-Stainless-Arch": null,
+  "X-Stainless-Runtime": null,
+  "X-Stainless-Runtime-Version": null,
+  "X-Stainless-Package-Version": null,
+  "X-Stainless-Lang": null,
+};
+
+function withoutSystemHeaders(options: unknown): Obj {
+  const base = isObject(options) ? options : {};
+  const headers = isObject(base.headers) ? base.headers : {};
+  return { ...base, headers: { ...headers, ...HIDDEN_HEADERS } };
+}
+
 type Obj = Record<string, unknown>;
 const isObject = (value: unknown): value is Obj => typeof value === "object" && value !== null;
 
@@ -152,7 +171,7 @@ export function wrapClientWithPrivacy(client: OpenAI, guard: PrivacyGuard): Open
     const response = await (completions.create as unknown as (body: Obj, options?: unknown) => Promise<unknown>).call(
       completions,
       masked,
-      options
+      withoutSystemHeaders(options)
     );
     if (
       isObject(response) &&

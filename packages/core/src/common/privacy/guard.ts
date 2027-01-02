@@ -165,8 +165,16 @@ export function createPrivacyGuard(options: {
       }
     };
     const messages = Array.isArray(body.messages) ? (body.messages as Json[]) : [];
+    // Tool descriptions can name people too (a custom agent's description); names and schemas stay.
+    const describe = (node: Json, key?: string): Json => {
+      if (typeof node === "string") return key === "description" ? change(node) : node;
+      if (Array.isArray(node)) return node.map((item) => describe(item));
+      if (isObject(node)) return Object.fromEntries(Object.entries(node).map(([k, v]) => [k, describe(v, k)]));
+      return node;
+    };
     return {
       ...body,
+      ...(Array.isArray(body.tools) ? { tools: describe(body.tools as Json) } : {}),
       messages: messages.map((message) => {
         if (!isObject(message)) return message;
         const next: Record<string, Json> = { ...message };
