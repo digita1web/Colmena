@@ -115,6 +115,13 @@ SOFTWARE.
 
 -------------------------------------------------------------------------------
 
+The icons of the VS Code settings page (packages/vscode-ide-companion/resources/settings.html)
+are Codicons by Microsoft (https://github.com/microsoft/vscode-codicons), licensed under
+the Creative Commons Attribution 4.0 International License (CC BY 4.0,
+https://creativecommons.org/licenses/by/4.0/). They are used as published, drawn inline.
+
+-------------------------------------------------------------------------------
+
 The macOS sandbox profile (packages/core/src/common/seatbelt.ts) adapts the
 base of the "allow by default" Seatbelt profile of Anthropic's sandbox-runtime
 (https://github.com/anthropics/sandbox-runtime), licensed under the Apache
