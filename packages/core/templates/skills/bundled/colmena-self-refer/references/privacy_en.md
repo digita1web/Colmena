@@ -44,9 +44,32 @@ What it swaps for placeholders:
 
 The computer's context no longer carries the exact system version, and DeepSeek's web search, file uploads and the new-version check are turned off. Images are not sent. If masking fails, the request does not go out. The same value always gives the same placeholder, so DeepSeek's cache keeps working and the cost does not go up. Your local history keeps the real values.
 
+### Hiding your IP address
+
+With privacy mode, the provider does not receive your personal data, but it does see the IP address each request comes from. To hide it, make Colmena go out through another computer with `privacy.proxy` in your personal settings:
+
+```json
+{
+  "privacy": {
+    "enabled": true,
+    "proxy": "socks5://127.0.0.1:9050"
+  }
+}
+```
+
+- With Tor installed and running, `socks5://127.0.0.1:9050` (or `9150` with the Tor Browser) makes the provider see a Tor exit. Colmena gives Tor the server's name, not an address resolved on your computer, so the DNS lookup does not go out directly either. Each run of Colmena uses a SOCKS user of its own, and Tor keeps it on circuits apart from your other programs.
+- An `http://` or `https://` proxy works too, or a SOCKS5 proxy of yours with a user name and password in the address.
+- Everything Colmena connects to goes through it: the model, connectors and the doctor. If the proxy does not answer, nothing goes out: Colmena never sends a request directly by mistake.
+- Only your personal settings (or the `COLMENA_PRIVACY_PROXY` variable) choose the proxy. A project cannot, since it could send your traffic to a server of its own.
+- `colmena --doctor` shows the address you go out through and whether it is a Tor exit.
+- The commands the agent runs (git, npm) do not go through the proxy: they are your programs, with their own network.
+- Connectors that were already connected before you turned the proxy on keep their connection until you restart Colmena.
+
+With a proxy the provider no longer sees your IP address, but your account is still yours: the key is in your name. With Tor, requests are also slower, and some providers block Tor exits. With a local model nothing goes out.
+
 What privacy mode cannot hide:
 
-- The provider knows which account pays for the key and the IP the request comes from. You can go out through a VPN or a proxy (`HTTPS_PROXY`); with a local model nothing goes out.
+- The provider knows which account pays for the key. The IP address is hidden with `privacy.proxy`, as explained above, or with a VPN.
 - Your project's code is sent, because the agent cannot work without it. Your personal data and secrets are hidden, not the logic.
 - The model can infer things from context: placeholders lower the risk a lot, but do not remove it.
 - Connectors receive the real values, because they are your own services.

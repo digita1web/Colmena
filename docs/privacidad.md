@@ -44,9 +44,32 @@ Lo que cambia por marcas:
 
 El contexto del equipo deja de llevar la versión exacta del sistema, y se apagan la búsqueda web de DeepSeek, la subida de archivos y el aviso de versiones nuevas. Las imágenes no se mandan. Si algo falla al enmascarar, el pedido no sale. La misma información da siempre la misma marca, así que la caché de DeepSeek sigue funcionando y no sube el costo. Tu historial local guarda los valores reales.
 
+### Esconder tu IP
+
+Con el modo privado, el proveedor no recibe tus datos personales, pero sí ve la IP desde la que llega cada pedido. Para esconderla, haz que Colmena salga por otro equipo con `privacy.proxy` en tu configuración personal:
+
+```json
+{
+  "privacy": {
+    "enabled": true,
+    "proxy": "socks5://127.0.0.1:9050"
+  }
+}
+```
+
+- Con Tor instalado y corriendo, `socks5://127.0.0.1:9050` (o `9150` con el navegador Tor) hace que el proveedor vea una salida de Tor. Colmena manda a Tor el nombre del servidor, no una dirección resuelta en tu equipo, así que la búsqueda DNS tampoco sale directo. Cada vez que abres Colmena usa un usuario SOCKS propio, y Tor la pone en circuitos aparte de tus otros programas.
+- También sirve un proxy `http://` o `https://`, o un proxy SOCKS5 tuyo con usuario y contraseña en la dirección.
+- Todo lo que Colmena conecta pasa por ahí: el modelo, los conectores y el diagnóstico. Si el proxy no responde, no sale nada: Colmena nunca manda un pedido directo por error.
+- Solo tu configuración personal (o la variable `COLMENA_PRIVACY_PROXY`) elige el proxy. Un proyecto no puede, porque podría mandar tu tráfico a un servidor suyo.
+- `colmena --doctor` muestra por qué IP sales y si es una salida de Tor.
+- Los comandos que corre el agente (git, npm) no pasan por el proxy: son programas tuyos con su propia red.
+- Los conectores que ya estaban conectados antes de encender el proxy siguen por su conexión hasta que reinicias Colmena.
+
+Con un proxy, el proveedor ya no ve tu IP, pero tu cuenta sigue siendo tuya: la clave está a tu nombre. Con Tor, además, los pedidos van más lentos, y algunos proveedores bloquean las salidas de Tor. Con un modelo local no sale nada.
+
 Lo que el modo privado no puede esconder:
 
-- El proveedor sabe qué cuenta paga la clave y desde qué IP llega el pedido. Se puede salir por una VPN o un proxy (`HTTPS_PROXY`); con un modelo local no sale nada.
+- El proveedor sabe qué cuenta paga la clave. La IP se esconde con `privacy.proxy`, como se explica arriba, o con una VPN.
 - El código de tu proyecto sí se manda, porque sin él el agente no puede trabajar. Se esconden tus datos personales y tus secretos, no la lógica.
 - El modelo puede deducir cosas por el contexto: las marcas bajan mucho el riesgo, pero no lo eliminan.
 - Los conectores reciben los valores reales, porque son servicios tuyos.

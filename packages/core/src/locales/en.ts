@@ -990,6 +990,13 @@ export const en = {
     valueSource: "{{value}}; source: {{sources}}",
     apiChecks: "API checks",
     fixConfigFirst: "Fix configuration errors before API checks can run.",
+    privacyExitName: "Privacy mode exit",
+    privacyNoProxy:
+      "Privacy mode is on without a proxy: the provider sees your real IP address. To hide it, use privacy.proxy (Tor, for instance: socks5://127.0.0.1:9050) or a VPN.",
+    privacyExitTor: "You go out through {{ip}}, a Tor exit. The provider does not see your IP address.",
+    privacyExitOther:
+      "You go out through {{ip}}. It is not Tor: the provider sees the proxy's address, and whoever runs the proxy sees yours.",
+    privacyExitFailed: "The proxy did not answer ({{reason}}). In privacy mode, Colmena sends nothing until it works.",
     proxyName: "API proxy configuration",
     proxyUsed:
       "{{vars}} set. API requests go through the proxy; hosts in NO_PROXY connect directly. npm uses separate proxy settings.",

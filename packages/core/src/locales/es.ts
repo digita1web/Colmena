@@ -995,6 +995,14 @@ export const es: Messages = {
     valueSource: "{{value}}; de: {{sources}}",
     apiChecks: "Revisión de la API",
     fixConfigFirst: "Corrige los errores de configuración para poder revisar la API.",
+    privacyExitName: "Salida del modo privado",
+    privacyNoProxy:
+      "El modo privado está encendido sin proxy: el proveedor ve tu IP real. Para esconderla, usa privacy.proxy (por ejemplo Tor: socks5://127.0.0.1:9050) o una VPN.",
+    privacyExitTor: "Sales por {{ip}}, una salida de Tor. El proveedor no ve tu IP.",
+    privacyExitOther:
+      "Sales por {{ip}}. No es Tor: el proveedor ve la IP del proxy, y quien maneja el proxy ve la tuya.",
+    privacyExitFailed:
+      "El proxy no respondió ({{reason}}). Con el modo privado, Colmena no manda nada mientras no funcione.",
     proxyName: "Proxy de la API",
     proxyUsed:
       "{{vars}} configurado. Las peticiones a la API pasan por el proxy; los hosts de NO_PROXY se conectan directo. npm usa su propia configuración de proxy.",

@@ -1,7 +1,7 @@
 import { t } from "./i18n";
 import OpenAI from "openai";
-import { fetch as undiciFetch } from "undici";
-import { createDispatcher } from "./network-dispatcher";
+import { fetch as undiciFetch, ProxyAgent, Socks5ProxyAgent, type Dispatcher } from "undici";
+import { createDispatcher, parsePrivacyProxy } from "./network-dispatcher";
 
 export type ModelsProbe = {
   outcome: "available" | "authentication" | "forbidden" | "unavailable";
@@ -104,5 +104,30 @@ export async function probeModels(options: {
     };
   } finally {
     await agent.destroy();
+  }
+}
+
+export type ExitProbe = { outcome: "ok"; ip: string; tor: boolean } | { outcome: "failed"; detail: string };
+
+/**
+ * The address the provider sees when Colmena goes through privacy mode's proxy. Asked to the Tor
+ * Project's own check service, through the same proxy, only when the user runs --doctor.
+ */
+export async function probeExitAddress(proxyValue: string, timeoutMs = 20_000): Promise<ExitProbe> {
+  let agent: Dispatcher | null = null;
+  try {
+    const proxy = parsePrivacyProxy(proxyValue);
+    agent = proxy.kind === "socks5" ? new Socks5ProxyAgent(proxy.url) : new ProxyAgent(proxy.url);
+    const response = await undiciFetch("https://check.torproject.org/api/ip", {
+      dispatcher: agent,
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    const data = (await response.json()) as { IsTor?: unknown; IP?: unknown };
+    if (typeof data.IP !== "string") return { outcome: "failed", detail: "unexpected answer" };
+    return { outcome: "ok", ip: data.IP, tor: data.IsTor === true };
+  } catch (error) {
+    return { outcome: "failed", detail: error instanceof Error ? error.message : String(error) };
+  } finally {
+    await agent?.destroy().catch(() => {});
   }
 }

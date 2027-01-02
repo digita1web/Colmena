@@ -195,3 +195,20 @@ export function wrapClientWithPrivacy(client: OpenAI, guard: PrivacyGuard): Open
     },
   });
 }
+
+/** A client that refuses every request: privacy mode's proxy is set but cannot be used. */
+export function blockedClient(client: OpenAI, reason: string): OpenAI {
+  const refuse = async () => {
+    throw new PrivacyMaskError(new Error(reason));
+  };
+  const completionsProxy = new Proxy(client.chat.completions, {
+    get: (target, property, receiver) => (property === "create" ? refuse : Reflect.get(target, property, receiver)),
+  });
+  const chatProxy = new Proxy(client.chat, {
+    get: (target, property, receiver) =>
+      property === "completions" ? completionsProxy : Reflect.get(target, property, receiver),
+  });
+  return new Proxy(client, {
+    get: (target, property, receiver) => (property === "chat" ? chatProxy : Reflect.get(target, property, receiver)),
+  });
+}

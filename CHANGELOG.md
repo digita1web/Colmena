@@ -5,6 +5,7 @@
 ### Destacado
 
 - **Modo privado**: con `"privacy": { "enabled": true }` (o `COLMENA_PRIVACY=1`), antes de que un pedido salga de tu equipo Colmena cambia tus datos personales por marcas: tu usuario, tu carpeta personal, el nombre del equipo, tu nombre real, tu nombre y correo de git, los términos que agregues y los correos, teléfonos, tarjetas, IP y claves que encuentre. La respuesta vuelve con los valores reales antes de mostrarse o ejecutarse. Sirve igual con un modelo en la nube o uno local, no rompe la caché de DeepSeek y, si algo falla, el pedido no sale. Un proyecto puede encenderlo pero no apagarlo.
+- **Tu IP, escondida**: con `privacy.proxy` (por ejemplo Tor, `socks5://127.0.0.1:9050`) todo lo que Colmena conecta sale por ese proxy, con el DNS resuelto por el proxy y un circuito de Tor propio. Si el proxy no responde, no sale nada. Solo tu configuración personal puede elegirlo, y `colmena --doctor` muestra por qué IP sales.
 
 ### Mejoras
 

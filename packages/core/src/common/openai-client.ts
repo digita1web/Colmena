@@ -1,6 +1,6 @@
 import OpenAI from "openai";
 import { fetch as undiciFetch } from "undici";
-import { createDispatcher } from "./network-dispatcher";
+import { createDispatcher, privacyDispatcher } from "./network-dispatcher";
 import { resolveCurrentSettings, type ReasoningEffort } from "../settings";
 import type { CreateOpenAIClient } from "./tool-types";
 
@@ -85,8 +85,9 @@ export function createOpenAIClient(
   cachedOpenAI = new OpenAI({
     apiKey: connection.apiKey,
     baseURL: connection.baseURL || undefined,
+    // Privacy mode's proxy, when in use, carries every request; otherwise the keep-alive agent.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    fetch: (url: any, init: any) => undiciFetch(url, { ...init, dispatcher: keepAliveAgent }),
+    fetch: (url: any, init: any) => undiciFetch(url, { ...init, dispatcher: privacyDispatcher() ?? keepAliveAgent }),
   });
   cachedOpenAIKey = cacheKey;
 

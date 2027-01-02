@@ -159,7 +159,7 @@ export type DeepcodingSettings = {
    * Privacy mode: personal data is masked before each request leaves the computer. A project may turn
    * it on but not off; `terms` adds names to hide (a company, clients).
    */
-  privacy?: { enabled?: boolean; terms?: string[] };
+  privacy?: { enabled?: boolean; terms?: string[]; proxy?: string };
   /** Save a quality report after each task that changed files. */
   qualityReport?: QualityReportConfig;
   /** Read-only subagents the agent can start to review or explore. */
@@ -1247,7 +1247,12 @@ export function resolveSettingsSources(
     qualityGate: resolveQualityGate(userSettings?.qualityGate, projectSettings?.qualityGate),
     verificationGate: resolveVerificationGate(userSettings?.verificationGate, projectSettings?.verificationGate),
     sandbox: resolveSandbox(userSettings?.sandbox, projectSettings?.sandbox),
-    privacy: resolvePrivacy(userSettings?.privacy, projectSettings?.privacy, systemEnv.PRIVACY),
+    privacy: resolvePrivacy(
+      userSettings?.privacy,
+      projectSettings?.privacy,
+      systemEnv.PRIVACY,
+      systemEnv.PRIVACY_PROXY
+    ),
     qualityReport: resolveQualityReport(userSettings?.qualityReport, projectSettings?.qualityReport),
     subagents: resolveSubagents(userSettings?.subagents, projectSettings?.subagents),
     ...(pricing ? { pricing } : {}),
@@ -1274,15 +1279,17 @@ export function resolveSettingsSources(
   };
 }
 
-export type ResolvedPrivacy = { enabled: boolean; terms: string[] };
+export type ResolvedPrivacy = { enabled: boolean; terms: string[]; proxy?: string };
 
 /**
  * On when the user, the project or COLMENA_PRIVACY turns it on: a project may add protection, never
  * take it away. The terms of both are hidden.
  */
-export function resolvePrivacy(user: unknown, project: unknown, envValue?: string): ResolvedPrivacy {
+export function resolvePrivacy(user: unknown, project: unknown, envValue?: string, envProxy?: string): ResolvedPrivacy {
   const read = (value: unknown) =>
-    typeof value === "object" && value !== null ? (value as { enabled?: unknown; terms?: unknown }) : {};
+    typeof value === "object" && value !== null
+      ? (value as { enabled?: unknown; terms?: unknown; proxy?: unknown })
+      : {};
   const u = read(user);
   const p = read(project);
   const terms = [u.terms, p.terms]
@@ -1290,7 +1297,13 @@ export function resolvePrivacy(user: unknown, project: unknown, envValue?: strin
     .filter((term): term is string => typeof term === "string" && term.trim().length > 0)
     .map((term) => term.trim());
   const env = envValue === undefined ? undefined : parseBoolean(envValue);
-  return { enabled: env === true || u.enabled === true || p.enabled === true, terms: [...new Set(terms)] };
+  // The proxy comes from the user only: a project could otherwise send the user's traffic anywhere.
+  const proxy = (typeof u.proxy === "string" && u.proxy.trim()) || envProxy?.trim() || undefined;
+  return {
+    enabled: env === true || u.enabled === true || p.enabled === true,
+    terms: [...new Set(terms)],
+    ...(proxy ? { proxy } : {}),
+  };
 }
 
 export function resolveSettings(

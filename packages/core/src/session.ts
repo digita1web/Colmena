@@ -169,7 +169,7 @@ import { findShellInjection } from "./common/injection-scan";
 import { isReadOnlyCommand } from "./common/read-only-commands";
 import { WorkspaceGuard, isGuardableRoot, type GuardChange } from "./common/workspace-guard";
 import { appendJsonLine } from "./common/append-line";
-import { withPrivacy } from "./common/privacy";
+import { applyPrivacyNetwork, withPrivacy } from "./common/privacy";
 import {
   buildAutoReviewPrompt,
   changeSize,
@@ -802,6 +802,12 @@ export class SessionManager {
     this.projectRoot = options.projectRoot;
     // Privacy mode masks what each client sends; off, the factory's clients are used as they are.
     this.createOpenAIClient = withPrivacy(options.createOpenAIClient, () => this.getResolvedSettings().privacy);
+    // The proxy goes in place before anything connects (MCP servers start right after this).
+    try {
+      applyPrivacyNetwork(options.getResolvedSettings().privacy);
+    } catch {
+      // Settings that cannot be read yet: the first request applies it.
+    }
     this.getResolvedSettings = options.getResolvedSettings;
     this.onAssistantMessage = options.onAssistantMessage;
     this.onUserMessage = options.onUserMessage;

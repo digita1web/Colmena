@@ -66,9 +66,22 @@
   <li>Lo que aparezca en lo que escribes, en los archivos y en las salidas de los comandos: correos, teléfonos, tarjetas, IBAN, direcciones IP, claves de API, tokens, llaves privadas y contraseñas escritas junto a su nombre.</li>
 </ul>
 <p>El contexto del equipo deja de llevar la versión exacta del sistema, y se apagan la búsqueda web de DeepSeek, la subida de archivos y el aviso de versiones nuevas. Las imágenes no se mandan. Si algo falla al enmascarar, el pedido no sale. La misma información da siempre la misma marca, así que la caché de DeepSeek sigue funcionando y no sube el costo. Tu historial local guarda los valores reales.</p>
+<p>### Esconder tu IP</p>
+<p>Con el modo privado, el proveedor no recibe tus datos personales, pero sí ve la IP desde la que llega cada pedido. Para esconderla, haz que Colmena salga por otro equipo con <code>privacy.proxy</code> en tu configuración personal:</p>
+<p><code></code><code>json {   "privacy": {     "enabled": true,     "proxy": "socks5://127.0.0.1:9050"   } } </code><code></code></p>
+<ul>
+  <li>Con Tor instalado y corriendo, <code>socks5://127.0.0.1:9050</code> (o <code>9150</code> con el navegador Tor) hace que el proveedor vea una salida de Tor. Colmena manda a Tor el nombre del servidor, no una dirección resuelta en tu equipo, así que la búsqueda DNS tampoco sale directo. Cada vez que abres Colmena usa un usuario SOCKS propio, y Tor la pone en circuitos aparte de tus otros programas.</li>
+  <li>También sirve un proxy <code>http://</code> o <code>https://</code>, o un proxy SOCKS5 tuyo con usuario y contraseña en la dirección.</li>
+  <li>Todo lo que Colmena conecta pasa por ahí: el modelo, los conectores y el diagnóstico. Si el proxy no responde, no sale nada: Colmena nunca manda un pedido directo por error.</li>
+  <li>Solo tu configuración personal (o la variable <code>COLMENA_PRIVACY_PROXY</code>) elige el proxy. Un proyecto no puede, porque podría mandar tu tráfico a un servidor suyo.</li>
+  <li><code>colmena --doctor</code> muestra por qué IP sales y si es una salida de Tor.</li>
+  <li>Los comandos que corre el agente (git, npm) no pasan por el proxy: son programas tuyos con su propia red.</li>
+  <li>Los conectores que ya estaban conectados antes de encender el proxy siguen por su conexión hasta que reinicias Colmena.</li>
+</ul>
+<p>Con un proxy, el proveedor ya no ve tu IP, pero tu cuenta sigue siendo tuya: la clave está a tu nombre. Con Tor, además, los pedidos van más lentos, y algunos proveedores bloquean las salidas de Tor. Con un modelo local no sale nada.</p>
 <p>Lo que el modo privado no puede esconder:</p>
 <ul>
-  <li>El proveedor sabe qué cuenta paga la clave y desde qué IP llega el pedido. Se puede salir por una VPN o un proxy (<code>HTTPS_PROXY</code>); con un modelo local no sale nada.</li>
+  <li>El proveedor sabe qué cuenta paga la clave. La IP se esconde con <code>privacy.proxy</code>, como se explica arriba, o con una VPN.</li>
   <li>El código de tu proyecto sí se manda, porque sin él el agente no puede trabajar. Se esconden tus datos personales y tus secretos, no la lógica.</li>
   <li>El modelo puede deducir cosas por el contexto: las marcas bajan mucho el riesgo, pero no lo eliminan.</li>
   <li>Los conectores reciben los valores reales, porque son servicios tuyos.</li>

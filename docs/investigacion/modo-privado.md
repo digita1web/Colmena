@@ -39,6 +39,14 @@ Lo que el modo no puede esconder, y la documentación lo dirá:
 - El código del proyecto sí se manda, porque el agente trabaja con él. Lo que se enmascara son datos personales y secretos, no la lógica.
 - Los conectores reciben los valores reales, porque son servicios del usuario.
 
+## La IP
+
+Cambiar datos por marcas no esconde la IP. Una IP simulada no sirve: la respuesta tiene que volver a una dirección real. Lo que se hace es salir por otro equipo. Revisé qué ofrecen los agentes: Claude Code acepta `HTTPS_PROXY` y su documentación dice que no acepta proxies SOCKS; Colmena ya aceptaba `HTTPS_PROXY`. Tor se usa como proxy SOCKS5.
+
+undici, que Colmena ya trae, tiene `Socks5ProxyAgent` (MIT). Leí su código: manda el destino como nombre (tipo de dirección 0x03) cuando no es una IP, así que el DNS lo resuelve el proxy y no sale de la máquina; acepta usuario y contraseña (RFC 1929). El manual de Tor dice que `IsolateSOCKSAuth` viene encendido: flujos con otro usuario SOCKS van por otros circuitos. Por eso cada ejecución de Colmena usa un usuario aleatorio.
+
+El diseño: `privacy.proxy` solo desde la configuración del usuario (un proyecto podría desviar el tráfico), todo el tráfico de Colmena por ahí (el cliente del modelo, el despachador global que usan los conectores y el de cada conector o del diagnóstico, nuevo cada vez porque lo cierran al terminar), sin salida directa si el proxy falla, y `--doctor` pregunta la IP de salida al servicio del proyecto Tor (`check.torproject.org/api/ip`) a través del mismo proxy. Las pruebas usan un servidor SOCKS5 real y un nombre de host que solo ese servidor conoce.
+
 ## Fases
 
 1. Enmascarado y restauración en el punto único, con las reglas de `redact`, la identidad automática y el contexto reducido. Pruebas con pedidos reales grabados, y medir en el banco que la caché no baja.
