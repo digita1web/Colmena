@@ -723,6 +723,7 @@ export class ColmenaViewProvider implements vscode.WebviewViewProvider {
         terminal.sendText(command, false);
       },
       openExternal: (url) => void vscode.env.openExternal(vscode.Uri.parse(url)),
+      text: (key, params) => t(`settingsPage.${key}` as MessageKey, params),
     });
     return this.settingsController;
   }

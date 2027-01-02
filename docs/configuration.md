@@ -160,6 +160,31 @@ También puedes apuntar `BASE_URL` directo a OpenAI (`https://api.openai.com/v1`
 
 Por ahora todos los subagentes comparten la dirección y la clave. Con OpenRouter eso no limita la elección de modelos; tener un proveedor distinto por subagente queda para una versión futura.
 
+#### Modelos en tu equipo: Ollama y LM Studio
+
+Con un modelo que corre en tu propio equipo, nada sale de él y no pagas por pedido. En la terminal, con Ollama o LM Studio abiertos, escribe:
+
+```bash
+colmena --local
+```
+
+Colmena los busca (Ollama en el puerto 11434, LM Studio en el 1234), elige un modelo que sepa usar herramientas, lo carga para ver con cuánto contexto trabaja y guarda la conexión en tu configuración personal. `colmena --local qwen2.5-coder:7b` elige uno en particular. En VS Code, lo mismo desde el engranaje, sección Modelo, "Buscar modelos locales". Queda así:
+
+```json
+{
+  "env": { "BASE_URL": "http://127.0.0.1:11434/v1", "API_KEY": "local", "MODEL": "qwen2.5-coder:7b" },
+  "thinkingEnabled": false,
+  "contextWindow": 32768
+}
+```
+
+Dos cosas deciden si un modelo local sirve como agente, y Colmena avisa de las dos:
+
+- Que sepa usar herramientas. Sin ellas puede conversar, pero no leer, editar ni correr comandos.
+- El contexto con el que está cargado. Las instrucciones y herramientas de Colmena ocupan unos 10.000 tokens, y Ollama carga los modelos con 4096 por defecto: cortaría el comienzo de cada pedido sin avisar. Dale al menos 16.384 con `OLLAMA_CONTEXT_LENGTH=32768 ollama serve` (o con `sudo systemctl edit ollama` y `Environment=OLLAMA_CONTEXT_LENGTH=32768` si corre como servicio). En LM Studio, al cargar el modelo, sube el "Context Length".
+
+Los modelos de programación desde unos 7B (por ejemplo `qwen2.5-coder:7b`) funcionan como agente; los más chicos suelen responder vacío con instrucciones tan largas. Sin tarjeta de video, un modelo de 7B puede tardar varios minutos por respuesta. Los pedidos a tu equipo van directo, aunque tengas un proxy o el modo privado con Tor encendidos. `colmena --doctor` también prueba la conexión con el modelo local.
+
 #### `experimental`: funciones experimentales
 
 Con `/experimental`, elige **Resumen del razonamiento** y luego `on` u `off`.

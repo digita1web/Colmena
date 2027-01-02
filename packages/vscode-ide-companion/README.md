@@ -24,6 +24,7 @@ El chat vive en la barra lateral, en el ícono de la abeja, y comparte configura
 - **Corrige los fallos de DeepSeek.** Frena los bucles, rescata las llamadas que escribe como texto y no reenvía las mal formadas.
 - **Subagentes que editan.** Para un trabajo que se reparte en partes independientes, varios subagentes trabajan en paralelo, cada uno en su propia copia del proyecto, y Colmena junta los cambios. Sus preguntas de permiso te llegan con su nombre.
 - **Ajustes en el engranaje.** Modelo, permisos, calidad, aislamiento, conectores y más, sin editar archivos: cada ajuste dice el valor recomendado y qué activa, y las opciones riesgosas avisan.
+- **Modelos en tu equipo.** En el engranaje, sección Modelo, "Buscar modelos locales" encuentra Ollama o LM Studio y usa su modelo con un clic: nada sale de tu equipo. Avisa si el modelo no sabe usar herramientas o si su contexto no alcanza, y dice cómo arreglarlo.
 - **Modo privado, con clics.** En el engranaje, sección Privacidad: tus datos personales se cambian por marcas antes de salir de tu equipo y vuelven a ser los reales aquí. Ves qué se esconde solo, agregas tus propios términos y tienes una vista previa de lo que recibe el modelo. Para esconder también tu IP, Colmena encuentra Tor si está corriendo y lo usa con un botón, o abre una terminal con el comando que lo instala. Verás 🛡️ junto al modelo, y 🛡️🧅 cuando la IP va escondida.
 - **Privada.** No envía reportes de uso ni usa servicios de terceros: tu código solo va al modelo que configuras.
 

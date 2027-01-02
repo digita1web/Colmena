@@ -17,6 +17,11 @@ async function main(): Promise<void> {
     process.exitCode = await runOpenRouterSetup(parsed.openrouter);
     return;
   }
+  if (parsed.local !== undefined) {
+    const { runLocalSetup } = await import("./local-setup");
+    process.exitCode = await runLocalSetup(parsed.local);
+    return;
+  }
   const { runCliApp } = await import("./cli-app");
   await runCliApp(parsed, await getPackageJson());
 }

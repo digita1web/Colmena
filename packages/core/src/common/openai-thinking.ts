@@ -21,6 +21,8 @@ type ThinkingRequestOptions = {
  * - `openai-effort`: OpenAI and Gemini's OpenAI-compatible endpoints: `reasoning_effort` low/high only.
  * - `none`: other well-known providers that reject DeepSeek's fields; nothing is sent.
  */
+import { isIPv4 } from "net";
+
 export type ReasoningDialect = "deepseek" | "openrouter" | "openai-effort" | "none";
 
 const HOST_DIALECTS: ReadonlyArray<[suffix: string, dialect: ReasoningDialect]> = [
@@ -46,6 +48,8 @@ export function detectReasoningDialect(baseURL?: string): ReasoningDialect {
   } catch {
     return "deepseek";
   }
+  // Ollama, LM Studio and llama.cpp on this computer: DeepSeek's fields mean nothing to them.
+  if (host === "localhost" || host === "[::1]" || (isIPv4(host) && host.startsWith("127."))) return "none";
   for (const [suffix, dialect] of HOST_DIALECTS) {
     if (host === suffix || host.endsWith(`.${suffix}`)) {
       return dialect;

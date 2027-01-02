@@ -112,6 +112,7 @@ function setup(t: TestContext) {
     version: "9.9.9",
     openTerminal: (command) => void calls.push(`terminal:${command}`),
     openExternal: (url) => void calls.push(`external:${url}`),
+    text: (key) => key,
   });
   const user = () => JSON.parse(fs.readFileSync(userFile, "utf8"));
   const last = () => posted[posted.length - 1] as { state: any; notice?: { text: string; error?: boolean } };
@@ -313,4 +314,23 @@ test("privacy: a proxy is saved in its plain form, a bad one is refused, the pre
     Array.isArray(state.privacy.identity) && state.privacy.identity.length >= 1,
     "what is hidden on its own is shown"
   );
+});
+
+test("local models: found on request, used with one click, and only the two known sites open", async (t) => {
+  const s = setup(t);
+  await s.controller.handle({ action: "localDetect" });
+  const state = s.last().state;
+  assert.ok(Array.isArray(state.local.servers), "the search result is in the state");
+  await s.controller.handle({ action: "openUrl", url: "https://evil.example" });
+  await s.controller.handle({ action: "openUrl", url: "https://ollama.com/download" });
+  assert.deepEqual(
+    s.calls.filter((call) => call.startsWith("external:")),
+    ["external:https://ollama.com/download"]
+  );
+  const ollama = state.local.servers.find((server: { kind: string }) => server.kind === "ollama");
+  if (ollama?.models.length) {
+    await s.controller.handle({ action: "localUse", baseURL: ollama.baseURL, model: ollama.models[0].name });
+    assert.equal(s.user().env.BASE_URL, ollama.baseURL);
+    assert.equal(s.user().env.MODEL, ollama.models[0].name);
+  }
 });

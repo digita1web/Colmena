@@ -63,6 +63,8 @@ The main fields:
 
 Want to use Claude, GPT or Gemini? Colmena also works with [OpenRouter](https://openrouter.ai), which gives you many models with a single key. In VS Code, choose OpenRouter on the key screen (or with the "Colmena: Configurar proveedor y modelo" command) and press "Connect with OpenRouter": the browser opens, you sign in and the key arrives on its own. In the terminal, type `colmena --openrouter`. Details in [configuration_en.md](configuration_en.md#other-models-claude-gpt-and-gemini-through-openrouter).
 
+Would you rather nothing left your computer? With Ollama or LM Studio open, type `colmena --local`, or in VS Code use the gear, Model section, "Look for local models". Colmena warns when the model cannot call tools or its context is too small. Details in [configuration_en.md](configuration_en.md#models-on-your-computer-ollama-and-lm-studio).
+
 A project can have its own `.colmena/settings.json` to change the model, the permissions or the MCP servers for that project only. Every option is in [configuration_en.md](configuration_en.md).
 
 ## Start

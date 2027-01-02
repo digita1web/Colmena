@@ -90,6 +90,8 @@ Para compilar desde el código, ver [Desarrollo](#desarrollo).
 
 **Subagentes que editan, en paralelo.** Para un trabajo que se reparte en partes independientes, el agente le da cada parte a un subagente que la hace él mismo, con tus permisos, el aislamiento y las mismas revisiones de calidad. En segundo plano, cada uno trabaja en su propia copia del proyecto y Colmena junta los cambios al final; si dos tocaron las mismas líneas, no aplica nada y te avisa. Cuando un subagente necesita permiso, la pregunta te llega con su nombre. Desde la 0.9.8.
 
+**Modelos en tu equipo.** `colmena --local` (o el engranaje de VS Code) encuentra Ollama o LM Studio y usa su modelo: nada sale de tu equipo y no pagas por pedido. Colmena avisa si el modelo no sabe usar herramientas o si su contexto no alcanza para sus instrucciones, un problema que con Ollama pasa por defecto y nadie avisa. Desde la 0.9.9.
+
 **Modo privado.** Con `/privacidad`, antes de que un pedido salga de tu equipo Colmena cambia tus datos personales por marcas: tu usuario, tu carpeta, tu nombre, tus correos, tus claves y los términos que agregues. La respuesta vuelve con lo real antes de mostrarse o ejecutarse. Sirve igual con la API que con un modelo local, y no rompe la caché de DeepSeek. También puede esconder tu IP con Tor, configurado con clics desde el engranaje. Paso a paso en la [guía del modo privado](docs/guia-modo-privado.md). Desde la 0.9.9.
 
 **Ajustes en VS Code sin editar archivos.** El engranaje del panel abre una página con el modelo, los permisos, la calidad, el aislamiento, los conectores y más. Cada ajuste dice cuál es el valor recomendado y qué activa, y las opciones que bajan la protección muestran una advertencia. Desde la 0.9.8.

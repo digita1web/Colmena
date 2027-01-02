@@ -588,6 +588,29 @@ export const es: Messages = {
     auth_oauth: "Inicias sesión en el navegador",
     auth_token: "Necesita un token",
     auth_none: "Sin cuenta",
+    localTitle: "Modelo en tu equipo",
+    localHelp: "Usa Ollama o LM Studio: nada sale de tu equipo y no pagas por pedido.",
+    tip_local:
+      "Colmena busca Ollama (puerto 11434) y LM Studio (puerto 1234). El modelo necesita saber usar herramientas y unos 16.384 tokens de contexto, porque las instrucciones de Colmena ocupan unos 10.000. Sin tarjeta de video, los modelos de 7B o más responden despacio.",
+    localSearch: "Buscar modelos locales",
+    localSearchAgain: "Buscar de nuevo",
+    localInUse: "Colmena usa {{model}}, en tu equipo.",
+    localNone: "No encontré Ollama ni LM Studio corriendo en tu equipo.",
+    localStepOllama: "Instala Ollama, ábrelo y descarga un modelo de programación:",
+    localStepLmStudio: "O instala LM Studio, descarga un modelo y enciende su servidor (Developer, Start Server).",
+    localStepAgain: "Vuelve aquí y toca Buscar de nuevo.",
+    localFound: "{{server}} está corriendo en tu equipo.",
+    localNoModels: "{{server}} no tiene modelos descargados todavía.",
+    localContext: "cargado con {{tokens}} tokens",
+    localMax: "hasta {{tokens}} tokens",
+    localTools: "usa herramientas",
+    localUse: "Usar",
+    localUsing: "En uso",
+    localNoTools: "Este modelo no sabe usar herramientas: podrá conversar, pero no leer, editar ni correr comandos.",
+    localSmall:
+      "Cargado con {{tokens}} tokens: el servidor cortaría las instrucciones de Colmena. Dale al menos 16.384:",
+    localLoading: "Cargando {{model}} para ver con cuánto contexto trabaja...",
+    localSaved: "Listo: Colmena usa {{model}} en tu equipo.",
     section_privacy: "Privacidad",
     privacyIntro:
       "Tus datos personales no salen de tu equipo: antes de cada pedido se cambian por marcas, y vuelven a ser los reales aquí. Funciona con la API y con un modelo local.",
@@ -1031,6 +1054,8 @@ export const es: Messages = {
     execFailedReason: "La ejecución falló: {{reason}}",
     execFailedStatus: "La ejecución falló ({{status}}).",
     execNoAnswer: "La ejecución terminó sin una respuesta final del agente.",
+    execEmptyAnswer:
+      "El modelo respondió vacío: no escribió nada ni usó herramientas. Con un modelo local, suele pasar cuando es muy chico para las instrucciones del agente (los de programación desde unos 7B funcionan) o cuando su contexto es menor a 16.384 tokens.",
     execNeedsPermission: "La ejecución necesita que confirmes un permiso, y en el modo --exec no se puede.",
     noPermissionDetails: "No llegaron los detalles del pedido de permiso.",
     permissionRequest: "Pedido de permiso:",
@@ -1376,6 +1401,9 @@ export const es: Messages = {
     doctor: "Revisa la configuración, el acceso a la API y la instalación",
     openrouter:
       "Conecta Colmena a OpenRouter (Claude, GPT, Gemini…) iniciando sesión en el navegador; opcionalmente con el modelo",
+    local:
+      "Usa un modelo que corre en tu equipo (Ollama o LM Studio): nada sale de tu equipo; opcionalmente con el modelo",
+    errLocal: "--local solo se usa solo, o con el nombre del modelo: colmena --local [modelo]",
     settings: "Ruta de un archivo de configuración JSON",
     prompt: "Envía un pedido al abrir",
     exec: "Corre un solo pedido sin interfaz (requiere --prompt)",

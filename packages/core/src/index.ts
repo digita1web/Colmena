@@ -275,3 +275,16 @@ export {
 } from "./common/privacy/setup";
 export { probeExitAddress, type ExitProbe } from "./common/doctor-api";
 export { parsePrivacyProxy } from "./common/network-dispatcher";
+export {
+  LOCAL_API_KEY,
+  MIN_LOCAL_CONTEXT,
+  contextFix,
+  detectLocalServers,
+  isLocalBaseUrl,
+  loadOllamaModel,
+  localModelProblems,
+  writeLocalConnection,
+  type LocalModel,
+  type LocalServer,
+  type LocalServerKind,
+} from "./common/local-models";

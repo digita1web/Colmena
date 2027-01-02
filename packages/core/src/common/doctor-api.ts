@@ -1,6 +1,7 @@
 import { t } from "./i18n";
 import OpenAI from "openai";
-import { fetch as undiciFetch, ProxyAgent, Socks5ProxyAgent, type Dispatcher } from "undici";
+import { Agent, fetch as undiciFetch, ProxyAgent, Socks5ProxyAgent, type Dispatcher } from "undici";
+import { isLocalBaseUrl } from "./local-models";
 import { createDispatcher, parsePrivacyProxy } from "./network-dispatcher";
 
 export type ModelsProbe = {
@@ -33,7 +34,8 @@ export async function probeModels(options: {
   model: string;
   timeoutMs?: number;
 }): Promise<ModelsProbe> {
-  const agent = createDispatcher();
+  // A model on this computer is probed directly, as Colmena reaches it: no proxy can carry that.
+  const agent: Dispatcher = isLocalBaseUrl(options.baseURL) ? new Agent() : createDispatcher();
   const timeout = options.timeoutMs ?? 10_000;
   const client = new OpenAI({
     apiKey: options.apiKey,

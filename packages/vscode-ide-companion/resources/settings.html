@@ -194,6 +194,7 @@
               ),
             ]);
         rows.push(row(S("model"), S("modelHelp"), modelControl, { keywords: "model modelo", tip: tip("tip_model") }));
+        rows.push(...localRows());
         const effort = model.thinkingEnabled ? model.reasoningEffort : "off";
         const recommendedEffort = state.recommended.thinking;
         const effortLabels = { off: S("thinkingOff"), low: S("effort_low"), high: S("effort_high"), max: S("effort_max") };
@@ -239,6 +240,69 @@
         );
         rows.push(el("h3", { text: S("subagentModels") }), el("div", { class: "settings-note", text: S("subagentModelsHelp") }));
         for (const id of ["reviewModel", "planModel", "debugModel", "exploreModel", "temperature"]) rows.push(field(id));
+        return rows;
+      }
+
+      /**
+       * A model on this computer (Ollama or LM Studio): looked for on request, used with one click,
+       * with a warning when it cannot call tools or its context is too small for Colmena.
+       */
+      function localRows() {
+        const local = state.local;
+        const rows = [];
+        const search = el("button", { type: "button", class: "action", text: local ? S("localSearchAgain") : S("localSearch"), onclick: () => send("localDetect") });
+        const header = el("div", {}, [
+          state.model.local ? el("div", { class: "ok-line", text: "✅ " + S("localInUse", { model: state.model.model }) }) : null,
+          search,
+        ]);
+        rows.push(row(S("localTitle"), S("localHelp"), header, { keywords: "local ollama lm studio offline", tip: tip("tip_local") }));
+        if (!local) return rows;
+        if (local.servers.length === 0) {
+          const steps = el("ol", { class: "steps" }, [
+            el("li", {}, [el("span", { text: S("localStepOllama") }), el("code", { text: "ollama pull qwen2.5-coder:7b" })]),
+            el("li", { text: S("localStepLmStudio") }),
+            el("li", { text: S("localStepAgain") }),
+          ]);
+          const node = el("div", { class: "privacy-card" }, [
+            el("div", { class: "help", text: "❌ " + S("localNone") }),
+            steps,
+            el("div", { class: "control" }, [
+              el("button", { type: "button", class: "action", text: "Ollama", onclick: () => send("openUrl", { url: "https://ollama.com/download" }) }),
+              el("button", { type: "button", class: "action", text: "LM Studio", onclick: () => send("openUrl", { url: "https://lmstudio.ai" }) }),
+            ]),
+          ]);
+          node.dataset.search = "local ollama lm studio";
+          rows.push(node);
+          return rows;
+        }
+        for (const server of local.servers) {
+          const name = server.kind === "ollama" ? "Ollama" : "LM Studio";
+          const items = server.models.length === 0
+            ? [el("div", { class: "help", text: S("localNoModels", { server: name }) })]
+            : server.models.map((model) => {
+                const facts = [
+                  model.loadedContext ? S("localContext", { tokens: model.loadedContext.toLocaleString() }) : model.maxContext ? S("localMax", { tokens: model.maxContext.toLocaleString() }) : "",
+                  model.tools === true ? S("localTools") : "",
+                ].filter(Boolean).join(" · ");
+                const warnings = [];
+                if (model.problems.includes("no-tools")) warnings.push(el("div", { class: "risk", text: "⚠ " + S("localNoTools") }));
+                if (model.problems.includes("context-small"))
+                  warnings.push(el("div", { class: "risk" }, [el("span", { text: "⚠ " + S("localSmall", { tokens: model.loadedContext }) }), el("code", { text: server.fix })]));
+                return el("div", { class: "connector" }, [
+                  el("div", { class: "name", text: model.name }),
+                  el("div", { class: "meta", text: facts }),
+                  el("div", { class: "control" }, [
+                    model.inUse
+                      ? el("span", { class: "badge-ok", text: S("localUsing") })
+                      : el("button", { type: "button", class: "action primary", text: S("localUse"), onclick: () => send("localUse", { baseURL: server.baseURL, model: model.name }) }),
+                  ]),
+                  ...warnings,
+                ]);
+              });
+          const node = el("div", { class: "privacy-card" }, [el("div", { class: "ok-line", text: "✅ " + S("localFound", { server: name }) }), ...items]);
+          node.dataset.search = "local ollama lm studio " + server.models.map((model) => model.name).join(" ");
+          rows.push(node);
+        }
         return rows;
       }
 

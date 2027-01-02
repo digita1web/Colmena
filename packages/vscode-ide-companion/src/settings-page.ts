@@ -14,6 +14,13 @@ import {
   PERMISSION_SCOPES,
   SETTING_FIELDS,
   addConnectorToUserSettings,
+  contextFix,
+  detectLocalServers,
+  isLocalBaseUrl,
+  loadOllamaModel,
+  localModelProblems,
+  writeLocalConnection,
+  type LocalServer,
   detectTorPort,
   detectedIdentity,
   parsePrivacyProxy,
@@ -61,6 +68,8 @@ export type SettingsPageDeps = {
   /** A terminal with `command` typed in and not run: the user reads it and presses Enter. */
   openTerminal: (command: string) => void;
   openExternal: (url: string) => void;
+  /** A page message in the interface language (settingsPage.<key>). */
+  text: (key: string, params?: Record<string, string | number>) => string;
 };
 
 /** The guide for privacy mode, written for someone who does not program. */
@@ -73,6 +82,8 @@ export class SettingsPageController {
 
   /** Whether Tor answers here, checked when the page opens and on request. */
   private tor: { port: number | null; checked: boolean } = { port: null, checked: false };
+  /** Local model servers found on request: null until the user looks. */
+  private local: LocalServer[] | null = null;
   /** The last connection test: the address the provider sees. */
   private exit: { ip: string; tor: boolean } | { failed: string } | null = null;
 
@@ -89,6 +100,7 @@ export class SettingsPageController {
       paths: { user: getUserSettingsPath(), project: getProjectSettingsPath(projectRoot) },
       model: {
         openRouter: isOpenRouterBaseUrl(resolved.baseURL),
+        local: isLocalBaseUrl(resolved.baseURL),
         model: resolved.model,
         thinkingEnabled: resolved.thinkingEnabled,
         reasoningEffort: resolved.reasoningEffort,
@@ -121,6 +133,18 @@ export class SettingsPageController {
         contextWindow: resolved.contextWindow,
         autoCompactWindow: resolved.autoCompactWindow,
         pruning: resolved.toolOutputPruning !== false,
+      },
+      local: this.local && {
+        servers: this.local.map((server) => ({
+          kind: server.kind,
+          baseURL: server.baseURL,
+          fix: contextFix(server.kind),
+          models: server.models.map((model) => ({
+            ...model,
+            problems: localModelProblems(model),
+            inUse: resolved.baseURL === server.baseURL && resolved.model === model.name,
+          })),
+        })),
       },
       privacy: {
         enabled: resolved.privacy?.enabled === true,
@@ -275,6 +299,23 @@ export class SettingsPageController {
             setUserMcpServerApproval(String(message.name), approval);
           return this.refresh();
         }
+        case "localDetect":
+          this.local = await detectLocalServers();
+          return this.refresh();
+        case "localUse": {
+          const server = (this.local ?? []).find((item) => item.baseURL === message.baseURL);
+          const model = server?.models.find((item) => item.name === message.model);
+          if (!server || !model) return this.refresh();
+          let context = model.loadedContext;
+          // Ollama tells the context it loads a model with only once loaded.
+          if (server.kind === "ollama" && context === null) {
+            this.refresh({ text: this.deps.text("localLoading", { model: model.name }) });
+            context = await loadOllamaModel(server.baseURL.replace(/\/v1$/, ""), model.name);
+            model.loadedContext = context;
+          }
+          writeLocalConnection({ baseURL: server.baseURL, model: model.name, contextWindow: context });
+          return this.refresh({ text: this.deps.text("localSaved", { model: model.name }) });
+        }
         case "privacyDetect":
           this.tor = { port: await detectTorPort(), checked: true };
           return this.refresh();
@@ -311,6 +352,12 @@ export class SettingsPageController {
           const text = typeof message.text === "string" ? message.text.slice(0, 2000) : "";
           const terms = this.deps.resolveSettings().privacy?.terms ?? [];
           this.deps.post({ type: "privacyPreview", masked: previewPrivacy(text, terms) });
+          return;
+        }
+        case "openUrl": {
+          const url = String(message.url ?? "");
+          // Only the two sites the page links to: the webview cannot open anything else through here.
+          if (url === "https://ollama.com/download" || url === "https://lmstudio.ai") this.deps.openExternal(url);
           return;
         }
         case "privacyGuide":
