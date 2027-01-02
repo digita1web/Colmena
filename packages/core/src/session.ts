@@ -177,6 +177,7 @@ import {
   reviewDiffSection,
   formatAutoReviewFeedback,
   isLargeChange,
+  linesToReviewAfterReview,
   reviewVerdict,
 } from "./common/auto-review";
 import {
@@ -956,7 +957,15 @@ export class SessionManager {
   /** Per task: changed lines per file, edits so far, the edit count at the last review, and outcomes. */
   private readonly reviewStates = new Map<
     string,
-    { lines: Map<string, number>; edits: number; reviewedAtEdit: number; autoDone: boolean; checksFailed: boolean }
+    {
+      lines: Map<string, number>;
+      edits: number;
+      /** The file of each edit, in order: what changed after a review is editLog.slice(reviewedAtEdit). */
+      editLog: string[];
+      reviewedAtEdit: number;
+      autoDone: boolean;
+      checksFailed: boolean;
+    }
   >();
   private readonly storageDir?: string;
   private readonly isSubagent: boolean;
@@ -2103,6 +2112,7 @@ ${agentInstructions}
     this.reviewStates.set(sessionId, {
       lines: new Map(),
       edits: 0,
+      editLog: [],
       reviewedAtEdit: -1,
       autoDone: false,
       checksFailed: false,
@@ -4844,7 +4854,14 @@ ${agentInstructions}
     const settings = this.getResolvedSettings();
     const config = settings.subagents ?? DEFAULT_SUBAGENTS;
     if (!config.enabled || !config.autoReview.enabled) return false;
-    const size = changeSize(state.lines);
+    // After a review the agent asked for, only what changed since is reviewed, and not at all when
+    // that is only tests or a small change.
+    const lines =
+      state.reviewedAtEdit >= 0
+        ? linesToReviewAfterReview(state.lines, new Set(state.editLog.slice(state.reviewedAtEdit)), config.autoReview)
+        : state.lines;
+    if (!lines) return false;
+    const size = changeSize(lines);
     if (!isLargeChange(size, config.autoReview)) return false;
 
     state.autoDone = true;
@@ -4854,7 +4871,7 @@ ${agentInstructions}
     const result = await this.runSubagent(sessionId, {
       mode: "review",
       description: "automatic review",
-      prompt: buildAutoReviewPrompt(request, state.lines),
+      prompt: buildAutoReviewPrompt(request, lines),
     });
     if (!result.ok || !result.output) {
       this.showQualityNotice(sessionId, t("autoReview.failed", { reason: result.error ?? "no answer" }));
@@ -4892,7 +4909,10 @@ ${agentInstructions}
     if (!relativePath || /^\.\.(?:[\\/]|$)/.test(relativePath) || path.isAbsolute(relativePath)) return;
     evidence.files[relativePath.split(path.sep).join("/")] ??= { created: !fs.existsSync(absolutePath) };
     const reviewState = this.reviewStates.get(sessionId);
-    if (reviewState) reviewState.edits += 1;
+    if (reviewState) {
+      reviewState.edits += 1;
+      reviewState.editLog.push(relativePath.split(path.sep).join("/"));
+    }
   }
 
   private recordVerificationEvidence(

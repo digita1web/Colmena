@@ -20,6 +20,7 @@
 ### Mejoras
 
 - El botón de parar se probó en cada momento de un turno (comando corriendo, modelo pensando, subagente en segundo plano, pregunta de permiso, subagente que edita esperando permiso y revisión automática), con pruebas que quedan para que no vuelva a fallar.
+- Después de una revisión que pidió el agente, la revisión automática solo mira lo que cambió desde entonces, y no corre si fueron solo pruebas o poca cosa. En el banco, repetirla entera después de tocar dos pruebas tardó 11 minutos y duplicó el costo.
 - Armar cada comando aislado recorre el proyecto una sola vez en vez de dos: en un proyecto mediano, unos 100 ms menos por comando.
 
 ### Documentación y web

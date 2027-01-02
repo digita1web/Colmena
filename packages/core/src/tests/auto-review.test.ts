@@ -13,8 +13,30 @@ import {
   DEFAULT_AUTO_REVIEW,
   formatAutoReviewFeedback,
   isLargeChange,
+  linesToReviewAfterReview,
   reviewVerdict,
 } from "../common/auto-review";
+
+test("after a review, only what changed since is reviewed, and not tests alone or a small change", () => {
+  const lines = new Map([
+    ["src/a.ts", 120],
+    ["src/b.ts", 60],
+    ["src/c.ts", 40],
+    ["src/a.test.ts", 90],
+    ["tests/c.test.ts", 30],
+  ]);
+  assert.equal(
+    linesToReviewAfterReview(lines, new Set(["src/a.test.ts", "tests/c.test.ts"]), DEFAULT_AUTO_REVIEW),
+    null,
+    "only tests changed since the review"
+  );
+  assert.equal(linesToReviewAfterReview(lines, new Set(["src/c.ts"]), DEFAULT_AUTO_REVIEW), null, "small on its own");
+  assert.deepEqual(
+    linesToReviewAfterReview(lines, new Set(["src/a.ts", "src/a.test.ts"]), DEFAULT_AUTO_REVIEW),
+    new Map([["src/a.ts", 120]]),
+    "a large change since the review is reviewed, without its tests"
+  );
+});
 
 test("documentation does not count toward the size of a change", () => {
   const lines = new Map([
