@@ -389,6 +389,8 @@ export const en = {
     trajectoryTitle: "Colmena: trajectory",
   },
   qualityGate: {
+    unavailable:
+      "The quality check is on, but {{command}} is not installed: changes are not reviewed by it. Colmena's own key and injection checks still run. Install it with: npm install -g aislop",
     notice: "Quality check: {{count}} problem(s) in the changed lines, fixing (round {{round}} of {{rounds}}).",
     unresolved: "Quality check: {{count}} problem(s) remain in the changed lines.",
     unresolvedSecurity:

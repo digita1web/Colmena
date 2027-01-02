@@ -8,7 +8,7 @@ None of this certifies the code. Certifications such as ISO 9001, ISO 27001 or S
 
 When the turn ends, [aislop](https://github.com/scanaislop/aislop) reviews only the lines the agent changed and hands the problems back for it to fix, for at most two rounds. It runs with telemetry off.
 
-Security problems come first in the list: keys written in the code, `eval`, SQL injection or XSS. aislop's rule only catches keys assigned to a variable with a suspicious name, so Colmena also looks for the formats of real keys (Stripe, AWS, GitHub, GitLab, Slack, Google, OpenAI, DeepSeek, Anthropic, private keys and Bearer tokens) in the new lines. That search works even if aislop is not installed, and the warning never repeats the key.
+Security problems come first in the list: keys written in the code, `eval`, SQL injection or XSS. aislop's rule only catches keys assigned to a variable with a suspicious name, so Colmena also looks for the formats of real keys (Stripe, AWS, GitHub, GitLab, Slack, Google, OpenAI, DeepSeek, Anthropic, private keys and Bearer tokens) in the new lines. That search works even if aislop is not installed, and the warning never repeats the key. When the review is on and aislop is not installed, Colmena says so once per session, with the command to install it, so you never take an unreviewed change for a reviewed one.
 
 At the start of each request, Colmena keeps a copy of `package.json`. If the agent adds a dependency with known vulnerabilities, even through `npm install`, it has to upgrade it. Vulnerable dependencies the project already had are not held against it.
 

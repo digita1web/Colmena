@@ -34,6 +34,7 @@
 - En la página de ajustes de VS Code, un ajuste que un proyecto sin tu confianza intentaba aflojar (por ejemplo, apagar el aislamiento) aparecía como "el proyecto define otro valor y ese es el que se aplica", aunque Colmena lo ignoraba y seguía el tuyo.
 - `colmena --doctor` mostraba `telemetryEnabled: true` por defecto. La opción nunca hizo nada (Colmena no envía reportes de uso), pero el diagnóstico sugería lo contrario. Ahora dice `false`.
 - Los scripts que traen las skills de tu carpeta personal (`~/.agents/skills`, `~/.claude/skills`, `~/.colmena/skills`) no existían dentro del aislamiento, porque esconde toda la carpeta personal: una skill que corría su propio script fallaba. Ahora esas carpetas se ven en solo lectura, y el resto de `~/.claude` y `~/.colmena`, con sus credenciales, sigue escondido.
+- Con la revisión de calidad encendida y aislop sin instalar, la revisión se apagaba sin avisar durante el trabajo (solo lo decía `colmena --doctor`). Ahora Colmena lo avisa una vez por sesión, con el comando para instalarlo.
 - Cuando el modelo respondía vacío, `colmena -x` imprimía una línea en blanco y terminaba como si todo hubiera salido bien. Ahora explica qué pasó y termina con error.
 - Sin clave de API, `colmena -x` respondía "API key not found", en inglés y sin decir qué hacer. Ahora explica en español cómo pegarla, conectarse con OpenRouter o dónde se crea una clave de DeepSeek.
 - En `colmena --help` quedaban en inglés "Options:", "Show help", "Show version number" y "[default: false]".

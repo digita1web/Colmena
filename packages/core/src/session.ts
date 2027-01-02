@@ -4155,8 +4155,13 @@ ${agentInstructions}
         signal,
         sandbox: this.sandboxPolicy(),
       });
-      if (result.status === "unavailable") this.qualityCheckerUnavailable = true;
-      else if (result.status === "failed") {
+      if (result.status === "unavailable") {
+        // Said once per run: the gate is on but cannot review anything, and the user must not take
+        // a change for reviewed when it was not. Colmena's own checks (keys, injection) still run.
+        if (!this.qualityCheckerUnavailable && !this.isSubagent)
+          this.showQualityNotice(sessionId, t("qualityGate.unavailable", { command: settings.command }), true);
+        this.qualityCheckerUnavailable = true;
+      } else if (result.status === "failed") {
         if (signal.aborted) return endCycle();
         this.showQualityNotice(sessionId, t("qualityGate.failed", { reason: result.reason }));
         if (evidence) evidence.staticReview.status = "failed";

@@ -8,7 +8,7 @@ Nada de esto certifica el código. Las certificaciones como ISO 9001, ISO 27001 
 
 Al terminar el turno, [aislop](https://github.com/scanaislop/aislop) revisa solo las líneas que cambió el agente y le devuelve los problemas para que los corrija, con un máximo de dos rondas. Se ejecuta con la telemetría apagada.
 
-Los problemas de seguridad van primero en la lista: claves escritas en el código, `eval`, inyección SQL o XSS. Como la regla de aislop solo detecta claves asignadas a una variable con nombre sospechoso, Colmena busca además los formatos de claves reales (Stripe, AWS, GitHub, GitLab, Slack, Google, OpenAI, DeepSeek, Anthropic, llaves privadas y tokens Bearer) en las líneas nuevas. Esa búsqueda funciona aunque aislop no esté instalado, y el aviso nunca repite la clave.
+Los problemas de seguridad van primero en la lista: claves escritas en el código, `eval`, inyección SQL o XSS. Como la regla de aislop solo detecta claves asignadas a una variable con nombre sospechoso, Colmena busca además los formatos de claves reales (Stripe, AWS, GitHub, GitLab, Slack, Google, OpenAI, DeepSeek, Anthropic, llaves privadas y tokens Bearer) en las líneas nuevas. Esa búsqueda funciona aunque aislop no esté instalado, y el aviso nunca repite la clave. Si la revisión está encendida y aislop no está instalado, Colmena lo avisa una vez por sesión, con el comando para instalarlo, para que no tomes por revisado un cambio que no lo fue.
 
 Al empezar cada pedido, Colmena guarda una copia de `package.json`. Si el agente agrega una dependencia con vulnerabilidades conocidas, aunque lo haga con `npm install`, tiene que actualizarla. Las dependencias vulnerables que el proyecto ya tenía no se le reclaman.
 

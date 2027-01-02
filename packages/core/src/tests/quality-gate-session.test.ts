@@ -215,14 +215,15 @@ test("an unchanged package.json is not scanned", async (t) => {
   assert.equal(f.internal.qualityCycles.has(f.id), false);
 });
 
-test("a missing checker turns the gate off quietly", async (t) => {
+test("a missing checker does not hold the agent back, and the user is told once that changes are not reviewed", async (t) => {
   const f = await fixture(t, { command: path.join(os.tmpdir(), "no-such-checker-binary") }, [
     { editFile: "src/new.ts", editContent: "export const a = 1;\n" },
     { content: "done" },
   ]);
   await f.manager.activateSession(f.id);
   assert.equal(f.requests.length, 2);
-  assert.deepEqual(f.notices(), []);
+  assert.equal(f.notices().length, 1);
+  assert.match(f.notices()[0] ?? "", /not installed.*npm install -g aislop/s);
   assert.equal(f.internal.qualityCheckerUnavailable, true);
 });
 

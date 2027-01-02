@@ -12,7 +12,7 @@ const MAX_REPORT_BYTES = 20 * 1024 * 1024;
 
 export type QualityCheckResult =
   | { status: "ok"; findings: QualityFinding[] }
-  /** The checker is not installed: the gate turns itself off quietly. */
+  /** The checker is not installed: the gate cannot review, and the session tells the user once. */
   | { status: "unavailable" }
   | { status: "failed"; reason: string };
 

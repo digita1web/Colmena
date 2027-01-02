@@ -388,6 +388,8 @@ export const es: Messages = {
     trajectoryTitle: "Colmena: trayectoria",
   },
   qualityGate: {
+    unavailable:
+      "La revisión de calidad está encendida, pero {{command}} no está instalado: los cambios no se revisan con él. La búsqueda de claves y de inyección de Colmena sigue funcionando. Instálalo con: npm install -g aislop",
     notice:
       "Revisión de calidad: {{count}} problema(s) en las líneas cambiadas, corrigiendo (ronda {{round}} de {{rounds}}).",
     unresolved: "Revisión de calidad: quedan {{count}} problema(s) en las líneas cambiadas.",
