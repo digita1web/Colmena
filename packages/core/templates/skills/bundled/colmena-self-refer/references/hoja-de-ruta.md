@@ -38,11 +38,12 @@ La aprobamos el 23 de diciembre de 2026 y avanzamos en este orden.
 - Ajustes en el panel de VS Code (0.9.8): modelo, permisos, calidad, aislamiento, conectores y más, con el valor recomendado de cada uno, su explicación y advertencias en las opciones riesgosas.
 - Modo privado (0.9.9): los datos personales se cambian por marcas antes de cada pedido y vuelven a ser los reales en el equipo, con la API o con un modelo local; la IP se esconde con Tor u otro proxy, sin salida directa si falla. Se configura con clics en el engranaje y con `/privacidad` (ver la [guía](guia-modo-privado.md) y `docs/investigacion/modo-privado.md`).
 - Privacidad y términos de uso publicados, en la documentación y en la web.
+- Las skills de Claude Code (`.claude/skills` y `~/.claude/skills`) funcionan sin moverlas, y los scripts de las skills de la carpeta personal corren dentro del aislamiento (0.9.9).
 - Modelos en tu equipo con Ollama y LM Studio (0.9.9): `colmena --local` y el engranaje, con aviso cuando el modelo no usa herramientas o su contexto no alcanza (ver `docs/investigacion/modelos-locales.md`).
 
 ## Siguiente
 
-La 0.9.9 trae el modo privado y una ronda de arreglos encontrados usando Colmena (ver el [CHANGELOG](../CHANGELOG.md)). Lo que sigue, además de lo que ya está en marcha para la misma versión (skills de Claude Code en `~/.claude/skills`, `--model` y `--effort` en el modo exec, una revisión automática que no se repite entera, un aviso cuando falta aislop, la verificación de proyectos Java, C/C++ y .NET, y la búsqueda de inyección en Rust, Java, C# y Bash):
+La 0.9.9 trae el modo privado y una ronda de arreglos encontrados usando Colmena (ver el [CHANGELOG](../CHANGELOG.md)). Lo que sigue, además de lo que ya está en marcha para la misma versión (`--model` y `--effort` en el modo exec, una revisión automática que no se repite entera, un aviso cuando falta aislop, la verificación de proyectos Java, C/C++ y .NET, y la búsqueda de inyección en Rust, Java, C# y Bash):
 
 1. Trabajos grandes: una lista de tareas que Colmena hace cumplir (cada tarea se verifica antes de la siguiente y las independientes corren en paralelo) y que el modelo pueda escribir un programa que use varias herramientas de una vez, dentro del aislamiento (ver `docs/investigacion/trabajos-grandes.md` y `trabajos-grandes-codigo.md`).
 2. Red a través de un intermediario para los comandos aislados que piden internet, para que tampoco alcancen el escritorio ni los servicios locales del equipo.

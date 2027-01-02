@@ -601,6 +601,22 @@ function pathToolchainRoots(home: string, pathValue: string): string[] {
   return [...roots];
 }
 
+/**
+ * The user's skill folders: a skill may ship scripts its instructions run with commands, so they
+ * are shown read-only, even inside ~/.claude or ~/.colmena, which stay hidden otherwise (they hold
+ * credentials). A folder that is a symlink is left out: it could point anywhere.
+ */
+const HOME_SKILL_FOLDERS = [".agents/skills", ".claude/skills", ".colmena/skills", ".deepcode/skills"];
+
+export function userSkillFolders(home: string): string[] {
+  return HOME_SKILL_FOLDERS.map((relative) => path.join(home, relative)).filter((target) => {
+    if (!exists(target)?.isDirectory()) return false;
+    // Every step from the home folder must be a real folder, not a symlink to somewhere else.
+    const parts = path.relative(home, target).split(path.sep);
+    return parts.every((_, index) => !isSymlink(path.join(home, ...parts.slice(0, index + 1))));
+  });
+}
+
 function neverVisible(home: string, target: string): boolean {
   return HOME_NEVER_VISIBLE.some((relative) => isInside(path.join(home, relative), target));
 }
@@ -661,6 +677,8 @@ export function buildSandboxArgs(options: SandboxCommand, shellPath: string, she
     if (stats.isDirectory()) args.push("--tmpfs", target);
     else args.push("--ro-bind", "/dev/null", target);
   }
+  // The user's skill folders, read-only, so a skill's scripts run (after the covers above).
+  for (const target of userSkillFolders(home)) args.push("--ro-bind", target, target);
   // Git still knows the user's name and settings, from a copy without credentials.
   for (const relative of HOME_GIT_CONFIG_FILES) {
     const source = path.join(home, relative);
@@ -854,6 +872,7 @@ export function buildSeatbeltLaunch(
     hidden: [home, "/private/tmp", "/private/var/tmp"],
     readable: [...readable].filter((target) => !neverVisible(home, target)),
     neverVisible: HOME_NEVER_VISIBLE.map((relative) => path.join(home, relative)),
+    skillFolders: userSkillFolders(home),
     socketDirs: [tmp, ...(options.readOnlyProject || projectCoversHome ? [] : [project])],
   };
 

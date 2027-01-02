@@ -617,6 +617,31 @@ test("SessionManager marks skills loaded from existing session messages", async 
   assert.equal(loadedSkill?.isLoaded, true);
 });
 
+test("SessionManager reads Claude Code's skill folders, after Colmena's and .agents on a name clash", async () => {
+  const workspace = createTempDir("colmena-claude-skills-workspace-");
+  const home = createTempDir("colmena-claude-skills-home-");
+  setHomeDir(home);
+  const write = (dir: string, name: string, description: string) => {
+    fs.mkdirSync(path.join(dir, name), { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, name, "SKILL.md"),
+      `---\nname: ${name}\ndescription: ${description}\n---\n# ${name}\n`,
+      "utf8"
+    );
+  };
+  write(path.join(home, ".claude", "skills"), "from-claude-user", "User Claude skill");
+  write(path.join(workspace, ".claude", "skills"), "from-claude-project", "Project Claude skill");
+  write(path.join(home, ".claude", "skills"), "both", "Claude copy");
+  write(path.join(home, ".agents", "skills"), "both", "Agents copy");
+
+  const manager = createSessionManager(workspace, "machine-id-claude-skills");
+  const skills = await manager.listSkills();
+  const byName = new Map(skills.map((skill) => [skill.name, skill]));
+  assert.equal(byName.get("from-claude-user")?.path, "~/.claude/skills/from-claude-user/SKILL.md");
+  assert.equal(byName.get("from-claude-project")?.path, "./.claude/skills/from-claude-project/SKILL.md");
+  assert.equal(byName.get("both")?.description, "Agents copy", "~/.agents wins over ~/.claude on a name clash");
+});
+
 test("SessionManager lists skills from Colmena and .agents roots by priority", async () => {
   const workspace = createTempDir("colmena-project-skills-workspace-");
   const home = createTempDir("colmena-project-skills-home-");

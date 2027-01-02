@@ -23,9 +23,13 @@ Colmena busca skills en este orden. Si dos tienen el mismo `name`, se queda con 
 | --------- | ------- | ---- | -------- |
 | 1 | Proyecto | `./.colmena/skills/` | Skills del proyecto para Colmena |
 | 2 | Proyecto | `./.agents/skills/` | Skills del proyecto compartidas con otros agentes |
-| 3 | Usuario | `~/.colmena/skills/` | Tus skills para Colmena |
-| 4 | Usuario | `~/.agents/skills/` | Tus skills compartidas con otros agentes |
-| 5 | Global | incluidas | Las skills que trae Colmena |
+| 3 | Proyecto | `./.claude/skills/` | Skills del proyecto escritas para Claude Code |
+| 4 | Usuario | `~/.colmena/skills/` | Tus skills para Colmena |
+| 5 | Usuario | `~/.agents/skills/` | Tus skills compartidas con otros agentes |
+| 6 | Usuario | `~/.claude/skills/` | Tus skills de Claude Code |
+| 7 | Global | incluidas | Las skills que trae Colmena |
+
+Si vienes de Claude Code, tus skills funcionan tal cual, sin moverlas. Si dos skills se llaman igual, gana la que está más arriba en la tabla. Los scripts que traen las skills de tu carpeta personal se pueden correr dentro del aislamiento: esas carpetas se ven en solo lectura, aunque el resto de `~/.claude` y `~/.colmena` sigue escondido, porque ahí se guardan credenciales.
 
 Por ejemplo:
 

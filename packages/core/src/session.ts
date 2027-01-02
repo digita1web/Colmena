@@ -1601,8 +1601,12 @@ ${agentInstructions}
         displayRoot: `${getProjectConfigDisplayDir(this.projectRoot)}/skills`,
       },
       { root: path.join(this.projectRoot, ".agents", "skills"), displayRoot: "./.agents/skills" },
+      // Claude Code's folders, read as they are, as custom agents already are: someone coming from
+      // Claude Code finds their skills without moving them. Colmena's own folders win on a name clash.
+      { root: path.join(this.projectRoot, ".claude", "skills"), displayRoot: "./.claude/skills" },
       { root: path.join(getUserConfigDir(homeDir), "skills"), displayRoot: `${USER_CONFIG_DISPLAY_DIR}/skills` },
       { root: path.join(homeDir, ".agents", "skills"), displayRoot: "~/.agents/skills" },
+      { root: path.join(homeDir, ".claude", "skills"), displayRoot: "~/.claude/skills" },
       { root: this.getBundledSkillsRoot(), displayRoot: "bundled:" },
     ];
   }

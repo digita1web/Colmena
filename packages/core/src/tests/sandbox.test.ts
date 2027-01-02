@@ -7,6 +7,8 @@ import { spawnSync } from "node:child_process";
 import {
   DEFAULT_SANDBOX,
   buildSandboxArgs,
+  buildSandboxLaunch,
+  userSkillFolders,
   detectSandboxSupport,
   inspectAfterCommand,
   resolveSandbox,
@@ -390,6 +392,56 @@ async function run(project: string, command: string, sideEffects: string[], extr
     }
   );
 }
+
+test("in the real sandbox the user's skill folders are readable, the rest of ~/.claude stays hidden", { skip }, (t) => {
+  // Not under /tmp: the sandbox mounts a private /tmp over it. A folder of its own in the real home.
+  const home = fs.mkdtempSync(path.join(os.homedir(), ".colmena-skill-home-"));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const project = path.join(home, "project");
+  fs.mkdirSync(project, { recursive: true });
+  const claudeSkill = path.join(home, ".claude", "skills", "demo");
+  const agentsSkill = path.join(home, ".agents", "skills", "other");
+  fs.mkdirSync(claudeSkill, { recursive: true });
+  fs.mkdirSync(agentsSkill, { recursive: true });
+  fs.writeFileSync(path.join(claudeSkill, "run.sh"), "echo from-claude-skill\n");
+  fs.writeFileSync(path.join(agentsSkill, "run.sh"), "echo from-agents-skill\n");
+  fs.writeFileSync(path.join(home, ".claude", ".credentials.json"), '{"token":"fake"}');
+  const script = [
+    `bash ${claudeSkill}/run.sh`,
+    `bash ${agentsSkill}/run.sh`,
+    `test -e ${home}/.claude/.credentials.json && echo credentials-visible || echo credentials-hidden`,
+    `touch ${claudeSkill}/new 2>/dev/null && echo wrote || echo read-only`,
+  ].join("; ");
+  const launch = buildSandboxLaunch(
+    {
+      projectRoot: project,
+      network: false,
+      allowWrite: [],
+      home,
+      stateDir: tempDir(t, "colmena-skill-state-"),
+      cwd: project,
+    },
+    "/bin/bash",
+    ["-c", script],
+    process.env
+  );
+  const result = spawnSync(launch.file, launch.args, { env: launch.env, encoding: "utf8" });
+  const out = `${result.stdout}${result.stderr}`;
+  assert.match(out, /from-claude-skill/);
+  assert.match(out, /from-agents-skill/);
+  assert.match(out, /credentials-hidden/);
+  assert.match(out, /read-only/);
+  assert.equal(fs.existsSync(path.join(claudeSkill, "new")), false);
+});
+
+test("a skill folder reached through a symlink is not shown", { skip: posixOnly }, (t) => {
+  const home = tempDir(t, "colmena-skill-link-");
+  const secret = tempDir(t, "colmena-secret-");
+  fs.mkdirSync(path.join(home, ".claude"), { recursive: true });
+  fs.symlinkSync(secret, path.join(home, ".claude", "skills"));
+  fs.mkdirSync(path.join(home, ".agents", "skills"), { recursive: true });
+  assert.deepEqual(userSkillFolders(home), [path.join(home, ".agents", "skills")]);
+});
 
 test("in the real sandbox a command writes inside the project but not outside it", { skip }, async (t) => {
   const project = tempDir(t, "colmena-project-");
