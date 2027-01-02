@@ -14,6 +14,7 @@ La aprobamos el 23 de diciembre de 2026 y avanzamos en este orden.
 - Reglas para que la documentación, los comentarios y los commits que escribe Colmena se lean como escritos por una persona.
 - Subagentes de solo lectura de verdad: solo pueden correr comandos de lectura y Colmena deshace cualquier cambio que hagan.
 - Detector de inyección de shell en JavaScript, TypeScript, Python, Go, PHP y Ruby.
+- Verificación de proyectos Java (Maven y Gradle), C y C++ (CMake y make) y .NET.
 - Medición del revisor: se queda en `deepseek-v4-pro` y solo revisa los cambios grandes (3 archivos u 80 líneas).
 - Versión 0.8.0 publicada en GitHub (24 de diciembre de 2026), con la extensión y el instalador del comando adjuntos.
 - Página web en https://digita1web.github.io/Colmena/.
@@ -43,7 +44,7 @@ La aprobamos el 23 de diciembre de 2026 y avanzamos en este orden.
 
 ## Siguiente
 
-La 0.9.9 trae el modo privado y una ronda de arreglos encontrados usando Colmena (ver el [CHANGELOG](../CHANGELOG.md)). Lo que sigue, además de lo que ya está en marcha para la misma versión (la verificación de proyectos Java, C/C++ y .NET, y la búsqueda de inyección en Rust, Java, C# y Bash):
+La 0.9.9 trae el modo privado y una ronda de arreglos encontrados usando Colmena (ver el [CHANGELOG](../CHANGELOG.md)). Lo que sigue, además de lo que ya está en marcha para la misma versión (la búsqueda de inyección en Rust, Java, C# y Bash):
 
 1. Trabajos grandes: una lista de tareas que Colmena hace cumplir (cada tarea se verifica antes de la siguiente y las independientes corren en paralelo) y que el modelo pueda escribir un programa que use varias herramientas de una vez, dentro del aislamiento (ver `docs/investigacion/trabajos-grandes.md` y `trabajos-grandes-codigo.md`).
 2. Red a través de un intermediario para los comandos aislados que piden internet, para que tampoco alcancen el escritorio ni los servicios locales del equipo.

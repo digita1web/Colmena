@@ -74,7 +74,7 @@ Para compilar desde el código, ver [Desarrollo](#desarrollo).
 
 ## Qué la hace distinta
 
-**No da por terminado lo que no comprobó.** Cuando el agente edita código, no puede cerrar el turno hasta que las comprobaciones del proyecto pasen después de su último cambio; Colmena las detecta solas en `package.json`, pytest, ruff, cargo y go. Si el código cambió sin ninguna prueba, le pide una.
+**No da por terminado lo que no comprobó.** Cuando el agente edita código, no puede cerrar el turno hasta que las comprobaciones del proyecto pasen después de su último cambio; Colmena las detecta solas en `package.json`, pytest, ruff, cargo, go, Maven, Gradle, CMake, make y .NET. Si el código cambió sin ninguna prueba, le pide una.
 
 **Revisa la seguridad de cada cambio.** Busca claves escritas en el código, comandos de terminal armados con texto variable en seis lenguajes y dependencias con vulnerabilidades conocidas, y obliga al agente a corregirlos.
 

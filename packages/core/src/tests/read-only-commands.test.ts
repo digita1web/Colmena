@@ -332,3 +332,55 @@ test("awk output to a file or a command is still refused", () => {
   assert.equal(isReadOnlyCommand(`awk '{print > "out"}' f`), false);
   assert.equal(isReadOnlyCommand(`awk '{print | "sh"}' f`), false);
 });
+
+test("Java, .NET and C test commands are read-only only with their test goals", () => {
+  for (const command of [
+    "mvn test",
+    "./mvnw -q test",
+    "mvn -B verify -pl core -am",
+    "mvn test -Dtest=CarritoTest#suma",
+    "./gradlew test",
+    "gradle check --offline",
+    "./gradlew test --tests 'tienda.CarritoTest'",
+    "dotnet test",
+    "dotnet test Tienda.sln --no-restore --filter Category=Unit",
+    "ctest --test-dir build --output-on-failure",
+    "ctest --test-dir build -R carrito -j4",
+    "make test",
+    "make -s -j 4 check",
+  ])
+    assert.equal(isReadOnlyCommand(command), true, command);
+  for (const command of [
+    "mvn install",
+    "mvn deploy",
+    "mvn test -f /tmp/pom.xml",
+    "mvn test -s settings.xml",
+    "mvn test -Dmaven.repo.local=/tmp/repo",
+    "mvn exec:java",
+    "./mvnw.sh test",
+    "../mvnw test",
+    "/tmp/mvnw test",
+    "gradle build",
+    "gradle test -I init.gradle",
+    "./gradlew test --init-script x.gradle",
+    "./gradlew publish",
+    "gradle test -p ../otro",
+    "dotnet run",
+    "dotnet build",
+    "dotnet test --logger trx",
+    "dotnet test --results-directory /tmp/r",
+    "dotnet test ../otro/Otro.sln",
+    "ctest -S script.cmake",
+    "ctest -D Experimental",
+    "ctest --output-log /tmp/log",
+    "ctest --test-dir /tmp/build",
+    "make",
+    "make install",
+    "make test install",
+    "make -f otro.mk test",
+    "make -C .. test",
+    "make SHELL=/bin/sh test",
+    "make -e test",
+  ])
+    assert.equal(isReadOnlyCommand(command), false, command);
+});

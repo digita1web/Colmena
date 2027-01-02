@@ -88,7 +88,15 @@ const READ_ONLY_PROGRAMS = new Set([
   "python",
   "python3",
   "uv",
+  "mvn",
+  "gradle",
+  "dotnet",
+  "ctest",
+  "make",
 ]);
+
+/** A project's build wrapper runs like the build tool it wraps, as npm test runs the project's script. */
+const BUILD_WRAPPERS: Record<string, string> = { "./mvnw": "mvn", "./gradlew": "gradle" };
 
 const GIT_READ_SUBCOMMANDS = new Set([
   "status",
@@ -347,8 +355,9 @@ function segmentIsReadOnly(words: string[], projectRoot: string | undefined): bo
   const [program, ...args] = stripped as [string, ...string[]];
   // A program is named bare: ./cat or /tmp/x/grep is whatever binary sits there.
   const binTool = /^(\.\/)?node_modules\/\.bin\/([\w-]+)$/.exec(program)?.[2];
-  if (program.includes("/") && !(binTool && NPX_TOOLS.has(binTool))) return false;
-  const name = binTool ?? program;
+  const wrapped = BUILD_WRAPPERS[program];
+  if (program.includes("/") && !(binTool && NPX_TOOLS.has(binTool)) && !wrapped) return false;
+  const name = wrapped ?? binTool ?? program;
   if (!READ_ONLY_PROGRAMS.has(name) && !NPX_TOOLS.has(name)) return false;
   if (NPX_TOOLS.has(name) && !READ_ONLY_PROGRAMS.has(name)) return checkNpxTool(name, args);
   // Asking a program for its version reads nothing else.
@@ -508,9 +517,129 @@ function segmentIsReadOnly(words: string[], projectRoot: string | undefined): bo
     }
     case "tsc":
       return checkTsc(args);
+    case "mvn":
+      // -f, -s, -gs and -D can point the build at another file, settings or repository: not accepted.
+      return checkBuildTool(args, {
+        goals: ["test", "verify"],
+        flags: [
+          "-q",
+          "--quiet",
+          "-B",
+          "--batch-mode",
+          "-o",
+          "--offline",
+          "-e",
+          "--errors",
+          "-ntp",
+          "--no-transfer-progress",
+          "-am",
+          "--also-make",
+        ],
+        valued: ["-pl", "--projects"],
+        properties: ["test", "it.test", "surefire.failIfNoSpecifiedTests"],
+      });
+    case "gradle":
+      // -I and --init-script run another script, -p and -b build another project: not accepted.
+      return checkBuildTool(args, {
+        goals: ["test", "check"],
+        flags: ["-q", "--quiet", "--offline", "--info", "--stacktrace", "--console=plain", "--no-daemon", "--continue"],
+        valued: ["--tests"],
+      });
+    case "dotnet":
+      // --logger, --results-directory, --diag and --settings write or load files: not accepted.
+      return (
+        args[0] === "test" &&
+        checkBuildTool(args.slice(1), {
+          flags: ["--no-restore", "--no-build", "--nologo"],
+          valued: ["--filter", "-c", "--configuration", "-v", "--verbosity", "-f", "--framework"],
+          paths: 1,
+        })
+      );
+    case "ctest":
+      // -S runs a script, -D submits to a dashboard, -O and --output-log write a file: not accepted.
+      return checkBuildTool(args, {
+        flags: ["--output-on-failure", "-V", "-VV", "--verbose", "-N", "--show-only", "-Q", "--quiet", "--progress"],
+        valued: [
+          "--test-dir",
+          "-R",
+          "--tests-regex",
+          "-E",
+          "--exclude-regex",
+          "-C",
+          "--build-config",
+          "-L",
+          "--label-regex",
+          "-j",
+          "--parallel",
+          "--timeout",
+        ],
+        jobs: true,
+      });
+    case "make":
+      // Only the test target: -f, -C, -e and VAR=value would run another makefile or change its commands.
+      return checkBuildTool(args, {
+        goals: ["test", "check"],
+        flags: ["-s", "--silent", "-k", "--keep-going"],
+        valued: ["-j", "--jobs"],
+        jobs: true,
+        singleGoal: true,
+      });
     default:
       return true;
   }
+}
+
+type BuildToolRules = {
+  /** The goals or tasks that run the tests; when listed, at least one must be given. */
+  goals?: readonly string[];
+  flags?: readonly string[];
+  /** Options that take a value, given apart or after "=". */
+  valued?: readonly string[];
+  /** Properties accepted as -Dname=value. */
+  properties?: readonly string[];
+  /** How many project or solution paths may be named. */
+  paths?: number;
+  /** -j4 and --jobs=4 name how many tests run at once. */
+  jobs?: boolean;
+  singleGoal?: boolean;
+};
+
+/**
+ * A build tool's test command, accepted only as a whitelist: its test goals and the options listed,
+ * with no value that reaches outside the project. Anything else (another build file, a script, a
+ * report written somewhere) makes the command not read-only.
+ */
+function checkBuildTool(args: readonly string[], rules: BuildToolRules): boolean {
+  const goals = rules.goals ?? [];
+  let goalCount = 0;
+  let paths = 0;
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index]!;
+    if (goals.includes(arg)) {
+      goalCount += 1;
+      continue;
+    }
+    if (rules.flags?.includes(arg)) continue;
+    if (rules.jobs && /^(-j\d+|--jobs=\d+|--parallel=\d+)$/.test(arg)) continue;
+    const property = /^-D([\w.-]+)=(.*)$/s.exec(arg);
+    if (property) {
+      if (!rules.properties?.includes(property[1]!) || leavesProject([property[2]!])) return false;
+      continue;
+    }
+    const [name, inline] = arg.startsWith("--") ? arg.split(/=(.*)/s, 2) : [arg, undefined];
+    if (rules.valued?.includes(name!)) {
+      const value = inline ?? args[(index += 1)];
+      if (value === undefined || value.startsWith("-") || leavesProject([value])) return false;
+      continue;
+    }
+    if (!arg.startsWith("-") && paths < (rules.paths ?? 0) && !leavesProject([arg])) {
+      paths += 1;
+      continue;
+    }
+    return false;
+  }
+  if (rules.singleGoal && goalCount > 1) return false;
+  return goals.length === 0 || goalCount > 0;
 }
 
 function checkTsc(args: readonly string[]): boolean {

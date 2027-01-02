@@ -83,7 +83,15 @@ export function resolveVerificationGate(userConfig: unknown, projectConfig: unkn
 }
 
 /** A check the agent must pass: the command it is asked to run, and the spellings that count as running it. */
-export type VerificationCheck = { command: string; aliases: string[] };
+export type VerificationCheck = {
+  command: string;
+  aliases: string[];
+  /**
+   * When set, an alias alone is not enough: one of these words must follow it, anywhere after the
+   * options (`mvn -q test`, `./gradlew --offline check`), as build tools take them.
+   */
+  goals?: string[];
+};
 
 function customCheck(command: string): VerificationCheck {
   return { command, aliases: [command] };
@@ -175,11 +183,58 @@ function detectPythonChecks(root: string): VerificationCheck[] {
 }
 
 /** Checks for the project at `root`: the configured commands, or the ones its files declare. */
+/**
+ * Java, Kotlin, C, C++ and .NET: the commands the build resolvers of Everything Claude Code run
+ * (agents/java-build-resolver, kotlin-build-resolver, cpp-build-resolver, csharp-reviewer), with
+ * the project's own wrapper first when it ships one.
+ */
+function detectCompiledChecks(root: string): VerificationCheck[] {
+  const checks: VerificationCheck[] = [];
+  if (exists(path.join(root, "pom.xml"))) {
+    const wrapper = exists(path.join(root, "mvnw"));
+    checks.push({
+      command: wrapper ? "./mvnw test" : "mvn test",
+      aliases: ["./mvnw", "mvnw", "mvn"],
+      goals: ["test", "verify", "package", "install"],
+    });
+  } else if (
+    ["build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"].some((file) =>
+      exists(path.join(root, file))
+    )
+  ) {
+    const wrapper = exists(path.join(root, "gradlew"));
+    checks.push({
+      command: wrapper ? "./gradlew test" : "gradle test",
+      aliases: ["./gradlew", "gradlew", "gradle"],
+      goals: ["test", "check", "build"],
+    });
+  }
+  const cmake = readText(path.join(root, "CMakeLists.txt"));
+  if (cmake !== null && /\b(enable_testing|add_test|gtest_discover_tests|catch_discover_tests)\s*\(/i.test(cmake)) {
+    checks.push({ command: "ctest --test-dir build", aliases: ["ctest"] });
+  } else if (cmake === null) {
+    const makefile = readText(path.join(root, "Makefile")) ?? readText(path.join(root, "makefile")) ?? "";
+    const target = /^(test|check)\s*:/m.exec(makefile)?.[1];
+    if (target) checks.push({ command: `make ${target}`, aliases: ["make"], goals: ["test", "check"] });
+  }
+  let entries: string[] = [];
+  try {
+    entries = fs.readdirSync(root);
+  } catch {
+    // Unreadable folder: no .NET project found.
+  }
+  if (entries.some((name) => /\.(sln|slnx|csproj|fsproj|vbproj)$/i.test(name))) {
+    checks.push({ command: "dotnet test", aliases: ["dotnet test"] });
+  }
+  return checks;
+}
+
 export function detectVerificationChecks(root: string, configured: string[] | null): VerificationCheck[] {
   if (configured) return configured.map(customCheck);
   const checks = [...detectNodeChecks(root), ...detectPythonChecks(root)];
   if (exists(path.join(root, "Cargo.toml"))) checks.push({ command: "cargo test", aliases: ["cargo test"] });
   if (exists(path.join(root, "go.mod"))) checks.push({ command: "go test ./...", aliases: ["go test"] });
+  checks.push(...detectCompiledChecks(root));
   return checks;
 }
 
@@ -216,8 +271,10 @@ const CODE_EXTENSIONS = new Set([
   ".h",
   ".hpp",
 ]);
-const TEST_DIRECTORY = /(^|\/)(tests?|__tests__|spec|specs|e2e)\//;
-const TEST_NAME = /(\.(test|spec)\.[^/]+$)|(^|\/)test_[^/]+\.py$|_test\.(py|go)$|Tests?\.(java|kt|cs|swift)$/;
+// Also .NET test projects (MyApp.Tests/, MyApp.UnitTests/) and Maven and Gradle's src/test/.
+const TEST_DIRECTORY = /(^|\/)(tests?|__tests__|spec|specs|e2e|[^/]+\.(?:Unit|Integration)?Tests?)\//;
+const TEST_NAME =
+  /(\.(test|spec)\.[^/]+$)|(^|\/)test_[^/]+\.(py|c|cc|cpp)$|_test\.(py|go|c|cc|cpp)$|Tests?\.(java|kt|cs|fs|swift)$/;
 
 /** A file holding tests, by the naming conventions of the common test runners. Paths use "/". */
 export function isTestFile(file: string): boolean {
@@ -233,7 +290,10 @@ export function isSourceFile(file: string): boolean {
 
 /** Whether one of the checks runs the project's tests, so asking for a test makes sense. */
 export function hasTestCheck(checks: readonly VerificationCheck[]): boolean {
-  return checks.some((check) => /\b(test|pytest|jest|vitest|mocha)\b/.test(check.command));
+  // `make check` runs the tests by convention; `ruff check` does not.
+  return checks.some(
+    (check) => /\b(test|pytest|jest|vitest|mocha|ctest)\b/.test(check.command) || check.command === "make check"
+  );
 }
 
 const SEPARATOR = /(&&|\|\||;|\||&|\n)/;
@@ -256,6 +316,13 @@ function startsWithAlias(segment: string, alias: string): boolean {
   return text === alias || (text.startsWith(alias) && /\s/.test(text.charAt(alias.length)));
 }
 
+/** Whether one of `goals` follows the alias as a word of its own (after any options). */
+function hasGoal(segment: string, alias: string, goals: string[] | undefined): boolean {
+  if (!goals) return true;
+  const after = segment.slice(segment.indexOf(alias) + alias.length);
+  return after.split(/\s+/).some((word) => goals.includes(word));
+}
+
 /**
  * How a shell command ran `check`: "reliable" when the command's exit status reflects the check's
  * (only `&&` follows it), "masked" when a pipe, `||`, `;` or `&` after it can hide a failure, and
@@ -265,7 +332,10 @@ export function matchCheck(command: string, check: VerificationCheck): "reliable
   const parts = command.replace(REDIRECTION, " ").split(SEPARATOR);
   let found: "reliable" | "masked" | null = null;
   for (let index = 0; index < parts.length; index += 2) {
-    if (!check.aliases.some((alias) => startsWithAlias(parts[index], alias))) continue;
+    if (
+      !check.aliases.some((alias) => startsWithAlias(parts[index], alias) && hasGoal(parts[index], alias, check.goals))
+    )
+      continue;
     const later = parts.filter((_part, position) => position > index && position % 2 === 1);
     const reliable = later.every((separator) => separator === "&&");
     if (reliable) return "reliable";

@@ -1156,7 +1156,7 @@ export const en = {
     verificationGate: "Verification gate",
     verificationOff: "Disabled by the verificationGate.enabled setting.",
     verificationNone:
-      "No checks found for this project (package.json scripts typecheck/lint/test, pytest, ruff, cargo or go). Edits are not verified; set verificationGate.commands in your user settings to choose them.",
+      "No checks found for this project (package.json scripts typecheck/lint/test, pytest, ruff, cargo, go, Maven, Gradle, CMake, make or .NET). Edits are not verified; set verificationGate.commands in your user settings to choose them.",
     fromCommands: "from verificationGate.commands",
     detected: "detected in the project",
     verificationOk: "After editing code the agent must pass: {{checks}} ({{source}}).",

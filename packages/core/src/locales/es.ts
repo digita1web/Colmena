@@ -1165,7 +1165,7 @@ export const es: Messages = {
     verificationGate: "Puerta de verificación",
     verificationOff: "Desactivada con verificationGate.enabled.",
     verificationNone:
-      "No se encontraron comprobaciones en este proyecto (scripts typecheck, lint o test de package.json, pytest, ruff, cargo o go). Los cambios no se verifican; elige las comprobaciones con verificationGate.commands en tu configuración.",
+      "No se encontraron comprobaciones en este proyecto (scripts typecheck, lint o test de package.json, pytest, ruff, cargo, go, Maven, Gradle, CMake, make o .NET). Los cambios no se verifican; elige las comprobaciones con verificationGate.commands en tu configuración.",
     fromCommands: "de verificationGate.commands",
     detected: "detectadas en el proyecto",
     verificationOk: "Después de editar código, el agente tiene que pasar: {{checks}} ({{source}}).",

@@ -72,6 +72,50 @@ test("Python, Rust and Go projects get their standard checks", (t) => {
   assert.deepEqual(detectVerificationChecks(project(t, { "go.mod": "" }), null)[0].command, "go test ./...");
 });
 
+test("Java, Kotlin, C, C++ and .NET projects get their standard checks", (t) => {
+  const commands = (files: Record<string, string>) =>
+    detectVerificationChecks(project(t, files), null).map((check) => check.command);
+  assert.deepEqual(commands({ "pom.xml": "<project/>" }), ["mvn test"]);
+  assert.deepEqual(commands({ "pom.xml": "<project/>", mvnw: "#!/bin/sh" }), ["./mvnw test"]);
+  assert.deepEqual(commands({ "build.gradle.kts": "", gradlew: "#!/bin/sh" }), ["./gradlew test"]);
+  assert.deepEqual(commands({ "settings.gradle": "" }), ["gradle test"]);
+  assert.deepEqual(commands({ "CMakeLists.txt": "project(x)\nenable_testing()\nadd_test(NAME a COMMAND a)\n" }), [
+    "ctest --test-dir build",
+  ]);
+  assert.deepEqual(commands({ "CMakeLists.txt": "project(x)\nadd_executable(a main.c)\n" }), [], "no tests declared");
+  assert.deepEqual(commands({ Makefile: "all:\n\tcc main.c\ntest: all\n\t./run-tests\n" }), ["make test"]);
+  assert.deepEqual(commands({ "App.sln": "" }), ["dotnet test"]);
+  assert.deepEqual(commands({ "App.csproj": "<Project/>" }), ["dotnet test"]);
+});
+
+test("build tools are recognized with options before their task", (t) => {
+  const [maven] = detectVerificationChecks(project(t, { "pom.xml": "<project/>" }), null);
+  assert.equal(matchCheck("mvn -q -B verify", maven!), "reliable");
+  assert.equal(matchCheck("./mvnw test", maven!), "reliable");
+  assert.equal(matchCheck("mvn dependency:tree", maven!), null, "a goal that runs no tests");
+  const [gradle] = detectVerificationChecks(project(t, { "build.gradle": "", gradlew: "" }), null);
+  assert.equal(matchCheck("./gradlew --offline check", gradle!), "reliable");
+  assert.equal(matchCheck("./gradlew dependencies", gradle!), null);
+  const [dotnet] = detectVerificationChecks(project(t, { "App.sln": "" }), null);
+  assert.equal(matchCheck("dotnet test --no-build", dotnet!), "reliable");
+  assert.equal(matchCheck("dotnet build", dotnet!), null);
+});
+
+test("test files of these languages are recognized, and ruff check is not a test run", () => {
+  for (const file of [
+    "MyApp.Tests/OrderTests.cs",
+    "src/test/java/a/FooTest.java",
+    "tests/parser_test.cpp",
+    "test_math.c",
+    "app/FooTest.kt",
+  ])
+    assert.equal(isTestFile(file), true, file);
+  assert.equal(isTestFile("src/main/java/a/Foo.java"), false);
+  assert.equal(hasTestCheck([{ command: "ruff check", aliases: ["ruff check"] }]), false);
+  assert.equal(hasTestCheck([{ command: "make check", aliases: ["make"], goals: ["check"] }]), true);
+  assert.equal(hasTestCheck([{ command: "ctest --test-dir build", aliases: ["ctest"] }]), true);
+});
+
 test("configured commands replace detection", (t) => {
   const root = project(t, { "package.json": pkg({ test: "jest" }) });
   assert.deepEqual(detectVerificationChecks(root, ["make check"]), [
